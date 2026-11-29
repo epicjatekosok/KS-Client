@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, session, screen, contentTracing } = require('electron');
+const { app, BrowserWindow, session, screen } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { promisify } = require('node:util');
@@ -53,17 +53,9 @@ app.whenReady().then(async () => {
     const drawFPS = (end[1]-start[1])*1000/(end[0]-start[0]);
     if (!(drawFPS > 0) || (target > 0 && drawFPS > target*1.08+1)) throw Error('Unexpected draw-loop rate '+drawFPS+' at '+target);
     // Isolate tracing from the draw-loop measurement. There is one visible window.
-    await contentTracing.startRecording({included_categories:['viz','benchmark'],excluded_categories:['*']});
-    await delay(1400);
-    const traceFile = await contentTracing.stopRecording();
-    const events = JSON.parse(fs.readFileSync(traceFile,'utf8')).traceEvents;
-    fs.unlinkSync(traceFile);
-    const times = events.filter(e=>e.name==='SkiaRenderer::SwapBuffers' && (e.ph==='X'||e.ph==='B'))
-      .map(e=>e.ts).sort((a,b)=>a-b);
-    const gaps = times.slice(1).map((t,i)=>(t-times[i])/1000).sort((a,b)=>a-b);
-    const compositorSwapFPS = gaps.length ? 1e6*gaps.length/(times.at(-1)-times[0]) : null;
-    records.push({mode,target,drawFPS,compositorSwapFPS,swapSamples:gaps.length,
-      swapP95Ms:gaps.length?gaps[Math.ceil(.95*gaps.length)-1]:null,renderer,hz,file:path.basename(file)});
+    const sample = await require('./compositor-sample.cjs').capture(win.webContents,1400);
+    records.push({mode,target,drawFPS,compositorSwapFPS:sample?.fps??null,swapSamples:sample?.samples??0,
+      swapP95Ms:sample?.p95Ms??null,renderer,hz,file:path.basename(file)});
   }
   fs.writeFileSync(output,JSON.stringify(records,null,2));
   app.exit(0);

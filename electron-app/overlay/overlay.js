@@ -76,7 +76,8 @@
   const graphicsProfiles = {
     Low:{gameResolution:'720',smoothGameEdges:false}, Medium:{gameResolution:'1080',smoothGameEdges:true},
     High:{gameResolution:'1440',smoothGameEdges:true}, Ultra:{gameResolution:'2160',smoothGameEdges:true},
-    Native:{gameResolution:'native',smoothGameEdges:true}
+    Native:{gameResolution:'native',smoothGameEdges:true},
+    Adaptive:{gameResolution:'adaptive',smoothGameEdges:false}
   };
   const performanceNames=['Automatic','Low-End PC','Balanced','High Performance','Maximum FPS','Stable Competitive','Energy Saving','Custom'];
   const previousSettings=stored();
@@ -85,7 +86,7 @@
     state.qualityProfile=Object.keys(graphicsProfiles).find(k=>Object.entries(graphicsProfiles[k]).every(([key,v])=>state[key]===v))||'Custom';
     if(Object.hasOwn(previousSettings,'performancePreset'))state.performancePreset='Custom';
   }
-  let importedCapture='', captureGeneration=0;
+  let importedCapture='', captureGeneration=0, compositorResult='Unavailable';
   let monitorInfo=null,availableBackends=[],lastMatchIntervals=[];
   const currentHz=()=>monitorInfo?.current?.hz || 0;
   const gameTarget=()=>state.fpsMode==='monitor' ? currentHz() : state.fpsLimit;
@@ -176,7 +177,7 @@
     if (!confirm(L('Reset only the settings in this section? Other sections will stay unchanged.'))) return;
     for (const key of keys) state[key] = Array.isArray(defaults[key]) ? [] : defaults[key];
     if (keys.includes('fpsLimit')) applyGameTarget();
-    if (keys.includes('gameResolution')) notify('game-resolution',{preset:state.gameResolution});
+    if (keys.includes('gameResolution')) applySelectedResolution();
     if (keys.includes('menuResolution')) notify('menu-resolution',{preset:state.menuResolution});
     save(); renderTab(); apply();
   }
@@ -2583,6 +2584,7 @@
           ]) +
           toggleRow(state.language==='hu'?'Élsimítás és textúraszűrés':'Smooth edges and textures',state.language==='hu'?'WebGL-élsimítás és legfeljebb 4×-es anizotrop szűrés a támogatott textúrákon. A következő játékbetöltéskor lép életbe.':'Request WebGL antialiasing and up to 4× anisotropic filtering for eligible textures on the next game load.','smoothGameEdges') +
           selectRow('Game resolution preset', 'Automatic uses monitor DPI and engine native scaling; fixed modes set a raster target.', 'gameResolution', [
+            { value:'adaptive', label:'Adaptive · reduce match resolution under sustained load' },
             { value: 'native', label: 'Match monitor / automatic' },
             { value: '720', label: '1280 × 720 (720p)' },
             { value: '1080', label: '1920 × 1080 (1080p)' },
@@ -2681,6 +2683,8 @@
           `<div class="ks-row"><div><div class="ks-label">Hardware Acceleration Check</div><div class="ks-desc">Inspect WebGL context and software-renderer indicators. Electron uses GPU acceleration by default.</div></div><button class="ks-btn primary" data-action="check-gpu">Check GPU</button></div>` +
           `<div class="ks-row"><div class="ks-label">WebGL renderer</div><span class="ks-code" style="max-width:62%;text-align:right" id="ks-gpu-renderer">${esc(gpuInfo.renderer)}</span></div>` +
           '<div id="ks-hardware-details"></div>'+
+          '<div class="ks-row"><div>Chromium compositor output<div class="ks-desc">Closes Settings and samples buffer swaps for 2.5 seconds. Reopen Diagnostics for the result. Physical display FPS requires presentation feedback.</div></div><button class="ks-btn" data-action="sample-compositor">Measure game window</button></div>'+
+          '<p class="ks-code" id="ks-compositor-sample">'+esc(compositorResult)+'</p>'+
           '<label class="ks-row">Recorded PresentMon measurement <input id="ks-capture-file" type="file" accept=".json"></label>'+
           '<p class="ks-hint" id="ks-capture-result">'+esc(importedCapture||'Select a JSON report exported by analyze_presentmon.py.')+'</p>'+
           `<div class="ks-stat-details" id="ks-diagnostics-note">CPU percentages are fractions of total logical CPU capacity. Browser RAM is summed working-set memory of the client-owned Electron process tree. First CPU sample may show zero.</div>` +
@@ -3707,7 +3711,7 @@
     save();
     applyGameTarget();
     window.__KS_GAME_EXTRAS__?.refresh?.();
-    notify('game-resolution',{preset:state.gameResolution});
+    applySelectedResolution();
     notify('menu-resolution',{preset:state.menuResolution});
     if(browserPrefsLoaded)notify('browser-save',{browser:browserPrefs});
     settingsSnapshot=null;
@@ -3762,7 +3766,7 @@
     if(k==='qualityProfile'){
       if(!Object.hasOwn(graphicsProfiles,value)&&value!=='Custom')return;
       Object.assign(state,graphicsProfiles[value]||{},{qualityProfile:value});save();
-      notify('game-resolution',{preset:state.gameResolution});apply();renderTab();return;
+      applySelectedResolution();apply();renderTab();return;
     }
     if(['settingsCap','lobbyCap','backgroundCap'].includes(k)&&!fpsOptions.includes(value))return;
     if(k==='gpuPreference'&&!['default','high-performance','low-power'].includes(value))return;
@@ -3816,7 +3820,7 @@
     const preview = $('ks-preview-svg');
     if (preview) drawCrosshair(preview);
     if (k === 'previewBackground') updatePreviewBackground();
-    if (k === 'gameResolution') notify('game-resolution', { preset: state.gameResolution });
+    if (k === 'gameResolution') applySelectedResolution();
     if (k === 'menuResolution') notify('menu-resolution', { preset: state.menuResolution });
     if (k === 'showGraph') paintGraphs();
     if (k==='collectMatchTiming'&&!value)lastMatchIntervals=[];
@@ -3920,7 +3924,7 @@
     for(const key of assetKeys){setAssetURL(key,media[key]);assetMeta[key]=media[key]?.name||'';}
     window.dispatchEvent(new Event('ks-webgl-settings'));
     applyGameTarget();
-    notify('game-resolution',{preset:state.gameResolution});notify('menu-resolution',{preset:state.menuResolution});
+    applySelectedResolution();notify('menu-resolution',{preset:state.menuResolution});
     syncUpdatePreferences();apply();sharingStatus='Profile restored. Review imported CSS and 3D settings before enabling them.';renderTab();
   }
   function exportSettings() {
@@ -3951,7 +3955,7 @@
     if(['color','customAccent','centerDotColor','centerDotOutlineColor','outlineColor','shadowColor'].includes(key) && !/^#[a-f0-9]{6}$/i.test(value))return undefined;
     if(key==='language' && !Object.hasOwn(languageNames,value))return undefined;
     if(key==='fpsLimit' && (!Number.isInteger(value)||value<0||value>1000))return undefined;
-    if(key==='gameResolution' && !['native','720','1080','1440','2160'].includes(value))return undefined;
+    if(key==='gameResolution' && !['native','adaptive','720','1080','1440','2160'].includes(value))return undefined;
     if(key==='menuResolution' && !['native','720','1080','1440','2160'].includes(value))return undefined;
     if(key==='themePreset' && !Object.hasOwn(themeColors,value))return undefined;
     if(key==='performancePreset'&&!performanceNames.includes(value))return value==='Low'?'Custom':undefined;
@@ -3977,7 +3981,7 @@
     state={...state,...safe,customCSSEnabled:false};
     save(); apply();
     applyGameTarget();
-    notify('game-resolution',{preset:state.gameResolution});
+    applySelectedResolution();
     notify('menu-resolution',{preset:state.menuResolution});
     sharingStatus=`Imported ${Object.keys(safe).length} settings. Review Custom CSS before enabling it.`;
     renderTab();
@@ -4025,7 +4029,7 @@
     if(!confirm(L('Reset all KS Client settings?')))return;
     state={...defaults};save();
     notify('browser-reset',{section:'all'});
-    notify('game-resolution',{preset:state.gameResolution});
+    applySelectedResolution();
     notify('menu-resolution',{preset:state.menuResolution});
     applyGameTarget();
     renderTab();apply();
@@ -4244,6 +4248,10 @@
     if (a === 'game-screenshot') notify('game-screenshot');
     if (a === 'fullscreen') notify('fullscreen');
     if (a === 'driver-limit') notify('nvidia-frame-limit',{fps:Math.round(gameTarget())||0});
+    if (a === 'sample-compositor'){
+      compositorResult='Sampling…';show(false);
+      if(!notify('sample-compositor'))compositorResult='Unavailable';
+    }
     if (a === 'check-gpu') checkGPU();
     if (a === 'browser-check-gpu') checkBrowserGPU();
     if (a === 'update-check') {
@@ -4282,7 +4290,7 @@
     if (a === 'reset' && confirm(L('Reset all KS Client settings?'))) {
       state = { ...defaults }; save();
       notify('browser-reset',{section:'all'});
-      notify('game-resolution', { preset: state.gameResolution });
+      applySelectedResolution();
       notify('menu-resolution', { preset: state.menuResolution });
       applyGameTarget();
       renderTab(); apply();
@@ -4464,6 +4472,50 @@
     }
     return candidates.length===1?candidates[0]:null;
   }
+  // Adaptive is an explicit quality choice. Keep the persistent resolution
+  // intact and discard the temporary target when the match ends.
+  let adaptiveHeight='native', slowSamples=0, nextAdaptiveSample=0, trial=null, adaptiveDone=false;
+  function applySelectedResolution(){
+    adaptiveHeight='native'; slowSamples=0; trial=null; adaptiveDone=false;
+    nextAdaptiveSample=performance.now()+3000;
+    notify('game-resolution',{preset:state.gameResolution==='adaptive'?'native':state.gameResolution});
+  }
+  function sampleAdaptiveResolution(){
+    if(state.gameResolution!=='adaptive')return;
+    if(window.__KS_GAME_RUNTIME__?.scene!=='match'){
+      if(adaptiveHeight!=='native'||trial||adaptiveDone||slowSamples)applySelectedResolution();
+      return;
+    }
+    const now=performance.now();
+    if(document.hidden||!document.hasFocus()||open){
+      slowSamples=0; nextAdaptiveSample=now+3000; return;
+    }
+    if(adaptiveDone||now<nextAdaptiveSample)return;
+    nextAdaptiveSample=now+950;
+    const fps=window.__KS_FRAME_PACER__?.getStats?.()?.estimatedCallbackFPS;
+    const goal=gameTarget()||currentHz();
+    if(!(goal>0&&fps>0)){slowSamples=0;return;}
+    if(trial){
+      trial.total+=fps;
+      if(++trial.samples<5)return;
+      // Revert a change that bought neither sufficient headroom nor the target.
+      if(trial.total/5<Math.min(goal*.93,trial.before*1.07)){
+        adaptiveHeight=trial.previous;adaptiveDone=true;
+        notify('game-resolution',{preset:adaptiveHeight});
+      }
+      trial=null;slowSamples=0;return;
+    }
+    slowSamples=fps<goal*.85?slowSamples+1:0;
+    if(slowSamples<6)return;
+    slowSamples=0;
+    const height=window.__KS_RENDER_OBSERVER__?.getGameBufferHeight?.()||0;
+    const next=[1440,1080,720].find(n=>n<height*.90&&(adaptiveHeight==='native'||n<Number(adaptiveHeight)));
+    if(!next)return;
+    trial={previous:adaptiveHeight,before:fps,samples:0,total:0};
+    adaptiveHeight=String(next);
+    notify('game-resolution',{preset:adaptiveHeight});
+    nextAdaptiveSample=now+4000;
+  }
   function syncActivityLimit(){
     const runtime=window.__KS_GAME_RUNTIME__;
     const scene=runtime?.scene;
@@ -4512,7 +4564,7 @@
   window.addEventListener('focus',syncActivityLimit);
   window.addEventListener('blur',syncActivityLimit);
   window.__KS_GAME_RUNTIME__?.on('scene',()=>{syncTimingCapture();syncActivityLimit();});
-  window.__KS_GAME_RUNTIME__?.on('refresh',syncCrosshair);
+  window.__KS_GAME_RUNTIME__?.on('refresh',()=>{syncCrosshair();sampleAdaptiveResolution();});
   function showAccountHelpDialog() {
     // Google OAuth is restricted in embedded browsers. Offer a direct,
     // user-consented Kirka session handoff, not a misleading Settings redirect.
@@ -4661,6 +4713,10 @@
         const el=$(id);if(el)el.textContent=fpsDiagnosticText();
       }
     },
+    setCompositorSample(value){
+      compositorResult=String(value||'Unavailable').slice(0,180);
+      const node=$('ks-compositor-sample');if(node)node.textContent=compositorResult;
+    },
     setDiagnostics: d => {if(d && typeof d==='object'){diagnostics=d;updateDiagnosticsUI();}},
     setCrashStatus: s => {crashStatus=String(s);const el=$('ks-crash-status');if(el)el.textContent=L(crashStatus);},
     setCommunityStatus: status => {showCommunityNotice(status,5500);},
@@ -4746,7 +4802,7 @@
         if(selectedTab==='General')renderTab();
       }
     },500);
-    notify('game-resolution', { preset: state.gameResolution });
+    applySelectedResolution();
     notify('menu-resolution', { preset: state.menuResolution });
     return true;
   }

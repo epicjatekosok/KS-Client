@@ -558,6 +558,34 @@ async function managePack(command,id){
   }catch(error){try{reply(String(error.message).slice(0,180));}catch{jsCall('setWorkshopStatus','Cannot read resource pack index');}}
   finally{packDialogOpen=false;}
 }
+let samplingCompositor=false, lastCompositorStart=-Infinity;
+async function sampleCompositor(){
+  if(samplingCompositor)return;
+  if(performance.now()-lastCompositorStart<12000){
+    jsCall('setCompositorSample','Wait a few seconds before sampling again.');return;
+  }
+  const owner=win;
+  const eligible=()=>owner&&!owner.isDestroyed()&&owner.isFocused()&&!owner.isMinimized()&&
+    validURL(owner.webContents.getURL(),true)&&BrowserWindow.getAllWindows().filter(w=>w.isVisible()).length===1;
+  if(!eligible()){jsCall('setCompositorSample','Use the focused game window to record a sample.');return;}
+  samplingCompositor=true;lastCompositorStart=performance.now();
+  let interrupted=false;
+  const cancel=()=>{interrupted=true;};
+  owner.on('blur',cancel);owner.webContents.on('did-start-navigation',cancel);
+  let result='Unavailable';
+  try{
+    await new Promise(resolve=>setTimeout(resolve,1200));
+    if(!interrupted&&eligible()){
+      const sample=await require('./compositor-sample.cjs').capture(owner.webContents,2500);
+      if(sample&&!interrupted&&eligible())result=sample.fps.toFixed(1)+' swaps/s · P95 '+sample.p95Ms.toFixed(2)+' ms · '+sample.samples+' intervals';
+    }
+  }catch{result='Compositor trace unavailable';}
+  finally{
+    if(!owner.isDestroyed()){owner.off('blur',cancel);owner.webContents.off('did-start-navigation',cancel);}
+    samplingCompositor=false;
+    if(owner===win)jsCall('setCompositorSample',result);
+  }
+}
 function receiveMessage(event, raw){
   if(!win || event.sender!==win.webContents || event.senderFrame!==win.webContents.mainFrame)return;
   const source=event.senderFrame.url;
@@ -692,6 +720,7 @@ function receiveMessage(event, raw){
       });
       break;
     }
+    case 'sample-compositor':void sampleCompositor();break;
     case 'diagnostics-poll':{
       // Electron's native API includes the host, renderers, GPU and utilities.
       // Never infer game FPS from these process diagnostics.

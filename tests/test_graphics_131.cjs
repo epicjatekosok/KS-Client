@@ -53,3 +53,8 @@ assert(workflow.includes('--draft --prerelease'));
 const [sensor]=host.parseNvidiaSensors('GPU-abc123, 0, 12.7, 41, [N/A], 16384');
 assert.deepEqual(sensor,{uuid:'GPU-abc123',load:0,watts:12.7,temperature:41,used:null,capacity:16384});
 assert.deepEqual(host.parseNvidiaSensors('No devices found'),[]);
+
+const compositor=require('../electron-app/compositor-sample.cjs');
+const swap=ts=>({name:'SkiaRenderer::SwapBuffers',ph:'X',pid:4,tid:7,ts});
+assert.deepEqual(compositor.summarize([swap(0),swap(4000),swap(8000)]),{fps:250,samples:2,p95Ms:4});
+assert.equal(compositor.summarize([swap(0),swap(4000),{...swap(8000),tid:10}]),null);

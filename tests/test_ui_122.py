@@ -35,7 +35,7 @@ with sync_playwright() as p:
   assert info['title']=='Settings' and info['groups']==7 and info['selected']=='Graphics',info
   assert info['icons']==7 and info['presets']==6 and info['width']>1100,info
   assert info['bg']=='rgb(8, 10, 14)',info
-  for preset,height,smooth in [('Low','720',False),('Medium','1080',True),('High','1440',True),('Ultra','2160',True)]:
+  for preset,height,smooth in [('Adaptive','adaptive',False),('Low','720',False),('Medium','1080',True),('High','1440',True),('Ultra','2160',True)]:
    page.locator(f'[data-preset="{preset}"]').click()
    saved=page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha'))")
    assert (saved['gameResolution'],saved['smoothGameEdges'],saved['fpsLimit'])==(height,smooth,0),saved

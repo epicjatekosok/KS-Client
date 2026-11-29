@@ -13,7 +13,7 @@ Move-Item $appDir $backup
 try {
     New-Item -ItemType Directory $appDir | Out-Null
     '{"name":"ks-frame-test","version":"1.0.0","main":"frame-output-windows.cjs"}' | Set-Content "$appDir/package.json" -Encoding utf8NoBOM
-    Copy-Item "$backup/overlay/frame_pacer.js","$repo/tests/frame-output-windows.cjs" $appDir
+    Copy-Item "$backup/overlay/frame_pacer.js","$backup/compositor-sample.cjs","$repo/tests/frame-output-windows.cjs" $appDir
     foreach ($mode in 'normal','unlocked') {
         $process = Start-Process "$runtime/KSClientGame.exe" -ArgumentList "--ks-benchmark-$mode" -PassThru
         if (!$process.WaitForExit(200000)) { $process.Kill(); throw "Timed out in $mode" }
