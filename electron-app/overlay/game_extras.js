@@ -77,6 +77,7 @@
   function inGame(){return match() && window.__KS_CLIENT__?.isSettingsOpen?.()!==true;}
   function refresh(){
     state=settings();
+    if(!state.gameKeystrokes && pressed.size){pressed.clear();for(const el of keyElements)el.classList.remove('down');}
     if(!domReady)return;
     if(document.body && root.parentNode!==document.body)document.body.appendChild(root);
     keys.style.display=state.gameKeystrokes && inGame()?'flex':'none';
@@ -91,11 +92,12 @@
 
     stats.style.display=state.gameStats && inGame() && !!stats.textContent?'block':'none';
   }
+  const keyElements=Array.from(keys.querySelectorAll('[data-code]'));
   function updateKeys(){
     if(!state.gameKeystrokes)return;
-    for(const el of keys.querySelectorAll('[data-code]'))el.classList.toggle('down',pressed.has(el.dataset.code));
+    for(const el of keyElements)el.classList.toggle('down',pressed.has(el.dataset.code));
   }
-  document.addEventListener('keydown',e=>{if(!e.repeat){pressed.add(e.code);updateKeys();}},true);
+  document.addEventListener('keydown',e=>{if(state.gameKeystrokes && !e.repeat){pressed.add(e.code);updateKeys();}},true);
   document.addEventListener('keyup',e=>{pressed.delete(e.code);updateKeys();},true);
   window.addEventListener('blur',()=>{pressed.clear();updateKeys();},true);
   document.addEventListener('pointerlockchange',()=>{

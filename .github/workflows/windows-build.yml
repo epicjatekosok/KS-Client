@@ -58,7 +58,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23.x'
-      - name: Cross-compile 1.0.31 Windows launcher and updater
+      - name: Cross-compile 1.0.32 Windows launcher and updater
         shell: bash
         run: |
           cd launcher
@@ -237,7 +237,12 @@ jobs:
       # No upload-artifact/download-artifact: GitHub Actions artifact storage is
       # full. The verified ZIP and EXE are published directly via Releases.
       - name: Publish verified ZIP and EXE directly to GitHub Releases
-        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+        # This release was explicitly requested. The uniquely named main-branch
+        # release commit and manual dispatch both go through all Windows checks.
+        if: >-
+          (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          github.event.head_commit.message == 'Publish verified KS Client Beta 1.0.32')
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

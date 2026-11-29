@@ -49,22 +49,21 @@
     if(/^\/(?:games\/|hub\/ranked)/.test(location.pathname))return visible(['canvas#game'])?'match':'loading';
     return visible(ui.lobby)?'lobby':'loading';
   }
-  const number=selector=>{
-    const el=visible([selector]);
+  const number=el=>{
     const value=el?safe(el.textContent).replace(/%$/,'').trim():'';
     return /^\d+(?:\.\d+)?$/.test(value)?Number(value):null;
   };
-  const stats=()=>Object.fromEntries(Object.entries(statsSelectors).map(([key,selector])=>[key,number(selector)]));
+  const statElements=()=>Object.entries(statsSelectors).map(([key,selector])=>[key,visible([selector])]);
+  const stats=elements=>Object.fromEntries(elements.map(([key,el])=>[key,number(el)]));
   let hudTargets=[],hudObserver=null,hudTimer=null;
-  function observeStats(){
-    const targets=scene==='match'?Object.values(statsSelectors).map(s=>visible([s])).filter(Boolean):[];
+  function observeStats(targets){
     if(targets.length===hudTargets.length && targets.every((el,i)=>el===hudTargets[i]))return;
     hudObserver?.disconnect();hudTargets=targets;
     if(!targets.length)return;
     hudObserver??=new MutationObserver(()=>{
       if(hudTimer!==null||document.hidden)return;
       hudTimer=setTimeout(()=>{hudTimer=null;if(started&&!document.hidden && scene==='match' && location.pathname===path){
-        const values=stats();
+        const values=stats(statElements());
         if(Object.keys(statsSelectors).some(key=>values[key]!==snapshot.stats[key])){
           snapshot={...snapshot,stats:values};
           emit('stats',{...values,source:'visible Kirka HUD'});
@@ -105,10 +104,11 @@
     checks++;
     const previous=snapshot, previousSignature=compatibility.signature;
     scene=current();path=location.pathname;
-    const values=scene==='match'?stats():{kills:null,deaths:null,assists:null,headshotPercent:null};
+    const elements=scene==='match'?statElements():[];
+    const values=scene==='match'?stats(elements):{kills:null,deaths:null,assists:null,headshotPercent:null};
     compatibility=capabilities(scene);
     snapshot={scene,stats:values,source:'visible DOM only',route:path};
-    observeStats();
+    observeStats(elements.map(([,el])=>el).filter(Boolean));
     if(scene==='match')attachFeeds();else detachFeeds();
     if(previous.route && path!==previous.route)emit('route',{from:previous.route,to:path});
     if(scene!==previous.scene){

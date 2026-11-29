@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.31 – Electron unified game overlay. */
+/* KS Client Beta 1.0.32 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.31';
+  const CLIENT_VERSION='1.0.32';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -2288,6 +2288,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.32',en:['Updated high-refresh frame pacing and reduced match HUD overhead.'],hu:['Javított magas FPS-es ütemezés és kisebb HUD-terhelés.']},
     {v:'Beta 1.0.31',en:['Native animation pacing, verified backend selection and separate performance and quality profiles.'],hu:['Natív képkockaütemezés, ellenőrzött grafikus módok és külön teljesítmény- és képminőségi profilok.']},
     {v:'Beta 1.0.30',en:['New lobby and Kirka settings shortcuts, Discord activity support and drag-and-drop styles.'],hu:['Új lobbygombok és Kirka-beállításfül, Discord-jelenlét és behúzható stílusok.']},
     {v:'Beta 1.0.29',en:['NVIDIA driver frame limit, weapon texture detection and friend list updates.'],hu:['NVIDIA FPS-korlát, fegyvertextúra-felismerés és barátlista-frissítés.']},

@@ -45,7 +45,10 @@
     const cap = effectiveLimit();
     // Leave one display period to catch the intended repaint. For unlocked
     // Chromium the final wake still has to receive a real begin-frame.
-    const lead = synced ? (refresh ? 1000 / refresh : 16.7) : 0.8;
+    // A short timer can miss a whole Windows scheduling quantum before
+    // Chromium sees the new frame request. Keep native demand outstanding
+    // for short deadlines and sleep only for the long part of a low-rate cap.
+    const lead = synced && refresh ? 1000 / refresh : 16.7;
     const sleep = cap && deadline !== null ? Math.floor(deadline - performance.now() - lead) : 0;
     if (sleep >= 2) {
       timer = setTimeout(() => {
@@ -62,11 +65,12 @@
     if (last !== null && ts - last > 1500) { clearSamples(); deadline = null; }
     const cap = effectiveLimit();
     if (cap) {
+      const clock = synced ? ts : performance.now();
       const period = 1000 / cap;
       const tolerance = synced && refresh ? Math.min(period * 0.45, 450 / refresh) : 0.15;
-      if (deadline !== null && ts + tolerance < deadline) { schedule(); return; }
-      deadline ??= ts;
-      deadline += Math.max(1, Math.floor((ts + tolerance - deadline) / period) + 1) * period;
+      if (deadline !== null && clock + tolerance < deadline) { schedule(); return; }
+      deadline ??= clock;
+      deadline += Math.max(1, Math.floor((clock + tolerance - deadline) / period) + 1) * period;
     }
     if (last !== null) {
       frameMs = ts - last;

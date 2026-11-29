@@ -1,5 +1,10 @@
 # KS Client Beta 1.0.25
 
+## Beta 1.0.32
+
+Updated native animation-frame scheduling for high fixed targets. Reduced recurring HUD work and added Windows compositor measurements to release verification.
+
+
 ## Beta 1.0.31
 
 See [Rendering, pacing and hardware diagnostics](RELEASE_BETA_131_EN.md).
