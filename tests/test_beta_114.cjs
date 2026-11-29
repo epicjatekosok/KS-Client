@@ -94,7 +94,7 @@ deliveries=0;
 advance(25000,2500);
 const wakes=p.getStats().nativeWakes-initialWakes;
 assert(Math.abs(deliveries/10-180)<1);
-assert.equal(wakes,25000,'high targets keep Chromium frame demand active');
+assert.equal(wakes,deliveries,'each unlocked native wake should draw a game frame');
 const unlockedDeliveries=deliveries;
 p.setLimit(180);deliveries=0;advance(1440,144);
 assert(Math.abs(deliveries/10-144)<1,'no synthetic game frames between 144 Hz repaints');

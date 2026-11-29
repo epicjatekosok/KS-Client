@@ -42,28 +42,32 @@
     callbacks = countSinceAnchor = count = cursor = current = frameMs = 0;
   }
   function reset() {
+    nativeLatency = 1;
     cancel();
     deadline = null;
     clearSamples();
     schedule();
   }
+  let requestedAt = 0, nativeLatency = 1;
+  function requestPaint() {
+    requestedAt = performance.now();
+    paint = nativeRAF(onPaint);
+  }
   function schedule() {
     if (delivering || !hasRequests() || paint !== null || timer !== null) return;
     const cap = effectiveLimit();
-    // Leave one display period to catch the intended repaint. For unlocked
-    // Chromium the final wake still has to receive a real begin-frame.
-    // A short timer can miss a whole Windows scheduling quantum before
-    // Chromium sees the new frame request. Keep native demand outstanding
-    // for short deadlines and sleep only for the long part of a low-rate cap.
-    const lead = synced && refresh ? 1000 / refresh : 16.7;
-    const sleep = cap && deadline !== null ? Math.floor(deadline - performance.now() - lead) : 0;
-    if (sleep >= 2) {
+    // In unlocked Chromium an empty native frame can put the compositor back
+    // on its idle cadence. Request one productive native frame near its deadline.
+    const lead = synced ? (refresh ? 1000 / refresh : 16.7) : Math.min(800 / cap, nativeLatency);
+    const remaining = cap && deadline !== null ? deadline - performance.now() - lead : 0;
+    const sleep = synced ? Math.floor(remaining) : Math.ceil(remaining);
+    if (sleep >= (synced ? 2 : 1)) {
       timer = setTimeout(() => {
         timer = null;
         timerWakes++;
-        paint = nativeRAF(onPaint);
+        requestPaint();
       }, sleep);
-    } else paint = nativeRAF(onPaint);
+    } else requestPaint();
   }
   function onPaint(ts) {
     paint = null;
@@ -75,7 +79,11 @@
       const clock = synced ? ts : performance.now();
       const period = 1000 / cap;
       const tolerance = synced && refresh ? Math.min(period * 0.45, 450 / refresh) : 0.15;
-      if (deadline !== null && clock + tolerance < deadline) { schedule(); return; }
+      if (!synced) {
+        const latency = Math.max(0, Math.min(period, clock - requestedAt));
+        nativeLatency += (latency - nativeLatency) * 0.25;
+      }
+      if (synced && deadline !== null && clock + tolerance < deadline) { schedule(); return; }
       deadline ??= clock;
       deadline += Math.max(1, Math.floor((clock + tolerance - deadline) / period) + 1) * period;
     }

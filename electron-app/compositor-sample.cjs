@@ -2,10 +2,12 @@
 
 // This event is emitted at Viz's Skia output swap, upstream of Windows scanout.
 // Keep a single trace thread, so a second output never inflates the reported rate.
+const swapEvents = ['SkiaRenderer::SwapBuffers', 'SoftwareRenderer::SwapBuffers', 'SkiaOutputSurfaceImplOnGpu::SwapBuffers'];
 function summarize(events) {
+  const source = swapEvents.find(name => events.some(event => event.name === name));
   const byThread = new Map();
   for (const event of events) {
-    if (event.name !== 'SkiaRenderer::SwapBuffers' || !['X','B'].includes(event.ph) || !Number.isFinite(event.ts)) continue;
+    if (event.name !== source || !['X','B'].includes(event.ph) || !Number.isFinite(event.ts)) continue;
     const key = event.pid + '/' + event.tid;
     if (!byThread.has(key)) byThread.set(key, []);
     byThread.get(key).push(event.ts);
@@ -20,10 +22,12 @@ function summarize(events) {
 
 // Request structured events from the window's local DevTools session. The
 // standard Electron contentTracing file in this version contains Perfetto bytes.
-async function capture(contents, durationMs) {
+async function capture(contents, durationMs, inspect) {
   const transport = contents.debugger;
   if (transport.isAttached() || contents.isDevToolsOpened()) return null;
   const swaps = [];
+  const counts = new Map();
+  let total = 0;
   let invalid = false, detached = false, finish;
   const complete = new Promise(resolve => { finish = resolve; });
   function message(_, method, data) {
@@ -31,7 +35,14 @@ async function capture(contents, durationMs) {
     else if (method === 'Tracing.bufferUsage' && data.percentFull>=.99) invalid=true;
     else if (method === 'Tracing.dataCollected') {
       for (const event of data.value) {
-        if (event.name !== 'SkiaRenderer::SwapBuffers') continue;
+        if (inspect) {
+          total++;
+          if (/swap|present|Graphics.Pipeline|DrawFrame|SubmitCompositorFrame/i.test(event.name)) {
+            const key = event.name + '/' + event.ph;
+            counts.set(key,(counts.get(key)||0)+1);
+          }
+        }
+        if (!swapEvents.includes(event.name)) continue;
         if (swaps.length>=20000) { invalid=true; break; }
         swaps.push({name:event.name,ts:event.ts,ph:event.ph,pid:event.pid,tid:event.tid});
       }
@@ -51,6 +62,7 @@ async function capture(contents, durationMs) {
     await Promise.race([complete,new Promise(resolve=>{
       timeout=setTimeout(()=>{invalid=true;resolve();},8000);
     })]);
+    if (inspect) inspect({total,invalid,events:Object.fromEntries(counts)});
     return invalid ? null : summarize(swaps);
   } finally {
     clearTimeout(timeout);

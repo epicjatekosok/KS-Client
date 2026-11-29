@@ -53,8 +53,10 @@ app.whenReady().then(async () => {
     const drawFPS = (end[1]-start[1])*1000/(end[0]-start[0]);
     if (!(drawFPS > 0) || (target > 0 && drawFPS > target*1.08+1)) throw Error('Unexpected draw-loop rate '+drawFPS+' at '+target);
     // Isolate tracing from the draw-loop measurement. There is one visible window.
-    const sample = await require('./compositor-sample.cjs').capture(win.webContents,1400);
-    records.push({mode,target,drawFPS,compositorSwapFPS:sample?.fps??null,swapSamples:sample?.samples??0,
+    let trace;
+    const sample = await require('./compositor-sample.cjs').capture(win.webContents,1400,
+      target === 'bare' ? info => {trace=info;} : undefined);
+    records.push({mode,target,drawFPS,compositorSwapFPS:sample?.fps??null,swapSamples:sample?.samples??0,trace,
       swapP95Ms:sample?.p95Ms??null,renderer,hz,file:path.basename(file)});
   }
   fs.writeFileSync(output,JSON.stringify(records,null,2));
