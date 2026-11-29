@@ -33,7 +33,7 @@ with sync_playwright() as p:
     bg:getComputedStyle(p).backgroundColor};
   }""")
   assert info['title']=='Settings' and info['groups']==7 and info['selected']=='Graphics',info
-  assert info['icons']==7 and info['presets']==6 and info['width']>1100,info
+  assert info['icons']==7 and info['presets']==7 and info['width']>1100,info
   assert info['bg']=='rgb(8, 10, 14)',info
   for preset,height,smooth in [('Adaptive','adaptive',False),('Low','720',False),('Medium','1080',True),('High','1440',True),('Ultra','2160',True)]:
    page.locator(f'[data-preset="{preset}"]').click()
@@ -108,4 +108,35 @@ with sync_playwright() as p:
   assert not errors,errors
   page.close()
   print('PASS 1.0.0 full orange gamer UI, categories, presets, Cancel/Apply and Discord',engine)
+ # Run the actual refresh subscription with a known slow match, then a CPU-bound trial.
+ page=browser.new_page()
+ page.set_content('<canvas id="game"></canvas>')
+ page.evaluate("""() => {
+   window.__KS_TEST_LOCATION__={hostname:'kirka.io',protocol:'https:',pathname:'/games/test',href:'https://kirka.io/games/test'};
+   const saved={gameResolution:'adaptive',qualityProfile:'Adaptive',fpsLimit:180};
+   const storage=new Map([['ksclient.settings.alpha',JSON.stringify(saved)]]);
+   Object.defineProperty(window,'localStorage',{value:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
+   window.targets=[];window.__KS_NATIVE__={post:m=>{if(m.type==='game-resolution')targets.push(m.preset)}};
+   window.tick=1000;performance.now=()=>tick;
+   window.__KS_GAME_RUNTIME__={scene:'match',on:(event,fn)=>{if(event==='refresh')window.refreshMatch=fn}};
+   window.__KS_FRAME_PACER__={getStats:()=>({estimatedCallbackFPS:70}),setLimit:()=>true};
+   window.__KS_RENDER_OBSERVER__={getGameBufferHeight:()=>1440};
+   document.hasFocus=()=>true;
+ }""")
+ page.add_script_tag(content=js.replace("  'use strict';","  'use strict'; const location=window.__KS_TEST_LOCATION__;",1))
+ page.wait_for_function('!!window.refreshMatch && !!window.__KS_CLIENT__')
+ def advance(n):
+  page.evaluate("n=>{for(let i=0;i<n;i++){window.tick+=1100;window.refreshMatch()}}",n)
+ advance(10)
+ assert page.evaluate("targets.at(-1)")=='1080'
+ advance(12)
+ assert page.evaluate("targets.at(-1)")=='native'
+ advance(15)
+ assert page.evaluate("targets.filter(x=>x==='1080').length")==1
+ page.evaluate("__KS_GAME_RUNTIME__.scene='lobby';refreshMatch();__KS_GAME_RUNTIME__.scene='match'")
+ advance(10)
+ assert page.evaluate("targets.at(-1)")=='1080'
+ page.evaluate("__KS_GAME_RUNTIME__.scene='lobby';refreshMatch()")
+ assert page.evaluate("targets.at(-1)")=='native'
+ page.close()
  browser.close()

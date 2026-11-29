@@ -19,7 +19,14 @@
   let completedFrames = 0, current = 0, frameMs = 0, sampling = false;
   let count = 0, cursor = 0, refresh = 0, synced = true;
   const intervals = new Float64Array(4096);
+  // The usual game loop has just one outstanding frame. Keep that callback
+  // directly and allocate map entries only for additional requests.
+  let firstCallback = null, firstId = 0;
   const queue = new Map();
+  const hasRequests = () => firstCallback !== null || queue.size > 0;
+  function invoke(fn, ts) {
+    try { fn.call(window, ts); } catch (error) { setTimeout(() => { throw error; }, 0); }
+  }
   function effectiveLimit() {
     const limit = Math.min(target || Infinity, activityLimit || Infinity, menuLimited && menuCap || Infinity);
     return Number.isFinite(limit) ? limit : 0;
@@ -41,7 +48,7 @@
     schedule();
   }
   function schedule() {
-    if (delivering || !queue.size || paint !== null || timer !== null) return;
+    if (delivering || !hasRequests() || paint !== null || timer !== null) return;
     const cap = effectiveLimit();
     // Leave one display period to catch the intended repaint. For unlocked
     // Chromium the final wake still has to receive a real begin-frame.
@@ -61,7 +68,7 @@
   function onPaint(ts) {
     paint = null;
     nativeWakes++;
-    if (!queue.size) return;
+    if (!hasRequests()) return;
     if (last !== null && ts - last > 1500) { clearSamples(); deadline = null; }
     const cap = effectiveLimit();
     if (cap) {
@@ -92,24 +99,32 @@
     completedFrames++;
     delivering = true;
     const end = nextId - 1;
-    for (const [id, fn] of queue) {
+    if (firstCallback !== null) {
+      const fn = firstCallback;
+      firstCallback = null;
+      invoke(fn, ts);
+    }
+    if (queue.size) for (const [id, fn] of queue) {
       if (id > end) break;
       queue.delete(id);
-      try { fn.call(window, ts); } catch (error) { setTimeout(() => { throw error; }, 0); }
+      invoke(fn, ts);
     }
     delivering = false;
-    if (!queue.size) deadline = null;
+    if (!hasRequests()) deadline = null;
     schedule();
   }
   window.requestAnimationFrame = function(callback) {
     if (typeof callback !== 'function') throw new TypeError('Expected an animation callback');
     const id = nextId++;
-    queue.set(id, callback);
+    if (!hasRequests()) { firstId = id; firstCallback = callback; }
+    else queue.set(id, callback);
     schedule();
     return id;
   };
   window.cancelAnimationFrame = function(id) {
-    if (queue.delete(id) && !queue.size && !delivering) { cancel(); deadline = null; }
+    if (firstCallback !== null && firstId === id) firstCallback = null;
+    else if (!queue.delete(id)) return;
+    if (!hasRequests() && !delivering) { cancel(); deadline = null; }
   };
   document.addEventListener('visibilitychange', reset);
   Object.defineProperty(window, '__KS_FRAME_PACER__', {value: Object.freeze({
@@ -125,7 +140,7 @@
     getStats() {
       const recent = last !== null && performance.now() - last < 1500;
       return { target, effectiveLimit: effectiveLimit(), menuLimited, activityLimit, nativeWakes, timerWakes, epoch,
-        completedFrames, requestCount: queue.size, averageCallbackFPS: recent && last - first >= 1000 ? Math.round(callbacks * 1000 / (last - first)) : 0,
+        completedFrames, requestCount: queue.size + Number(firstCallback !== null), averageCallbackFPS: recent && last - first >= 1000 ? Math.round(callbacks * 1000 / (last - first)) : 0,
         estimatedCallbackFPS: recent ? current : 0, estimatedCallbackFrameMs: recent ? frameMs : 0,
         note: 'Page rAF batch rate, measured at native Chromium animation callbacks' };
     },
