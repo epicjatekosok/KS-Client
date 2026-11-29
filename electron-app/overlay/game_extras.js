@@ -10,7 +10,14 @@
   if(location.protocol!=='https:' || !['kirka.io','www.kirka.io'].includes(location.hostname))return;
   const KEY='ksclient.settings.alpha';
   const match=()=>window.__KS_GAME_RUNTIME__ ? window.__KS_GAME_RUNTIME__.scene==='match' : /^\/(games\/|hub\/ranked)/.test(location.pathname);
-  function settings(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(_){return {}}}
+  let cachedText, cachedSettings = {};
+  function settings(){
+    try {
+      const text = localStorage.getItem(KEY);
+      if(text!==cachedText){cachedSettings=JSON.parse(text||'{}');cachedText=text;}
+      return cachedSettings;
+    } catch { return {}; }
+  }
   let state=settings();
   const root=document.createElement('div');
   root.id='ks-game-extras';
@@ -70,6 +77,7 @@
   function inGame(){return match() && window.__KS_CLIENT__?.isSettingsOpen?.()!==true;}
   function refresh(){
     state=settings();
+    if(!state.gameKeystrokes && pressed.size){pressed.clear();for(const el of keyElements)el.classList.remove('down');}
     if(!domReady)return;
     if(document.body && root.parentNode!==document.body)document.body.appendChild(root);
     keys.style.display=state.gameKeystrokes && inGame()?'flex':'none';
@@ -84,28 +92,33 @@
 
     stats.style.display=state.gameStats && inGame() && !!stats.textContent?'block':'none';
   }
+  const keyElements=Array.from(keys.querySelectorAll('[data-code]'));
   function updateKeys(){
     if(!state.gameKeystrokes)return;
-    for(const el of keys.querySelectorAll('[data-code]'))el.classList.toggle('down',pressed.has(el.dataset.code));
+    for(const el of keyElements)el.classList.toggle('down',pressed.has(el.dataset.code));
   }
-  document.addEventListener('keydown',e=>{if(!e.repeat){pressed.add(e.code);updateKeys();}},true);
+  document.addEventListener('keydown',e=>{if(state.gameKeystrokes && !e.repeat){pressed.add(e.code);updateKeys();}},true);
   document.addEventListener('keyup',e=>{pressed.delete(e.code);updateKeys();},true);
   window.addEventListener('blur',()=>{pressed.clear();updateKeys();},true);
   document.addEventListener('pointerlockchange',()=>{
     refresh();
 
-    if(nativeCursor())relativeMoves=0;
+    if(nativeCursor()){
+      relativeMoves=0;
+      document.addEventListener('mousemove',countMove,{capture:true,passive:true});
+    }else document.removeEventListener('mousemove',countMove,true);
   },true);
   document.addEventListener('pointerlockerror',()=>{
     lockErrors++;
 
     console.warn('[KS Client] Pointer lock failed: inspect native focus and permissions');
   },true);
-  document.addEventListener('mousemove',event=>{
-    if(!nativeCursor()||!event.isTrusted)return;
+  function countMove(event){
+    if(!event.isTrusted)return;
     if(event.movementX===0&&event.movementY===0)return;
     relativeMoves++;
-  },true);
+  }
+  if(nativeCursor())document.addEventListener('mousemove',countMove,{capture:true,passive:true});
   function firstText(selectors){
     for(const selector of selectors){
       const el=document.querySelector(selector);
