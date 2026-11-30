@@ -74,7 +74,9 @@ module.exports = async function measureMotion(win) {
       await delay(5200);
       const end=await run('motionSnapshot()');
       const input=sample ? await sample : null;
-      const swaps=await capture(web,1700);
+      // Short high-rate traces keep Viz's event buffer and transfer within budget.
+      let swaps=await capture(web,inputHz>=1000 ? 420 : 1100);
+      if(!swaps && inputHz>=1000)swaps=await capture(web,220);
       const seconds=(end.time-start.time)/1000;
       const width=await run("document.querySelector('#game').width");
       const result={kind,source,mode,limit,locked,width,framesPerSecond:(end.frames-start.frames)/seconds,
@@ -109,7 +111,8 @@ module.exports = async function measureMotion(win) {
         for(const target of [1000,2000,0]){
           const high=await measure('turn','Windows relative input','raw',target,hz);
           if(!high.input || !(high.osInput?.sentHz >= (hz===1250 ? 1000 : 930)) ||
-             !(high.swapsPerSecond>0 && high.changedViewsPerSecond>0) ||
+             !(high.swapsPerSecond>0 && high.changedViewsPerSecond>0 && high.browserMouseHz>0) ||
+             high.changedViewsPerSecond < .75*Math.min(high.framesPerSecond,high.browserMouseHz) ||
              (target && high.framesPerSecond>target*1.03))
             throw Error('High-rate input or rendering check failed: '+JSON.stringify(high));
         }
