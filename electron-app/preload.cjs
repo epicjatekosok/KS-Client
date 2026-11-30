@@ -19,6 +19,9 @@ if(location.protocol==='https:' && ALLOWED.has(location.hostname)){
     catch(_){gameSessionReady=false;}
   }
   if(gameSessionReady && process.isMainFrame && ['https://kirka.io','https://www.kirka.io'].includes(location.origin)){
+    contextBridge.exposeInMainWorld('__KS_FRAME_CLOCK__',Object.freeze({
+      wait:ms=>Number.isInteger(ms)&&ms>=1&&ms<=5&&ipcRenderer.sendSync('ks:frame-wait',ms)===true
+    }));
     contextBridge.exposeInMainWorld('__KS_PUBLIC_STATS__',Object.freeze({
       get:(kind,arg='')=>ipcRenderer.invoke('ks:public-stats',kind,arg)
     }));

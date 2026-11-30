@@ -57,11 +57,17 @@
     requestedAt = performance.now();
     paint = nativeRAF(onPaint);
   }
+  let clockUnavailable=false;
+  function useFrameClock(cap) {
+    return !synced && cap>=120 && cap<=1000 && !activityLimit && !menuLimited && !document.hidden &&
+      document.pointerLockElement && !clockUnavailable && typeof window.__KS_FRAME_CLOCK__?.wait==='function';
+  }
   function schedule() {
     if (delivering || !hasRequests() || paint !== null || timer !== null || taskPending) return;
     const cap = effectiveLimit();
     // In unlocked Chromium an empty native frame can put the compositor back
     // on its idle cadence. Request one productive native frame near its deadline.
+    if (useFrameClock(cap)) { requestPaint(); return; }
     const lead = synced ? (refresh ? 1000 / refresh : 16.7) : Math.min(950 / cap, nativeLatency + wakeDelay);
     const remaining = cap && deadline !== null ? deadline - performance.now() - lead : 0;
     const sleep = synced ? Math.floor(remaining) : Math.ceil(remaining);
@@ -98,7 +104,16 @@
     // For a synchronized target at the display rate every native repaint
     // is usable, including an early one after a delayed frame.
     if (cap && !(synced && refresh && cap >= refresh - 0.5)) {
-      const clock = synced ? ts : performance.now();
+      let clock = synced ? ts : performance.now();
+      if (deadline !== null && useFrameClock(cap)) {
+        const wait=Math.min(5,Math.floor(deadline-clock));
+        if(wait>0) {
+          // Sleeping inside the granted frame keeps a continuous sequence of
+          // productive repaints during pointer input. Never spin or replay input.
+          if(!window.__KS_FRAME_CLOCK__.wait(wait)) clockUnavailable=true;
+          clock=performance.now();
+        }
+      }
       const period = 1000 / cap;
       const tolerance = synced && refresh ? Math.min(period * 0.45, 450 / refresh) : 0.15;
       if (!synced) {
@@ -157,6 +172,7 @@
     if (!hasRequests() && !delivering) { cancel(); deadline = null; }
   };
   document.addEventListener('visibilitychange', reset);
+  document.addEventListener('pointerlockchange',()=>{clockUnavailable=false;reset();});
   Object.defineProperty(window, '__KS_FRAME_PACER__', {value: Object.freeze({
     setLimit(n) { if (!valid(n)) return false; if (n !== target) { target = n; reset(); } return true; },
     setDisplaySync(value) { if (synced !== value) { synced = value; reset(); } },

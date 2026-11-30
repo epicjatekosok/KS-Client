@@ -769,6 +769,7 @@ ipcMain.on('ks:message',(event,raw)=>{
       jsCall('setCommunityStatus','KS Discord could not be opened. Try again.');
   }
 });
+require('./frame-wait.cjs')(ipcMain,()=>win,()=>active.uncapFps);
 ipcMain.on('ks:early-bundle',(event)=>{
   const source=event.senderFrame?.url||event.sender?.getURL?.()||'';
   event.returnValue=(win&&event.sender===win.webContents&&event.senderFrame===win.webContents.mainFrame&&validURL(source,true))?earlyGameJS:'';
