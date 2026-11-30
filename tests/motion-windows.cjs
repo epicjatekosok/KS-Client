@@ -45,7 +45,8 @@ module.exports = async function measureMotion(win) {
   })()`);
   const lock = await web.executeJavaScript("document.querySelector('#game').requestPointerLock().then(()=>true,()=>false)",true);
   const results=[];
-  async function measure(kind,source) {
+  async function measure(kind,source,mode,limit=180) {
+    await run('window.__KS_FRAME_PACER__.setLimit('+limit+')');
     await run("window.motionCase="+JSON.stringify(kind));
     let timer, sample, nativeInput;
     const locked=await run('!!document.pointerLockElement');
@@ -69,7 +70,7 @@ module.exports = async function measureMotion(win) {
       await delay(2400);
       const end=await run('motionSnapshot()');
       const seconds=(end.time-start.time)/1000;
-      const result={kind,source,locked,framesPerSecond:(end.frames-start.frames)/seconds,
+      const result={kind,source,mode,limit,locked,framesPerSecond:(end.frames-start.frames)/seconds,
         changedViewsPerSecond:(end.changes-start.changes)/seconds,mouseEvents:end.events-start.events,
         swapsPerSecond:swaps?.fps,swapP95Ms:swaps?.p95Ms,input:sample ? await sample : null};
       if(nativeInput)result.osInput=await nativeInput;
@@ -80,12 +81,21 @@ module.exports = async function measureMotion(win) {
       if(kind==='walk')web.sendInputEvent({type:'keyUp',keyCode:'W'});
     }
   }
-  const walk=await measure('walk','Electron keyboard');
-  let turn=lock ? await measure('turn','Windows relative input') : null;
+  const walk=await measure('walk','Electron keyboard','default');
+  let turn=lock ? await measure('turn','Windows relative input','default') : null;
+  if(lock){
+    // Updating options on the already locked element need not release the mouse.
+    const raw=await web.executeJavaScript("document.querySelector('#game').requestPointerLock({unadjustedMovement:true}).then(()=>true,()=>false)",true);
+    if(raw){
+      const rawTurn=await measure('turn','Windows relative input','raw');
+      if(rawTurn.changedViewsPerSecond>0)turn=rawTurn;
+      await measure('turn','Windows relative input','raw',0);
+    }
+  }
   if(!turn?.changedViewsPerSecond){
     await run("document.exitPointerLock()");
     await delay(200);
-    turn=await measure('turn','Electron window coordinates');
+    turn=await measure('turn','Electron window coordinates','unlocked pointer');
   }
   if(!(walk.changedViewsPerSecond>0 && turn.changedViewsPerSecond>0))
     throw Error('No visible movement: '+JSON.stringify(results));
