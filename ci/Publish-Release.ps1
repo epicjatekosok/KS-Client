@@ -42,11 +42,11 @@ $publicNotes = Join-Path $env:RUNNER_TEMP 'ks-public-notes.md'
 Copy-Item 'RELEASE_BETA_134_EN.md' $publicNotes
 $measurements = Get-Content (Join-Path $env:RUNNER_TEMP 'KS-motion-results.json') -Raw | ConvertFrom-Json
 @('','### Windows CI measurements','','Synthetic relative input on a virtual display. FPS, changed views and compositor swaps are separate measurements.','',
-  '| Target FPS | Windows input/s | Browser moves/s | Render FPS | Changed views/s | Chromium swaps/s | P95 swap ms |',
-  '|---:|---:|---:|---:|---:|---:|---:|') | Add-Content $publicNotes
+  '| Scene width | Target FPS | Windows input/s | Browser moves/s | Render FPS | Changed views/s | Chromium swaps/s | P95 swap ms |',
+  '|---:|---:|---:|---:|---:|---:|---:|---:|') | Add-Content $publicNotes
 foreach ($m in $measurements | Where-Object { $_.osInput.targetHz -ge 1000 }) {
     $target = if ($m.limit) { $m.limit } else { 'Unlimited' }
-    '| {0} | {1:F0} | {2:F0} | {3:F0} | {4:F0} | {5:F0} | {6:F2} |' -f $target,$m.osInput.sentHz,$m.browserMouseHz,$m.framesPerSecond,$m.changedViewsPerSecond,$m.swapsPerSecond,$m.swapP95Ms | Add-Content $publicNotes
+    '| {7} px | {0} | {1:F0} | {2:F0} | {3:F0} | {4:F0} | {5:F0} | {6:F2} |' -f $target,$m.osInput.sentHz,$m.browserMouseHz,$m.framesPerSecond,$m.changedViewsPerSecond,$m.swapsPerSecond,$m.swapP95Ms,$m.width | Add-Content $publicNotes
 }
 if(-not $env:KS_PUBLIC_RELEASE_TOKEN){
     throw 'Beta releases require KS_PUBLIC_RELEASE_TOKEN and the public KS-Client-Updates repo; refusing to report an auto-update-ready build without them.'

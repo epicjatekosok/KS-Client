@@ -28,15 +28,16 @@ module.exports = async function measureMotion(win) {
     function draw() {
       frames++;
       if(held)position+=2;
-      const x=((Math.round(position)%600)+600)%600;
+      const travel=canvas.width-32;
+      const x=((Math.round(position)%travel)+travel)%travel;
       if(x!==previous){changes++;previous=x;}
       {
         if(gl){
           gl.disable(gl.SCISSOR_TEST);gl.clearColor(.12,.14,.16,1);gl.clear(gl.COLOR_BUFFER_BIT);
           gl.enable(gl.SCISSOR_TEST);gl.scissor(x,0,32,360);
           gl.clearColor(.85,.73,.45,1);gl.clear(gl.COLOR_BUFFER_BIT);
-          gl.scissor(frames%600,0,8,8);gl.clearColor(.4,.8,.4,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.SCISSOR_TEST);
-        }else{ctx.fillStyle='#202428';ctx.fillRect(0,0,640,360);ctx.fillStyle='#dbb966';ctx.fillRect(x,0,32,360);ctx.fillStyle='#6c6';ctx.fillRect(frames%600,0,8,8);}
+          gl.scissor(frames%travel,0,8,8);gl.clearColor(.4,.8,.4,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.SCISSOR_TEST);
+        }else{ctx.fillStyle='#202428';ctx.fillRect(0,0,640,360);ctx.fillStyle='#dbb966';ctx.fillRect(x,0,32,360);ctx.fillStyle='#6c6';ctx.fillRect(frames%travel,0,8,8);}
       }
       requestAnimationFrame(draw);
     }
@@ -75,7 +76,8 @@ module.exports = async function measureMotion(win) {
       const input=sample ? await sample : null;
       const swaps=await capture(web,1700);
       const seconds=(end.time-start.time)/1000;
-      const result={kind,source,mode,limit,locked,framesPerSecond:(end.frames-start.frames)/seconds,
+      const width=await run("document.querySelector('#game').width");
+      const result={kind,source,mode,limit,locked,width,framesPerSecond:(end.frames-start.frames)/seconds,
         changedViewsPerSecond:(end.changes-start.changes)/seconds,mouseEvents:end.events-start.events,
         browserMouseHz:(end.events-start.events)/seconds,
         swapsPerSecond:swaps?.fps,swapP95Ms:swaps?.p95Ms,input};
@@ -97,7 +99,13 @@ module.exports = async function measureMotion(win) {
     if(raw){
       const rawTurn=await measure('turn','Windows relative input','raw');
       if(rawTurn.changedViewsPerSecond>0)turn=rawTurn;
-      for(const hz of [1000,1250]){
+      for(const test of [{hz:1000,width:640},{hz:1250,width:640},{hz:1250,width:192}]){
+        const hz=test.hz;
+        if(test.width===192){
+          win.setContentSize(224,160);
+          await run("const c=document.querySelector('#game');c.width=192;c.height=128");
+          await delay(500);
+        }
         for(const target of [1000,2000,0]){
           const high=await measure('turn','Windows relative input','raw',target,hz);
           if(!high.input || !(high.osInput?.sentHz >= (hz===1250 ? 1000 : 930)) ||
