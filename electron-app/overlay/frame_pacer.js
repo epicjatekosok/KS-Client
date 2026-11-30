@@ -106,12 +106,13 @@
     if (cap && !(synced && refresh && cap >= refresh - 0.5)) {
       let clock = synced ? ts : performance.now();
       if (deadline !== null && useFrameClock(cap)) {
-        const wait=Math.min(5,Math.floor(deadline-clock));
+        const wait=Math.min(8,Math.floor(deadline-clock));
         if(wait>0) {
           // Sleeping inside the granted frame keeps a continuous sequence of
           // productive repaints during pointer input. Never spin or replay input.
           if(!window.__KS_FRAME_CLOCK__.wait(wait)) clockUnavailable=true;
           clock=performance.now();
+          if(!clockUnavailable && clock + 1 < deadline) { schedule(); return; }
         }
       }
       const period = 1000 / cap;
