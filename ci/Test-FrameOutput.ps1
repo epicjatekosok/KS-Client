@@ -16,11 +16,15 @@ try {
     Copy-Item "$backup/overlay/frame_pacer.js","$backup/compositor-sample.cjs","$backup/frame-wait.cjs","$backup/preload.cjs","$repo/tests/frame-output-windows.cjs","$repo/tests/motion-windows.cjs","$repo/tests/motion-input-windows.py","$backup/overlay/game_extras.js" $appDir
     foreach ($mode in 'normal','unlocked') {
         $process = Start-Process "$runtime/KSClientGame.exe" -ArgumentList "--ks-benchmark-$mode" -PassThru
-        if (!$process.WaitForExit(200000)) { $process.Kill(); throw "Timed out in $mode" }
+        if (!$process.WaitForExit(320000)) { $process.Kill(); throw "Timed out in $mode" }
         $result = Get-Content "$env:KS_CAPTURE_DIRECTORY/$mode.json" -Raw
         Write-Host $result
         if ($process.ExitCode) { throw "Benchmark failed in $mode" }
-        if ($mode -eq 'unlocked') {Get-Content "$env:KS_CAPTURE_DIRECTORY/motion.json" -Raw | Write-Host}
+        if ($mode -eq 'unlocked') {
+            $motion = Get-Content "$env:KS_CAPTURE_DIRECTORY/motion.json" -Raw
+            Write-Host $motion
+            $motion | Set-Content (Join-Path $env:RUNNER_TEMP 'KS-motion-results.json') -Encoding utf8NoBOM
+        }
         foreach ($case in ($result | ConvertFrom-Json)) {
             $csv = Join-Path $env:KS_CAPTURE_DIRECTORY $case.file
             if (!(Test-Path $csv)) { Write-Host "ETW unavailable for $($case.file)"; continue }

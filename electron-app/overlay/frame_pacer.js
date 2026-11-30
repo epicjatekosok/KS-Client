@@ -59,7 +59,7 @@
   }
   let clockUnavailable=false;
   function useFrameClock(cap) {
-    return !synced && cap>=120 && cap<=1000 && !activityLimit && !menuLimited && !document.hidden &&
+    return !synced && cap>=120 && cap<1000 && !activityLimit && !menuLimited && !document.hidden &&
       document.pointerLockElement && !clockUnavailable && typeof window.__KS_FRAME_CLOCK__?.wait==='function';
   }
   function schedule() {
@@ -67,7 +67,8 @@
     const cap = effectiveLimit();
     // In unlocked Chromium an empty native frame can put the compositor back
     // on its idle cadence. Request one productive native frame near its deadline.
-    if (useFrameClock(cap)) { requestPaint(); return; }
+    // At 1000 FPS and above the entire frame budget is at most one millisecond.
+    if ((!synced && cap >= 1000) || useFrameClock(cap)) { requestPaint(); return; }
     const lead = synced ? (refresh ? 1000 / refresh : 16.7) : Math.min(950 / cap, nativeLatency + wakeDelay);
     const remaining = cap && deadline !== null ? deadline - performance.now() - lead : 0;
     const sleep = synced ? Math.floor(remaining) : Math.ceil(remaining);
@@ -121,7 +122,7 @@
         const latency = Math.max(0, Math.min(period, clock - requestedAt));
         nativeLatency += (latency - nativeLatency) * 0.25;
       }
-      if (synced && deadline !== null && clock + tolerance < deadline) { schedule(); return; }
+      if ((synced || cap >= 1000) && deadline !== null && clock + tolerance < deadline) { schedule(); return; }
       deadline ??= clock;
       deadline += Math.max(1, Math.floor((clock + tolerance - deadline) / period) + 1) * period;
     }

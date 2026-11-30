@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.33 – Electron unified game overlay. */
+/* KS Client Beta 1.0.34 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.33';
+  const CLIENT_VERSION='1.0.34';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -70,7 +70,7 @@
   });
 
   function stored() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) { return {}; } }
-  const fpsOptions=[30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,1000];
+  const fpsOptions=[30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,1000,2000];
   const capOptions=fpsOptions.map(value=>({value,label:value+' FPS'}));
   const optionNames=names=>names.map(value=>({value,label:value}));
   const graphicsProfiles = {
@@ -2290,6 +2290,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.34',en:['Added a 2000 FPS target and fixed sub-millisecond pacing.'],hu:['Új 2000 FPS-es cél és javított ütemezés egy ezredmásodperces vagy rövidebb képkockaidőhöz.']},
     {v:'Beta 1.0.33',en:['Display-rate pacing, selectable mouse look input, motion diagnostics and smoother mip transitions.'],hu:['Kijelzőhöz igazított ütemezés, választható egérbevitel, egérmozgás-mérés és finomabb textúraátmenetek.']},
     {v:'Beta 1.0.32',en:['Updated high-refresh frame pacing and reduced match HUD overhead.'],hu:['Javított magas FPS-es ütemezés és kisebb HUD-terhelés.']},
     {v:'Beta 1.0.31',en:['Native animation pacing, verified backend selection and separate performance and quality profiles.'],hu:['Natív képkockaütemezés, ellenőrzött grafikus módok és külön teljesítmény- és képminőségi profilok.']},
@@ -2642,7 +2643,7 @@
           ],state.fpsMode!=='fixed'?state.fpsMode:state.fpsLimit===0&&browserPrefs.uncapFps?'unlimited':fpsOptions.includes(state.fpsLimit)||!state.fpsLimit?state.fpsLimit:'custom')+
           '<div class="ks-row"><div><div class="ks-label">NVIDIA · Max Frame Rate</div><div class="ks-desc">'+(state.language==='hu'?'A fenti értéket a KS videokártya-profiljába is beírja. Korlátlan értékkel visszaállítható. Utána indítsd újra a klienst.':'Apply the selected FPS to the KS driver profile. Apply Unlimited to restore the inherited limit. Restart afterwards.')+'</div></div><button class="ks-btn" data-action="driver-limit">'+(state.language==='hu'?'NVIDIA-profil beállítása':'Set NVIDIA profile')+'</button></div>' +
           (nativeGameCap(gameTarget())?'<button class="ks-btn" data-action="native-game-cap">Apply to visible game FPS control</button>':'')+
-          `<label class="ks-row">Custom callback limit (1–1000, 0 = Unlimited)<input class="ks-input" type="number" min="0" max="1000" step="1" data-custom-cap value="${Number(state.fpsLimit)||0}"></label>` +
+          `<label class="ks-row">Custom callback limit (1–2000, 0 = Unlimited)<input class="ks-input" type="number" min="0" max="2000" step="1" data-custom-cap value="${Number(state.fpsLimit)||0}"></label>` +
           `<div class="ks-row"><div><div class="ks-label">Activate Unlimited FPS</div><div class="ks-desc">Requests Chromium FPS unlocking and removes the KS JavaScript callback cap.</div><div class="ks-desc" id="ks-unlimited-restart-note">${unlimitedRestartNote}</div></div><button class="ks-btn primary" data-action="enable-unlimited-fps" ${!browserPrefsLoaded?'disabled':''}>Enable experimental unlock</button></div>` +
           `<div class="ks-row"><div><div class="ks-label">Experimental Unlimited FPS (Chromium)</div><div class="ks-desc">Uses Chromium startup settings to unlock FPS.</div></div><input type="checkbox" data-browser="uncapFps" ${browserPrefs.uncapFps?'checked':''} ${!browserPrefsLoaded?'disabled':''}></div>` +
           `<div class="ks-row"><div><div class="ks-label">FPS unlock verification</div><div class="ks-desc">Reports native startup requests, NOT measured Kirka.io GPU FPS.</div></div><span class="ks-code" id="ks-fps-native-diag">${esc(fpsDiagnosticText())}</span></div>`+
@@ -3801,7 +3802,7 @@
     // the exact named palette is still active.
     if (['customAccent','customBackground','customPanel','customText','customMuted'].includes(k))
       state.themePreset='Custom';
-    if(k==='fpsLimit') { value=Number(value); if ((!Number.isInteger(value)||value<0||value>1000))return; }
+    if(k==='fpsLimit') { value=Number(value); if ((!Number.isInteger(value)||value<0||value>2000))return; }
     if(k==='uiScale') {
       value=Math.max(100,Math.min(160,Math.round(Number(value)||100)));
       state.uiScale=value;save();
@@ -3962,7 +3963,7 @@
     if(typeof def==='string' && value.length>(key==='customCSS'?CSS_LIMIT:12000))return undefined;
     if(['color','customAccent','centerDotColor','centerDotOutlineColor','outlineColor','shadowColor'].includes(key) && !/^#[a-f0-9]{6}$/i.test(value))return undefined;
     if(key==='language' && !Object.hasOwn(languageNames,value))return undefined;
-    if(key==='fpsLimit' && (!Number.isInteger(value)||value<0||value>1000))return undefined;
+    if(key==='fpsLimit' && (!Number.isInteger(value)||value<0||value>2000))return undefined;
     if(key==='gameResolution' && !['native','adaptive','720','1080','1440','2160'].includes(value))return undefined;
     if(key==='menuResolution' && !['native','720','1080','1440','2160'].includes(value))return undefined;
     if(key==='themePreset' && !Object.hasOwn(themeColors,value))return undefined;

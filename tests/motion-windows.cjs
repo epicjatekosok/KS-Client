@@ -45,7 +45,7 @@ module.exports = async function measureMotion(win) {
   })()`);
   const lock = await web.executeJavaScript("document.querySelector('#game').requestPointerLock().then(()=>true,()=>false)",true);
   const results=[];
-  async function measure(kind,source,mode,limit=180) {
+  async function measure(kind,source,mode,limit=180,inputHz=250) {
     await run('window.__KS_FRAME_PACER__.setLimit('+limit+')');
     await run("window.motionCase="+JSON.stringify(kind));
     let timer, sample, nativeInput, helper;
@@ -55,8 +55,8 @@ module.exports = async function measureMotion(win) {
       sample=run('window.__KS_GAME_EXTRAS__.sampleLook()');
       const hwnd=win.getNativeWindowHandle().readBigUInt64LE().toString();
       nativeInput=new Promise(resolve=>{
-        helper=execFile('python',[path.join(__dirname,'motion-input-windows.py'),hwnd],{timeout:22000},
-          (error,stdout)=>resolve(error?{error:error.message}:{sent:Number(stdout.trim())}));
+        helper=execFile('python',[path.join(__dirname,'motion-input-windows.py'),hwnd,String(inputHz)],{timeout:22000},
+          (error,stdout)=>resolve(error?{error:error.message}:JSON.parse(stdout)));
       });
     }else{
       let x=60;
@@ -77,6 +77,7 @@ module.exports = async function measureMotion(win) {
       const seconds=(end.time-start.time)/1000;
       const result={kind,source,mode,limit,locked,framesPerSecond:(end.frames-start.frames)/seconds,
         changedViewsPerSecond:(end.changes-start.changes)/seconds,mouseEvents:end.events-start.events,
+        browserMouseHz:(end.events-start.events)/seconds,
         swapsPerSecond:swaps?.fps,swapP95Ms:swaps?.p95Ms,input};
       helper?.stdin.end();
       if(nativeInput)result.osInput=await nativeInput;
@@ -96,9 +97,19 @@ module.exports = async function measureMotion(win) {
     if(raw){
       const rawTurn=await measure('turn','Windows relative input','raw');
       if(rawTurn.changedViewsPerSecond>0)turn=rawTurn;
-      await measure('turn','Windows relative input','raw',0);
+      for(const hz of [1000,1250]){
+        for(const target of [1000,2000,0]){
+          const high=await measure('turn','Windows relative input','raw',target,hz);
+          if(!high.input || !(high.osInput?.sentHz >= (hz===1250 ? 1000 : 930)) ||
+             !(high.swapsPerSecond>0 && high.changedViewsPerSecond>0) ||
+             (target && high.framesPerSecond>target*1.03))
+            throw Error('High-rate input or rendering check failed: '+JSON.stringify(high));
+        }
+      }
     }
   }
+  if(!results.some(x=>x.limit===2000 && x.osInput?.sentHz>=1000))
+    throw Error('No 2000 FPS target test with at least 1000 Windows input events per second');
   if(!turn?.changedViewsPerSecond){
     await run("document.exitPointerLock()");
     await delay(200);

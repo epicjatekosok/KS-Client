@@ -12,13 +12,13 @@ if(-not $repo){throw 'GitHub repository not provided'}
 # The Windows build has already run inside the verified Source ZIP's files.
 # Validate the exact archive and rebuild inputs again before release credentials
 # are used. A different checkout, archive, checksum or input fails closed.
-$tag='v1.0.33-beta'
-& python ci/source_snapshot.py verify --repository $env:GITHUB_WORKSPACE --commit $env:GITHUB_SHA --version '1.0.33' --output . --rebuild-directory .
+$tag='v1.0.34-beta'
+& python ci/source_snapshot.py verify --repository $env:GITHUB_WORKSPACE --commit $env:GITHUB_SHA --version '1.0.34' --output . --rebuild-directory .
 if($LASTEXITCODE -ne 0){throw 'Source provenance verification failed'}
 $paths=@(
-  'KS-Client-beta-1.0.33-Portable.zip',
-  'KS-Client-beta-1.0.33-Setup.exe',
-  'KS-Client-beta-1.0.33-Source.zip','KS-Client-beta-1.0.33-Source.sha256.txt',
+  'KS-Client-beta-1.0.34-Portable.zip',
+  'KS-Client-beta-1.0.34-Setup.exe',
+  'KS-Client-beta-1.0.34-Source.zip','KS-Client-beta-1.0.34-Source.sha256.txt',
   'SHA256SUMS.txt','RELEASE-MANIFEST.json',
   'CI-TEST-RESULT.txt','SIGNING-STATUS.txt'
 )
@@ -26,11 +26,11 @@ foreach($path in $paths){if(-not (Test-Path $path -PathType Leaf)){throw "Cannot
 & gh release view $tag --repo $repo *> $null
 if($LASTEXITCODE -eq 0){
     # Preserve previously validated release binaries.
-    & gh release edit $tag --repo $repo --notes-file 'RELEASE_BETA_133_EN.md'
+    & gh release edit $tag --repo $repo --notes-file 'RELEASE_BETA_134_EN.md'
     if($LASTEXITCODE -ne 0){throw "Could not refresh $tag release notes"}
     Write-Host "Private release already exists; verified assets preserved."
 } else {
-    & gh release create $tag @paths --repo $repo --target $env:GITHUB_SHA --title 'KS Client Beta 1.0.33 (Audited source release)' --prerelease --notes-file 'RELEASE_BETA_133_EN.md'
+    & gh release create $tag @paths --repo $repo --target $env:GITHUB_SHA --title 'KS Client Beta 1.0.34 (Audited source release)' --prerelease --notes-file 'RELEASE_BETA_134_EN.md'
     if($LASTEXITCODE -ne 0){throw "GitHub private release $tag publishing failed"}
 }
 Write-Host "Verified source release: https://github.com/$repo/releases/tag/$tag"
@@ -38,6 +38,16 @@ Write-Host "Verified source release: https://github.com/$repo/releases/tag/$tag"
 # Use explicit verified files. The public tag points to the public updates
 # repository, and the source ZIP contains only the checked release tree.
 $publicPaths=@($paths)
+$publicNotes = Join-Path $env:RUNNER_TEMP 'ks-public-notes.md'
+Copy-Item 'RELEASE_BETA_134_EN.md' $publicNotes
+$measurements = Get-Content (Join-Path $env:RUNNER_TEMP 'KS-motion-results.json') -Raw | ConvertFrom-Json
+@('','### Windows CI measurements','','Synthetic relative input on a virtual display. FPS, changed views and compositor swaps are separate measurements.','',
+  '| Target FPS | Windows input/s | Browser moves/s | Render FPS | Changed views/s | Chromium swaps/s | P95 swap ms |',
+  '|---:|---:|---:|---:|---:|---:|---:|') | Add-Content $publicNotes
+foreach ($m in $measurements | Where-Object { $_.osInput.targetHz -ge 1000 }) {
+    $target = if ($m.limit) { $m.limit } else { 'Unlimited' }
+    '| {0} | {1:F0} | {2:F0} | {3:F0} | {4:F0} | {5:F0} | {6:F2} |' -f $target,$m.osInput.sentHz,$m.browserMouseHz,$m.framesPerSecond,$m.changedViewsPerSecond,$m.swapsPerSecond,$m.swapP95Ms | Add-Content $publicNotes
+}
 if(-not $env:KS_PUBLIC_RELEASE_TOKEN){
     throw 'Beta releases require KS_PUBLIC_RELEASE_TOKEN and the public KS-Client-Updates repo; refusing to report an auto-update-ready build without them.'
 }
@@ -53,7 +63,7 @@ try{
         Write-Host "Public release $tag already exists; never overwrite verified downloadable assets."
     } else {
         # Public repo has its own main branch/commit, not the private source SHA.
-        & gh release create $tag @publicPaths --repo $publicRepo --target main --title 'KS Client Beta 1.0.33 (Windows binaries)' --prerelease --notes-file 'RELEASE_BETA_133_EN.md'
+        & gh release create $tag @publicPaths --repo $publicRepo --target main --title 'KS Client Beta 1.0.34 (Windows binaries)' --prerelease --notes-file $publicNotes
         if($LASTEXITCODE -ne 0){throw "Could not publish verified update assets to $publicRepo"}
         Write-Host "Public auto-update feed: https://github.com/$publicRepo/releases/tag/$tag"
     }
