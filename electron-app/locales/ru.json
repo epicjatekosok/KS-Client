@@ -1,4 +1,12 @@
 {
+  "Mouse look input": "Ввод мыши для обзора",
+  "Takes effect when you next click into the match.": "Вступит в силу при следующем щелчке в игре.",
+  "Game default": "Настройка игры",
+  "Raw input (unaccelerated)": "Прямой ввод (без ускорения)",
+  "Standard Windows input": "Стандартный ввод Windows",
+  "Mouse look timing": "Интервалы движения мыши",
+  "Click back into the match and turn continuously for five seconds. Reopen Diagnostics for the result.": "Щёлкните по окну матча и непрерывно поворачивайте камеру пять секунд. Вернитесь в диагностику за результатом.",
+  "Measure mouse look": "Измерить движение мыши",
   ". Paste below. Treat this session token like a password: never share it, including in chat or support. It is saved only in this engine's Kirka.io local storage, not sent to KS Client servers. Kirka may reject or expire it.": ". Вставьте ниже. Обратитесь с этим токеном сессии как с паролем: никогда не делитесь им, в том числе в чате или поддержке. Он сохраняется только в местном хранилище Kirka.io этого движка, не отправляется на серверы KS Client. Kirka может отклонить его или истечь его срок.",
   ".crosshair-cont :is(.crosshair-static,.crosshair-svg,.crosshair-dynamic,.crosshair-arm,.crosshair-dot){display:none!important}": ".crosshair-content:is(.crosshair-static,.crosshair-svg,.crosshair-dynamic,.crosshair-arm,.crosshair-dot) {display:none!important}",
   "13 complete ready-made visual themes plus advanced appearance-only patterns, corners, surface materials and glow.": "13 полных готовых визуальных тем, плюс продвинутые модели только внешнего вида, углы, поверхностные материалы и свечение.",

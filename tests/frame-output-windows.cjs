@@ -18,7 +18,7 @@ app.whenReady().then(async () => {
     headers: { 'Content-Type': 'text/html' }
   }));
   const win = new BrowserWindow({width:800,height:600,show:true,webPreferences:{session:sandbox,sandbox:true}});
-  await win.loadURL('https://kirka.io/');
+  await win.loadURL('https://kirka.io/games/test');
   const run = script => win.webContents.executeJavaScript(script);
   const hz = screen.getDisplayMatching(win.getBounds()).displayFrequency;
   const renderer = await run(`(() => {
@@ -58,6 +58,10 @@ app.whenReady().then(async () => {
       target === 'bare' ? info => {trace=info;} : undefined);
     records.push({mode,target,drawFPS,compositorSwapFPS:sample?.fps??null,swapSamples:sample?.samples??0,trace,
       swapP95Ms:sample?.p95Ms??null,renderer,hz,file:path.basename(file)});
+  }
+  if(unlocked){
+    const motion=await require('./motion-windows.cjs')(win);
+    fs.writeFileSync(path.join(directory,'motion.json'),JSON.stringify(motion,null,2));
   }
   fs.writeFileSync(output,JSON.stringify(records,null,2));
   app.exit(0);

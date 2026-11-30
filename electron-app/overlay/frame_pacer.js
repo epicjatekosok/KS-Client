@@ -75,7 +75,9 @@
     if (!hasRequests()) return;
     if (last !== null && ts - last > 1500) { clearSamples(); deadline = null; }
     const cap = effectiveLimit();
-    if (cap) {
+    // For a synchronized target at the display rate every native repaint
+    // is usable, including an early one after a delayed frame.
+    if (cap && !(synced && refresh && cap >= refresh - 0.5)) {
       const clock = synced ? ts : performance.now();
       const period = 1000 / cap;
       const tolerance = synced && refresh ? Math.min(period * 0.45, 450 / refresh) : 0.15;
@@ -144,6 +146,7 @@
       if (valid(cap) && (menuLimited !== enabled || menuCap !== cap)) { menuLimited = enabled; menuCap = cap; reset(); }
     },
     setSampling(value) { if (sampling !== value) { sampling = value; count = cursor = 0; } },
+    getFrameCount: () => completedFrames,
     getIntervals: () => Array.from({length: count}, (_, i) => intervals[(cursor - count + i + intervals.length) % intervals.length]),
     getStats() {
       const recent = last !== null && performance.now() - last < 1500;

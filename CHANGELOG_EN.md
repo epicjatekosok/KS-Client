@@ -1,4 +1,8 @@
-# KS Client Beta 1.0.25
+# KS Client
+
+## Beta 1.0.33
+
+See [Mouse look, frame pacing and texture filtering](RELEASE_BETA_133_EN.md).
 
 ## Beta 1.0.32
 
