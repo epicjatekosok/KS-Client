@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.32 – Electron unified game overlay. */
+/* KS Client Beta 1.0.33 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.32';
+  const CLIENT_VERSION='1.0.33';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -64,7 +64,7 @@
     minimalHUD: false, minimalSelectors: '', customCrosshairPresets: [],
     language: 'en', shortcuts: {}, communityThemes: [],
     gameKeystrokes: false, gameStats: true, gameListFilters: true, gameScreenshotKey: false,
-    gameAutoMouseCapture: true, gameQuickJoin: true,
+    gameAutoMouseCapture: true, gameQuickJoin: true, lookInputMode:'game',
     gameKeysPosition:'bottom-left', gameKeysScale:100,
     autoCheckUpdates: true, autoDownloadUpdates: true, updateChannel: 'beta'
   });
@@ -86,6 +86,7 @@
     state.qualityProfile=Object.keys(graphicsProfiles).find(k=>Object.entries(graphicsProfiles[k]).every(([key,v])=>state[key]===v))||'Custom';
     if(Object.hasOwn(previousSettings,'performancePreset'))state.performancePreset='Custom';
   }
+  let lookResult='';
   let importedCapture='', captureGeneration=0, compositorResult='Unavailable';
   let monitorInfo=null,availableBackends=[],lastMatchIntervals=[];
   const currentHz=()=>monitorInfo?.current?.hz || 0;
@@ -162,7 +163,7 @@
     Display: ['smoothGameEdges','menuResolution','gameResolution','uiScale','showFPS','fpsSource','fpsPosition'],
     Performance: ['fpsLimit','fpsMode','lobbyCap','settingsCap','backgroundCap','qualityProfile','smoothPreset','limitSettingsFPS','limitLobbyFPS','protectUnlockedMenus','limitUnfocusedFPS','showGraph','lowLatency','performancePreset','uiAnimations'],
     'Frame Stability': [],
-    'Game Integration':['gameKeystrokes','gameStats','gameKeysPosition','gameKeysScale','gameAutoMouseCapture','gameQuickJoin','gameListFilters','gameScreenshotKey'],
+    'Game Integration':['lookInputMode','gameKeystrokes','gameStats','gameKeysPosition','gameKeysScale','gameAutoMouseCapture','gameQuickJoin','gameListFilters','gameScreenshotKey'],
     'Eye Comfort': ['eyeEnabled','eyePreset','eyeBrightness','eyeContrast','eyeSaturation','eyeWarmth','eyeSoftness','comfortStillMenus','comfortReading','breakReminderMinutes'],
     Crosshair: [...crosshairFields,'previewBackground','customCrosshairPresets'],
     Appearance: ['themePreset','customAccent','customBackground','customPanel','customText','customMuted','themeSurface','themeGlow','themeRadius','themePattern','themeDensity','fontFamily','fontSize','uiAnimations'],
@@ -2289,6 +2290,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.33',en:['Display-rate pacing, selectable mouse look input, motion diagnostics and smoother mip transitions.'],hu:['Kijelzőhöz igazított ütemezés, választható egérbevitel, egérmozgás-mérés és finomabb textúraátmenetek.']},
     {v:'Beta 1.0.32',en:['Updated high-refresh frame pacing and reduced match HUD overhead.'],hu:['Javított magas FPS-es ütemezés és kisebb HUD-terhelés.']},
     {v:'Beta 1.0.31',en:['Native animation pacing, verified backend selection and separate performance and quality profiles.'],hu:['Natív képkockaütemezés, ellenőrzött grafikus módok és külön teljesítmény- és képminőségi profilok.']},
     {v:'Beta 1.0.30',en:['New lobby and Kirka settings shortcuts, Discord activity support and drag-and-drop styles.'],hu:['Új lobbygombok és Kirka-beállításfül, Discord-jelenlét és behúzható stílusok.']},
@@ -2582,7 +2584,7 @@
             { value: '1440', label: '2560 × 1440 (1440p)' },
             { value: '2160', label: '3840 × 2160 (4K)' }
           ]) +
-          toggleRow(state.language==='hu'?'Élsimítás és textúraszűrés':'Smooth edges and textures',state.language==='hu'?'WebGL-élsimítás és legfeljebb 4×-es anizotrop szűrés a támogatott textúrákon. A következő játékbetöltéskor lép életbe.':'Request WebGL antialiasing and up to 4× anisotropic filtering for eligible textures on the next game load.','smoothGameEdges') +
+          toggleRow(state.language==='hu'?'Élsimítás és textúraszűrés':'Smooth edges and textures',state.language==='hu'?'WebGL-élsimítás és legfeljebb 8×-os anizotrop szűrés a támogatott textúrákon. A következő játékbetöltéskor lép életbe.':'Request WebGL antialiasing and up to 8× anisotropic filtering for eligible textures on the next game load.','smoothGameEdges') +
           selectRow('Game resolution preset', 'Automatic uses monitor DPI and engine native scaling; fixed modes set a raster target.', 'gameResolution', [
             { value:'adaptive', label:'Adaptive · reduce match resolution under sustained load' },
             { value: 'native', label: 'Match monitor / automatic' },
@@ -2605,6 +2607,8 @@
           shortcutCard()+toggleRow('Frametime HUD','Shows the recent frame interval history while the game is visible.','frametimeHUD')+
           `<div class="ks-card"><h3 class="ks-section-heading">Mouse & keyboard</h3>`+
           `<div class="ks-row"><div><div class="ks-label">Pointer lock status</div><div class="ks-desc">The cursor disappears only after the game canvas receives real browser pointer lock.</div></div><span id="ks-pointer-status" class="ks-code">Checking…</span></div>`+
+          selectRow('Mouse look input','Takes effect when you next click into the match.','lookInputMode',[
+            {value:'game',label:'Game default'},{value:'raw',label:'Raw input (unaccelerated)'},{value:'standard',label:'Standard Windows input'}])+
           toggleRow('Keystroke overlay','Show held movement keys (WASD, space, shift) while playing.','gameKeystrokes')+
           selectRow('Keystroke position','Where the keys appear on top of the game.','gameKeysPosition',[
             {value:'bottom-left',label:'Bottom left'},{value:'bottom-right',label:'Bottom right'},
@@ -2684,6 +2688,8 @@
           `<div class="ks-row"><div class="ks-label">WebGL renderer</div><span class="ks-code" style="max-width:62%;text-align:right" id="ks-gpu-renderer">${esc(gpuInfo.renderer)}</span></div>` +
           '<div id="ks-hardware-details"></div>'+
           '<div class="ks-row"><div>Chromium compositor output<div class="ks-desc">Closes Settings and samples buffer swaps for 2.5 seconds. Reopen Diagnostics for the result. Physical display FPS requires presentation feedback.</div></div><button class="ks-btn" data-action="sample-compositor">Measure game window</button></div>'+
+          '<div class="ks-row"><div><div class="ks-label">Mouse look timing</div><div class="ks-desc">Click back into the match and turn continuously for five seconds. Reopen Diagnostics for the result.</div></div><button class="ks-btn" data-action="sample-look">Measure mouse look</button></div>'+
+          '<p class="ks-code" id="ks-look-result">'+esc(lookResult)+'</p>'+
           '<p class="ks-code" id="ks-compositor-sample">'+esc(compositorResult)+'</p>'+
           '<label class="ks-row">Recorded PresentMon measurement <input id="ks-capture-file" type="file" accept=".json"></label>'+
           '<p class="ks-hint" id="ks-capture-result">'+esc(importedCapture||'Select a JSON report exported by analyze_presentmon.py.')+'</p>'+
@@ -3486,6 +3492,7 @@
   document.addEventListener('visibilitychange',syncCrosshair);
   let crosshairSignature;
   function apply() {
+    window.__KS_RENDER_OBSERVER__?.setLookMode?.(state.lookInputMode);
     syncMeasurement();
     $('ks-dimmer').classList.toggle('visible', open);
     // Avoid a full-screen blur of the running WebGL surface: reduces GPU compositing.
@@ -3808,6 +3815,7 @@
       const selector=$('ks-body').querySelector('select[data-setting="eyePreset"]');
       if(selector) {selector.value='Custom';const choice=selector.options[selector.selectedIndex];const label=selector.parentNode.querySelector('.ks-select-value');if(choice&&label)label.textContent=choice.textContent;}
     }
+    if(k==='lookInputMode'&&!['game','raw','standard'].includes(value))return;
     if(k==='fpsLimit'){state.smoothPreset='Native';state.fpsMode='fixed';}
     if(k==='language' && !Object.hasOwn(languageNames,value))return;
     state[k] = value;
@@ -3959,6 +3967,7 @@
     if(key==='menuResolution' && !['native','720','1080','1440','2160'].includes(value))return undefined;
     if(key==='themePreset' && !Object.hasOwn(themeColors,value))return undefined;
     if(key==='performancePreset'&&!performanceNames.includes(value))return value==='Low'?'Custom':undefined;
+    if(key==='lookInputMode'&&!['game','raw','standard'].includes(value))return undefined;
     if(key==='qualityProfile'&&!(Object.hasOwn(graphicsProfiles,value)||value==='Custom'))return undefined;
     if(key==='fpsMode'&&!['fixed','custom','monitor'].includes(value))return undefined;
     if(key==='gpuPreference'&&!['default','low-power','high-performance'].includes(value))return undefined;
@@ -4248,6 +4257,18 @@
     if (a === 'game-screenshot') notify('game-screenshot');
     if (a === 'fullscreen') notify('fullscreen');
     if (a === 'driver-limit') notify('nvidia-frame-limit',{fps:Math.round(gameTarget())||0});
+    if (a === 'sample-look') {
+      show(false);
+      const hu=state.language==='hu';
+      lookResult=hu?'Mérés folyamatban…':'Sampling…';
+      Promise.resolve(window.__KS_GAME_EXTRAS__?.sampleLook?.()).then(sample=>{
+        if(sample)lookResult=hu
+          ? `Egérmozgással frissült: ${sample.inputFramesPerSecond.toFixed(1)} képkocka/s · Játékciklus: ${sample.frameRate.toFixed(1)}/s · P95 egérfrissítési időköz: ${sample.p95Gap.toFixed(1)} ms`
+          : `Frames receiving mouse motion: ${sample.inputFramesPerSecond.toFixed(1)}/s · Game callbacks: ${sample.frameRate.toFixed(1)}/s · P95 motion interval: ${sample.p95Gap.toFixed(1)} ms`;
+        else lookResult=hu?'Kevés minta. Kattints a játékba és nézz körbe öt másodpercig.':'Too few samples. Click into the match and turn for five seconds.';
+        const node=$('ks-look-result');if(node)node.textContent=lookResult;
+      });
+    }
     if (a === 'sample-compositor'){
       compositorResult='Sampling…';show(false);
       if(!notify('sample-compositor'))compositorResult='Unavailable';

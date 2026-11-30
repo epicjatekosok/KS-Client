@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, session, screen } = require('electron');
+const { app, BrowserWindow, session, screen, ipcMain } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { promisify } = require('node:util');
@@ -17,8 +17,12 @@ app.whenReady().then(async () => {
   sandbox.protocol.handle('https', () => new Response('<canvas width="640" height="360"></canvas>', {
     headers: { 'Content-Type': 'text/html' }
   }));
-  const win = new BrowserWindow({width:800,height:600,show:true,webPreferences:{session:sandbox,sandbox:true}});
-  await win.loadURL('https://kirka.io/');
+  const win = new BrowserWindow({width:800,height:600,show:true,webPreferences:{session:sandbox,sandbox:true,preload:path.join(__dirname,'preload.cjs')}});
+  require('./frame-wait.cjs')(ipcMain,()=>win,()=>unlocked);
+  await win.loadURL('https://kirka.io/games/test');
+  ipcMain.on('ks:early-bundle',event=>{event.returnValue='';});
+  await win.webContents.executeJavaScript("localStorage.setItem('token','local-test')");
+  await win.loadURL('https://kirka.io/games/test?fixture=1');
   const run = script => win.webContents.executeJavaScript(script);
   const hz = screen.getDisplayMatching(win.getBounds()).displayFrequency;
   const renderer = await run(`(() => {
@@ -58,6 +62,10 @@ app.whenReady().then(async () => {
       target === 'bare' ? info => {trace=info;} : undefined);
     records.push({mode,target,drawFPS,compositorSwapFPS:sample?.fps??null,swapSamples:sample?.samples??0,trace,
       swapP95Ms:sample?.p95Ms??null,renderer,hz,file:path.basename(file)});
+  }
+  if(unlocked){
+    const motion=await require('./motion-windows.cjs')(win);
+    fs.writeFileSync(path.join(directory,'motion.json'),JSON.stringify(motion,null,2));
   }
   fs.writeFileSync(output,JSON.stringify(records,null,2));
   app.exit(0);

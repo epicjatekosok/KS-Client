@@ -1,5 +1,5 @@
 'use strict';
-// KS Beta 1.0.32 regression: independent FPS controls, external status
+// KS Beta 1.0.33 regression: independent FPS controls, external status
 // always clears, CEF fullscreen native command exists and Settings translations.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -10,7 +10,7 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const ui=read('electron-app/overlay/overlay.js');
 const pacer=read('electron-app/overlay/frame_pacer.js');
 const workflow=read('.github/workflows/windows-build.yml');
-assert(ui.includes("const CLIENT_VERSION='1.0.32'"));
+assert(ui.includes("const CLIENT_VERSION='1.0.33'"));
 for(const cap of [30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,1000])
   assert(ui.match(/const fpsOptions=\[([^\]]+)/)[1].split(',').map(Number).includes(cap));
 assert(ui.includes('canvas.width!==Math.round(width*dpr)'));
@@ -34,14 +34,15 @@ assert(ui.includes('Object.entries(languageNames).map'));
 assert(!read('installer/main_windows.go').includes('extraLocales'));
 assert(!read('uninstaller/main_windows.go').includes('extraLocales'));
 assert(workflow.includes('node tests/test_beta_114.cjs'));
-console.log('PASS Beta 1.0.32: fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
+console.log('PASS Beta 1.0.33: fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
 
 // Simulate a 180 Hz browser clock, including timeout wakeups, cancellation and menu transitions.
 let now=0,next=0;
 const raf=new Map(),timers=new Map();
+const testDocument={hidden:false,addEventListener(){},pointerLockElement:null};
 const win={requestAnimationFrame:fn=>(raf.set(++next,fn),next),cancelAnimationFrame:id=>raf.delete(id)};
 vm.runInNewContext(pacer,{window:win,location:{hostname:'kirka.io',protocol:'https:'},
- document:{hidden:false,addEventListener(){}},localStorage:{getItem:()=>null},performance:{now:()=>now},
+ document:testDocument,localStorage:{getItem:()=>null},performance:{now:()=>now},
  setTimeout:(fn,ms)=>(timers.set(++next,{fn,due:now+ms}),next),clearTimeout:id=>timers.delete(id)});
 const p=win.__KS_FRAME_PACER__;
 function advance(ticks,hz=180){
@@ -154,3 +155,28 @@ for (const hz of [60,75,120,144,165,180,200,240,280,300,360,480,540]) {
   }
 }
 console.log('PASS 221 monitor/target combinations on simulated native clocks (60–540 Hz)');
+
+// A delayed refresh followed by an early one is still two real repaints.
+p.setDisplaySync(true);p.setRefreshRate(180);p.setLimit(180);
+deliveries=0;pending=win.requestAnimationFrame(game);
+for(const gap of [5.55,8.3,1.15,7.2,5.6,5.5]){
+ now+=gap;const batch=[...raf.values()];raf.clear();for(const callback of batch)callback(now);
+}
+assert.equal(deliveries,6);
+win.cancelAnimationFrame(pending);
+
+// A fast renderer has surplus time before a 120 Hz deadline. Keep counting
+// only native frames, honour the target, and leave relative motion untouched.
+testDocument.pointerLockElement={};
+let waits=0;
+win.__KS_FRAME_CLOCK__={wait(ms){assert(ms>=1&&ms<=8);waits++;now+=ms;return true;}};
+p.setDisplaySync(false);
+for(const cap of [120,144,180,240,360]){
+ p.setLimit(cap);deliveries=0;const start=now;
+ pending=win.requestAnimationFrame(game);
+ while(now-start<5000)advance(1,2500);
+ win.cancelAnimationFrame(pending);
+ const rate=deliveries*1000/(now-start);
+ assert(Math.abs(rate-cap)<2,JSON.stringify({cap,rate}));
+}
+assert(waits>0);

@@ -8,8 +8,34 @@
 
   const proto = HTMLCanvasElement.prototype;
   const original = proto.getContext;
+  let lookMode='game';
   let smoothEdges=true, performanceAA=false, powerPreference=null;
-  try{const saved=JSON.parse(localStorage.getItem('ksclient.settings.alpha')||'{}');smoothEdges=saved.smoothGameEdges!==false;performanceAA=!smoothEdges&&(saved.qualityProfile==='Low'||(!saved.qualityProfile&&saved.performancePreset==='Low'));powerPreference=['high-performance','low-power'].includes(saved.gpuPreference)?saved.gpuPreference:null;}catch(_){}
+  try{const saved=JSON.parse(localStorage.getItem('ksclient.settings.alpha')||'{}');lookMode=saved.lookInputMode||'game';smoothEdges=saved.smoothGameEdges!==false;performanceAA=!smoothEdges&&(saved.qualityProfile==='Low'||(!saved.qualityProfile&&saved.performancePreset==='Low'));powerPreference=['high-performance','low-power'].includes(saved.gpuPreference)?saved.gpuPreference:null;}catch(_){}
+  const lockPrototype = window.Element?.prototype;
+  const originalLock = lockPrototype?.requestPointerLock;
+  function gameLock(options) {
+    const canvas = document.querySelector('canvas#game');
+    const isMatch = window.__KS_GAME_RUNTIME__?.scene === 'match' || /^\/(games\/|hub\/ranked)/.test(location.pathname);
+    if (!canvas || (this !== canvas && !(isMatch && this.contains(canvas)))) {
+      return Reflect.apply(originalLock, this, arguments);
+    }
+    const raw = lookMode === 'raw';
+    const args = [{...options, unadjustedMovement:raw}];
+    const result = Reflect.apply(originalLock, this, args);
+    if (raw && result?.catch) return result.catch(error => {
+      if (error.name !== 'NotSupportedError') throw error;
+      return Reflect.apply(originalLock, this, [{...options, unadjustedMovement:false}]);
+    });
+    return result;
+  }
+  function setLookMode(mode) {
+    lookMode = ['raw','standard'].includes(mode) ? mode : 'game';
+    if (!originalLock) return;
+    if (lookMode === 'game') {
+      if (lockPrototype.requestPointerLock === gameLock) lockPrototype.requestPointerLock = originalLock;
+    } else if (lockPrototype.requestPointerLock === originalLock) lockPrototype.requestPointerLock = gameLock;
+  }
+  setLookMode(lookMode);
   const contexts = new WeakSet();
   const known = new Set();
   function liveContexts(){
@@ -23,7 +49,6 @@
   const mipmapHooks=new WeakMap();
   function improveTextureSampling(gl){
     if(!smoothEdges || mipmapHooks.has(gl) || typeof gl.generateMipmap!=='function')return;
-    if(!gl.getExtension('EXT_texture_filter_anisotropic'))return;
     const originalMipmap=gl.generateMipmap;
     function generateMipmap(target){
       const result=Reflect.apply(originalMipmap,this,arguments);
@@ -35,8 +60,11 @@
         if(filter===gl.LINEAR_MIPMAP_LINEAR || filter===gl.LINEAR_MIPMAP_NEAREST){
           // Context restoration invalidates previously enabled extensions.
           const extension=gl.getExtension('EXT_texture_filter_anisotropic');
+          // Blend adjacent mip levels to avoid an abrupt texture change
+          // when a camera turn moves a surface across a mip boundary.
+          if(filter===gl.LINEAR_MIPMAP_NEAREST)gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
           if(!extension)return result;
-          const level=Math.min(4,gl.getParameter(extension.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
+          const level=Math.min(8,gl.getParameter(extension.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
           const anisotropy=extension.TEXTURE_MAX_ANISOTROPY_EXT;
           if(gl.getTexParameter(target,anisotropy)<level)gl.texParameterf(target,anisotropy,level);
         }
@@ -116,6 +144,7 @@
   document.addEventListener('webglcontextlost', e => { seen.contextLost++; if(e.target.id==='game')window.__KS_NATIVE__?.post?.({type:'game-context-lost'}); }, true);
   document.addEventListener('webglcontextrestored', e => { seen.restored++; if(e.target.id==='game')window.__KS_NATIVE__?.post?.({type:'game-context-restored'}); }, true);
   window.__KS_RENDER_OBSERVER__ = Object.freeze({
+    setLookMode,
     onContext: callback => {
       if (typeof callback !== 'function') return () => {};
       subscribers.add(callback);
@@ -135,6 +164,7 @@
     getStatus: () => ({ ...seen, installed: proto.getContext === wrappedGetContext,
       mode: 'passive', trackedContexts: liveContexts().length, subscribers: subscribers.size }),
     restore: () => {
+      setLookMode('game');
       if (proto.getContext === wrappedGetContext) proto.getContext = original;
       for(const [gl] of liveContexts()){
         const hook=mipmapHooks.get(gl);

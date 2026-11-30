@@ -5,7 +5,7 @@ const ALLOWED=new Set(['kirka.io','www.kirka.io','kirka-stats.lovable.app','kirk
 if(location.protocol==='https:' && ALLOWED.has(location.hostname)){
   // Read-only engine identity is available synchronously, even if the IPC request
   // sent by the overlay races with the native host.
-  contextBridge.exposeInMainWorld('__KS_RUNTIME__',Object.freeze({engine:'Electron',clientVersion:'Beta 1.0.32'}));
+  contextBridge.exposeInMainWorld('__KS_RUNTIME__',Object.freeze({engine:'Electron',clientVersion:'Beta 1.0.33'}));
   contextBridge.exposeInMainWorld('__KS_NATIVE__',Object.freeze({post:(message)=>{
     if(message && typeof message==='object' && !Array.isArray(message))ipcRenderer.send('ks:message',message);
   }}));
@@ -19,6 +19,9 @@ if(location.protocol==='https:' && ALLOWED.has(location.hostname)){
     catch(_){gameSessionReady=false;}
   }
   if(gameSessionReady && process.isMainFrame && ['https://kirka.io','https://www.kirka.io'].includes(location.origin)){
+    contextBridge.exposeInMainWorld('__KS_FRAME_CLOCK__',Object.freeze({
+      wait:ms=>Number.isInteger(ms)&&ms>=1&&ms<=8&&ipcRenderer.sendSync('ks:frame-wait',ms)===true
+    }));
     contextBridge.exposeInMainWorld('__KS_PUBLIC_STATS__',Object.freeze({
       get:(kind,arg='')=>ipcRenderer.invoke('ks:public-stats',kind,arg)
     }));

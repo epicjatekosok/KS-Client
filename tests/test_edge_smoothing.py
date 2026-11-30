@@ -9,7 +9,30 @@ with sync_playwright() as playwright:
         page.route('https://kirka.io/**',lambda r:r.fulfill(content_type='text/html',body='<canvas id="game"></canvas><canvas id="other"></canvas>'))
         page.goto('https://kirka.io/')
         page.evaluate("(enabled)=>localStorage.setItem('ksclient.settings.alpha',JSON.stringify({smoothGameEdges:enabled}))",enabled)
+        page.evaluate("""() => {
+          window.requests=[];
+          Element.prototype.requestPointerLock=function(options) {
+            requests.push([this.id,options]);
+            return window.lockError ? Promise.reject(new DOMException('fixture',window.lockError)) : Promise.resolve();
+          };
+          window.originalLock=Element.prototype.requestPointerLock;
+        }""")
         page.add_script_tag(content=script)
+        assert page.evaluate("""async () => {
+          const observer=__KS_RENDER_OBSERVER__, game=document.querySelector('#game'), other=document.querySelector('#other');
+          if(Element.prototype.requestPointerLock!==originalLock)return false;
+          observer.setLookMode('standard');
+          await game.requestPointerLock({unadjustedMovement:true});
+          await other.requestPointerLock({unadjustedMovement:true});
+          observer.setLookMode('raw');await game.requestPointerLock();
+          window.lockError='NotAllowedError';
+          await game.requestPointerLock().then(()=>{throw Error('missing rejection')},()=>{});
+          window.lockError='NotSupportedError';
+          await game.requestPointerLock().catch(()=>{});
+          observer.setLookMode('game');
+          return Element.prototype.requestPointerLock===originalLock &&
+            JSON.stringify(requests.map(x=>x[1].unadjustedMovement))===JSON.stringify([false,true,true,true,true,false]);
+        }""")
         values=page.evaluate("""() => {
           const options=Object.freeze({antialias:false,alpha:false,stencil:true});
           const attrs=id=>document.querySelector(id).getContext('webgl',options).getContextAttributes();
@@ -28,15 +51,17 @@ with sync_playwright() as playwright:
             gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);
             gl.generateMipmap(gl.TEXTURE_2D);
             const value=gl.getTexParameter(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT);
+            const minFilter=gl.getTexParameter(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER);
             gl.deleteTexture(tex);
-            return value;
+            return [value,minFilter];
           }
-          return [sample(gl.LINEAR_MIPMAP_LINEAR),sample(gl.NEAREST_MIPMAP_NEAREST),
-            Math.min(4,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),gl.getError()];
+          return [sample(gl.LINEAR_MIPMAP_LINEAR),sample(gl.NEAREST_MIPMAP_NEAREST),sample(gl.LINEAR_MIPMAP_NEAREST),
+            Math.min(8,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),gl.getError()];
         }""")
         if sampling:
-            linear,nearest,supported,error=sampling
-            assert (linear,nearest,error)==(supported if enabled else 1,1,0)
+            linear,nearest,stepped,supported,error=sampling
+            assert linear==[supported if enabled else 1,9987] and nearest==[1,9984] and error==0
+            assert stepped==([supported,9987] if enabled else [1,9985])
             print(f'WebGL smoothing={enabled}: antialias={values[0]["antialias"]}, linear={linear}x, nearest={nearest}x')
         page.close()
     browser.close()

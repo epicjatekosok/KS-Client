@@ -100,25 +100,58 @@
   document.addEventListener('keydown',e=>{if(state.gameKeystrokes && !e.repeat){pressed.add(e.code);updateKeys();}},true);
   document.addEventListener('keyup',e=>{pressed.delete(e.code);updateKeys();},true);
   window.addEventListener('blur',()=>{pressed.clear();updateKeys();},true);
-  document.addEventListener('pointerlockchange',()=>{
-    refresh();
+  document.addEventListener('pointerlockchange',refresh,true);
+  document.addEventListener('pointerlockerror',()=>{lockErrors++;},true);
 
-    if(nativeCursor()){
-      relativeMoves=0;
-      document.addEventListener('mousemove',countMove,{capture:true,passive:true});
-    }else document.removeEventListener('mousemove',countMove,true);
-  },true);
-  document.addEventListener('pointerlockerror',()=>{
-    lockErrors++;
-
-    console.warn('[KS Client] Pointer lock failed: inspect native focus and permissions');
-  },true);
-  function countMove(event){
-    if(!event.isTrusted)return;
-    if(event.movementX===0&&event.movementY===0)return;
-    relativeMoves++;
+  // Ordinary gameplay has no KS mousemove listener. During a requested sample
+  // observe trusted relative movement without consuming, replaying or scaling it.
+  let motionPending=false;
+  function sampleLook() {
+    if(motionPending || !window.__KS_FRAME_PACER__?.getFrameCount)return Promise.resolve(null);
+    motionPending=true;
+    return new Promise(resolve=>{
+      const pacer=window.__KS_FRAME_PACER__;
+      let timeout, recording=false, firstTime=0, lastTime=0, firstFrame=0, lastFrame=-1, movingFrames=0;
+      const gaps=[];
+      function finish() {
+        clearTimeout(timeout);
+        document.removeEventListener('mousemove',move,true);
+        document.removeEventListener('pointerlockchange',check);
+        document.removeEventListener('visibilitychange',check);
+        window.removeEventListener('blur',finish);
+        motionPending=false;
+        if(movingFrames<3 || lastTime-firstTime<1000){resolve(null);return;}
+        gaps.sort((a,b)=>a-b);
+        const seconds=(lastTime-firstTime)/1000;
+        resolve({inputFramesPerSecond:(movingFrames-1)/seconds,frameRate:(lastFrame-firstFrame)/seconds,
+          p95Gap:gaps[Math.ceil(gaps.length*.95)-1],relativeMoves});
+      }
+      function move(event) {
+        if(!event.isTrusted || (!event.movementX && !event.movementY))return;
+        relativeMoves++;
+        const frame=pacer.getFrameCount();
+        if(frame===lastFrame)return;
+        const now=performance.now();
+        if(movingFrames)gaps.push(now-lastTime);
+        else {firstTime=now;firstFrame=frame;}
+        lastTime=now; lastFrame=frame; movingFrames++;
+      }
+      function check() {
+        const lock=document.pointerLockElement, canvas=document.querySelector('canvas#game');
+        if(document.hidden || !document.hasFocus()){finish();return;}
+        if(!lock || !canvas || (lock!==canvas&&!lock.contains(canvas))){if(recording)finish();return;}
+        if(recording)return;
+        recording=true;relativeMoves=0;
+        document.addEventListener('mousemove',move,{capture:true,passive:true});
+        clearTimeout(timeout);timeout=setTimeout(finish,5000);
+      }
+      document.addEventListener('pointerlockchange',check);
+      document.addEventListener('visibilitychange',check);
+      window.addEventListener('blur',finish);
+      timeout=setTimeout(finish,15000);
+      check();
+    });
   }
-  if(nativeCursor())document.addEventListener('mousemove',countMove,{capture:true,passive:true});
   function firstText(selectors){
     for(const selector of selectors){
       const el=document.querySelector(selector);
@@ -158,7 +191,7 @@
     }
     updateStats();
   }
-  window.__KS_GAME_EXTRAS__=Object.freeze({refresh,getStatus:()=>({
+  window.__KS_GAME_EXTRAS__=Object.freeze({refresh,sampleLook,getStatus:()=>({
     pointerLocked:nativeCursor(),game:match(),lockErrors,relativeMoves,
     keystrokes:!!state.gameKeystrokes,
     stats:!!state.gameStats

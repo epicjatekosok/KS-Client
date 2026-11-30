@@ -1,4 +1,12 @@
 {
+  "Mouse look input": "Entrada do mouse para a câmera",
+  "Takes effect when you next click into the match.": "Entra em vigor no próximo clique na partida.",
+  "Game default": "Padrão do jogo",
+  "Raw input (unaccelerated)": "Entrada bruta (sem aceleração)",
+  "Standard Windows input": "Entrada padrão do Windows",
+  "Mouse look timing": "Intervalos de movimento do mouse",
+  "Click back into the match and turn continuously for five seconds. Reopen Diagnostics for the result.": "Clique na partida e gire continuamente por cinco segundos. Abra o diagnóstico novamente para ver o resultado.",
+  "Measure mouse look": "Medir movimento do mouse",
   ". Paste below. Treat this session token like a password: never share it, including in chat or support. It is saved only in this engine's Kirka.io local storage, not sent to KS Client servers. Kirka may reject or expire it.": ". Paste aqui. Trate este token de sessão como uma senha: nunca compartilhe, incluído no chat ou suporte. É guardado apenas no armazenamento local do Kirka.io deste motor, não enviado para os servers do KS Client.",
   ".crosshair-cont :is(.crosshair-static,.crosshair-svg,.crosshair-dynamic,.crosshair-arm,.crosshair-dot){display:none!important}": ".contento de pelo:is.crosshair-static.crosshair-svg.crosshair-dynamic.crosshair-arm.crosshair-dot.{display:none!important}",
   "13 complete ready-made visual themes plus advanced appearance-only patterns, corners, surface materials and glow.": "13 temas visuais completos e prontos, mais padrões avançados, cantos, material de superficie e brilhantismo.",

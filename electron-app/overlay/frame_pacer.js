@@ -14,6 +14,7 @@
   } catch {}
   let activityLimit = 0, menuCap = 30, menuLimited = false;
   let timer = null, paint = null, deadline = null, delivering = false;
+  let wakeGeneration = 0, taskPending = false, wakeDelay = 0;
   let nativeWakes = 0, timerWakes = 0, nextId = 1, epoch = 0;
   let last = null, first = null, anchor = null, callbacks = 0, countSinceAnchor = 0;
   let completedFrames = 0, current = 0, frameMs = 0, sampling = false;
@@ -35,6 +36,8 @@
     if (paint !== null) nativeCancel(paint);
     if (timer !== null) clearTimeout(timer);
     paint = timer = null;
+    taskPending = false;
+    wakeGeneration++;
   }
   function clearSamples() {
     epoch++;
@@ -43,6 +46,7 @@
   }
   function reset() {
     nativeLatency = 1;
+    wakeDelay = 0;
     cancel();
     deadline = null;
     clearSamples();
@@ -53,20 +57,42 @@
     requestedAt = performance.now();
     paint = nativeRAF(onPaint);
   }
+  let clockUnavailable=false;
+  function useFrameClock(cap) {
+    return !synced && cap>=120 && cap<=1000 && !activityLimit && !menuLimited && !document.hidden &&
+      document.pointerLockElement && !clockUnavailable && typeof window.__KS_FRAME_CLOCK__?.wait==='function';
+  }
   function schedule() {
-    if (delivering || !hasRequests() || paint !== null || timer !== null) return;
+    if (delivering || !hasRequests() || paint !== null || timer !== null || taskPending) return;
     const cap = effectiveLimit();
     // In unlocked Chromium an empty native frame can put the compositor back
     // on its idle cadence. Request one productive native frame near its deadline.
-    const lead = synced ? (refresh ? 1000 / refresh : 16.7) : Math.min(800 / cap, nativeLatency);
+    if (useFrameClock(cap)) { requestPaint(); return; }
+    const lead = synced ? (refresh ? 1000 / refresh : 16.7) : Math.min(950 / cap, nativeLatency + wakeDelay);
     const remaining = cap && deadline !== null ? deadline - performance.now() - lead : 0;
     const sleep = synced ? Math.floor(remaining) : Math.ceil(remaining);
     if (sleep >= (synced ? 2 : 1)) {
-      timer = setTimeout(() => {
+      const due = performance.now() + sleep;
+      const wake = () => {
         timer = null;
+        taskPending = false;
+        if (!synced) {
+          const late = Math.max(0, Math.min(1000 / cap, performance.now() - due));
+          wakeDelay += (late - wakeDelay) * 0.25;
+        }
         timerWakes++;
         requestPaint();
-      }, sleep);
+      };
+      if (!synced && cap >= 60 && document.pointerLockElement && window.scheduler?.postTask) {
+        // A short repaint request competes with continuous input on the main
+        // thread. Only the request is prioritized. The game still runs in rAF.
+        const token = wakeGeneration;
+        taskPending = true;
+        window.scheduler.postTask(() => { if (token === wakeGeneration) wake(); },
+          {priority:'user-blocking', delay:sleep}).catch(() => {
+            if (token === wakeGeneration && taskPending) wake();
+          });
+      } else timer = setTimeout(wake, sleep);
     } else requestPaint();
   }
   function onPaint(ts) {
@@ -75,8 +101,20 @@
     if (!hasRequests()) return;
     if (last !== null && ts - last > 1500) { clearSamples(); deadline = null; }
     const cap = effectiveLimit();
-    if (cap) {
-      const clock = synced ? ts : performance.now();
+    // For a synchronized target at the display rate every native repaint
+    // is usable, including an early one after a delayed frame.
+    if (cap && !(synced && refresh && cap >= refresh - 0.5)) {
+      let clock = synced ? ts : performance.now();
+      if (deadline !== null && useFrameClock(cap)) {
+        const wait=Math.min(8,Math.floor(deadline-clock));
+        if(wait>0) {
+          // Sleeping inside the granted frame keeps a continuous sequence of
+          // productive repaints during pointer input. Never spin or replay input.
+          if(!window.__KS_FRAME_CLOCK__.wait(wait)) clockUnavailable=true;
+          clock=performance.now();
+          if(!clockUnavailable && clock + 1 < deadline) { schedule(); return; }
+        }
+      }
       const period = 1000 / cap;
       const tolerance = synced && refresh ? Math.min(period * 0.45, 450 / refresh) : 0.15;
       if (!synced) {
@@ -135,6 +173,7 @@
     if (!hasRequests() && !delivering) { cancel(); deadline = null; }
   };
   document.addEventListener('visibilitychange', reset);
+  document.addEventListener('pointerlockchange',()=>{clockUnavailable=false;reset();});
   Object.defineProperty(window, '__KS_FRAME_PACER__', {value: Object.freeze({
     setLimit(n) { if (!valid(n)) return false; if (n !== target) { target = n; reset(); } return true; },
     setDisplaySync(value) { if (synced !== value) { synced = value; reset(); } },
@@ -144,6 +183,7 @@
       if (valid(cap) && (menuLimited !== enabled || menuCap !== cap)) { menuLimited = enabled; menuCap = cap; reset(); }
     },
     setSampling(value) { if (sampling !== value) { sampling = value; count = cursor = 0; } },
+    getFrameCount: () => completedFrames,
     getIntervals: () => Array.from({length: count}, (_, i) => intervals[(cursor - count + i + intervals.length) % intervals.length]),
     getStats() {
       const recent = last !== null && performance.now() - last < 1500;
