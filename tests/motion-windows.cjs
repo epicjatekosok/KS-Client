@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {capture} = require('./compositor-sample.cjs');
-const execute = require('node:util').promisify(require('node:child_process').execFile);
+const {execFile} = require('node:child_process');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 module.exports = async function measureMotion(win) {
@@ -48,14 +48,16 @@ module.exports = async function measureMotion(win) {
   async function measure(kind,source,mode,limit=180) {
     await run('window.__KS_FRAME_PACER__.setLimit('+limit+')');
     await run("window.motionCase="+JSON.stringify(kind));
-    let timer, sample, nativeInput;
+    let timer, sample, nativeInput, helper;
     const locked=await run('!!document.pointerLockElement');
     if(kind==='walk')web.sendInputEvent({type:'keyDown',keyCode:'W'});
     else if(source==='Windows relative input'){
       sample=run('window.__KS_GAME_EXTRAS__.sampleLook()');
       const hwnd=win.getNativeWindowHandle().readBigUInt64LE().toString();
-      nativeInput=execute('python',[path.join(__dirname,'motion-input-windows.py'),hwnd],{timeout:9000})
-        .then(r=>({sent:Number(r.stdout.trim())}),e=>({error:e.message}));
+      nativeInput=new Promise(resolve=>{
+        helper=execFile('python',[path.join(__dirname,'motion-input-windows.py'),hwnd],{timeout:22000},
+          (error,stdout)=>resolve(error?{error:error.message}:{sent:Number(stdout.trim())}));
+      });
     }else{
       let x=60;
       timer=setInterval(()=>{
@@ -66,17 +68,22 @@ module.exports = async function measureMotion(win) {
     try {
       await delay(500);
       const start=await run('motionSnapshot()');
-      const swaps=await capture(web,2500);
-      await delay(2400);
+      // Trace collection can briefly pause the renderer on attachment or during
+      // transfer. Keep it outside both the input and game timing windows.
+      await delay(5200);
       const end=await run('motionSnapshot()');
+      const input=sample ? await sample : null;
+      const swaps=await capture(web,1700);
       const seconds=(end.time-start.time)/1000;
       const result={kind,source,mode,limit,locked,framesPerSecond:(end.frames-start.frames)/seconds,
         changedViewsPerSecond:(end.changes-start.changes)/seconds,mouseEvents:end.events-start.events,
-        swapsPerSecond:swaps?.fps,swapP95Ms:swaps?.p95Ms,input:sample ? await sample : null};
+        swapsPerSecond:swaps?.fps,swapP95Ms:swaps?.p95Ms,input};
+      helper?.stdin.end();
       if(nativeInput)result.osInput=await nativeInput;
       results.push(result);
       return result;
     } finally {
+      if(helper&&!helper.stdin.writableEnded)helper.stdin.end();
       clearInterval(timer);
       if(kind==='walk')web.sendInputEvent({type:'keyUp',keyCode:'W'});
     }
@@ -99,5 +106,10 @@ module.exports = async function measureMotion(win) {
   }
   if(!(walk.changedViewsPerSecond>0 && turn.changedViewsPerSecond>0))
     throw Error('No visible movement: '+JSON.stringify(results));
+  for(const sample of results.filter(x=>x.kind==='turn'&&x.limit===180&&x.osInput?.sent>0&&x.input)){
+    const changes=Math.min(walk.framesPerSecond,sample.mouseEvents/5.2);
+    if(sample.changedViewsPerSecond<changes*.75)
+      throw Error('Pointer-locked turn dropped too many view updates: '+JSON.stringify(results));
+  }
   return results;
 };

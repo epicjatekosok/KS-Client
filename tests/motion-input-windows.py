@@ -2,6 +2,7 @@
 import ctypes
 import os
 import sys
+import threading
 import time
 from ctypes import wintypes
 
@@ -26,9 +27,16 @@ class Input(ctypes.Structure):
 
 user.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(Input), ctypes.c_int]
 motion = Input(0, MouseInput(4, 0, 0, 1, 0, 0))
-end = time.perf_counter() + 6.5
+stopped = threading.Event()
+
+def stop_on_close():
+    sys.stdin.buffer.read(1)
+    stopped.set()
+
+threading.Thread(target=stop_on_close, daemon=True).start()
+end = time.perf_counter() + 20
 count = 0
-while time.perf_counter() < end and user.GetForegroundWindow() == window:
+while not stopped.is_set() and time.perf_counter() < end and user.GetForegroundWindow() == window:
     if user.SendInput(1, ctypes.byref(motion), ctypes.sizeof(motion)) != 1:
         break
     count += 1
