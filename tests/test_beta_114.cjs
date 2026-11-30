@@ -37,12 +37,12 @@ assert(workflow.includes('node tests/test_beta_114.cjs'));
 console.log('PASS Beta 1.0.34: fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
 
 // Simulate a 180 Hz browser clock, including timeout wakeups, cancellation and menu transitions.
-let now=0,next=0;
+let now=0,next=0,clockReadCost=0;
 const raf=new Map(),timers=new Map();
 const testDocument={hidden:false,addEventListener(){},pointerLockElement:null};
 const win={requestAnimationFrame:fn=>(raf.set(++next,fn),next),cancelAnimationFrame:id=>raf.delete(id)};
 vm.runInNewContext(pacer,{window:win,location:{hostname:'kirka.io',protocol:'https:'},
- document:testDocument,localStorage:{getItem:()=>null},performance:{now:()=>now},
+ document:testDocument,localStorage:{getItem:()=>null},performance:{now:()=>now+=clockReadCost},
  setTimeout:(fn,ms)=>(timers.set(++next,{fn,due:now+ms}),next),clearTimeout:id=>timers.delete(id)});
 const p=win.__KS_FRAME_PACER__;
 function advance(ticks,hz=180){
@@ -180,3 +180,19 @@ for(const cap of [120,144,180,240,360,1000,2000]){
  assert(Math.abs(rate-cap)<2,JSON.stringify({cap,rate}));
 }
 assert(waits>0);
+
+// An idle compositor returns the next grant at desktop cadence after a skip.
+clockReadCost=.002;
+for (const cap of [1000,2000]) {
+ p.setLimit(cap); deliveries=0; const start=now;
+ pending=win.requestAnimationFrame(game);
+ let interval=.4;
+ while (now-start<2500) {
+   const before=deliveries;
+   advance(1,1000/interval);
+   interval=before===deliveries ? 16 : .4;
+ }
+ win.cancelAnimationFrame(pending);
+ const rate=deliveries*1000/(now-start);
+ assert(rate>cap*.93 && rate<cap*1.03,JSON.stringify({cap,rate}));
+}

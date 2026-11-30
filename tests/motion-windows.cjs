@@ -108,13 +108,20 @@ module.exports = async function measureMotion(win) {
           await run("const c=document.querySelector('#game');c.width=192;c.height=128");
           await delay(500);
         }
+        const compared=[];
         for(const target of [1000,2000,0]){
           const high=await measure('turn','Windows relative input','raw',target,hz);
+          compared.push(high);
           if(!high.input || !(high.osInput?.sentHz >= (hz===1250 ? 1000 : 930)) ||
              !(high.swapsPerSecond>0 && high.changedViewsPerSecond>0 && high.browserMouseHz>0) ||
              high.changedViewsPerSecond < .75*Math.min(high.framesPerSecond,high.browserMouseHz) ||
              (target && high.framesPerSecond>target*1.03))
             throw Error('High-rate input or rendering check failed: '+JSON.stringify(high));
+        }
+        const baseline=compared[2].framesPerSecond;
+        for(const capped of compared.slice(0,2)){
+          if(capped.framesPerSecond < .75*Math.min(capped.limit,baseline))
+            throw Error('Capped mouse turn lost throughput versus unlimited: '+JSON.stringify(compared));
         }
       }
     }
