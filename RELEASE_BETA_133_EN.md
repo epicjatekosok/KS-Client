@@ -8,4 +8,4 @@ The client no longer counts mouse motion in ordinary gameplay. Under **Gameplay 
 
 With **Smooth game edges** enabled, eligible game textures use trilinear mip transitions and up to 8× anisotropic filtering where supported. Pixel-art textures using nearest-neighbour sampling retain their filter. Reload the game to recreate existing WebGL resources.
 
-The Windows release check compares keyboard-driven and mouse-driven movement in a local visible scene. Its input comes from Electron's test interface. Results from a physical mouse in a Kirka match depend on the game, machine and display.
+The Windows release check compares keyboard-driven and mouse-driven movement in a local visible scene. It uses Windows relative test input when available and reports the input path alongside each result. Results from a physical mouse in a Kirka match depend on the game, machine and display.

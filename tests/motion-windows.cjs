@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {capture} = require('./compositor-sample.cjs');
+const execute = require('node:util').promisify(require('node:child_process').execFile);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 module.exports = async function measureMotion(win) {
@@ -13,25 +14,29 @@ module.exports = async function measureMotion(win) {
   await run(`(() => {
     const canvas=document.querySelector('#game'), gl=canvas.getContext('webgl');
     const ctx=gl ? null : canvas.getContext('2d');
-    let held=false, position=0, previous=-1, frames=0, changes=0, events=0;
+    let lastX=null, held=false, position=0, previous=-1, frames=0, changes=0, events=0;
     window.motionCase='';
     window.motionSnapshot=()=>({time:performance.now(),frames,changes,events});
     document.addEventListener('keydown',e=>{if(e.code==='KeyW'&&e.isTrusted)held=true;});
     document.addEventListener('keyup',()=>{held=false;});
     document.addEventListener('mousemove',e=>{
-      if(window.motionCase==='turn'&&e.isTrusted&&e.movementX){position+=e.movementX;events++;}
+      if(window.motionCase!=='turn'||!e.isTrusted)return;
+      const delta=document.pointerLockElement ? e.movementX : (lastX===null ? 0 : e.clientX-lastX);
+      lastX=e.clientX;
+      if(delta){position+=delta;events++;}
     },{passive:true});
     function draw() {
       frames++;
       if(held)position+=2;
       const x=((Math.round(position)%600)+600)%600;
-      if(x!==previous){
-        changes++;previous=x;
+      if(x!==previous){changes++;previous=x;}
+      {
         if(gl){
           gl.disable(gl.SCISSOR_TEST);gl.clearColor(.12,.14,.16,1);gl.clear(gl.COLOR_BUFFER_BIT);
           gl.enable(gl.SCISSOR_TEST);gl.scissor(x,0,32,360);
-          gl.clearColor(.85,.73,.45,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.SCISSOR_TEST);
-        }else{ctx.fillStyle='#202428';ctx.fillRect(0,0,640,360);ctx.fillStyle='#dbb966';ctx.fillRect(x,0,32,360);}
+          gl.clearColor(.85,.73,.45,1);gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.scissor(frames%600,0,8,8);gl.clearColor(.4,.8,.4,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.SCISSOR_TEST);
+        }else{ctx.fillStyle='#202428';ctx.fillRect(0,0,640,360);ctx.fillStyle='#dbb966';ctx.fillRect(x,0,32,360);ctx.fillStyle='#6c6';ctx.fillRect(frames%600,0,8,8);}
       }
       requestAnimationFrame(draw);
     }
@@ -40,12 +45,17 @@ module.exports = async function measureMotion(win) {
   })()`);
   const lock = await web.executeJavaScript("document.querySelector('#game').requestPointerLock().then(()=>true,()=>false)",true);
   const results=[];
-  for(const kind of ['walk','turn']){
+  async function measure(kind,source) {
     await run("window.motionCase="+JSON.stringify(kind));
-    let timer, sample;
+    let timer, sample, nativeInput;
+    const locked=await run('!!document.pointerLockElement');
     if(kind==='walk')web.sendInputEvent({type:'keyDown',keyCode:'W'});
-    else {
-      if(lock)sample=run('window.__KS_GAME_EXTRAS__.sampleLook()');
+    else if(source==='Windows relative input'){
+      sample=run('window.__KS_GAME_EXTRAS__.sampleLook()');
+      const hwnd=win.getNativeWindowHandle().readBigUInt64LE().toString();
+      nativeInput=execute('python',[path.join(__dirname,'motion-input-windows.py'),hwnd],{timeout:9000})
+        .then(r=>({sent:Number(r.stdout.trim())}),e=>({error:e.message}));
+    }else{
       let x=60;
       timer=setInterval(()=>{
         x=60+(x-60+4)%400;
@@ -59,16 +69,25 @@ module.exports = async function measureMotion(win) {
       await delay(2400);
       const end=await run('motionSnapshot()');
       const seconds=(end.time-start.time)/1000;
-      const result={kind,locked:lock,framesPerSecond:(end.frames-start.frames)/seconds,
-        changedViewsPerSecond:(end.changes-start.changes)/seconds,
-        mouseEvents:end.events-start.events,swapsPerSecond:swaps?.fps,swapP95Ms:swaps?.p95Ms,
-        input:sample ? await sample : null};
-      if(result.changedViewsPerSecond<=0)throw Error('No visible movement in '+kind+': '+JSON.stringify(result));
+      const result={kind,source,locked,framesPerSecond:(end.frames-start.frames)/seconds,
+        changedViewsPerSecond:(end.changes-start.changes)/seconds,mouseEvents:end.events-start.events,
+        swapsPerSecond:swaps?.fps,swapP95Ms:swaps?.p95Ms,input:sample ? await sample : null};
+      if(nativeInput)result.osInput=await nativeInput;
       results.push(result);
+      return result;
     } finally {
       clearInterval(timer);
       if(kind==='walk')web.sendInputEvent({type:'keyUp',keyCode:'W'});
     }
   }
+  const walk=await measure('walk','Electron keyboard');
+  let turn=lock ? await measure('turn','Windows relative input') : null;
+  if(!turn?.changedViewsPerSecond){
+    await run("document.exitPointerLock()");
+    await delay(200);
+    turn=await measure('turn','Electron window coordinates');
+  }
+  if(!(walk.changedViewsPerSecond>0 && turn.changedViewsPerSecond>0))
+    throw Error('No visible movement: '+JSON.stringify(results));
   return results;
 };
