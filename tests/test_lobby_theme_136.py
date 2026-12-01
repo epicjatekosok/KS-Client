@@ -1,6 +1,5 @@
-"""Exercise the redesigned hub against the current Kirka lobby structure."""
+"""The native lobby theme must paint existing elements without changing geometry or handlers."""
 import base64
-import json
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -85,20 +84,24 @@ hub = f"""
   </div>
 </div>
 """
+native_css = """
+#app > .interface { position:relative; font:16px sans-serif; min-height:440px }
+.background { position:absolute; inset:0; z-index:-1; background:#26335b }
+#left-interface,#left-icons,#play,#lobby-group,#right-interface { display:inline-block; vertical-align:top; width:17%; }
+#logo { width:48px; vertical-align:top; }
+.icon-btn,.button,.tab,.settings,.quest { background:#3b4975; border:2px solid #26335b; }
+.play-btn { background:#6a8b25; }
+.progress-line { display:flex; background:#52659d; }
+.progress-line > .progress { height:4px; background:#8b9b25; }
+#settings-and-socicons { display:flex; gap:4px; }
+.settings-holder { position:fixed; top:20%; left:25%; z-index:20; }
+"""
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
     page = browser.new_page(viewport={'width': 1672, 'height': 941})
     page.route('https://kirka.io/**', lambda route: route.fulfill(
-        body='<!doctype html><style>#app>.interface{position:fixed;inset:0}.left-icons{flex-direction:column}'
-             '.heads,.background,.custom-modes-wrap,.invite-btn,.custom-modes-new{position:absolute}'
-             '.custom-modes-wrap,.invite-btn{position:relative}'
-             '#lobby-group{display:flex;align-items:center;justify-content:center}'
-             '#lobby-group [id^="invite-"]{position:absolute;pointer-events:auto}'
-             '.settings-and-socicons{pointer-events:auto}.wrapper{justify-content:start}'
-             '.icon-btn,.quests .tab,.special-message-home{pointer-events:auto}'
-             '.moneys,.reward{display:flex}.profile{display:flex}.badge{display:block}'
-             '.progress-line{display:flex}.right{text-align:left}.settings-holder{position:fixed;z-index:20}'
-             '</style><div id="app">' + hub + '</div>', content_type='text/html'))
+        body='<!doctype html><style>' + native_css + '</style><div id="app">' + hub + '</div>',
+        content_type='text/html'))
     page.goto('https://kirka.io/')
     page.evaluate("""() => {
       window.calls=[];
@@ -114,63 +117,62 @@ with sync_playwright() as pw:
           document.querySelector('.quests .event').classList.add('selected');
         }
       });
-      window.playerCanvas=document.querySelector('#players-lobby');
-      window.firstPlayButton=document.querySelector('#play-btn');
+      window.originalMarkup = document.querySelector('#app').outerHTML;
+      window.originalNodes = [...document.querySelectorAll('#app *')];
+      window.boxes = () => originalNodes.map(el => {
+        const {x,y,width,height} = el.getBoundingClientRect();
+        return [x,y,width,height];
+      });
     }""")
-    for name in ('game_runtime.js', 'overlay.js'):
+    for name in ('game_runtime.js', 'overlay.js', 'lobby_controls.js'):
         page.add_script_tag(content=(overlay / name).read_text(encoding='utf8'))
-    args = json.dumps([(overlay / 'lobby_layout.css').read_text(encoding='utf8'), logo])
-    page.add_script_tag(content=(overlay / 'lobby_layout.js').read_text(encoding='utf8') + f'(...{args});')
-    page.add_script_tag(content=(overlay / 'lobby_controls.js').read_text(encoding='utf8'))
 
-    root = page.locator('#app > .ks-lobby-layout')
-    expect(root.locator('.ks-lobby-brand')).to_have_count(1)
+    before = page.evaluate('boxes()')
+    check_style = "(sel) => getComputedStyle(document.querySelector(sel)).backgroundImage"
+    assert page.evaluate(check_style, '#play-btn') == 'none'
+    assert page.evaluate(check_style, '#left-icons .HUB') == 'none'
+    assert page.evaluate(check_style, '#right-interface .quest') == 'none'
+    theme = page.add_style_tag(content=(overlay / 'lobby_theme.css').read_text(encoding='utf8'))
+    assert page.evaluate("document.querySelector('#app').outerHTML === originalMarkup")
+    assert page.evaluate('originalNodes.every((el,i) => el === document.querySelectorAll("#app *")[i])')
+    assert page.evaluate('boxes()') == before
+    for target in ('#play-btn', '#left-icons .HUB', '#left-icons .STORE', '#right-interface .quest',
+                   '#right-interface .daily', '#lobby-group .invite-btn', '#left-interface .money'):
+        assert 'gradient(' in page.evaluate(check_style, target), target
     expect(page.locator('#ks-gear')).to_be_hidden()
-    assert page.evaluate('document.querySelector("#players-lobby")===playerCanvas && document.querySelector("#play-btn")===firstPlayButton')
-    for width, height in ((1672, 941), (1280, 800), (800, 500)):
-        page.set_viewport_size({'width':width, 'height':height})
-        left = root.locator('#left-icons').bounding_box()
-        stage = root.locator('.heads').bounding_box()
-        right = root.locator('#play').bounding_box()
-        quests_box = root.locator('.quests').bounding_box()
-        account = root.locator('#left-interface').bounding_box()
-        assert account['y'] + account['height'] <= left['y'] + 1
-        assert left['x'] + left['width'] < stage['x'] < stage['x'] + stage['width'] < right['x']
-        assert quests_box['y'] + quests_box['height'] < right['y'] + 1, (width, height, quests_box, right)
-        assert page.evaluate('document.querySelector("#players-lobby").width') == 1920
-        assert root.locator('#play-btn').bounding_box()['y'] < height
-    page.set_viewport_size({'width':1672, 'height':941})
+
     actions = [*navigation, 'update', 'daily', 'event', 'region', 'private', 'join', 'experiments',
                'play-settings', 'play', 'invite-left2', 'invite-left1', 'invite-right', 'reddit', 'download']
     for action in actions:
-        root.locator(f'[data-action="{action}"]').click()
-    expect(root.locator('.quests .tab.selected')).to_have_text('Event quests')
-    root.locator('[data-action=INVENTORY]').focus()
-    page.keyboard.press('Enter')
-    assert page.evaluate('calls') == actions + ['INVENTORY']
-    expect(root.locator('.username')).to_have_text('#ABCD12')
-    expect(root.locator('.coins')).to_have_text('76100')
-    expect(root.locator('.nickname')).to_have_text('Player42')
-
-    root.locator('[data-action=settings]').click()
+        page.locator(f'[data-action="{action}"]').click()
+    assert page.evaluate('calls') == actions
+    expect(page.locator('.quests .tab.selected')).to_have_text('Event quests')
+    assert 'gradient(' in page.evaluate(check_style, '#right-interface .event')
+    page.locator('[data-action=settings]').click()
     page.locator('.ks-settings-entry').click()
     assert page.evaluate('__KS_CLIENT__.isSettingsOpen()')
     page.locator('#ks-close').click()
-    page.evaluate("document.querySelector('.settings-holder').remove()")
 
-    page.evaluate("history.pushState({},'', '/store'); window.__KS_GAME_RUNTIME__.refresh()")
-    expect(root).to_have_count(0)
+    page.set_viewport_size({'width':800, 'height':500})
+    themed_small = page.evaluate('boxes()')
+    theme.evaluate('(el) => { el.disabled = true }')
+    assert page.evaluate('boxes()') == themed_small
+    theme.evaluate('(el) => { el.disabled = false }')
+
+    page.evaluate("""() => {
+      history.pushState({}, '', '/games/test');
+      document.querySelector('#app').innerHTML =
+        '<div class="desktop-game-interface"><div id="play"><button id="play-btn" class="button play-btn">Match</button></div><canvas id="game"></canvas></div>';
+    }""")
+    assert page.evaluate(check_style, '#play-btn') == 'none'
     expect(page.locator('#ks-gear')).to_be_visible()
-    page.evaluate("history.pushState({},'', '/'); window.__KS_GAME_RUNTIME__.refresh()")
-    expect(root.locator('.ks-lobby-brand')).to_have_count(1)
-    page.evaluate('(markup) => {document.querySelector("#app").innerHTML=markup;}', hub)
-    expect(root.locator('.ks-lobby-brand')).to_have_count(1)
-    root.locator('#play-btn').click()
-    assert page.evaluate('calls.at(-1)') == 'play'
-    page.evaluate("history.pushState({},'', '/games/demo'); document.querySelector('#app').innerHTML='<div class=desktop-game-interface><canvas id=game></canvas></div>';")
-    expect(root).to_have_count(0)
-    expect(page.locator('.desktop-game-interface')).to_be_visible()
-    assert page.evaluate('document.querySelectorAll(".ks-lobby-brand").length') == 0
+    page.evaluate("""() => {
+      history.pushState({}, '', '/');
+      const original = new DOMParser().parseFromString(originalMarkup, 'text/html');
+      document.querySelector('#app').innerHTML = original.querySelector('#app').innerHTML;
+    }""")
+    assert 'gradient(' in page.evaluate(check_style, '#play-btn')
+    expect(page.locator('#settings-and-socicons > *')).to_have_count(3)
     browser.close()
 
-print('PASS: native lobby actions, responsive three-column layout, route changes and remounts')
+print('PASS: native lobby colors preserve the DOM, geometry, controls and route isolation')
