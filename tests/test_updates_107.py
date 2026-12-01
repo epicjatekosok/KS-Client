@@ -33,7 +33,7 @@ assert 'data-action="update-check"' in overlay and 'data-action="update-install"
 assert 'validUpdateAsset' in native and 'sha256.New()' in native
 assert 'https://api.github.com/repos/' in native and 'digestPattern' in native
 assert 'CheckRedirect' in native and 'waitForExitedPID' in native
-assert 'v1.0.35-beta' in tests and 'v1.0.35-beta' in tests
+assert 'TestUpdateChannels' in tests and 'nextBeta' in tests and 'TestNoCurrentVersionOffered' in tests
 assert 'v1.0.35-beta' in publish and 'RELEASE_BETA_135_EN.md' in publish
 assert 'gh release create $tag @publicPaths --repo $publicRepo' in publish
 assert 'gh release create $tag @paths --repo $publicRepo' not in publish
