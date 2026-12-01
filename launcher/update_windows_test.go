@@ -2,6 +2,7 @@
 package main
 
 import (
+ "fmt"
  "strings"
  "testing"
 )
@@ -39,9 +40,12 @@ func TestPublicAssetPinning(t *testing.T){
  if validUpdateAsset(a,"v1.0.1-beta"){t.Fatal("oversized executable accepted")}
 }
 func TestUpdateChannels(t *testing.T){
+ current,ok:=parseVersion("v"+version+"-"+releaseTrack)
+ if !ok{t.Fatal("invalid current launcher version")}
+ nextBeta:=fmt.Sprintf("v%d.%d.%d-beta",current.major,current.minor,current.patch+1)
  releases:=[]updateRelease{
   {Tag:"v1.1.24-alpha",Prerelease:true,Assets:[]updateAsset{makeAsset("v1.1.24-alpha")}},
-  {Tag:"v1.0.35-beta",Prerelease:true,Assets:[]updateAsset{makeAsset("v1.0.35-beta")}},
+  {Tag:nextBeta,Prerelease:true,Assets:[]updateAsset{makeAsset(nextBeta)}},
   {Tag:"v1.0.0",Prerelease:false,Assets:[]updateAsset{makeAsset("v1.0.0")}},
  }
  for _,channel:=range []string{"alpha","beta","stable"}{
@@ -49,19 +53,21 @@ func TestUpdateChannels(t *testing.T){
   if !ok||choice.release.Tag!="v1.0.0"{t.Fatalf("%s channel must prefer verified stable: %+v",channel,choice)}
  }
  choice,ok:=chooseUpdate(releases[:2],"alpha")
- if !ok||choice.release.Tag!="v1.0.35-beta"{t.Fatal("alpha channel should include promoted beta")}
+ if !ok||choice.release.Tag!=nextBeta{t.Fatal("alpha channel should include promoted beta")}
  choice,ok=chooseUpdate(releases[:2],"beta")
- if !ok||choice.release.Tag!="v1.0.35-beta"{t.Fatal("beta channel should prefer beta, excluding old alpha")}
+ if !ok||choice.release.Tag!=nextBeta{t.Fatal("beta channel should prefer beta, excluding old alpha")}
  if _,ok=chooseUpdate(releases[:2],"stable");ok{t.Fatal("stable channel accepted beta/alpha")}
  if _,ok=chooseUpdate(releases[:1],"beta");ok{t.Fatal("beta channel accepted legacy alpha bridge")}
 }
 func TestNoCurrentVersionOffered(t *testing.T){
- current:=makeAsset("v1.0.35-beta")
- if _,ok:=chooseUpdate([]updateRelease{{Tag:"v1.0.35-beta",Prerelease:true,Assets:[]updateAsset{current}}},"beta");ok{
+ currentTag:="v"+version+"-"+releaseTrack
+ current:=makeAsset(currentTag)
+ if _,ok:=chooseUpdate([]updateRelease{{Tag:currentTag,Prerelease:true,Assets:[]updateAsset{current}}},"beta");ok{
   t.Fatal("updater must not offer the already installed beta")
  }
 }
 func TestNoUnverifiedDownloads(t *testing.T){
- a:=makeAsset("v1.0.35-beta");a.State="not_uploaded"
- if _,ok:=chooseUpdate([]updateRelease{{Tag:"v1.0.35-beta",Prerelease:true,Assets:[]updateAsset{a}}},"beta");ok {t.Fatal("unverified asset offered")}
+ tag:="v"+version
+ a:=makeAsset(tag);a.State="not_uploaded"
+ if _,ok:=chooseUpdate([]updateRelease{{Tag:tag,Assets:[]updateAsset{a}}},"beta");ok {t.Fatal("unverified asset offered")}
 }
