@@ -1,5 +1,6 @@
-"""The native lobby theme must paint existing elements without changing geometry or handlers."""
+"""Exercise the native lobby and the aspect-preserving Kirka menu theme."""
 import base64
+from hashlib import sha256
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -8,6 +9,10 @@ from playwright.sync_api import expect, sync_playwright
 app_dir = Path(__file__).resolve().parents[1] / 'electron-app'
 overlay = app_dir / 'overlay'
 logo = 'data:image/png;base64,' + base64.b64encode((app_dir / 'assets/ks-logo.png').read_bytes()).decode()
+plaza = (app_dir / 'assets/lobby-plaza.webp').read_bytes()
+assert sha256(plaza).hexdigest() == 'dea448bd493f140b34f6027bc8652a4fddbd07121839a4bb4d20925f4ed15c7b'
+theme_css = (overlay / 'lobby_theme.css').read_text(encoding='utf8')
+theme_css += '#app > .interface { --ks-lobby-plaza:url(data:image/webp;base64,' + base64.b64encode(plaza).decode() + '); }'
 navigation = ('HUB', 'STORE', 'SERVERS', 'QUESTS', 'FRIENDS', 'INVENTORY', 'EDITOR')
 menu = ''.join(
     f'<div class="icon-btn {name}" data-action="{name}"><div class="wrapper">'
@@ -92,6 +97,9 @@ native_css = """
 .icon-btn,.button,.tab,.settings,.quest { background:#3b4975; border:2px solid #26335b; }
 .play-btn { background:#6a8b25; }
 .progress-line { display:flex; background:#52659d; }
+#team-section { position:relative; }
+#players-lobby { width:100%; }
+.section-probe { background:var(--WNMmwnWw-5, #3b4975); }
 .progress-line > .progress { height:4px; background:#8b9b25; }
 #settings-and-socicons { display:flex; gap:4px; }
 .settings-holder { position:fixed; top:20%; left:25%; z-index:20; }
@@ -105,6 +113,7 @@ with sync_playwright() as pw:
     page.goto('https://kirka.io/')
     page.evaluate("""() => {
       window.calls=[];
+      window.sent=[]; window.__KS_NATIVE__={post:message=>sent.push(message)};
       document.addEventListener('click', e => {
         const action=e.target.closest('[data-action]')?.dataset.action;
         if(!action) return;
@@ -124,7 +133,7 @@ with sync_playwright() as pw:
         return [x,y,width,height];
       });
     }""")
-    for name in ('game_runtime.js', 'overlay.js', 'lobby_controls.js'):
+    for name in ('game_runtime.js', 'overlay.js', 'kirka_menu_scope.js'):
         page.add_script_tag(content=(overlay / name).read_text(encoding='utf8'))
 
     before = page.evaluate('boxes()')
@@ -132,7 +141,7 @@ with sync_playwright() as pw:
     assert page.evaluate(check_style, '#play-btn') == 'none'
     assert page.evaluate(check_style, '#left-icons .HUB') == 'none'
     assert page.evaluate(check_style, '#right-interface .quest') == 'none'
-    theme = page.add_style_tag(content=(overlay / 'lobby_theme.css').read_text(encoding='utf8'))
+    theme = page.add_style_tag(content=theme_css)
     assert page.evaluate("document.querySelector('#app').outerHTML === originalMarkup")
     assert page.evaluate('originalNodes.every((el,i) => el === document.querySelectorAll("#app *")[i])')
     assert page.evaluate('boxes()') == before
@@ -141,14 +150,37 @@ with sync_playwright() as pw:
         assert 'gradient(' in page.evaluate(check_style, target), target
     expect(page.locator('#ks-gear')).to_be_hidden()
 
+    stage = page.locator('#team-section')
+    assert stage.evaluate("(el) => getComputedStyle(el,'::before').pointerEvents") == 'none'
+    assert stage.evaluate("(el) => getComputedStyle(el,'::before').borderTopColor") == 'rgb(255, 186, 55)'
+    assert 'data:image/webp;base64,' in page.evaluate(check_style, '#app > .interface > .background')
+
+    page.add_script_tag(content=(overlay / 'lobby_controls.js').read_text(encoding='utf8'))
+    toolbar = page.locator('#settings-and-socicons')
+    expect(toolbar.locator(':scope > :visible')).to_have_count(3)
+    expect(toolbar.locator('[data-action=reddit]')).to_be_hidden()
+    expect(toolbar.locator('[data-action=download]')).to_be_hidden()
+    assert toolbar.locator(':scope > :visible').evaluate_all("els => els.map(el => el.dataset.ksEntry || el.dataset.action)") == [
+        'community', 'settings', 'settings'
+    ]
+    discord = toolbar.get_by_role('button', name='Kirka Stats Discord')
+    discord.focus()
+    page.keyboard.press('Enter')
+    assert page.evaluate("sent.filter(m => m.type==='discord-community').length") == 1
+    assert "shell.openExternal('https://discord.gg/cxP386yGjk')" in (app_dir / 'main.cjs').read_text()
+    toolbar.locator('.ks-settings-control').click()
+    assert page.evaluate('__KS_CLIENT__.isSettingsOpen()')
+    page.locator('#ks-close').click()
+
     actions = [*navigation, 'update', 'daily', 'event', 'region', 'private', 'join', 'experiments',
-               'play-settings', 'play', 'invite-left2', 'invite-left1', 'invite-right', 'reddit', 'download']
+               'play-settings', 'play', 'invite-left2', 'invite-left1', 'invite-right']
     for action in actions:
         page.locator(f'[data-action="{action}"]').click()
     assert page.evaluate('calls') == actions
     expect(page.locator('.quests .tab.selected')).to_have_text('Event quests')
     assert 'gradient(' in page.evaluate(check_style, '#right-interface .event')
     page.locator('[data-action=settings]').click()
+    assert 'gradient(' in page.evaluate(check_style, '.settings-holder')
     page.locator('.ks-settings-entry').click()
     assert page.evaluate('__KS_CLIENT__.isSettingsOpen()')
     page.locator('#ks-close').click()
@@ -172,7 +204,40 @@ with sync_playwright() as pw:
       document.querySelector('#app').innerHTML = original.querySelector('#app').innerHTML;
     }""")
     assert 'gradient(' in page.evaluate(check_style, '#play-btn')
-    expect(page.locator('#settings-and-socicons > *')).to_have_count(3)
+    expect(page.locator('#settings-and-socicons > :visible')).to_have_count(3)
+    expect(page.locator('#settings-and-socicons .ks-lobby-control')).to_have_count(2)
+
+    # Representative nested routes all mount their own controls under the same app.
+    paths = (
+        '/store', '/store/chests/preview', '/crafting', '/servers', '/servers/parkour',
+        '/quests/daily', '/quests/weekly/rewards', '/friends/requests', '/friends/online',
+        '/inventory', '/inventory/item/preview', '/hub', '/hub/today',
+        '/hub/ranked/leaderboard', '/hub/clans/my-clan', '/hub/clans/champions-league',
+        '/hub/market/item/preview', '/hub/live/channel', '/hub/kirkatv',
+        '/hub/news/article', '/hub/terms/privacy', '/settings'
+    )
+    for path in paths:
+        page.evaluate("""path => {
+          history.pushState({},'', path);
+          document.querySelector('#app').innerHTML =
+            '<section class="section-probe"><div class="card-cont">Panel</div>' +
+            '<button class="tab selected">Selected</button><button class="button">Action</button></section>';
+        }""", path)
+        assert page.evaluate("document.documentElement.hasAttribute('data-ks-kirka-menu')"), path
+        assert page.locator('.section-probe').evaluate("el => getComputedStyle(el).backgroundColor") == 'rgb(41, 43, 52)', path
+        assert 'gradient(' in page.evaluate(check_style, '.card-cont'), path
+        assert 'gradient(' in page.evaluate(check_style, '.tab.selected'), path
+        assert 'gradient(' in page.evaluate(check_style, '.button'), path
+
+    # A match HUD keeps its original palette and an opened settings dialog inherits ours.
+    page.evaluate("""() => {
+      history.pushState({}, '', '/hub/ranked/match');
+      document.querySelector('#app').innerHTML =
+        '<div class="desktop-game-interface"><button class="button">Match control</button></div>' +
+        '<div class="settings-holder"><button class="button">Graphics</button></div>';
+    }""")
+    assert page.evaluate(check_style, '.desktop-game-interface .button') == 'none'
+    assert 'gradient(' in page.evaluate(check_style, '.settings-holder .button')
     browser.close()
 
-print('PASS: native lobby colors preserve the DOM, geometry, controls and route isolation')
+print('PASS: native lobby artwork, shortcuts, menu subroutes and settings palette')

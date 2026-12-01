@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.37
+
+See [Kirka menus and lobby artwork](RELEASE_BETA_137_EN.md).
+
 ## Beta 1.0.36
 
 See [Native Kirka lobby colors and textures](RELEASE_BETA_136_EN.md).
