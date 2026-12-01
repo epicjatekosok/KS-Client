@@ -58,7 +58,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23.x'
-      - name: Cross-compile 1.0.34 Windows launcher and updater
+      - name: Cross-compile 1.0.35 Windows launcher and updater
         shell: bash
         run: |
           cd launcher
@@ -71,6 +71,7 @@ jobs:
           node --check electron-app/preload.cjs
           node --check electron-app/overlay/frame_pacer.js
           node --check electron-app/overlay/overlay.js
+          node --check electron-app/overlay/lobby_layout.js
           node --check electron-app/overlay/game_extras.js
           node --check electron-app/overlay/workshop.js
           node --check electron-app/overlay/integration_bootstrap.js
@@ -109,6 +110,7 @@ jobs:
           python tests/test_kirka_stats_ui.py
           python tests/test_driver_workshop_129.py
           python tests/test_lobby_styles_130.py
+          python tests/test_lobby_layout_135.py
           python tests/test_features_128.py
           python tests/test_workshop_125.py
           python tests/test_menu_pacing_118.py
@@ -242,7 +244,7 @@ jobs:
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') ||
           (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.34'))
+          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.35'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

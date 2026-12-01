@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.35
+
+See [Redesigned Hub lobby](RELEASE_BETA_135_EN.md).
+
 ## Beta 1.0.34
 
 See [High frame targets and mouse input measurements](RELEASE_BETA_134_EN.md).

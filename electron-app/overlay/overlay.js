@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.34 – Electron unified game overlay. */
+/* KS Client Beta 1.0.35 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.34';
+  const CLIENT_VERSION='1.0.35';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -1038,7 +1038,7 @@
     }
 
     /* KS 1.0.0 — both Kirka-lobby quick buttons are one matched component. */
-    #ks-quick {display:flex;align-items:center;gap:8px;max-width:calc(100vw - 28px);}
+    #ks-quick {display:var(--ks-lobby-quick-display,flex)!important;align-items:center;gap:8px;max-width:calc(100vw - 28px);}
     #ks-quick #ks-gear,#ks-quick #ks-discord-quick {
       position:relative;inset:auto;right:auto;bottom:auto;left:auto;top:auto;
       min-height:36px;height:36px;
@@ -2290,7 +2290,7 @@
 
 
   const releaseHistory = [
-    {v:'Beta 1.0.34',en:['Added a 2000 FPS target and fixed sub-millisecond pacing.'],hu:['Új 2000 FPS-es cél és javított ütemezés egy ezredmásodperces vagy rövidebb képkockaidőhöz.']},
+    {v:'Beta 1.0.35',en:['Added a 2000 FPS target and fixed sub-millisecond pacing.'],hu:['Új 2000 FPS-es cél és javított ütemezés egy ezredmásodperces vagy rövidebb képkockaidőhöz.']},
     {v:'Beta 1.0.33',en:['Display-rate pacing, selectable mouse look input, motion diagnostics and smoother mip transitions.'],hu:['Kijelzőhöz igazított ütemezés, választható egérbevitel, egérmozgás-mérés és finomabb textúraátmenetek.']},
     {v:'Beta 1.0.32',en:['Updated high-refresh frame pacing and reduced match HUD overhead.'],hu:['Javított magas FPS-es ütemezés és kisebb HUD-terhelés.']},
     {v:'Beta 1.0.31',en:['Native animation pacing, verified backend selection and separate performance and quality profiles.'],hu:['Natív képkockaütemezés, ellenőrzött grafikus módok és külön teljesítmény- és képminőségi profilok.']},
