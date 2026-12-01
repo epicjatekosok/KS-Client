@@ -46,6 +46,8 @@
   }
   function reset() {
     nativeLatency = 1;
+    skippedHighFrameAt = null;
+    keepHighFrameProductive = false;
     wakeDelay = 0;
     cancel();
     deadline = null;
@@ -53,13 +55,14 @@
     schedule();
   }
   let requestedAt = 0, nativeLatency = 1;
+  let skippedHighFrameAt = null, keepHighFrameProductive = false;
   function requestPaint() {
     requestedAt = performance.now();
     paint = nativeRAF(onPaint);
   }
   let clockUnavailable=false;
   function useFrameClock(cap) {
-    return !synced && cap>=120 && cap<=1000 && !activityLimit && !menuLimited && !document.hidden &&
+    return !synced && cap>=120 && cap<1000 && !activityLimit && !menuLimited && !document.hidden &&
       document.pointerLockElement && !clockUnavailable && typeof window.__KS_FRAME_CLOCK__?.wait==='function';
   }
   function schedule() {
@@ -67,7 +70,8 @@
     const cap = effectiveLimit();
     // In unlocked Chromium an empty native frame can put the compositor back
     // on its idle cadence. Request one productive native frame near its deadline.
-    if (useFrameClock(cap)) { requestPaint(); return; }
+    // At 1000 FPS and above the entire frame budget is at most one millisecond.
+    if ((!synced && cap >= 1000) || useFrameClock(cap)) { requestPaint(); return; }
     const lead = synced ? (refresh ? 1000 / refresh : 16.7) : Math.min(950 / cap, nativeLatency + wakeDelay);
     const remaining = cap && deadline !== null ? deadline - performance.now() - lead : 0;
     const sleep = synced ? Math.floor(remaining) : Math.ceil(remaining);
@@ -121,7 +125,24 @@
         const latency = Math.max(0, Math.min(period, clock - requestedAt));
         nativeLatency += (latency - nativeLatency) * 0.25;
       }
-      if (synced && deadline !== null && clock + tolerance < deadline) { schedule(); return; }
+      // Some unlocked compositors fall back to desktop cadence after a skipped
+      // repaint. Detect that on this window before paying any precision cost.
+      if (!synced && cap >= 1000 && skippedHighFrameAt !== null) {
+        if (clock - skippedHighFrameAt > Math.max(4, 4 * period)) keepHighFrameProductive = true;
+        skippedHighFrameAt = null;
+      }
+      if (!synced && cap >= 1000 && keepHighFrameProductive && document.pointerLockElement &&
+          !document.hidden && deadline !== null && clock + tolerance < deadline) {
+        // Keep this native grant when its target is less than one frame away.
+        // Bound both elapsed time and reads for low-resolution or frozen clocks.
+        const until = Math.min(deadline - tolerance, clock + period);
+        for (let reads = 0; reads < 32768 && clock < until; reads++) clock = performance.now();
+      }
+      if ((synced || cap >= 1000) && deadline !== null && clock + tolerance < deadline) {
+        if (!synced && cap >= 1000) skippedHighFrameAt = clock;
+        schedule();
+        return;
+      }
       deadline ??= clock;
       deadline += Math.max(1, Math.floor((clock + tolerance - deadline) / period) + 1) * period;
     }

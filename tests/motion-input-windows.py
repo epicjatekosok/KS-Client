@@ -1,5 +1,6 @@
 """Emit relative test motion while the dedicated CI window owns the foreground."""
 import ctypes
+import json
 import os
 import sys
 import threading
@@ -9,6 +10,9 @@ from ctypes import wintypes
 if os.environ.get("GITHUB_ACTIONS") != "true":
     raise SystemExit("This input fixture runs only on the Windows CI worker.")
 window = int(sys.argv[1])
+rate = int(sys.argv[2])
+if rate not in (250, 1000, 1250):
+    raise SystemExit("Unsupported test input rate")
 user = ctypes.WinDLL("user32", use_last_error=True)
 user.GetForegroundWindow.restype = wintypes.HWND
 user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
@@ -34,11 +38,26 @@ def stop_on_close():
     stopped.set()
 
 threading.Thread(target=stop_on_close, daemon=True).start()
-end = time.perf_counter() + 20
-count = 0
-while not stopped.is_set() and time.perf_counter() < end and user.GetForegroundWindow() == window:
+period = 1.0 / rate
+start = time.perf_counter()
+deadline = start
+sent_at = []
+while not stopped.is_set() and time.perf_counter() - start < 20:
+    remaining = deadline - time.perf_counter()
+    if remaining > 0.0002:
+        time.sleep(remaining - 0.0002)
+    while time.perf_counter() < deadline:
+        pass
+    if user.GetForegroundWindow() != window:
+        break
     if user.SendInput(1, ctypes.byref(motion), ctypes.sizeof(motion)) != 1:
         break
-    count += 1
-    time.sleep(.004)
-print(count)
+    now = time.perf_counter()
+    sent_at.append(now)
+    deadline += period
+    if deadline <= now:
+        deadline = now + period
+gaps = sorted(1000 * (b-a) for a,b in zip(sent_at,sent_at[1:]))
+print(json.dumps({"sent":len(sent_at), "targetHz":rate,
+                  "sentHz":(len(sent_at)-1)/(sent_at[-1]-sent_at[0]) if gaps else 0,
+                  "p95SendGapMs":gaps[int(.95*(len(gaps)-1))] if gaps else None}))

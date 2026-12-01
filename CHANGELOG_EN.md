@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.34
+
+See [High frame targets and mouse input measurements](RELEASE_BETA_134_EN.md).
+
 ## Beta 1.0.33
 
 See [Mouse look, frame pacing and texture filtering](RELEASE_BETA_133_EN.md).

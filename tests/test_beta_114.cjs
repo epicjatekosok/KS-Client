@@ -1,5 +1,5 @@
 'use strict';
-// KS Beta 1.0.33 regression: independent FPS controls, external status
+// KS Beta 1.0.34 regression: independent FPS controls, external status
 // always clears, CEF fullscreen native command exists and Settings translations.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -10,8 +10,8 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const ui=read('electron-app/overlay/overlay.js');
 const pacer=read('electron-app/overlay/frame_pacer.js');
 const workflow=read('.github/workflows/windows-build.yml');
-assert(ui.includes("const CLIENT_VERSION='1.0.33'"));
-for(const cap of [30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,1000])
+assert(ui.includes("const CLIENT_VERSION='1.0.34'"));
+for(const cap of [30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,1000,2000])
   assert(ui.match(/const fpsOptions=\[([^\]]+)/)[1].split(',').map(Number).includes(cap));
 assert(ui.includes('canvas.width!==Math.round(width*dpr)'));
 assert(ui.includes('style.backdropFilter=\'none\''));
@@ -34,15 +34,15 @@ assert(ui.includes('Object.entries(languageNames).map'));
 assert(!read('installer/main_windows.go').includes('extraLocales'));
 assert(!read('uninstaller/main_windows.go').includes('extraLocales'));
 assert(workflow.includes('node tests/test_beta_114.cjs'));
-console.log('PASS Beta 1.0.33: fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
+console.log('PASS Beta 1.0.34: fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
 
 // Simulate a 180 Hz browser clock, including timeout wakeups, cancellation and menu transitions.
-let now=0,next=0;
+let now=0,next=0,clockReadCost=0;
 const raf=new Map(),timers=new Map();
 const testDocument={hidden:false,addEventListener(){},pointerLockElement:null};
 const win={requestAnimationFrame:fn=>(raf.set(++next,fn),next),cancelAnimationFrame:id=>raf.delete(id)};
 vm.runInNewContext(pacer,{window:win,location:{hostname:'kirka.io',protocol:'https:'},
- document:testDocument,localStorage:{getItem:()=>null},performance:{now:()=>now},
+ document:testDocument,localStorage:{getItem:()=>null},performance:{now:()=>now+=clockReadCost},
  setTimeout:(fn,ms)=>(timers.set(++next,{fn,due:now+ms}),next),clearTimeout:id=>timers.delete(id)});
 const p=win.__KS_FRAME_PACER__;
 function advance(ticks,hz=180){
@@ -171,7 +171,7 @@ testDocument.pointerLockElement={};
 let waits=0;
 win.__KS_FRAME_CLOCK__={wait(ms){assert(ms>=1&&ms<=8);waits++;now+=ms;return true;}};
 p.setDisplaySync(false);
-for(const cap of [120,144,180,240,360]){
+for(const cap of [120,144,180,240,360,1000,2000]){
  p.setLimit(cap);deliveries=0;const start=now;
  pending=win.requestAnimationFrame(game);
  while(now-start<5000)advance(1,2500);
@@ -180,3 +180,19 @@ for(const cap of [120,144,180,240,360]){
  assert(Math.abs(rate-cap)<2,JSON.stringify({cap,rate}));
 }
 assert(waits>0);
+
+// An idle compositor returns the next grant at desktop cadence after a skip.
+clockReadCost=.002;
+for (const cap of [1000,2000]) {
+ p.setLimit(cap); deliveries=0; const start=now;
+ pending=win.requestAnimationFrame(game);
+ let interval=.4;
+ while (now-start<2500) {
+   const before=deliveries;
+   advance(1,1000/interval);
+   interval=before===deliveries ? 16 : .4;
+ }
+ win.cancelAnimationFrame(pending);
+ const rate=deliveries*1000/(now-start);
+ assert(rate>cap*.93 && rate<cap*1.03,JSON.stringify({cap,rate}));
+}
