@@ -17,20 +17,23 @@ from urllib.request import urlopen
 from zipfile import ZipFile
 
 SOURCE_DIRS = {"ci", "electron-app", "installer", "ksui", "launcher", "resources", "tests", "tools", "uninstaller"}
-TEXT_SUFFIXES = {".cpp", ".cjs", ".go", ".html", ".js", ".json", ".md", ".mod", ".ps1", ".py", ".sum", ".yaml", ".yml"}
+TEXT_SUFFIXES = {".cpp", ".css", ".cjs", ".go", ".html", ".js", ".json", ".md", ".mod", ".ps1", ".py", ".sum", ".yaml", ".yml"}
 REQUIRED = {
     "README.md", "BUILDING.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE",
     "THIRD_PARTY_NOTICES.md", ".github/workflows/windows-build.yml",
     "electron-app/main.cjs", "electron-app/preload.cjs", "electron-app/package.json",
+    "electron-app/overlay/lobby_layout.js", "electron-app/overlay/lobby_layout.css",
+    "electron-app/assets/lobby-plaza.webp",
     "tools/nvidia_frame_limit.cpp", "ci/Build-DriverLimit.ps1",
     "installer/go.mod", "launcher/go.mod", "uninstaller/go.mod", "ksui/go.mod",
     "ci/Build-Setup.ps1", "ci/Prepare-Electron.ps1", "ci/source_snapshot.py",
 }
 # These are the only reviewed binary assets in the source. Replace fingerprints
-# after inspecting the replacement logo files and their metadata.
-LOGOS = {
+# after inspecting new images and their metadata.
+REVIEWED_IMAGES = {
     "ks-logo.png": "ca7cd61c2c0b14347f8db2ee1f8af4b6ab3372c7399a5d1b5783c97600993cbd",
     "ks-logo.ico": "062334c83cb51b871f9b435b5a6836a5c56b2289c07cbafb612db6a8b1413cc2",
+    "lobby-plaza.webp": "dea448bd493f140b34f6027bc8652a4fddbd07121839a4bb4d20925f4ed15c7b",
 }
 SENSITIVE_NAMES = re.compile(
     r"^(?:\.env(?:\..*)?|\.git|\.ssh|\.npmrc|\.netrc|id_(?:rsa|ed25519).*|"
@@ -99,7 +102,8 @@ def source_tree(repository, commit):
             or parts[:2] == (".github", "workflows") and len(parts) == 3 and name.endswith((".yml", ".yaml"))
             or parts[0] in SOURCE_DIRS and PurePosixPath(name).suffix in TEXT_SUFFIXES
         )
-        if not allowed_text and not (parent in {"resources", "electron-app/assets"} and parts[-1] in LOGOS):
+        review_hash = REVIEWED_IMAGES.get(parts[-1]) if parent in {"resources", "electron-app/assets"} else None
+        if not allowed_text and not review_hash:
             raise ValueError(f"Unreviewed file type or location: {name}")
         size = int(git(repository, "cat-file", "-s", oid))
         total += size
@@ -120,10 +124,10 @@ def source_tree(repository, commit):
                     image = base64.b64decode(match[1], validate=True)
                 except binascii.Error as error:
                     raise ValueError(f"Invalid embedded image: {name}") from error
-                if sha(image) not in LOGOS.values():
+                if sha(image) not in REVIEWED_IMAGES.values():
                     raise ValueError(f"Unreviewed embedded image: {name}")
-        elif sha(data) != LOGOS[parts[-1]]:
-            raise ValueError(f"Unreviewed binary logo: {name}")
+        elif sha(data) != review_hash:
+            raise ValueError(f"Unreviewed binary image: {name}")
         result[name] = data
     missing = REQUIRED - result.keys()
     if missing:

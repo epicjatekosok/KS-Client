@@ -24,7 +24,7 @@ for safety in ['validUpdateAsset','digestPattern','expectedURL','https://github.
                'sha256.New()','updateMaxBytes','compareVersion(v,current)<=0',
                'CheckRedirect']:
  assert safety in native, safety
-assert 'v1.0.34-beta' in tests and 'v1.0.34-beta' in tests
-assert "v1.0.34-beta" in publish and "RELEASE_BETA_134_EN.md" in publish
+assert 'TestUpdateChannels' in tests and 'nextBeta' in tests and 'TestNoCurrentVersionOffered' in tests
+assert "v1.0.35-beta" in publish and "RELEASE_BETA_135_EN.md" in publish
 assert "epicjatekosok/KS-Client-Updates" in native
 print('PASS: Beta 1.0.7 bounded retry, longer UI deadline, exact SHA-256-pinned release selection')
