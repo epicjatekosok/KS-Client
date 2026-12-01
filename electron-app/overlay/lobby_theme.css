@@ -1,4 +1,4 @@
-/* Paint only. Kirka owns the lobby tree, sizing, stacking and interaction states. */
+/* Use Kirka's existing menu controls, layout and player canvas. */
 @scope (#app > .interface:has(> #left-icons):has(> #lobby-group):has(> #play)) {
   :scope {
     --ks-lobby-text: #f7f8fb;
@@ -14,7 +14,11 @@
   }
 
   :scope > .background {
-    background: linear-gradient(145deg,#0d1017 6%,#18253b 48%,#0f1018 88%);
+    background:
+      linear-gradient(0deg,#08090edb,transparent 23% 86%,#080b1288),
+      linear-gradient(90deg,#090b1499,transparent 29% 71%,#090b1499),
+      var(--ks-lobby-plaza,none) center / cover no-repeat,
+      linear-gradient(145deg,#0d1017 6%,#18253b 48%,#0f1018 88%);
   }
 
   :scope > .background > .bg-radial {
@@ -23,7 +27,7 @@
   }
 
   :scope > .background > .pattern-bg {
-    opacity: .16;
+    opacity: .08;
   }
 
   #left-interface :is(.avatar-info,.user-info,.money),
@@ -54,7 +58,7 @@
   }
 
   #left-interface :is(.special-message-home,.daily-rewards-btn,.free-coins),
-  #settings-and-socicons :is(.soc-group,.settings) {
+  #settings-and-socicons :is(.soc-group,.settings,.ks-settings-control) {
     background: var(--ks-lobby-tile) !important;
     border-color: var(--ks-lobby-rim) !important;
     box-shadow: var(--ks-lobby-sheen);
@@ -62,7 +66,7 @@
   }
 
   #left-interface .special-message-home,
-  #settings-and-socicons .soc-group:first-child {
+  #settings-and-socicons .ks-community-control {
     background: linear-gradient(150deg,#673914,#27201d 48%,#2e2018) !important;
     border-color: #ec901f !important;
     box-shadow: inset 0 0 12px #f7822045,0 0 10px #f7822038;
@@ -149,6 +153,33 @@
     box-shadow: inset 0 0 0 1px var(--ks-lobby-rim);
   }
 
+  /* The native group applies its own responsive scale to the player canvas.
+     Anchor the light at the local player's feet in that same coordinate space. */
+  #lobby-group #team-section:has(> .player-cont > #players-lobby)::before,
+  #lobby-group #team-section:has(> .player-cont > #players-lobby)::after {
+    position: absolute;
+    content: "";
+    pointer-events: none;
+    left: calc(50% + 110px);
+    top: 84%;
+    translate: -50% -50%;
+    width: 209px;
+    height: 27px;
+    border-radius: 50%;
+    border: 3px solid #ffba37;
+    box-shadow: 0 0 12px #ffa319,inset 0 0 14px #ff8400,0 9px 28px #f97b03;
+    background: radial-gradient(ellipse,#fca24728,transparent 64%);
+    z-index: -1;
+  }
+
+  #lobby-group #team-section:has(> .player-cont > #players-lobby)::after {
+    width: 348px;
+    height: 48px;
+    border: 2px solid #fc86175b;
+    background: none;
+    box-shadow: 0 0 30px #fc801028,inset 0 -11px 26px #fc86171e;
+  }
+
   #play .play-btn {
     background: var(--ks-lobby-hot) !important;
     --top: #ffbf4a !important;
@@ -180,4 +211,124 @@
 /* The original Kirka gear opens Settings, where the KS Client tab is available. */
 body:has(#app > .interface > #lobby-group) #ks-client-root {
   --ks-lobby-quick-display: none;
+}
+
+/* The menu routes share Kirka's theme tokens, so lazy-loaded child views
+   inherit the same colors as soon as Vue mounts them. */
+html[data-ks-kirka-menu]:not(:has(.desktop-game-interface,.game-interface canvas#game)) body {
+  background: radial-gradient(ellipse at 50% 12%,#233146,#11131a 65%,#0d0e13);
+}
+
+@scope (:is(html[data-ks-kirka-menu] #app:not(:has(.desktop-game-interface,.game-interface canvas#game)),.settings-holder)) {
+  :scope {
+    color-scheme: dark;
+    color: #f3f4f8;
+    accent-color: #f7951a;
+    --ks-menu-panel: linear-gradient(152deg,#252830,#17191f 58%,#1d1919);
+    --ks-menu-control: linear-gradient(155deg,#31333b,#1d1e25 65%,#1b1a1e);
+    --ks-menu-selected: linear-gradient(153deg,#704020,#492b17 52%,#28221f);
+    --ks-menu-rim: #8889945e;
+    --ks-menu-highlight: #ffb638;
+    --ks-menu-muted: #c9cbd3;
+    --white: #f3f4f8;
+    --primary-1: #ffad2e;
+    --primary-2: #ffc661;
+    --primary-3: #ba6923;
+    --background-1: #15171e;
+    --background-2: #1a1c24;
+    --ui-panel: #20232a;
+    /* Palette variables shared by the current Kirka Vue components. */
+    --WNMmwnWw-1: #262830;
+    --WNMmwnWw-2: #333643;
+    --WNMmwnWw-3: #181a20;
+    --WNMmwnWw-4: #343640;
+    --WNMmwnWw-5: #292b34;
+    --WNMmwnWw-6: #15161c;
+    scrollbar-color: #746456 #181920;
+  }
+
+  :scope.settings-holder,
+  :scope :is(.card-cont,.container-card,.panel,.menu-panel,.sidebar,.tab-header,.tab-content,.tabs-holder,
+    .server-list,.friends-list,.quest-list,.clan-list,.market-list,.inventory-panel,.shop-panel,.table-wrap) {
+    background-color: #1d2027;
+    border-color: var(--ks-menu-rim);
+    color: #f3f4f8;
+  }
+
+  :scope.settings-holder,
+  :scope :is(.card-cont,.container-card,.menu-panel,.tab-header,.tabs-holder) {
+    background-image: var(--ks-menu-panel);
+    box-shadow: inset 0 1px 0 #ffffff17,inset 0 -1px 0 #ed8c242b;
+  }
+
+  :scope :is(.button,.btn,.tab,[role="tab"],.menu-item,.nav-item,.settings-entry)
+    :where(.label,.title,.text) {
+    color: inherit;
+  }
+
+  :scope :is(.button,.btn,.tab,[role="tab"],.menu-item,.nav-item,.settings-entry):not(
+    :is(.red,.green,.danger,.success,.positive,.negative,[class*="rarity"])
+  ) {
+    --top: #676a77 !important;
+    --bottom: #17171e !important;
+    --hover-color: #543821 !important;
+    background: var(--ks-menu-control) !important;
+    border-color: var(--ks-menu-rim);
+    color: #f3f4f8;
+    box-shadow: inset 0 1px 0 #ffffff17,inset 0 -1px 0 #f7a24832;
+  }
+
+  :scope :is(.button,.btn,.tab,[role="tab"],.menu-item,.nav-item,a):is(
+    .active,.selected,.router-link-active,.router-link-exact-active,[aria-current="page"],[aria-selected="true"]
+  ) {
+    --top: #f4a747 !important;
+    --bottom: #71431c !important;
+    background: var(--ks-menu-selected) !important;
+    color: #ffdfab;
+    border-color: #e19a43;
+    box-shadow: inset 0 0 0 1px #ffae46a6,inset 0 0 10px #ed8c243a;
+  }
+
+  :scope :is(.button,.btn,.tab,[role="tab"],.menu-item,.nav-item):hover:not(:disabled,[aria-disabled="true"]) {
+    border-color: #edac59;
+  }
+
+  :scope :is(.button,.btn):disabled,
+  :scope :is(.button,.btn)[aria-disabled="true"] {
+    color: var(--ks-menu-muted);
+  }
+
+  :scope :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="color"]),select,textarea) {
+    background-color: #1a1b22;
+    color: #f3f4f8;
+    border-color: #686975;
+    accent-color: var(--ks-menu-highlight);
+  }
+
+  :scope :is(input,textarea)::placeholder {
+    color: var(--ks-menu-muted);
+  }
+
+  :scope :is(th,.table-header,.list-header,.section-header) {
+    background-color: #262831;
+    border-color: var(--ks-menu-rim);
+    color: #ffce86;
+  }
+
+  :scope :is(td,.server-row,.friend-row,.quest-row,.clan-row) {
+    background-color: #181a21;
+    border-color: #ffffff19;
+  }
+
+  :scope :is(tr:hover > td,.server-row:hover,.friend-row:hover,.quest-row:hover,.clan-row:hover) {
+    background-color: #2f2927;
+  }
+
+  :scope :is(article,.news-card,.terms-content) a[href]:not(.button,.btn) {
+    color: #ffca7b;
+  }
+
+  :scope :focus-visible {
+    outline-color: var(--ks-menu-highlight);
+  }
 }

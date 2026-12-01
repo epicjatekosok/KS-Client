@@ -13,8 +13,10 @@
       justify-content:center;align-items:center;gap:9px;padding:8px 12px;min-width:0;
     }
     .settings-and-socicons .ks-lobby-control {align-self:stretch}
-    .settings-and-socicons .ks-settings-control {width:66px;flex-shrink:0;color:#ffbf54}
-    .settings-and-socicons .ks-community-control {margin-left:8px;flex:1;background:#302348;border-color:#a289e4;color:#f3edff;white-space:nowrap}
+    .settings-and-socicons .ks-settings-control {flex:1 1 auto;min-width:0;color:#fff4de}
+    .settings-and-socicons .ks-community-control {flex:0 0 80px;border-color:#ed9524;color:#fff4de}
+    .ks-settings-control .ks-control-label {font-size:16px;line-height:1.04;text-align:left;white-space:nowrap}
+    .ks-settings-control .ks-control-label small {display:block;font-size:.74em;font-weight:600}
     .ks-lobby-control svg {width:26px;height:26px;flex:none}
     .settings-holder .ks-settings-entry {align-self:stretch;font-size:1rem;padding:0 .6rem;white-space:nowrap}
     .ks-lobby-control:hover,.ks-settings-entry:hover {filter:brightness(1.22)}
@@ -31,7 +33,16 @@
     b.className=tab?'ks-settings-entry':'ks-lobby-control ks-'+kind+'-control';
     b.dataset.ksEntry=tab?'tab':kind;
     if(!tab)b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+icons[kind]+'</svg>';
-    if(tab || kind==='community')b.append(tab?'KS Client':'KS Discord');
+    if(tab)b.append('KS Client');
+    else if(kind==='settings'){
+      const label=document.createElement('span');
+      label.className='ks-control-label';
+      label.append('KS CLIENT');
+      const subtitle=document.createElement('small');
+      subtitle.textContent='SETTINGS';
+      label.append(subtitle);
+      b.append(label);
+    }
     b.addEventListener('click',event=>{
       event.preventDefault();event.stopPropagation();
       if(kind==='community')window.__KS_CLIENT__.openCommunity();
@@ -49,26 +60,29 @@
   }
   function refresh() {
     const bar=document.querySelector('.settings-and-socicons');
-    const nativeLobby = bar?.closest('#app > .interface:has(> #left-icons):has(> #lobby-group):has(> #play)');
-    if(bar && !nativeLobby){
+    if(bar){
       const groups=[...bar.querySelectorAll('.soc-group')];
       // Some game builds wrap the entire button in a navigation link.
       const control=el=>el?.closest('a,button') && bar.contains(el.closest('a,button'))?el.closest('a,button'):el;
       const description=el=>[el.textContent,el.getAttribute('href'),el.closest('a')?.getAttribute('href'),
         el.title,el.getAttribute('aria-label'),el.querySelector('use')?.getAttribute('href'),
+        el.querySelector('use')?.getAttribute('xlink:href'),el.querySelector('svg')?.getAttribute('class'),
         el.querySelector('img')?.getAttribute('src')].filter(Boolean).join(' ');
-      const client=groups.find(el=>/download|client|letölt/i.test(description(el)));
-      const social=groups.find(el=>el!==client&&/discord/i.test(description(el))) ||
+      const client=groups.find(el=>/download|client|letölt|gamepad/i.test(description(el)));
+      const social=groups.find(el=>el!==client&&/discord|reddit/i.test(description(el))) ||
         (groups.length===2&&client?groups.find(el=>el!==client):null);
       if(client && social && control(client)!==control(social)){
-        bindSlot(bar,control(client),'community');bindSlot(bar,control(social),'settings');
+        bindSlot(bar,control(social),'community');bindSlot(bar,control(client),'settings');
+      }else{
+        for(const node of bar.querySelectorAll('.ks-lobby-control'))node.remove();
+        for(const node of bar.querySelectorAll('[data-ks-native-slot]'))delete node.dataset.ksNativeSlot;
       }
     }
     const header=document.querySelector('.settings-holder .tab-header,.settings-holder [role="tablist"]');
     if(header&&!header.querySelector('[data-ks-entry="tab"]'))header.append(button('settings',true));
     for(const b of document.querySelectorAll('[data-ks-entry]')){
-      const key=b.dataset.ksEntry==='community'?'Open KS Client Discord in default browser':'Open KS Client settings';
-      const label=window.__KS_CLIENT__.translate(key);
+      const label=b.dataset.ksEntry==='community' ? 'Kirka Stats Discord' :
+        window.__KS_CLIENT__.translate('Open KS Client settings');
       if(b.title!==label){b.title=label;b.setAttribute('aria-label',label);}
     }
   }
