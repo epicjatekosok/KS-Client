@@ -1,0 +1,183 @@
+/* Paint only. Kirka owns the lobby tree, sizing, stacking and interaction states. */
+@scope (#app > .interface:has(> #left-icons):has(> #lobby-group):has(> #play)) {
+  :scope {
+    --ks-lobby-text: #f7f8fb;
+    --ks-lobby-muted: #c9cbd3;
+    --ks-lobby-amber: #ffb638;
+    --ks-lobby-rim: #ffffff29;
+    --ks-lobby-panel: linear-gradient(155deg,#262830,#15171e 54%,#121216);
+    --ks-lobby-tile: linear-gradient(162deg,#2c2e36,#1a1b22 54%,#211b18);
+    --ks-lobby-sheen: inset 0 1px 0 #ffffff16,inset 0 -1px 0 #ffad2c20;
+    --ks-lobby-hot: linear-gradient(151deg,#ffb51e 0%,#f67d0c 48%,#b84d00 100%);
+    --ks-lobby-glow: inset 0 1px 0 #fff2c0,inset 0 -2px 6px #ffb525,
+      0 0 14px #f78c363c;
+  }
+
+  :scope > .background {
+    background: linear-gradient(145deg,#0d1017 6%,#18253b 48%,#0f1018 88%);
+  }
+
+  :scope > .background > .bg-radial {
+    background: radial-gradient(ellipse at 50% 49%,#254b82a6,transparent 58%),
+      radial-gradient(ellipse at 52% 91%,#94511d35,transparent 25%);
+  }
+
+  :scope > .background > .pattern-bg {
+    opacity: .16;
+  }
+
+  #left-interface :is(.avatar-info,.user-info,.money),
+  #left-icons, #right-interface :is(.quests,.live-streams),
+  #play :is(.select-regions-cont,.select-mods-cont) {
+    background: var(--ks-lobby-panel);
+    border-color: var(--ks-lobby-rim);
+    box-shadow: var(--ks-lobby-sheen);
+    color: var(--ks-lobby-text);
+  }
+
+  #left-interface :is(.avatar-info,.user-info):hover {
+    background: linear-gradient(145deg,#3b3331,#211d21);
+    border-color: #e09843;
+  }
+
+  #left-interface :is(.moneys,.progress-top,.level-value,.level-text,.exp-values,.username) {
+    color: var(--ks-lobby-text);
+  }
+
+  #left-interface :is(.level-value,.level-text) {
+    color: var(--ks-lobby-amber);
+  }
+
+  #left-interface .level-value {
+    background: #101015;
+    box-shadow: inset 0 0 0 1px #ffffff18;
+  }
+
+  #left-interface :is(.special-message-home,.daily-rewards-btn,.free-coins),
+  #settings-and-socicons :is(.soc-group,.settings) {
+    background: var(--ks-lobby-tile) !important;
+    border-color: var(--ks-lobby-rim) !important;
+    box-shadow: var(--ks-lobby-sheen);
+    color: var(--ks-lobby-text);
+  }
+
+  #left-interface .special-message-home,
+  #settings-and-socicons .soc-group:first-child {
+    background: linear-gradient(150deg,#673914,#27201d 48%,#2e2018) !important;
+    border-color: #ec901f !important;
+    box-shadow: inset 0 0 12px #f7822045,0 0 10px #f7822038;
+  }
+
+  #left-interface .special-message-title {
+    color: var(--ks-lobby-amber);
+  }
+
+  #left-interface .special-message-home-text {
+    color: var(--ks-lobby-muted);
+  }
+
+  #left-icons > .icon-btn {
+    background: linear-gradient(153deg,#23252c,#18191e 70%);
+    color: var(--ks-lobby-text);
+    border-color: #ffffff15;
+    box-shadow: inset 0 1px 0 #fff1;
+  }
+
+  #left-icons > .icon-btn.HUB,
+  #left-icons > .icon-btn:is(.active,[aria-current="page"]) {
+    background: var(--ks-lobby-hot);
+    color: #fff;
+    border-color: #ffb942;
+    box-shadow: var(--ks-lobby-glow);
+  }
+
+  #left-icons > .icon-btn:hover {
+    background: linear-gradient(150deg,#653b21,#302327);
+    color: #fff;
+  }
+
+  #left-icons > .icon-btn.HUB:hover {
+    background: linear-gradient(151deg,#ffc12e,#fc810b 62%,#ca5e04);
+  }
+
+  #right-interface .quests :is(.quest,.reward,.tab) {
+    background: var(--ks-lobby-tile);
+    border-color: var(--ks-lobby-rim);
+    color: var(--ks-lobby-text);
+    box-shadow: var(--ks-lobby-sheen);
+  }
+
+  #right-interface .quests .tab.selected {
+    background: linear-gradient(150deg,#7a481d,#3e281b 51%,#533119);
+    border-color: #da8c2c;
+    box-shadow: inset 0 0 0 1px #fca63b,inset 0 0 12px #ff9a1f55;
+  }
+
+  #right-interface :is(.expire,.rewards .label) {
+    color: var(--ks-lobby-muted);
+  }
+
+  :is(#left-interface,#right-interface) .progress-line {
+    background: linear-gradient(#292a31,#47484e);
+    box-shadow: inset 0 1px 2px #000b;
+  }
+
+  :is(#left-interface,#right-interface) .progress-line > .progress {
+    background: linear-gradient(180deg,#ffc742,#f78608) !important;
+  }
+
+  #play :is(.select-region,.select-mod,.button),
+  #lobby-group .invite-btn {
+    background: var(--ks-lobby-tile) !important;
+    --top: #7a7b83 !important;
+    --bottom: #111217 !important;
+    --hover-color: #52311d !important;
+    color: var(--ks-lobby-text);
+    border-color: var(--ks-lobby-rim);
+    box-shadow: var(--ks-lobby-sheen) !important;
+  }
+
+  #lobby-group .invite-btn {
+    background: radial-gradient(ellipse at 50% 106%,#ea8a3c70,transparent 42%),
+      var(--ks-lobby-tile) !important;
+    box-shadow: inset 0 1px 0 #ffffff36,inset 0 -1px 0 #eaaa69a0 !important;
+  }
+
+  #lobby-group .levels {
+    background: var(--ks-lobby-panel);
+    color: var(--ks-lobby-amber);
+    box-shadow: inset 0 0 0 1px var(--ks-lobby-rim);
+  }
+
+  #play .play-btn {
+    background: var(--ks-lobby-hot) !important;
+    --top: #ffbf4a !important;
+    --bottom: #b55a10 !important;
+    --hover-color: #ed850d !important;
+    color: #fff;
+    box-shadow: var(--ks-lobby-glow) !important;
+  }
+
+  :is(#play,#lobby-group) .button:disabled {
+    color: var(--ks-lobby-muted);
+  }
+
+  #play :is(.select-regions-cont,.select-mods-cont) hr {
+    background-color: #292a31;
+    border-color: #ffffff23;
+  }
+
+  :is(#play,#lobby-group,#left-interface,#settings-and-socicons) :is(.button,.select-region,.select-mod,.soc-group,.settings):hover:not(:disabled) {
+    border-color: #f5a74a !important;
+    box-shadow: var(--ks-lobby-sheen),inset 0 0 0 1px #ffb04d9e !important;
+  }
+
+  :is(#left-icons,#play,#right-interface,#lobby-group) :focus-visible {
+    outline-color: #ffc062;
+  }
+}
+
+/* The original Kirka gear opens Settings, where the KS Client tab is available. */
+body:has(#app > .interface > #lobby-group) #ks-client-root {
+  --ks-lobby-quick-display: none;
+}

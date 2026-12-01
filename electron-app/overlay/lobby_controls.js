@@ -49,12 +49,8 @@
   }
   function refresh() {
     const bar=document.querySelector('.settings-and-socicons');
-    if(bar?.closest('.ks-lobby-layout')){
-      // The reorganized header exposes the site's original Reddit, Download
-      // and settings buttons. KS settings remain a tab in Kirka Settings.
-      for(const source of bar.querySelectorAll('[data-ks-native-slot]'))delete source.dataset.ksNativeSlot;
-      for(const added of bar.querySelectorAll('.ks-lobby-control'))added.remove();
-    }else if(bar){
+    const nativeLobby = bar?.closest('#app > .interface:has(> #left-icons):has(> #lobby-group):has(> #play)');
+    if(bar && !nativeLobby){
       const groups=[...bar.querySelectorAll('.soc-group')];
       // Some game builds wrap the entire button in a navigation link.
       const control=el=>el?.closest('a,button') && bar.contains(el.closest('a,button'))?el.closest('a,button'):el;

@@ -1,5 +1,5 @@
 'use strict';
-// KS Client Beta 1.0.35: real Electron host. No WebView2 dependency.
+// KS Client Beta 1.0.36: real Electron host. No WebView2 dependency.
 const { app, BrowserWindow, ipcMain, screen, dialog, session, shell } = require('electron');
 const {execFile,spawn}=require('node:child_process');
 const fs = require('node:fs');
@@ -12,7 +12,7 @@ if (probeArg) {
   graphicsHost.runProbe(app,BrowserWindow,probeArg.slice('--ks-probe-angle='.length));
   return;
 }
-const APP_VERSION = 'Beta 1.0.35';
+const APP_VERSION = 'Beta 1.0.36';
 const GAME = 'https://kirka.io/';
 const STATS = 'https://kirka-stats.lovable.app/';
 const CLANS = 'https://kirka-clan-tracker-notpro9.lovable.app/';
@@ -22,7 +22,7 @@ const ROOT = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppDa
 const PROFILE = path.join(ROOT,'ElectronProfile');
 const PREFS_FILE = path.join(ROOT, 'browser-settings.json');
 const UPDATE_PREFS_FILE = path.join(ROOT, 'updater-preferences.json');
-const LOG_FILE = path.join(ROOT, 'electron-1.0.35.log');
+const LOG_FILE = path.join(ROOT, 'electron-1.0.36.log');
 fs.mkdirSync(ROOT,{recursive:true});
 fs.mkdirSync(PROFILE,{recursive:true});
 app.setPath('userData', PROFILE);
@@ -37,12 +37,7 @@ const overlayJS = 'window.__KS_LOCALES__=' + JSON.stringify(bundledLocales) + ';
 const nativeLoginGateJS = fs.readFileSync(path.join(__dirname,'overlay','native_login_gate.js'),'utf8');
 const frameJS = fs.readFileSync(path.join(__dirname,'overlay','frame_pacer.js'),'utf8');
 const lobbyControlsJS=fs.readFileSync(path.join(__dirname,'overlay','lobby_controls.js'),'utf8');
-const lobbyBackdrop = fs.readFileSync(path.join(__dirname,'assets','lobby-plaza.webp')).toString('base64');
-const lobbyLayoutCSS = fs.readFileSync(path.join(__dirname,'overlay','lobby_layout.css'),'utf8') +
-  `\n#app > .ks-lobby-layout { --ks-city: url("data:image/webp;base64,${lobbyBackdrop}"); }`;
-const lobbyBrand = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname,'assets','ks-logo.png')).toString('base64');
-const lobbyLayoutJS = fs.readFileSync(path.join(__dirname,'overlay','lobby_layout.js'),'utf8') +
-  `(${JSON.stringify(lobbyLayoutCSS)},${JSON.stringify(lobbyBrand)});`;
+const lobbyThemeCSS = fs.readFileSync(path.join(__dirname,'overlay','lobby_theme.css'),'utf8');
 const extrasJS = fs.readFileSync(path.join(__dirname,'overlay','game_extras.js'),'utf8');
 const statsService=require('./kirka-stats.cjs').createService();
 const statsJS=fs.readFileSync(path.join(__dirname,'overlay','kirka_stats.js'),'utf8');
@@ -137,7 +132,7 @@ function updateSplashStatus(status){
 function emitUpdateStatus(payload){
   if(!payload || typeof payload!=='object'||Array.isArray(payload))return;
   const safe={state:String(payload.state||'error').slice(0,40),
-      current:String(payload.current||'1.0.35').slice(0,40),
+      current:String(payload.current||'1.0.36').slice(0,40),
       version:String(payload.version||'').slice(0,40),
       channel:String(payload.channel||nativeUpdatePreferences.channel).slice(0,12),
       message:String(payload.message||'').slice(0,380),
@@ -421,7 +416,7 @@ function createWindow(){
     if(switchProbe)return;
     if(!validURL(win.webContents.getURL()))return;
     // Frame pacer is also installed at document start by preload where possible.
-    // The overlay runs after the page DOM exists, retaining its 1.0.35 settings UI.
+    // The overlay runs after the page DOM exists, retaining its 1.0.36 settings UI.
     try{
       // Let Kirka's original email/password and OAuth buttons handle their
       // own events without any injected KS listeners or render hooks.
@@ -444,7 +439,7 @@ function createWindow(){
       await win.webContents.executeJavaScript(gameRuntimeJS,true);
       await win.webContents.executeJavaScript(overlayJS,true);
       if(validURL(win.webContents.getURL(),true)){
-        await win.webContents.executeJavaScript(lobbyLayoutJS,true);
+        await win.webContents.insertCSS(lobbyThemeCSS);
         await win.webContents.executeJavaScript(lobbyControlsJS,true);
       }
       await win.webContents.executeJavaScript(extrasJS,true);
