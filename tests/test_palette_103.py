@@ -1,11 +1,13 @@
-"""Beta 1.0.44 UI regression: complete palettes and advanced visual-only extras."""
+"""Beta 1.0.45 UI regression: complete palettes and advanced visual-only extras."""
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 r=Path(__file__).resolve().parents[1]
 js=(r/'electron-app/overlay/overlay.js').read_text(encoding='utf8')
 palettes=['Amber','Ember','Ice','Forest','Violet','Midnight','Ocean','Crimson','Cyber',
-          'Rose','Sand','Monochrome','Copper']
+          'Rose','Sand','Monochrome','Copper','Obsidian','Graphite','Silver Mist','Moss','Ink','Parchment',
+          'Sakura','Lavender','Sea Glass','Dune','Aurora','Twilight','Acid','Volt','Plasma','Circuit',
+          'Ultraviolet','Synthwave','Inferno','Blood Moon','Tiger','Alloy','Toxic Waste','Blackout']
 with sync_playwright() as p:
  browser=p.chromium.launch(headless=True)
  for engine in ('Electron',):
@@ -43,7 +45,7 @@ with sync_playwright() as p:
       version:root.querySelector('#ks-badge').textContent};
    }""")
   before=data()
-  assert before['version']=='KS · 1.0.44',before
+  assert before['version']=='KS · 1.0.45',before
   assert before['paletteTiles']==palettes,before
   assert before['swatches']==17 and before['saved']['gameThemeEnabled'] and before['saved']['gameFontEnabled'],before
   original={key:before['saved'][key] for key in
@@ -90,6 +92,17 @@ with sync_playwright() as p:
   }""")
   assert data()['saved']['customAccent']=='#ff9d05'
   assert data()['saved']['customBackground']=='#090a0f'
+  for name,style,texture,glow,radius in (
+    ('Obsidian','Solid','None',0,8), ('Sea Glass','Frosted','Dots',13,17),
+    ('Volt','Neon','Grid',45,11), ('Blood Moon','Neon','Stripes',29,7),
+  ):
+   page.locator(f'[data-palette="{name}"]').evaluate('button => button.click()')
+   look=data()['saved']
+   assert (look['themeSurface'],look['themePattern'],look['themeGlow'],look['themeRadius'])==(style,texture,glow,radius),look
+   assert all(look[key]==value for key,value in original.items())
+  assert 'repeating-linear-gradient' in data()['style']
+  page.locator('[data-palette="Amber"]').evaluate('button => button.click()')
+  assert data()['saved']['themePattern']=='None'
   # Editing either a base or detailed swatch must switch to Custom without
   # discarding any gameplay controls or forcing a full client reload.
   page.evaluate("""() => {
@@ -110,5 +123,5 @@ with sync_playwright() as p:
   expect(page.locator('#ks-cancel')).to_have_css('background-color','rgb(38, 62, 87)')
   assert not errors,(engine,errors)
   page.close()
-  print('PASS: Beta 1.0.44 13 palettes + extra appearance without changing gameplay',engine)
+  print('PASS: Beta 1.0.45 37 palettes + extra appearance without changing gameplay',engine)
  browser.close()

@@ -1271,5 +1271,12 @@
   "Button sounds": "Suara tombol",
   "Play a quiet click when pointing at a menu control.": "Putar bunyi klik pelan saat penunjuk berada di atas kontrol menu.",
   "Start in fullscreen": "Mulai dalam layar penuh",
-  "Applies on the next launch. Use F11 to change the current window.": "Berlaku saat aplikasi dibuka lagi. Tekan F11 untuk mengubah mode jendela saat ini."
+  "Applies on the next launch. Use F11 to change the current window.": "Berlaku saat aplikasi dibuka lagi. Tekan F11 untuk mengubah mode jendela saat ini.",
+  "Classic themes": "Tema klasik",
+  "Minimal themes": "Tema minimalis",
+  "Soft themes": "Tema lembut",
+  "Neon themes": "Tema neon",
+  "Bold themes": "Tema tegas",
+  "Diagonal Stripes": "Garis diagonal",
+  "Choose a pattern for the menu background.": "Pilih pola untuk latar belakang menu."
 }

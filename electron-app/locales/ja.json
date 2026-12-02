@@ -1271,5 +1271,12 @@
   "Button sounds": "ボタンの効果音",
   "Play a quiet click when pointing at a menu control.": "メニュー項目にポインターを合わせると小さなクリック音が鳴ります。",
   "Start in fullscreen": "全画面で起動",
-  "Applies on the next launch. Use F11 to change the current window.": "次回の起動時に適用されます。現在のウィンドウは F11 で切り替えられます。"
+  "Applies on the next launch. Use F11 to change the current window.": "次回の起動時に適用されます。現在のウィンドウは F11 で切り替えられます。",
+  "Classic themes": "クラシックテーマ",
+  "Minimal themes": "ミニマルテーマ",
+  "Soft themes": "ソフトテーマ",
+  "Neon themes": "ネオンテーマ",
+  "Bold themes": "鮮やかなテーマ",
+  "Diagonal Stripes": "斜めのストライプ",
+  "Choose a pattern for the menu background.": "メニュー背景の模様を選びます。"
 }

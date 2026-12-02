@@ -1271,5 +1271,12 @@
   "Button sounds": "Sons dos botões",
   "Play a quiet click when pointing at a menu control.": "Reproduz um clique discreto ao passar o ponteiro sobre um controle do menu.",
   "Start in fullscreen": "Iniciar em tela cheia",
-  "Applies on the next launch. Use F11 to change the current window.": "Aplica-se na próxima inicialização. Use F11 para mudar o modo da janela atual."
+  "Applies on the next launch. Use F11 to change the current window.": "Aplica-se na próxima inicialização. Use F11 para mudar o modo da janela atual.",
+  "Classic themes": "Temas clássicos",
+  "Minimal themes": "Temas minimalistas",
+  "Soft themes": "Temas suaves",
+  "Neon themes": "Temas neon",
+  "Bold themes": "Temas intensos",
+  "Diagonal Stripes": "Listras diagonais",
+  "Choose a pattern for the menu background.": "Escolha um padrão para o fundo do menu."
 }

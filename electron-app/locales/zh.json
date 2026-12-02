@@ -1271,5 +1271,12 @@
   "Button sounds": "按钮音效",
   "Play a quiet click when pointing at a menu control.": "将指针移到菜单控件上时播放轻微的咔哒声。",
   "Start in fullscreen": "以全屏模式启动",
-  "Applies on the next launch. Use F11 to change the current window.": "下次启动时生效。按 F11 切换当前窗口的显示模式。"
+  "Applies on the next launch. Use F11 to change the current window.": "下次启动时生效。按 F11 切换当前窗口的显示模式。",
+  "Classic themes": "经典主题",
+  "Minimal themes": "极简主题",
+  "Soft themes": "柔和主题",
+  "Neon themes": "霓虹主题",
+  "Bold themes": "鲜明主题",
+  "Diagonal Stripes": "斜条纹",
+  "Choose a pattern for the menu background.": "为菜单背景选择一种图案。"
 }

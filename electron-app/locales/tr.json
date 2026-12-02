@@ -1271,5 +1271,12 @@
   "Button sounds": "Düğme sesleri",
   "Play a quiet click when pointing at a menu control.": "İşaretçiyi bir menü öğesinin üzerine getirdiğinizde hafif bir tık sesi çalar.",
   "Start in fullscreen": "Tam ekran başlat",
-  "Applies on the next launch. Use F11 to change the current window.": "Bir sonraki açılışta uygulanır. Geçerli pencerenin modunu F11 ile değiştirin."
+  "Applies on the next launch. Use F11 to change the current window.": "Bir sonraki açılışta uygulanır. Geçerli pencerenin modunu F11 ile değiştirin.",
+  "Classic themes": "Klasik temalar",
+  "Minimal themes": "Sade temalar",
+  "Soft themes": "Yumuşak temalar",
+  "Neon themes": "Neon temalar",
+  "Bold themes": "Canlı temalar",
+  "Diagonal Stripes": "Çapraz çizgiler",
+  "Choose a pattern for the menu background.": "Menü arka planı için bir desen seçin."
 }

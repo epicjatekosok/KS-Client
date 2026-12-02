@@ -26,6 +26,14 @@ html[data-ks-game-theme] {
   --ks-game-pattern: var(--ks-visual-pattern);
   --ks-game-pattern-size: var(--ks-visual-pattern-size);
   --ks-game-surface-light: var(--ks-visual-surface-light);
+  --ks-native-texture: var(--ks-game-pattern,none) 0 0 / var(--ks-game-pattern-size,auto);
+  --ks-native-frame: var(--ks-native-texture),
+    linear-gradient(150deg,var(--ks-game-panel),var(--ks-game-bg));
+  --ks-native-content: var(--ks-native-texture),
+    linear-gradient(145deg,color-mix(in srgb,var(--ks-game-card),white var(--ks-game-surface-light)),var(--ks-game-panel) 62%,var(--ks-game-bg));
+  --ks-native-toolbar: linear-gradient(180deg,var(--ks-game-control),var(--ks-game-bar));
+  --ks-native-dim: color-mix(in srgb,var(--ks-game-bg) 72%,transparent);
+
 }
 
 /* Use Kirka's existing menu controls, layout and player canvas. */
@@ -300,11 +308,111 @@ html[data-ks-kirka-menu]:not(:has(.desktop-game-interface,.game-interface canvas
   }
 }
 
+/* Route panels keep the lobby mounted behind a separate blue .container. */
+@scope (html[data-ks-game-theme] #app > #view) {
+  :scope { background:var(--ks-native-dim) !important; color:var(--ks-game-text); }
+  :scope > .background {
+    background:var(--ks-native-frame) !important;
+    border-color:var(--ks-game-border) !important;
+    border-radius:var(--ks-game-radius);
+  }
+  :scope > .background > .container,
+  :scope > .container {
+    background:var(--ks-native-content) !important;
+    color:var(--ks-game-text);
+    scrollbar-color:var(--ks-game-border) var(--ks-game-input);
+  }
+  :scope .top-bar,
+  :scope :is(.servers,.friends,.clans,.inventory,.hub) :is(.tabs,.chat-head,.head-text) {
+    background:var(--ks-native-toolbar) !important;
+    border-color:var(--ks-game-border);
+    color:var(--ks-game-text);
+  }
+  :scope .top-bar :is(.home,.name-page,.close) {
+    background:var(--ks-game-control) !important;
+    color:var(--ks-game-text);
+  }
+  :scope .top-bar :is(.home,.close):hover { background:var(--ks-game-hover) !important; }
+  :scope :is(.chat,.list-cont,.add-friends,.inventory-panel,.friends-list,.clan-list,.market-list) {
+    background:var(--ks-native-frame) !important;
+    border-color:var(--ks-game-border);
+  }
+  :scope :is(.chat .messages,.chat .no-auth,.wrapper-input .input,.server-item,.friend-row) {
+    background-color:var(--ks-game-card) !important;
+    border-color:var(--ks-game-border);
+  }
+  :scope .container-games .preview { background-color:var(--ks-game-panel) !important; }
+  :scope :is(.spectate-btn,.btn-invite,.friend-invite-btn) {
+    background:var(--ks-native-toolbar) !important;
+    color:var(--ks-game-text);
+  }
+  :scope :is(.spectate-btn,.btn-invite,.friend-invite-btn):hover {
+    background:var(--ks-game-hover) !important;
+  }
+}
+
+/* Kirka uses the same modal shell for mode selection, invitations and match menus. */
+@scope (html[data-ks-game-theme] :is(
+  .vm--modal > .wrapper-modal,.settings-holder,#mode-selection-modal,#settings-modal,
+  .game-interface :is(.pause-menu,.esc-menu,.game-menu,.weapon-select,.weapon-selection,.select-weapon,.select-weapons,.choose-weapon,.loadout-selection,.weapons-container),
+  #weapon-selection-modal,#weapon-select-modal
+)) {
+  :scope:not(.wrapper-modal), :scope > :is(.container-card,.wrapper,.modal-content),
+  :scope > .container-card > .wrapper,
+  :scope.settings-holder > .settings,
+  :scope :is(.select-mods-cont,.select-regions-cont,.party-list,.experiment-panel,.settings-content,.settings-body,.settings-holder > .settings) {
+    background:var(--ks-native-content) !important;
+    border-color:var(--ks-game-border) !important;
+    color:var(--ks-game-text);
+  }
+  :scope :is(.top-bar,.tab-header,.modal-header,.streak-head) { background:var(--ks-native-toolbar) !important; }
+  :scope :is(.mod-button,.map-button,.spectate-btn,.btn-invite,.friend-invite-btn,.invite-btn) {
+    /* Keep a map preview image when the native button supplies one. */
+    background-color:var(--ks-game-control) !important;
+    border-color:var(--ks-game-border);
+    color:var(--ks-game-text);
+  }
+  :scope :is(.mod-button,.spectate-btn,.btn-invite,.friend-invite-btn,.invite-btn):not(.active,.selected) {
+    background-image:var(--ks-native-toolbar) !important;
+  }
+  :scope :is(.mod-button,.map-button,.spectate-btn,.btn-invite,.friend-invite-btn,.invite-btn).active {
+    background-color:var(--ks-game-selected) !important;
+    border-color:var(--ks-game-accent);
+  }
+}
+html[data-ks-game-theme] :is(.vm--overlay,.vm--container > .vm--backdrop) {
+  background:var(--ks-native-dim) !important;
+  backdrop-filter:none !important;
+}
+@scope (html[data-ks-game-theme] :is(#view,.vm--modal) .daily-streak) {
+  :scope :is(.description,.day-card,.bonus-card,.reward .subject) {
+    background:var(--ks-native-content) !important;
+    border-color:var(--ks-game-border);
+    color:var(--ks-game-text);
+  }
+  :scope .day-card.is-today { border-color:var(--ks-game-accent); }
+  :scope :is(.streak-track,.decor-bg,.bg-progress,.bg-level,.streak-circle,.cooldown-tag) {
+    background:var(--ks-game-input) !important;
+  }
+  :scope :is(.streak-fill,.progress-fill,.streak-circle.is-filled,.streak-circle.is-active) {
+    background:var(--ks-game-progress) !important;
+  }
+}
+html[data-ks-game-theme] .game-interface .weapons-container .weapon-cont {
+  background:var(--ks-native-toolbar) !important;
+  border-color:var(--ks-game-border);
+}
+html[data-ks-game-theme] .game-interface .weapons-container .weapon-cont:is(.active,:hover) {
+  background:var(--ks-game-selected) !important;
+  border-color:var(--ks-game-accent);
+}
+
 /* These dialogs can be mounted on their own or teleported outside the lobby. */
 html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
 
 @scope (:is(html[data-ks-kirka-menu] #app:not(:has(.desktop-game-interface,.game-interface canvas#game)),
   #app > .interface:has(> #lobby-group):has(> #play) > :is(#lobby-group,#play),
+  html[data-ks-game-theme] :is(#app > #view,.vm--modal,.game-interface :is(.pause-menu,.esc-menu,.game-menu,.weapon-select,.weapon-selection,.select-weapon,.select-weapons,.choose-weapon,.loadout-selection,.weapons-container)),
   .settings-holder,#join-modal-modal,.create-modal,.create-room,.create-game,
   .invite-modal,.party-modal,.play-settings-modal,.user-experiments-modal,.custom-modes-modal,
   #app > .interface:has(> #lobby-group) :is(.modal,dialog,[role="dialog"]))) {
@@ -384,7 +492,8 @@ html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
   }
 
   :scope :is(button,.button,.btn,.tab,[role="tab"],.menu-item,.nav-item,.settings-entry):not(
-    :is(.red,.green,.danger,.success,.positive,.negative,[class*="rarity"],.ks-lobby-control,.ks-settings-entry,
+    :is(.red,.green,.danger,.success,.positive,.negative,[class*="rarity"],.ks-lobby-control,
+      .long-card,.character-card,.bundle-card,.mini-card,.mod-button,.map-button,
       .item-card,.inv-item,.inventory-item,.offer-item,.skin-card,.listing,[data-skin-name])
   ) {
     --top: var(--ks-game-control,#676a77) !important;
@@ -397,9 +506,9 @@ html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
     box-shadow: inset 0 1px 0 #ffffff17,inset 0 -1px 0 color-mix(in srgb,var(--ks-game-accent,#f7a248) 20%,transparent);
   }
 
-  :scope :is(.button,.btn,.tab,[role="tab"],.menu-item,.nav-item,a):is(
-    .active,.selected,.router-link-active,.router-link-exact-active,[aria-current="page"],[aria-selected="true"]
-  ) {
+  :scope :is(button,.button,.btn,.tab,[role="tab"],.menu-item,.nav-item,a):is(
+    .active,.active-tab,.is-active,.selected,.router-link-active,.router-link-exact-active,[aria-current="page"],[aria-selected="true"]
+  ):not(.map-button,.long-card,.character-card,.bundle-card,.mini-card,[data-skin-name]) {
     --top: var(--ks-game-accent,#f4a747) !important;
     --bottom: var(--ks-game-selected,#71431c) !important;
     background: var(--ks-menu-selected) !important;
@@ -408,7 +517,9 @@ html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
     box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--ks-game-accent,#ffae46) 65%,transparent),inset 0 0 10px color-mix(in srgb,var(--ks-game-accent,#ed8c24) 23%,transparent);
   }
 
-  :scope :is(.button,.btn,.tab,[role="tab"],.menu-item,.nav-item):hover:not(:disabled,[aria-disabled="true"]) {
+  :scope :is(button,.button,.btn,.tab,[role="tab"],.menu-item,.nav-item):not(
+    .long-card,.character-card,.bundle-card,.mini-card,.map-button,.ks-lobby-control
+  ):hover:not(:disabled,[aria-disabled="true"]) {
     border-color: var(--ks-game-accent,#edac59);
     background: var(--ks-game-hover,var(--ks-menu-control)) !important;
   }
@@ -465,7 +576,7 @@ html[data-ks-game-theme][data-ks-lobby-tint] #app > .interface > .background {
   --ks-lobby-tint: color-mix(in srgb,var(--ks-game-lobby-glow) 21%,transparent);
 }
 
-@scope (:is(html[data-ks-game-font][data-ks-kirka-menu] #app,html[data-ks-game-font] :is(#app > .interface,
+@scope (:is(html[data-ks-game-font][data-ks-kirka-menu] #app,html[data-ks-game-font] :is(#app > .interface,#app > #view,.vm--modal,
   .settings-holder,#join-modal-modal,.create-modal,.create-room,.create-game,
   .invite-modal,.party-modal,.play-settings-modal,.user-experiments-modal,.custom-modes-modal)))
   to (.desktop-game-interface,.game-interface:has(canvas#game)) {

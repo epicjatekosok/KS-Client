@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.45
+
+See [Native Kirka menus and 37 themes](RELEASE_BETA_145_EN.md).
+
 ## Beta 1.0.44
 
 See [Default appearance, quieter buttons and fullscreen startup](RELEASE_BETA_144_EN.md).

@@ -1271,5 +1271,12 @@
   "Button sounds": "Gombhangok",
   "Play a quiet click when pointing at a menu control.": "Halk kattanás hallatszik, amikor egy menügombra viszed az egeret.",
   "Start in fullscreen": "Indítás teljes képernyőn",
-  "Applies on the next launch. Use F11 to change the current window.": "A következő indításkor lép életbe. Az aktuális ablak módját az F11 váltja."
+  "Applies on the next launch. Use F11 to change the current window.": "A következő indításkor lép életbe. Az aktuális ablak módját az F11 váltja.",
+  "Classic themes": "Klasszikus témák",
+  "Minimal themes": "Letisztult témák",
+  "Soft themes": "Visszafogott témák",
+  "Neon themes": "Neon témák",
+  "Bold themes": "Karakteres témák",
+  "Diagonal Stripes": "Átlós csíkok",
+  "Choose a pattern for the menu background.": "Válassz mintát a menü hátteréhez."
 }

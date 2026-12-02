@@ -1271,5 +1271,12 @@
   "Button sounds": "বোতামের শব্দ",
   "Play a quiet click when pointing at a menu control.": "মেনুর কোনো বোতামের ওপর পয়েন্টার নিলে হালকা ক্লিক শোনা যাবে।",
   "Start in fullscreen": "পূর্ণ পর্দায় চালু করুন",
-  "Applies on the next launch. Use F11 to change the current window.": "পরের বার চালুর সময় কার্যকর হবে। বর্তমান উইন্ডো বদলাতে F11 চাপুন।"
+  "Applies on the next launch. Use F11 to change the current window.": "পরের বার চালুর সময় কার্যকর হবে। বর্তমান উইন্ডো বদলাতে F11 চাপুন।",
+  "Classic themes": "ক্লাসিক থিম",
+  "Minimal themes": "সরল থিম",
+  "Soft themes": "কোমল থিম",
+  "Neon themes": "নিয়ন থিম",
+  "Bold themes": "উজ্জ্বল থিম",
+  "Diagonal Stripes": "তির্যক রেখা",
+  "Choose a pattern for the menu background.": "মেনুর পটভূমির জন্য একটি নকশা বেছে নিন।"
 }

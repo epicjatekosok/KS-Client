@@ -1271,5 +1271,12 @@
   "Button sounds": "बटन की आवाज़ें",
   "Play a quiet click when pointing at a menu control.": "मेन्यू के किसी नियंत्रण पर पॉइंटर ले जाने पर हल्की क्लिक बजाएँ।",
   "Start in fullscreen": "पूर्ण स्क्रीन में शुरू करें",
-  "Applies on the next launch. Use F11 to change the current window.": "अगली बार शुरू करने पर लागू होगा। मौजूदा विंडो का मोड बदलने के लिए F11 दबाएँ।"
+  "Applies on the next launch. Use F11 to change the current window.": "अगली बार शुरू करने पर लागू होगा। मौजूदा विंडो का मोड बदलने के लिए F11 दबाएँ।",
+  "Classic themes": "क्लासिक थीम",
+  "Minimal themes": "सरल थीम",
+  "Soft themes": "मुलायम थीम",
+  "Neon themes": "नियॉन थीम",
+  "Bold themes": "गाढ़ी थीम",
+  "Diagonal Stripes": "तिरछी धारियाँ",
+  "Choose a pattern for the menu background.": "मेनू की पृष्ठभूमि के लिए एक पैटर्न चुनें।"
 }

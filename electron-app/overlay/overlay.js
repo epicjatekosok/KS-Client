@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.44 – Electron unified game overlay. */
+/* KS Client Beta 1.0.45 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.44';
+  const CLIENT_VERSION='1.0.45';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -185,8 +185,43 @@
     Rose:{accent:'#ff9fc7',bg:'#1b1420',panel:'#2e2036',text:'#fff0f8',muted:'#ccb1c7'},
     Sand:{accent:'#efbf81',bg:'#1b1713',panel:'#2c251d',text:'#fff2db',muted:'#c6b29c'},
     Monochrome:{accent:'#d9e2ed',bg:'#101214',panel:'#24282e',text:'#f5f7fa',muted:'#a9b4be'},
-    Copper:{accent:'#ef9d65',bg:'#17130e',panel:'#2b211a',text:'#f9f0e7',muted:'#c5aa96'}
+    Copper:{accent:'#ef9d65',bg:'#17130e',panel:'#2b211a',text:'#f9f0e7',muted:'#c5aa96'},
+    Obsidian:{accent:'#d8dce2',bg:'#08090c',panel:'#14161a',text:'#f6f7fa',muted:'#a8aeb9'},
+    Graphite:{accent:'#9caeba',bg:'#131619',panel:'#242a2e',text:'#f1f3f5',muted:'#a8b2bc'},
+    'Silver Mist':{accent:'#c9d4dc',bg:'#191d23',panel:'#303740',text:'#f4f7fa',muted:'#bfcbd4'},
+    Moss:{accent:'#a8b883',bg:'#121610',panel:'#222922',text:'#edf3e6',muted:'#b9c3ac'},
+    Ink:{accent:'#8ba2b4',bg:'#10151c',panel:'#202b35',text:'#f0f3f7',muted:'#a4b4c5'},
+    Parchment:{accent:'#e5d0aa',bg:'#1a1713',panel:'#2e2921',text:'#f8f2e7',muted:'#c9bdab'},
+    Sakura:{accent:'#f2adbd',bg:'#1c141b',panel:'#342730',text:'#fff1f5',muted:'#d0b4bf'},
+    Lavender:{accent:'#c9b9ee',bg:'#191726',panel:'#2b293d',text:'#f5efff',muted:'#c0b9d1'},
+    'Sea Glass':{accent:'#99ddc9',bg:'#10211f',panel:'#203934',text:'#edfdf7',muted:'#aecdc2'},
+    Dune:{accent:'#f1c593',bg:'#1d1714',panel:'#382a23',text:'#fff1dd',muted:'#d0bba9'},
+    Aurora:{accent:'#97dcea',bg:'#121928',panel:'#24364a',text:'#eefaff',muted:'#afc8db'},
+    Twilight:{accent:'#f2a6d9',bg:'#1b172b',panel:'#332a47',text:'#faf0fc',muted:'#c5b8d7'},
+    Acid:{accent:'#d5ff35',bg:'#0a1005',panel:'#223011',text:'#f1ffd6',muted:'#b8cc92'},
+    Volt:{accent:'#52deff',bg:'#06121b',panel:'#0f293c',text:'#e6faff',muted:'#91bed1'},
+    Plasma:{accent:'#ff53d8',bg:'#18091a',panel:'#341233',text:'#fff0fc',muted:'#d6a5cb'},
+    Circuit:{accent:'#40ff9e',bg:'#07140e',panel:'#102c20',text:'#e9fff0',muted:'#a0cdb1'},
+    Ultraviolet:{accent:'#a992ff',bg:'#100721',panel:'#241444',text:'#f6f0ff',muted:'#baa9d9'},
+    Synthwave:{accent:'#ff7ba6',bg:'#150b25',panel:'#30204c',text:'#fff2fa',muted:'#c4acd9'},
+    Inferno:{accent:'#ff7b32',bg:'#160a06',panel:'#351911',text:'#fff0dd',muted:'#d0a38b'},
+    'Blood Moon':{accent:'#ff5262',bg:'#160a0e',panel:'#351622',text:'#ffeef0',muted:'#d6a7af'},
+    Tiger:{accent:'#ffc751',bg:'#11100c',panel:'#2c2112',text:'#fff4d8',muted:'#cdb78d'},
+    Alloy:{accent:'#c5f0ff',bg:'#0c151b',panel:'#203039',text:'#f1faff',muted:'#b3c9d1'},
+    'Toxic Waste':{accent:'#b8f450',bg:'#121906',panel:'#29310f',text:'#f4ffd8',muted:'#b7c894'},
+    Blackout:{accent:'#ffffff',bg:'#050607',panel:'#111317',text:'#f5f6f8',muted:'#a7aab0'}
   });
+  const themeFamilies = [
+    {label:'Classic themes',names:['Amber','Ember','Ice','Forest','Violet','Midnight','Ocean','Crimson','Cyber','Rose','Sand','Monochrome','Copper']},
+    {label:'Minimal themes',names:['Obsidian','Graphite','Silver Mist','Moss','Ink','Parchment'],
+      effects:{themeSurface:'Solid',themePattern:'None',themeGlow:0,themeRadius:8}},
+    {label:'Soft themes',names:['Sakura','Lavender','Sea Glass','Dune','Aurora','Twilight'],
+      effects:{themeSurface:'Frosted',themePattern:'Dots',themeGlow:13,themeRadius:17}},
+    {label:'Neon themes',names:['Acid','Volt','Plasma','Circuit','Ultraviolet','Synthwave'],
+      effects:{themeSurface:'Neon',themePattern:'Grid',themeGlow:45,themeRadius:11}},
+    {label:'Bold themes',names:['Inferno','Blood Moon','Tiger','Alloy','Toxic Waste','Blackout'],
+      effects:{themeSurface:'Neon',themePattern:'Stripes',themeGlow:29,themeRadius:7}}
+  ];
   const themeColors = Object.freeze({...Object.fromEntries(Object.entries(themePalettes).map(([k,v])=>[k,v.accent])),Custom:null});
   const assetKeys = ['menuBackground', 'uiImage', 'menuSound', 'localFont'];
   const assets = Object.create(null);
@@ -1230,6 +1265,8 @@
     @media(max-width:900px) {#ks-panel .ks-tab[data-group="Workshop"] {gap:6px;}}
     @media(max-width:650px) {#ks-panel #ks-close {width:35px!important;min-width:35px;height:35px!important;min-height:35px;}}
     @media(prefers-reduced-motion:reduce){#ks-panel #ks-close,#ks-break-dismiss {transition:none!important;}}
+    #ks-panel .ks-palette-family {margin-block:14px 18px;}
+    #ks-panel .ks-palette-family h4 {margin:0 0 6px;font-size:12px;color:var(--ks-text);}
     #ks-panel .ks-palette-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));gap:9px;margin:12px 0 16px;}
     #ks-panel .ks-palette-tile{display:flex;flex-direction:column;gap:5px;align-items:stretch;cursor:pointer;
       padding:7px;border:1px solid rgba(180,193,210,.19);background:rgba(0,0,0,.15);color:var(--ks-text);
@@ -1404,6 +1441,8 @@
     "Solid / Classic":"Egyszerű / klasszikus","Frosted Glass":"Matt üveghatás",
     "Neon Edge":"Neonkeret","Background texture":"Háttérminta",
     "Pattern inside KS Settings only":"Csak a KS Beállításokon belüli minta",
+    "Classic themes":"Klasszikus témák","Minimal themes":"Letisztult témák","Soft themes":"Visszafogott témák",
+    "Neon themes":"Neon témák","Bold themes":"Karakteres témák","Diagonal Stripes":"Átlós csíkok",
     "None":"Nincs","Fine Grid":"Finom rács","Soft Dots":"Finom pontminta",
     "Spacing density":"Menü elrendezésének sűrűsége",
     "Only adjusts menu row spacing":"Csak a menü sorainak távolságát módosítja",
@@ -2348,6 +2387,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.45',en:['Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.'],hu:['Témázható natív Kirka-panelek és meccsmenük, egységes KS-beállításgomb és 37 beépített téma.']},
     {v:'Beta 1.0.44',en:['Graphite and orange default theme, quiet optional button clicks, and fullscreen startup.'],hu:['Grafit és narancs alapértelmezett téma, halk és kikapcsolható gombhangok, valamint teljes képernyős indítás.']},
     {v:'Beta 1.0.43',en:['A blue night courtyard with two gold floor rings and reflections beneath the lobby character.'],hu:['Kék éjszakai udvar két aranyszínű fénygyűrűvel és padlótükröződéssel a karakter talpa alatt.']},
     {v:'Beta 1.0.42',en:['New lobby artwork and coordinated colors, fonts and textures for KS Client and Kirka menus.'],hu:['Új lobbyháttér és egységes színek, betűtípusok és textúrák a KS Client és a Kirka menüiben.']},
@@ -2449,16 +2489,21 @@
   const title = (t, s) => `<h2 class="ks-title">${t}</h2><p class="ks-sub">${s}</p>`;
 
   function paletteTiles() {
-    return '<div class="ks-palette-grid" role="group" aria-label="Color palette presets">'+
-      Object.entries(themePalettes).map(([name,c])=>
-        `<button type="button" class="ks-palette-tile ${state.themePreset===name?'selected':''}"
-          data-palette="${esc(name)}" aria-pressed="${state.themePreset===name}">
-          <span class="ks-palette-preview" style="background:${c.bg};border-color:${c.accent}">
-            <i style="background:${c.accent}"></i><i style="background:${c.panel}"></i>
-            <i style="background:${c.text}"></i>
-          </span><span>${esc(name)}</span>
-        </button>`).join('')+
-      '</div>';
+    return themeFamilies.map(({label,names})=>
+      `<section class="ks-palette-family"><h4>${esc(L(label))}</h4>
+        <div class="ks-palette-grid" role="group" aria-label="${esc(L(label))}">
+        ${names.map(name=>{
+          const c=themePalettes[name];
+          return `<button type="button" class="ks-palette-tile ${state.themePreset===name?'selected':''}"
+            data-palette="${esc(name)}" aria-pressed="${state.themePreset===name}">
+            <span class="ks-palette-preview" style="background:${c.bg};border-color:${c.accent}">
+              <i style="background:${c.accent}"></i><i style="background:${c.panel}"></i>
+              <i style="background:${c.text}"></i>
+            </span><span>${esc(name)}</span>
+          </button>`;
+        }).join('')}
+        </div></section>`
+    ).join('');
   }
   function currentAccent() {
     const candidate = themeColors[state.themePreset] || state.customAccent;
@@ -2882,7 +2927,7 @@
           `</div><div class="ks-card"><h3 class="ks-section-heading">Highlights</h3>` + colorRows(detailColors,palette) +
           `</div><div class="ks-card"><h3 class="ks-section-heading">Extra visual effects</h3>`+
           selectRow('Surface style','Flat, frosted glass or subtle neon frame','themeSurface',[{value:'Solid',label:'Solid / Classic'},{value:'Frosted',label:'Frosted Glass'},{value:'Neon',label:'Neon Edge'}]) +
-          selectRow('Background texture','Apply a fine grid or soft dots to the menu background.','themePattern',[{value:'None',label:'None'},{value:'Grid',label:'Fine Grid'},{value:'Dots',label:'Soft Dots'}]) +
+          selectRow('Background texture','Choose a pattern for the menu background.','themePattern',[{value:'None',label:'None'},{value:'Grid',label:'Fine Grid'},{value:'Dots',label:'Soft Dots'},{value:'Stripes',label:'Diagonal Stripes'}]) +
           selectRow('Spacing density','Only adjusts menu row spacing','themeDensity',[{value:'Compact',label:'Compact'},{value:'Comfortable',label:'Comfortable'},{value:'Spacious',label:'Spacious'}]) +
           rangeRow('Accent glow','themeGlow',0,100,'%') +
           rangeRow('Corner rounding','themeRadius',6,24,'px') +
@@ -3646,10 +3691,13 @@
     const rowPad=state.themeDensity==='Compact'?7:state.themeDensity==='Spacious'?16:11;
     const glowBlur=Math.round(glow*36);
     const frost=surface==='Frosted' && !(open&&state.limitSettingsFPS);
-    const patternImage=pattern==='Grid'
-      ?'linear-gradient(to right, color-mix(in srgb,var(--ks-visual-accent) 9%,transparent) 1px, transparent 1px),linear-gradient(to bottom,color-mix(in srgb,var(--ks-visual-accent) 9%,transparent) 1px,transparent 1px)'
-      :pattern==='Dots'?'radial-gradient(color-mix(in srgb,var(--ks-visual-accent) 20%,transparent) 1px,transparent 1px)':'none';
-    const patternSize=pattern==='Grid'?'24px 24px':pattern==='Dots'?'15px 15px':'auto';
+    const patternAccent='color-mix(in srgb,var(--ks-visual-accent) 13%,transparent)';
+    const patterns={
+      Grid:[`repeating-linear-gradient(90deg,${patternAccent} 0 1px,transparent 1px 24px),repeating-linear-gradient(0deg,${patternAccent} 0 1px,transparent 1px 24px)`,'auto'],
+      Dots:[`radial-gradient(${patternAccent} 1px,transparent 1px)`,'15px 15px'],
+      Stripes:[`repeating-linear-gradient(137deg,${patternAccent} 0 1px,transparent 1px 9px)`,'auto']
+    };
+    const [patternImage,patternSize]=Object.hasOwn(patterns,pattern)?patterns[pattern]:['none','auto'];
     const html=document.documentElement;
     const visualProps={...palette,font:fontFamily,scale:String(fontScale),radius:radius+'px',
       'row-padding':rowPad+'px',glow:glowBlur+'px',pattern:patternImage,'pattern-size':patternSize,
@@ -3781,7 +3829,7 @@
       }
       #ks-screen #ks-panel #ks-body {
         background-image:${patternImage}!important;
-        background-size:${pattern==='Grid'?'24px 24px':pattern==='Dots'?'18px 18px':'auto'}!important;
+        background-size:${patternSize}!important;
       }
       #ks-screen #ks-panel :is(.ks-card,.ks-note,.ks-hint-box) {
         border-radius:${radius}px!important;
@@ -3957,11 +4005,18 @@
     if (k === 'themePreset' && !Object.hasOwn(themeColors,value)) return;
     if(k==='themePreset' && value!=='Custom'){
       const palette=themePalettes[value];
-      if(palette)Object.assign(state,{...extraColorDefaults,customAccent:palette.accent,customBackground:palette.bg,
-        customPanel:palette.panel,customText:palette.text,customMuted:palette.muted});
+      if(palette){
+        const previous=themeFamilies.find(family=>family.names.includes(state.themePreset));
+        const family=themeFamilies.find(family=>family.names.includes(value));
+        const classicEffects=previous?.effects?{
+          themeSurface:defaults.themeSurface,themePattern:defaults.themePattern,themeGlow:defaults.themeGlow,themeRadius:defaults.themeRadius
+        }:null;
+        Object.assign(state,family?.effects||classicEffects,{...extraColorDefaults,customAccent:palette.accent,
+          customBackground:palette.bg,customPanel:palette.panel,customText:palette.text,customMuted:palette.muted});
+      }
     }
     if(k==='themeSurface' && !['Solid','Frosted','Neon'].includes(value))return;
-    if(k==='themePattern' && !['None','Grid','Dots'].includes(value))return;
+    if(k==='themePattern' && !['None','Grid','Dots','Stripes'].includes(value))return;
     if(k==='themeDensity' && !['Compact','Comfortable','Spacious'].includes(value))return;
     if(k==='themeGlow')value=Math.max(0,Math.min(100,Math.round(Number(value)||0)));
     if(k==='themeRadius')value=Math.max(6,Math.min(24,Math.round(Number(value)||12)));
