@@ -40,12 +40,14 @@ with sync_playwright() as pw:
     green.click()
     theme={'format':'ks-theme','api':1,'name':'Lobby Theme','author':'KS','colors':dict.fromkeys(
         ['customAccent','customBackground','customPanel','customText','customMuted'],'#aabbcc')}
+    theme['colors']['customProgress']='#4359af'
     page.locator('#ks-style-drop').evaluate("""(el,theme)=>{
       const transfer=new DataTransfer();transfer.items.add(new File([JSON.stringify(theme)],'look.json',{type:'application/json'}));
       el.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer}));
     }""",theme)
     expect(page.locator('#ks-style-result')).to_contain_text('look.json')
     assert page.evaluate("__KS_CLIENT__.galleryThemes().some(t=>t.name==='Lobby Theme')")
+    assert page.evaluate("__KS_CLIENT__.settingsAppearance().theme.progress")== '#4359af'
     page.locator('#ks-style-file').set_input_files({'name':'bad.json','mimeType':'application/json','buffer':b'{}'})
     expect(page.locator('#ks-style-result')).to_contain_text('Incompatible')
     page.locator('#ks-cancel').click()

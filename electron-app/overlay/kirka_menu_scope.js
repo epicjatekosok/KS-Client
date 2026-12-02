@@ -41,9 +41,9 @@
     const feet=(parseFloat(getComputedStyle(team).getPropertyValue('--ks-lobby-feet'))||84)/100;
     const y=(stage.top+stage.height*feet-box.top)*height/box.height;
     if (y<=0 || y>=height) return;
-    // The plaza's orange reflection starts at 72% of the original artwork.
+    // The plaza's orange reflection is at 76% of the original artwork.
     // Enlarge the artwork enough to align it while still covering the background.
-    const floor=.72;
+    const floor=.76;
     const imageHeight=Math.ceil(Math.max(height,width*844/1500,y/floor,(height-y)/(1-floor)));
     write(background,'--ks-plaza-size','auto '+imageHeight+'px');
     write(background,'--ks-plaza-top',(y-imageHeight*floor)+'px');

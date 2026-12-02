@@ -10,7 +10,7 @@ app_dir = Path(__file__).resolve().parents[1] / 'electron-app'
 overlay = app_dir / 'overlay'
 logo = 'data:image/png;base64,' + base64.b64encode((app_dir / 'assets/ks-logo.png').read_bytes()).decode()
 plaza = (app_dir / 'assets/lobby-plaza.webp').read_bytes()
-assert sha256(plaza).hexdigest() == 'dea448bd493f140b34f6027bc8652a4fddbd07121839a4bb4d20925f4ed15c7b'
+assert sha256(plaza).hexdigest() == '6df8115f6b40ea55c423e2a3ab31dceefbf62cf5cd761d0b5e6a066f626dab08'
 theme_css = (overlay / 'lobby_theme.css').read_text(encoding='utf8')
 theme_css += '#app > .interface { --ks-lobby-plaza:url(data:image/webp;base64,' + base64.b64encode(plaza).decode() + '); }'
 navigation = ('HUB', 'STORE', 'SERVERS', 'QUESTS', 'FRIENDS', 'INVENTORY', 'EDITOR')
@@ -112,6 +112,8 @@ with sync_playwright() as pw:
         content_type='text/html'))
     page.goto('https://kirka.io/')
     page.evaluate("""() => {
+      localStorage.setItem('ksclient.shared-appearance','1');
+      localStorage.setItem('ksclient.settings.alpha',JSON.stringify({gameFontEnabled:false}));
       window.calls=[];
       window.sent=[]; window.__KS_NATIVE__={post:message=>sent.push(message)};
       document.addEventListener('click', e => {
@@ -156,18 +158,18 @@ with sync_playwright() as pw:
 
     stage = page.locator('#team-section')
     assert stage.evaluate("(el) => getComputedStyle(el,'::before').pointerEvents") == 'none'
-    assert stage.evaluate("(el) => getComputedStyle(el,'::before').borderTopColor") == 'rgb(255, 186, 55)'
+    assert stage.evaluate("(el) => getComputedStyle(el,'::before').borderTopColor") == 'rgb(240, 170, 53)'
     assert 'data:image/webp;base64,' in page.evaluate(check_style, '#app > .interface > .background')
 
     def aligned_floor():
         return page.evaluate("""() => {
           const scene=document.querySelector('.background'),team=document.querySelector('#team-section');
           const box=scene.getBoundingClientRect(),stage=team.getBoundingClientRect();
-          const size=getComputedStyle(scene).backgroundSize.split(', ')[2].split(' ');
+          const size=getComputedStyle(scene).backgroundSize.split(', ').find(value=>/^auto [0-9]+px$/.test(value)).split(' ');
           const top=parseFloat(scene.style.getPropertyValue('--ks-plaza-top'));
           const height=parseFloat(size[1]);
           return top<=0 && top+height>=box.height-1 && height*1500/844>=box.width-1 &&
-            Math.abs(box.top+top+.72*height-stage.top-.84*stage.height)<1;
+            Math.abs(box.top+top+.76*height-stage.top-.84*stage.height)<1;
         }""")
 
     assert aligned_floor()
@@ -206,7 +208,7 @@ with sync_playwright() as pw:
     page.wait_for_function("""() =>
       Math.abs(document.querySelector('.background').getBoundingClientRect().top+
         parseFloat(document.querySelector('.background').style.getPropertyValue('--ks-plaza-top'))+
-        .72*parseFloat(document.querySelector('.background').style.getPropertyValue('--ks-plaza-size').split(' ')[1])-
+        .76*parseFloat(document.querySelector('.background').style.getPropertyValue('--ks-plaza-size').split(' ')[1])-
         document.querySelector('#team-section').getBoundingClientRect().top-
         .84*document.querySelector('#team-section').getBoundingClientRect().height)<1""")
     assert aligned_floor()
@@ -295,7 +297,7 @@ with sync_playwright() as pw:
             '<button class="tab selected">Selected</button><button class="button">Action</button></section>';
         }""", path)
         assert page.evaluate("document.documentElement.hasAttribute('data-ks-kirka-menu')"), path
-        assert page.locator('.section-probe').evaluate("el => getComputedStyle(el).backgroundColor") == 'rgb(41, 43, 52)', path
+        assert page.locator('.section-probe').evaluate("el => getComputedStyle(el).backgroundColor") == 'rgb(30, 35, 42)', path
         assert 'repeating-linear-gradient' in page.evaluate(check_style, '.page-background'), path
         expect(page.locator('.page-background .bg-radial')).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
         assert 'gradient(' in page.evaluate(check_style, '.card-cont'), path
@@ -350,6 +352,41 @@ with sync_playwright() as pw:
             assert weapon_slots.bounding_box()['x'] + weapon_slots.bounding_box()['width'] < page.locator('.skin-list').bounding_box()['x']
         for label in ('Rifle','Pistol','Knife','Skin card'):
             page.get_by_role('button',name=label,exact=True).click()
+
+    page.set_viewport_size({'width':1440,'height':900})
+    page.evaluate("""() => {
+      history.pushState({},'','/hub/market');
+      document.querySelector('#app').innerHTML =
+        '<main class="market"><div class="page-background"></div><button class="tab selected">Market</button>' +
+        '<input type="search" placeholder="Find skins"><button class="button">Filter</button>' +
+        '<article><a href="#details">Details</a></article></main>';
+      window.__KS_CLIENT__.open();
+      const settings=document.querySelector('#ks-client-root').shadowRoot;
+      settings.querySelector('[data-group="Interface"]').click();
+      settings.querySelector('[data-tab="Appearance"]').click();
+      settings.querySelector('[data-palette="Midnight"]').click();
+      window.chooseAppearance=(name,value)=>{
+        const el=settings.querySelector('[data-setting="'+name+'"]');
+        if(el.type==='checkbox')el.checked=value;else el.value=value;
+        el.dispatchEvent(new Event('change',{bubbles:true}));
+      };
+      chooseAppearance('gameFontEnabled',true);
+      chooseAppearance('fontFamily','Verdana');
+      chooseAppearance('fontSize','130');
+      chooseAppearance('themePattern','Grid');
+      chooseAppearance('customInput','#18416c');
+      chooseAppearance('customLink','#8cc8ff');
+    }""")
+    expect(page.locator('.market input')).to_have_css('background-color','rgb(24, 65, 108)')
+    expect(page.locator('.market input')).to_have_css('font-family','Verdana, Arial, sans-serif')
+    expect(page.locator('.market input')).to_have_css('font-size','16.9px')
+    expect(page.locator('.market article a')).to_have_css('color','rgb(140, 200, 255)')
+    assert '24px 24px' in page.locator('.page-background').evaluate('el => getComputedStyle(el).backgroundSize')
+    expect(page.locator('#ks-menu-search')).to_have_css('background-color','rgb(24, 65, 108)')
+    page.evaluate("chooseAppearance('gameThemeEnabled',false)")
+    expect(page.locator('.market input')).to_have_css('background-color','rgb(26, 27, 34)')
+    expect(page.locator('.market input')).to_have_css('font-family','Verdana, Arial, sans-serif')
+    expect(page.locator('#ks-menu-search')).to_have_css('background-color','rgb(24, 65, 108)')
     browser.close()
 
 print('PASS: lobby theme and shortcuts, native clan scroll limits and equipment clearance')

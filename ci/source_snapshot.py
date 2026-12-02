@@ -31,7 +31,7 @@ REQUIRED = {
 # These are the only reviewed binary assets in the source. Replace fingerprints
 # after inspecting new images and their metadata.
 REVIEWED_IMAGES = {
-    "lobby-plaza.webp": "dea448bd493f140b34f6027bc8652a4fddbd07121839a4bb4d20925f4ed15c7b",
+    "lobby-plaza.webp": "6df8115f6b40ea55c423e2a3ab31dceefbf62cf5cd761d0b5e6a066f626dab08",
     "ks-logo.png": "ca7cd61c2c0b14347f8db2ee1f8af4b6ab3372c7399a5d1b5783c97600993cbd",
     "ks-logo.ico": "062334c83cb51b871f9b435b5a6836a5c56b2289c07cbafb612db6a8b1413cc2",
 }
