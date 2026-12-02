@@ -4,12 +4,13 @@ const {pathToFileURL}=require('node:url');
 const path=require('node:path'),fs=require('node:fs/promises');
 const swap=require('./swapper.cjs');
 const local=path.join(__dirname,'assets','gallery.html'),url=pathToFileURL(local).href;
-let win,observed=[],game=null;
-async function open(parent,paths){
+let win,observed=[],game=null,locale;
+async function open(parent,paths,code,messages={}){
   game=parent;
   observed=Array.isArray(paths)?paths.filter(p=>typeof p==='string'&&p.startsWith('/assets/')&&p.length<240).slice(0,100):[];
   if(win&&!win.isDestroyed()){win.focus();return;}
-  win=new BrowserWindow({parent,title:'KS Workshop Gallery',width:910,height:690,autoHideMenuBar:true,
+  locale={code,messages};
+  win=new BrowserWindow({parent,title:'KS · '+(messages['Workshop Gallery']||'Workshop Gallery'),width:910,height:690,autoHideMenuBar:true,
     webPreferences:{preload:path.join(__dirname,'gallery-preload.cjs'),sandbox:true,nodeIntegration:false,contextIsolation:true,partition:'ks-gallery'}});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('will-navigate',e=>e.preventDefault());
@@ -20,6 +21,7 @@ ipcMain.handle('ks:gallery',async(e,op,id,file,value)=>{
   if(!win||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||e.senderFrame.url!==url)throw Error('Gallery is closed');
   const owner=win,store=swap.packs();
   switch(op){
+    case 'locale':return locale;
     case 'list':{
       let catalog=[];
       if(game&&!game.isDestroyed()&&['https://kirka.io','https://www.kirka.io'].includes(new URL(game.webContents.getURL()).origin)){

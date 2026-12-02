@@ -31,9 +31,13 @@
     currentClanWarPosition:'Clan war position',lastSeen:'Last observed activity',totalXp:'Total XP',xpSinceLastLevel:'XP this level',
     xpUntilNextLevel:'XP until next level',body:'Body skin',weapon:'Weapon skin',inventory:'Recorded supply',min:'Historical low',
     max:'Historical high',trend:'Price change (%)',klo1V1:'1v1 KLO',kloRanked:'Ranked KLO',kloPOINT2V2:'2v2 Point KLO',kloSAD:'S&D KLO',klo:'KLO'};
-  function t(k){return (document.querySelector('#ks-panel')?.lang==='hu'||language==='hu'?hu[k]:null)||
-    window.__KS_CLIENT__?.translate?.(english[k]||k[0].toUpperCase()+k.slice(1))||english[k]||k;}
-  let language='en',state,timer,generation=0,previousFocus,busy=false,stack=[];
+  function t(k){
+    const key=english[k]||k[0].toUpperCase()+k.slice(1);
+    const translated=window.__KS_CLIENT__?.translate?.(key)||key;
+    return translated===key&&language==='hu'?(hu[k]||key):translated;
+  }
+  function readLanguage(){try{return JSON.parse(localStorage.getItem('ksclient.settings.alpha')||'{}').language||'en';}catch{return 'en';}}
+  let language=readLanguage(),state,timer,generation=0,previousFocus,busy=false,stack=[];
   const host=document.createElement('section');host.id='ks-public-stats';host.hidden=true;
   const root=host.attachShadow({mode:'open'});document.body.append(host);
   root.innerHTML=`
@@ -187,7 +191,7 @@
       bar.append(el('small',(state.page+1)+' / '+Math.ceil(rows.length/size)));main.append(bar);}}
   const tabs={search:'Players',clans:'Clans',leaderboard:'Leaderboard',market:'Market',servers:'Servers'};
   const parentTab={player:'search',inventory:'search',clan:'clans',skin:'market',ranked1V1:'leaderboard',ranked2V2:'leaderboard',rankedSAD:'leaderboard'};
-  const titles={player:'Profile',inventory:'Inventory',clan:'Clan details',skin:'Price details'};
+  const titles={player:'Profile',inventory:'Inventory',clan:'Clan details',skin:'Skin details'};
   const tabIcon={
     search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
     clans:'<path d="M12 22c5-2 8-7 8-12V5l-8-3-8 3v5c0 5 3 10 8 12Z"/><path d="m9 12 2 2 4-5"/>',
@@ -241,11 +245,11 @@
         sel.value=state[key];sel.onchange=()=>{state[key]=sel.value;state.page=0;draw();};form.append(sel);}}
       if(k==='inventory'){
         for(const [key,options] of Object.entries({sort:['name','price ↑','price ↓','rarity','type','favorites'],coverage:['all','priced','missing','favorites']})){
-          const sel=el('select');sel.setAttribute('aria-label',key);
-          for(const v of options){const o=el('option',v);o.value=v;sel.append(o);}
+          const sel=el('select');sel.setAttribute('aria-label',t(key));
+          for(const v of options){const o=el('option',t(v==='missing'?'Missing price':v));o.value=v;sel.append(o);}
           sel.value=state[key]||options[0];sel.onchange=()=>{state[key]=sel.value;state.page=0;draw();};form.append(sel);
         }
-        for(const key of ['Minimum price','Maximum price']){const box=el('input');box.type='number';box.min='0';box.placeholder=key;box.setAttribute('aria-label',key);box.value=state[key]??'';
+        for(const key of ['Minimum price','Maximum price']){const box=el('input');box.type='number';box.min='0';box.placeholder=t(key);box.setAttribute('aria-label',t(key));box.value=state[key]??'';
           box.oninput=()=>{state[key]=box.value;state.page=0;draw();};form.append(box);}
       }
       aside.append(form);}
@@ -297,15 +301,28 @@
         return a.name.localeCompare(b.name);
       });
       main.append(el('small',t('Price estimates in coins')+' · KirkaTrades · '+(state.payload.pricesStale?t('Cached data')+' · ':'')+(state.payload.priceStamp?new Date(state.payload.priceStamp).toLocaleString(language):t('Unavailable'))));
-      page(rows,['name','type','rarity','amount','average'],r=>[btn((fav(r)?'★ ':'')+r.name,()=>go('market','',r.name)),r.type,r.rarity,r.amount,r.average??t('Unavailable')]);return;}
+      page(rows,['name','type','rarity','amount','average'],r=>[btn((fav(r)?'★ ':'')+r.name,()=>go('skin',JSON.stringify([r.name,r.type]))),r.type,r.rarity,r.amount,r.average??t('Unavailable')]);return;}
     if(k==='clan'){
       const {members,name,...detail}=d;main.append(el('h2',name));const levels=members.map(m=>m.level).filter(Number.isFinite);
       stats(main,{...detail,Members:members.length,'Average level':levels.length?levels.reduce((a,b)=>a+b,0)/levels.length:null,
         'Activity observed (24h)':members.filter(m=>Date.parse(m.lastSeen)>=Date.now()-86400000).length});members.forEach(remember);
       page(members.filter(m=>has(m.name,m.shortId,m.role)).sort((a,b)=>b.monthScores-a.monthScores),['name','level','role','monthScores','allScores','Joined','lastSeen'],m=>[profileButton(m),m.level,m.role,m.monthScores,m.allScores,m.createdAt,m.lastSeen]);return;}
     if(k==='market'||k==='skin'){
-      if(k==='skin'){const r=d.find(x=>JSON.stringify([x.name,x.type])===state.arg);
-        if(r){main.append(el('h2',r.name),el('small',t('Price estimates in coins')));stats(main,{...r,average:r.average||null,bros:r.bros||null,bolt:r.bolt||null,fate:r.fate||null});}else main.append(el('p',t('No results')));return;}
+      if(k==='skin'){
+        const [name,type]=JSON.parse(state.arg);
+        const matches=d.filter(row=>skinKey(row.name)===skinKey(name));
+        const r=matches.find(row=>type&&skinKey(row.type)===skinKey(type))||
+          (matches.length===1?matches[0]:null);
+        if(r){
+          main.append(el('h2',r.name),el('small',t('Price estimates in coins')));
+          stats(main,{...r,average:r.average||null,bros:r.bros||null,bolt:r.bolt||null,fate:r.fate||null});
+        }else if(matches.length){
+          page(matches,['name','type','rarity','average'],row=>[
+            btn(row.name,()=>go('skin',JSON.stringify([row.name,row.type]))),row.type,row.rarity,row.average||null
+          ]);
+        }else main.append(el('p',t('No results')));
+        return;
+      }
       const rows=d.filter(r=>has(r.name,r.type)&&(!state.rarity||state.rarity===r.rarity));
       rows.sort((a,b)=>state.sort==='name'?a.name.localeCompare(b.name):(b[state.sort]??-Infinity)-(a[state.sort]??-Infinity));
       page(rows,['name','type','rarity','average','trend'],r=>[btn(r.name,()=>go('skin',JSON.stringify([r.name,r.type]))),r.type,r.rarity,r.average||null,r.trend]);return;}
@@ -314,7 +331,7 @@
       if(d.sample){main.append(el('h2',t('Regional sample')),el('small',new Date(d.sampledAt).toLocaleString(language)));stats(main,{'Total players':d.sample.every(Number.isFinite)?d.sample.reduce((a,b)=>a+b,0):null,...Object.fromEntries(regions.map((r,i)=>[r.region.toUpperCase(),d.sample[i]]))});}
       main.append(el('h2',t('Public matches')));const counts=regions.map(r=>r.rooms?r.rooms.reduce((n,x)=>n+x.count,0):r.sample??null);
       stats(main,{[counts.every(x=>x!=null)?'Total players':'Reported subtotal']:counts.some(x=>x!=null)?counts.reduce((n,x)=>n+(x||0),0):null});
-      main.append(el('small','Regional HTTPS room-list response time, including transfer. In-match network latency can differ.'));
+      main.append(el('small',t('Regional HTTPS room-list response time, including transfer. In-match network latency can differ.')));
       table(['region','count','Published rooms','HTTP (ms)','Last successful read'],regions.map((r,i)=>[r.region.toUpperCase(),counts[i],r.rooms?.length??null,r.httpMs??t('Unavailable'),r.lastSuccess?new Date(r.lastSuccess).toLocaleTimeString(language):null]));
       const rooms=regions.flatMap(r=>(r.rooms||[]).map(x=>[r.region.toUpperCase(),x.mode,x.map,x.id,x.count]));
       if(rooms.length){main.append(el('h2',t('Public matches')));page(rooms,['region','mode','map','id','count'],x=>x);}return;}
@@ -350,7 +367,8 @@
   function open(kind='search',arg='',filter=''){
     if(inMatch())return;
     if(host.hidden){previousFocus=document.activeElement;stack=[];state=null;}
-    try{language=JSON.parse(localStorage.getItem('ksclient.settings.alpha')||'{}').language||'en';}catch{}
+    language=readLanguage();
+    host.lang=language;
     window.__KS_CLIENT__?.close?.();host.hidden=false;window.dispatchEvent(new Event('ks-stats-visibility'));go(kind,arg,filter);(aside.querySelector('input')||at('header button:last-child')).focus();
   }
   function close(){if(host.hidden)return;clearTimeout(timer);generation++;busy=false;host.hidden=true;window.dispatchEvent(new Event('ks-stats-visibility'));state=null;stack=[];main.replaceChildren();
@@ -365,7 +383,7 @@
   window.__KS_KIRKA_STATS__=Object.freeze({open,close,isOpen:()=>!host.hidden});
   const surfaces=[
     ['.clans,.my-clan,.clan-profile,.clan-details,.champions-container,.list-top:has(.clan-name)','clans','Clans'],
-    ['.trade-window,.inventory,.marketplace,.market','market','Market'],
+    ['.trade-window,.trade,.inventory,.store,.shop,.marketplace,.market','market','Market'],
     ['.friends,.profile-cont,.profile-page,.card-profile,.player-profile','search','Players'],
     ['.servers','servers','Servers'],['.leaderboard-cont','leaderboard','Leaderboard']
   ];
@@ -379,29 +397,47 @@
     event.preventDefault();open('clan',name);
   }
   for(const ev of ['click','keydown'])document.addEventListener(ev,selectRank);
-  const itemNames='.trade-window .oi-name,.trade-window .ii-name,.inventory .name-skin,.inventory .item-name,.inventory .item-card .name,.trade .item-name,.market .listing .name';
-  // The dock is outside native rows so adding shortcuts never changes their geometry.
+  const skinKey=value=>String(value??'').trim().normalize('NFKC').toLowerCase();
+  const skinCards=[
+    ':is(.inventory,.trade-window,.trade) :is(.item-card,.inv-item,.inventory-item,.offer-item,.skin-card,.subject,.item)',
+    ':is(.store,.shop,.market,.marketplace) :is(.skin-card,.item-card,.product-card,.market-card,.listing,[data-skin-name],.subject)',
+    ':is(.store,.shop,.market,.marketplace) :is(.items,.skins,.product-list,.listings) > .item'
+  ].join(',');
+  const skinNames='.oi-name,.ii-name,.name-skin,.skin-name,.item-name,.listing-name,.name,.subj-title,.subject-name,[data-skin-name],[data-item-name]';
+  const skinSurfaces=/^\/(?:inventory|trades?|store|shop|(?:hub\/)?market)(?:\/|$)/;
+  const routeCards='.item-card,.skin-card,.product-card,.market-card,.listing,.inv-item,.inventory-item,.offer-item,[data-skin-name]';
+  // Anchored buttons sit outside the game's cards, including cards implemented as native buttons.
+  const cardActions=el('div');cardActions.id='ks-public-card-actions';
   const shortcuts=el('div');shortcuts.id='ks-public-shortcuts';
   const actions=el('div');actions.className='ks-public-actions';
   const shortcutStyle=el('style',`
     #ks-public-shortcuts{position:fixed;right:12px;bottom:12px;left:12px;z-index:2147483644;
       display:flex;justify-content:flex-end;align-items:flex-end;gap:8px;pointer-events:none}
-    #ks-public-shortcuts[hidden],#ks-public-shortcuts button[hidden]{display:none}
+    #ks-public-shortcuts[hidden],#ks-public-card-actions[hidden],#ks-public-card-actions button[hidden]{display:none}
     #ks-public-shortcuts .ks-public-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;min-width:0}
-    #ks-public-shortcuts button{pointer-events:auto;font:750 12px/1.3 "Segoe UI",sans-serif;
+    :is(#ks-public-shortcuts,#ks-public-card-actions) button{pointer-events:auto;font:750 12px/1.3 "Segoe UI",sans-serif;
       color:#f8f8fb;background:linear-gradient(#2a2b31,#1f2028);border:1px solid #ff9a3266;
       border-radius:11px;box-shadow:0 4px 14px #0007;padding:8px 13px;cursor:pointer}
-    #ks-public-shortcuts button:hover,#ks-public-shortcuts button:focus-visible{
+    :is(#ks-public-shortcuts,#ks-public-card-actions) button:is(:hover,:focus-visible){
       border-color:#ffa951;color:white;outline:1px solid #ffa951}
-    #ks-public-shortcuts [data-ks-public-action=item]{flex:none;color:#110d08;
-      background:linear-gradient(110deg,#ff9600,#ffb10c);border-color:#ffbc26}
-    #ks-public-shortcuts [data-ks-public-action=item]:disabled{opacity:.55;cursor:default}
+    #ks-public-card-actions{position:fixed;inset:0;pointer-events:none;z-index:2147483643}
+    #ks-public-card-actions button{position:fixed;position-visibility:anchors-visible;
+      right:calc(anchor(right) + 5px);bottom:calc(anchor(bottom) + 5px);padding:3px 7px;
+      color:#110d08;background:linear-gradient(110deg,#ff9600,#ffb10c);border-color:#ffbc26}
+    #ks-public-card-actions [data-ks-public-action=profile]{
+      bottom:auto;top:calc(anchor(top) + 6px);right:auto;left:calc(anchor(left) + 6px)}
+    #ks-public-card-actions button svg{display:block;width:17px;height:17px}
   `);
   document.head.append(shortcutStyle);
-  let pickedSkin=null,pickedDetail=null,actionSignature='',marketAvailable=false;
-  const price=btn(t('Price details'),()=>{if(pickedSkin)open('market','',pickedSkin.name);});
-  price.dataset.ksPublicAction='item';price.hidden=true;price.disabled=true;
-  shortcuts.append(actions,price);document.body.append(shortcuts);
+  let pickedDetail=null,actionSignature='',anchorSerial=0;
+  const attached=new Map();
+  const cardVisibility=new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      const record=attached.get(entry.target);
+      if(record)record.button.hidden=!entry.isIntersecting;
+    }
+  });
+  shortcuts.append(actions);document.body.append(shortcuts,cardActions);
   const controlsVisible=()=>!document.hidden&&!inMatch();
   function visibleNode(node){
     return !!node?.getClientRects().length&&getComputedStyle(node).visibility==='visible';
@@ -413,9 +449,12 @@
     return !/^\/hub\/ranked(?:\/|$)/.test(location.pathname)||
       [...document.querySelectorAll('.desktop-game-interface,.game-interface canvas#game')].some(visibleNode);
   }
-  window.addEventListener('ks-stats-visibility',()=>{shortcuts.hidden=!host.hidden;});
+  function setActionsVisibility(){
+    shortcuts.hidden=cardActions.hidden=!host.hidden||!controlsVisible();
+  }
+  window.addEventListener('ks-stats-visibility',setActionsVisibility);
   function routeChanged(){
-    pickedSkin=pickedDetail=null;
+    pickedDetail=null;
     nativeLinks();schedule();
   }
   window.__KS_GAME_RUNTIME__?.on?.('route',routeChanged);
@@ -440,13 +479,13 @@
     try{
       const {data}=await api.get('latency',region);
       button.textContent=data.httpMs==null?'HTTP —':'HTTP '+data.httpMs+' ms';
-      button.title='Regional room-list HTTP response time. Last success: '+(data.lastSuccess?new Date(data.lastSuccess).toLocaleTimeString():'—')+'. Click to refresh (30-second cache).';
-    }catch{button.textContent='HTTP —';button.title='Regional measurement unavailable';}
+      button.title=t('Regional room-list HTTP response time.')+' '+t('Last successful read')+' · '+(data.lastSuccess?new Date(data.lastSuccess).toLocaleTimeString(language):'—')+'. '+t('Click to refresh (30-second cache).');
+    }catch{button.textContent='HTTP —';button.title=t('Regional measurement unavailable');}
     finally{button.disabled=false;}
   }
   let lobbyCheck=0;
   window.__KS_GAME_RUNTIME__?.on?.('refresh',()=>{if(Date.now()>lobbyCheck){lobbyCheck=Date.now()+3000;void lobbyLatency();}});
-  const profilePanels='.profile-cont,.profile-page,.card-profile,.player-profile';
+  const profilePanels='.profile-cont,.profile-page,.card-profile,.player-profile,.profile-modal,.profile-holder';
   const clanPanels='.my-clan,.clan-profile,.clan-details';
   const profileIds='.friends .friend-id,.friends [data-friend-id],.member-shortid';
   function readPublicId(text){
@@ -454,44 +493,86 @@
     return /^#?[a-z\d]{6}$/i.test(value)?value.replace(/^#/,''):'';
   }
   function profileId(panel){
+    const onPanel=readPublicId(panel.dataset.playerId||panel.dataset.shortId);
+    if(onPanel)return onPanel;
     for(const node of panel.querySelectorAll('.short-id,.shortid,.profile-id,.player-id,.profile-code,[data-player-id]')){
       if(!visibleNode(node))continue;
       const direct=readPublicId(node.dataset.playerId||node.textContent);
       const marked=readPublicId(node.textContent.match(/#[a-z\d]{6}(?![a-z\d])/i)?.[0]);
       if(direct||marked)return direct||marked;
     }
+    const visibleId=readPublicId(panel.textContent.match(/#[a-z\d]{6}(?![a-z\d])/i)?.[0]);
     const path=location.pathname.match(/^\/(?:profile|player)\/([a-z\d]{6})\/?$/i);
-    return path?readPublicId(path[1]):readPublicId(panel.textContent.match(/#[a-z\d]{6}(?![a-z\d])/i)?.[0]);
+    return visibleId||readPublicId(path?.[1]);
   }
-  function updatePrice(){
-    if(pickedSkin&&!visibleNode(pickedSkin.node))pickedSkin=null;
-    price.hidden=!marketAvailable&&!pickedSkin;
-    price.disabled=!pickedSkin;
-    price.textContent=t('Price details');
-    const label=t('Price details')+(pickedSkin?' · '+pickedSkin.name:'');
-    price.title=label;price.setAttribute('aria-label',label);
+  function skinData(card,selector){
+    const label=[...card.querySelectorAll(skinNames)].find(label=>label.closest(selector)===card&&visibleNode(label));
+    const name=card.dataset.skinName||card.dataset.itemName||label?.dataset.skinName||label?.dataset.itemName||label?.textContent;
+    const type=card.dataset.weaponType||card.dataset.skinType||
+      card.querySelector('.weapon-type,.skin-type,.item-type')?.textContent||'';
+    return {name:name?.trim(),type:type.trim()};
+  }
+  function attachCardButton(card,action,args,label,used){
+    used.add(card);
+    let record=attached.get(card);
+    if(!record){
+      const anchor='--ks-stat-'+(++anchorSerial);
+      const previous=card.style.getPropertyValue('anchor-name');
+      const button=btn('',()=>open(...record.args));
+      button.dataset.ksPublicAction=action;
+      button.hidden=true;
+      if(action==='item')button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h16M6 17v-5m6 5V8m6 9V4"/></svg>';
+      else button.textContent='Kirka Stats';
+      button.style.setProperty('position-anchor',anchor);
+      card.style.setProperty('anchor-name',previous&&previous!=='none'?previous+', '+anchor:anchor);
+      cardActions.append(button);
+      record={button,previous};attached.set(card,record);
+      cardVisibility.observe(card);
+    }
+    record.args=args;
+    if(record.button.title!==label){
+      record.button.title=label;
+      record.button.setAttribute('aria-label',label);
+    }
+  }
+  function updateCardActions(route){
+    const used=new Set();
+    const profiles=[...document.querySelectorAll(profilePanels)].filter(visibleNode);
+    for(const panel of profiles){
+      if(profiles.some(child=>child!==panel&&panel.contains(child)))continue;
+      const id=profileId(panel),name=panel.querySelector('.nickname,.username,.player-name')?.textContent.trim()||'';
+      attachCardButton(panel,'profile',id?['player',id]:['search','',name],
+        t('Open player statistics')+(name?' · '+name:''),used);
+    }
+    const selector=skinSurfaces.test(route)?skinCards+','+routeCards:skinCards;
+    for(const card of document.querySelectorAll(selector)){
+      if(!visibleNode(card))continue;
+      const {name,type}=skinData(card,selector);
+      if(name)attachCardButton(card,'item',['skin',JSON.stringify([name,type])],t('Skin details')+' · '+name,used);
+    }
+    for(const [card,record] of attached){
+      if(used.has(card))continue;
+      cardVisibility.unobserve(card);
+      record.button.remove();
+      if(record.previous)card.style.setProperty('anchor-name',record.previous);
+      else card.style.removeProperty('anchor-name');
+      attached.delete(card);
+    }
   }
   function nativeLinks(){
-    if(!controlsVisible()){
-      shortcuts.hidden=true;return;
-    }
-    shortcuts.hidden=!host.hidden;
+    setActionsVisibility();
+    if(!controlsVisible())return;
     const available=new Map();
     const add=(key,kind,label,arg='',filter='')=>available.set(key,{kind,label,arg,filter});
     const route=location.pathname.toLowerCase();
     for(const [selector,kind,label] of surfaces){
       const onPage=[...document.querySelectorAll(selector)].some(visibleNode);
-      if(onPage||({clans:/\/clans(?:\/|$)/,market:/\/(?:market|inventory)(?:\/|$)/,
+      if(onPage||({clans:/\/clans(?:\/|$)/,market:skinSurfaces,
         search:/^\/(?:profile|friends|player)(?:\/|$)/,servers:/^\/servers(?:\/|$)/,
         leaderboard:/\/(?:ranked|leaderboard)(?:\/|$)/})[kind]?.test(route))add(kind,kind,'Kirka Stats · '+t(label));
     }
-    const profile=[...document.querySelectorAll(profilePanels)].find(visibleNode);
+    updateCardActions(route);
     const clan=[...document.querySelectorAll(clanPanels)].find(visibleNode);
-    if(profile){
-      const id=profileId(profile);
-      const name=profile.querySelector('.nickname,.username,.player-name')?.textContent.trim()||'';
-      add('profile',id?'player':'search',t('Profile'),id,id?'':name);
-    }
     if(clan){
       const name=clan.querySelector('.clan-name,.clan-title,.name')?.textContent.trim();
       add('clan',name?'clan':'clans',t('Clan details'),name||'');
@@ -507,8 +588,6 @@
         const shortcut=btn(label,()=>open(kind,arg,filter));shortcut.dataset.ksPublicAction=key;return shortcut;
       }));
     }
-    marketAvailable=available.has('market');
-    updatePrice();
     for(const row of document.querySelectorAll(nativeRank)){
       const name=clanAtRank(row);if(!name||name==='~')continue;
       row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-label',t('Clan details')+' · '+name);row.style.cursor='pointer';
@@ -516,38 +595,34 @@
   }
   function offerContext(event){
     const n=event.target;
-    if(!(n instanceof Element)||!host.hidden||!controlsVisible()||shortcuts.contains(n))return;
+    if(!(n instanceof Element)||!host.hidden||!controlsVisible()||shortcuts.contains(n)||cardActions.contains(n))return;
     const clan=n.closest(clanNames);
     const name=clan?.textContent.trim();
     if(name&&name!=='~'){
-      pickedDetail={node:clan,key:'clan',kind:'clan',arg:name,label:t('Clan details')};nativeLinks();return;
+      if(pickedDetail?.node!==clan)pickedDetail={node:clan,key:'clan',kind:'clan',arg:name,label:t('Clan details')};
+      schedule();return;
     }
     const friend=n.closest(profileIds);
     const id=friend&&readPublicId(friend.dataset.friendId||friend.textContent);
-    if(id){pickedDetail={node:friend,key:'profile',kind:'player',arg:id,label:t('Profile')};nativeLinks();return;}
-    const row=n.closest('.offer-item,.inv-item,.inventory .item,.inventory .subject,.inventory .item-card,.trade-window .inventory-item,.market .listing');
-    const label=n.closest(itemNames)||row?.querySelector('.oi-name,.ii-name,.name-skin,.item-name,.name,.subj-title');
-    const item=label?.textContent.trim();
-    if(item&&visibleNode(label)&&(pickedSkin?.node!==label||pickedSkin.name!==item)){
-      pickedSkin={node:label,name:item};updatePrice();
-    }
+    if(id){pickedDetail={node:friend,key:'friend-profile',kind:'player',arg:id,label:t('Profile')};schedule();}
   }
   for(const event of ['pointerover','focusin','click'])document.addEventListener(event,offerContext,{passive:true});
   let scheduled=false;
   function schedule(){
     if(scheduled||document.hidden||document.pointerLockElement)return;
-    scheduled=true;setTimeout(()=>{scheduled=false;nativeLinks();},500);
+    scheduled=true;setTimeout(()=>{scheduled=false;nativeLinks();},100);
   }
   const watch=new MutationObserver(changes=>{
     if(!controlsVisible())return;
-    if(changes.some(c=>!shortcuts.contains(c.target)&&[...c.addedNodes,...c.removedNodes].some(n=>n.nodeType===1)))schedule();
+    if(changes.some(c=>!shortcuts.contains(c.target)&&!cardActions.contains(c.target)))schedule();
   });
-  watch.observe(document.body,{subtree:true,childList:true});
+  watch.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,
+    attributeFilter:['class','hidden','data-player-id','data-short-id','data-skin-name','data-item-name','data-weapon-type','data-skin-type']});
   document.addEventListener('visibilitychange',nativeLinks);
   document.addEventListener('pointerlockchange',nativeLinks);
   window.__KS_GAME_RUNTIME__?.on?.('scene',nativeLinks);
   window.addEventListener('ks-language-changed',()=>{
-    try{language=JSON.parse(localStorage.getItem('ksclient.settings.alpha')||'{}').language||'en';}catch{}
+    language=readLanguage();
     nativeLinks();
   });
   nativeLinks();

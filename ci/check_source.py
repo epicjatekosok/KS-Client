@@ -86,6 +86,8 @@ locales = root / 'electron-app/locales'
 language_codes = {'hu','de','fr','es','pt','it','ru','zh','ja','hi','bn','id','ko','tr'}
 assert {p.stem for p in locales.glob('*.json')} == language_codes
 reference = json.loads((locales / 'de.json').read_text(encoding='utf-8'))
+assert {'Skin details', 'Open player statistics', 'Active ANGLE backend', 'Frametime HUD',
+        'Choose a shape with a preview', 'Workshop Gallery', 'Import pack or file'} <= reference.keys()
 for code in language_codes:
     messages = json.loads((locales / f'{code}.json').read_text(encoding='utf-8'))
     assert messages.keys() == reference.keys(), f'{code}: message coverage differs'
