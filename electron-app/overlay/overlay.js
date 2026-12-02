@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.42 – Electron unified game overlay. */
+/* KS Client Beta 1.0.43 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.42';
+  const CLIENT_VERSION='1.0.43';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -2333,6 +2333,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.43',en:['A blue night courtyard with two gold floor rings and reflections beneath the lobby character.'],hu:['Kék éjszakai udvar két aranyszínű fénygyűrűvel és padlótükröződéssel a karakter talpa alatt.']},
     {v:'Beta 1.0.42',en:['New lobby artwork and coordinated colors, fonts and textures for KS Client and Kirka menus.'],hu:['Új lobbyháttér és egységes színek, betűtípusok és textúrák a KS Client és a Kirka menüiben.']},
     {v:'Beta 1.0.41',en:['Improved native menu transitions and textures, added consistent hover sounds, and moved skin details to the bottom left.'],hu:['Simább Kirka-menük, egységesebb textúrák és rámutatási hang. A skinstatisztika gombja a bal alsó sarokba került.']},
     {v:'Beta 1.0.40',en:['Aligned the lobby floor with the character, restored profile and skin statistics shortcuts, and expanded translations.'],hu:['A lobby talaja a karakterhez igazodik. Visszatértek a profilok és skinek Kirka Stats gombjai, és bővültek a fordítások.']},

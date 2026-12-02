@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.43
+
+See [Night courtyard and lobby floor lighting](RELEASE_BETA_143_EN.md).
+
 ## Beta 1.0.42
 
 See [New lobby artwork and shared appearance controls](RELEASE_BETA_142_EN.md).
