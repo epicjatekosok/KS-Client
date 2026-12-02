@@ -277,6 +277,7 @@ with sync_playwright() as pw:
     page.locator('.ks-tab[data-group="Display"]').hover()
     page.wait_for_function('menuSounds > '+str(previous))
     page.locator('.ks-tab[data-group="Interface"]').click()
+    page.locator('.ks-subtab[data-tab="Interface"]').click()
     sounds=page.locator('[data-setting="buttonSounds"]')
     expect(sounds).to_be_checked()
     sounds.uncheck()
