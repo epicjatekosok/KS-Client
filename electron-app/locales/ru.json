@@ -1271,5 +1271,12 @@
   "Button sounds": "Звуки кнопок",
   "Play a quiet click when pointing at a menu control.": "Воспроизводить тихий щелчок при наведении на элемент меню.",
   "Start in fullscreen": "Запускать в полноэкранном режиме",
-  "Applies on the next launch. Use F11 to change the current window.": "Применяется при следующем запуске. Нажмите F11, чтобы изменить режим текущего окна."
+  "Applies on the next launch. Use F11 to change the current window.": "Применяется при следующем запуске. Нажмите F11, чтобы изменить режим текущего окна.",
+  "Classic themes": "Классические темы",
+  "Minimal themes": "Минималистичные темы",
+  "Soft themes": "Мягкие темы",
+  "Neon themes": "Неоновые темы",
+  "Bold themes": "Контрастные темы",
+  "Diagonal Stripes": "Диагональные полосы",
+  "Choose a pattern for the menu background.": "Выберите узор для фона меню."
 }

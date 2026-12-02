@@ -297,6 +297,7 @@ with sync_playwright() as pw:
         ('join','<div id="join-modal-modal">'),
         ('play-settings','<div class="play-settings-modal">'),
         ('experiments','<div class="user-experiments-modal">'),
+        ('invite-right','<div class="vm--modal">'),
         ('invite-left1','<div class="party-modal">'),
     ]:
         page.evaluate("""([action,markup])=>{
@@ -322,15 +323,20 @@ with sync_playwright() as pw:
         '/quests/daily', '/quests/weekly/rewards', '/friends/requests', '/friends/online',
         '/inventory', '/inventory/item/preview', '/hub', '/hub/today',
         '/hub/ranked/leaderboard', '/hub/clans/my-clan', '/hub/clans/champions-league',
-        '/hub/market/item/preview', '/hub/live/channel', '/hub/kirkatv',
-        '/hub/news/article', '/hub/terms/privacy', '/settings'
+        '/hub/clans/clan-war', '/hub/market/item/preview', '/hub/live/channel', '/hub/kirkatv',
+        '/hub/news/article', '/hub/terms/privacy', '/daily-streak', '/settings'
     )
     for path in paths:
         page.evaluate("""path => {
           history.pushState({},'', path);
           document.querySelector('#app').innerHTML =
             '<section class="section-probe"><div class="page-background" style="background:#2b4a81"><div class="bg-radial" style="background:#7398ce"></div></div><div class="card-cont">Panel</div>' +
-            '<button class="tab selected">Selected</button><button class="button">Action</button></section>';
+            '<button class="tab selected">Selected</button><button class="button">Action</button></section>' +
+            '<div id="view"><div class="background mobile-fullscreen"><div class="container" style="background:linear-gradient(#26304c,#202639)">' +
+            '<div class="top-bar">Native header</div><div class="container-games"><div class="preview" style="background:#435379 url(map.jpg)">' +
+            '<button class="spectate-btn">Spectate</button></div></div>' +
+            '<button class="long-card" style="background:linear-gradient(#26bfff,#4058ec)">Chest</button>' +
+            '<div class="daily-streak"><div class="day-card">Day 1</div></div></div></div></div>';
         }""", path)
         assert page.evaluate("document.documentElement.hasAttribute('data-ks-kirka-menu')"), path
         assert page.locator('.section-probe').evaluate("el => getComputedStyle(el).backgroundColor") == 'rgb(30, 31, 38)', path
@@ -339,16 +345,41 @@ with sync_playwright() as pw:
         assert 'gradient(' in page.evaluate(check_style, '.card-cont'), path
         assert 'gradient(' in page.evaluate(check_style, '.tab.selected'), path
         assert 'gradient(' in page.evaluate(check_style, '.button'), path
+        panel_paint=page.evaluate(check_style,'#view > .background > .container')
+        assert 'gradient(' in panel_paint and 'rgb(38, 48, 76)' not in panel_paint and 'rgb(32, 38, 57)' not in panel_paint,path
+        assert 'gradient(' in page.evaluate(check_style,'#view .top-bar'),path
+        assert 'gradient(' in page.evaluate(check_style,'#view .spectate-btn'),path
+        assert 'gradient(' in page.evaluate(check_style,'#view .day-card'),path
+        assert 'map.jpg' in page.evaluate(check_style,'#view .preview'),path
+        assert 'rgb(38, 191, 255)' in page.evaluate(check_style,'#view .long-card'),path
 
     # A match HUD keeps its original palette and an opened settings dialog inherits ours.
     page.evaluate("""() => {
       history.pushState({}, '', '/hub/ranked/match');
       document.querySelector('#app').innerHTML =
-        '<div class="desktop-game-interface"><button class="button">Match control</button></div>' +
-        '<div class="settings-holder"><button class="button">Graphics</button></div>';
+        '<div class="game-interface"><div class="desktop-game-interface"><button class="button">Match control</button></div>' +
+        '<div class="pause-menu"><div class="weapons-container"><div class="weapon-cont" style="background:#263a77">Weapon</div></div>' +
+        '<button class="button">Resume</button></div></div>';
+      document.body.insertAdjacentHTML('beforeend',
+        '<div class="vm--container"><div class="vm--overlay"></div><div class="vm--modal"><div id="settings-modal" class="wrapper-modal">' +
+        '<div class="container-card"><div class="settings-holder"><button class="button">Graphics slider</button>' +
+        '<div class="tab-header"><div class="text-2 tab active" data-v-native>General</div><div class="text-2 tab" data-v-native>Mods</div>' +
+        '</div></div></div></div></div></div>');
     }""")
     assert page.evaluate(check_style, '.desktop-game-interface .button') == 'none'
     assert 'gradient(' in page.evaluate(check_style, '.settings-holder .button')
+    assert 'gradient(' in page.evaluate(check_style, '.pause-menu')
+    assert 'gradient(' in page.evaluate(check_style, '.pause-menu .weapon-cont')
+    assert 'gradient(' in page.evaluate(check_style, '#settings-modal > .container-card')
+    settings_entry=page.locator('#settings-modal .ks-settings-entry')
+    expect(settings_entry).to_be_visible()
+    assert settings_entry.evaluate('el => el.matches(".text-2.tab[data-v-native]:not(.active)")')
+    assert page.evaluate(check_style, '#settings-modal .tab:not(.active,.ks-settings-entry)') == page.evaluate(check_style, '#settings-modal .ks-settings-entry')
+    settings_entry.focus()
+    page.keyboard.press('Enter')
+    assert page.evaluate('__KS_CLIENT__.isSettingsOpen()')
+    page.locator('#ks-close').click()
+    page.locator('.vm--container').evaluate('el => el.remove()')
 
     for path, panel, rank_list in [
         ('/hub/clans/champions-league', 'clans champions-list', 'items'),

@@ -5,8 +5,8 @@
 
   const menuRoutes = new Set([
     'store', 'shop', 'crafting', 'servers', 'quests', 'friends', 'inventory',
-    'hub', 'today', 'ranked', 'clans', 'market', 'kirkatv', 'kirka-tv', 'live',
-    'news', 'terms', 'settings', 'leaderboard', 'profile', 'player', 'trade', 'trades'
+    'hub', 'today', 'ranked', 'clans', 'my-clan', 'clan-war', 'clan-wars', 'market', 'kirkatv', 'kirka-tv', 'live',
+    'news', 'terms', 'settings', 'leaderboard', 'profile', 'player', 'trade', 'trades', 'daily-streak', 'experiments'
   ]);
   const root = document.documentElement;
   const clanPanels = '.clans,.my-clan,.champions-list,.champions-container,.list-top:has(.clan-name)';

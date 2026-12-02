@@ -5,9 +5,9 @@
 
   const controlSelector = 'button,a[href],summary,[role="button"],[role="tab"],[role="option"],' +
     '.button,.btn,.tab,.icon-btn,.select-region,.select-mod,.invite-btn,.menu-item,.nav-item, ' +
-    '.settings,.soc-group,.custom-modes-btn,label.ks-btn,input[type="checkbox"],input[type="button"],input[type="submit"]';
+    '.settings,.soc-group,.custom-modes-btn,.mod-button,.map-button,.spectate-btn,.btn-invite,.friend-invite-btn,label.ks-btn,input[type="checkbox"],input[type="button"],input[type="submit"]';
   const nativeDialog = '.settings-holder,#join-modal-modal,.create-modal,.create-room,.create-game,' +
-    '.invite-modal,.party-modal,.play-settings-modal,.user-experiments-modal,.custom-modes-modal';
+    '.invite-modal,.party-modal,.play-settings-modal,.user-experiments-modal,.custom-modes-modal,.vm--modal,#view,.pause-menu,.esc-menu,.weapon-select,.weapon-selection';
   const clientControls = '#ks-public-shortcuts,#ks-public-card-actions,.ks-lobby-control,.ks-settings-entry';
   const enabled=()=>!document.documentElement.hasAttribute('data-ks-button-sounds-off');
   let audio, click, hovered, resuming;
