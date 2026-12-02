@@ -43,6 +43,8 @@ with sync_playwright() as p:
           setColor('customAccent','#2277cc');
           setColor('customBackground','#112233');
           setColor('customPanel','#223344');
+          setColor('customCard','#2c4054');
+          setColor('customBorder','#557799');
           setColor('customText','#e6edf5');
           setColor('customMuted','#aabbcc');
           const font=root.querySelector('[data-setting="fontFamily"]');
@@ -57,9 +59,10 @@ with sync_playwright() as p:
         # the first animation frame after choosing the new palette.
         page.wait_for_function("""() => {
           const root=document.querySelector('#ks-client-root').shadowRoot;
-          const color='rgb(34, 119, 204)';
+          const color='rgb(85, 119, 153)';
           return getComputedStyle(root.querySelector('#ks-gear')).borderColor===color &&
-            getComputedStyle(root.querySelector('#ks-close')).borderColor===color;
+            getComputedStyle(root.querySelector('#ks-close')).borderColor===color &&
+            getComputedStyle(root.querySelector('#ks-apply')).backgroundColor==='rgb(34, 119, 204)';
         }""",timeout=4000)
         result=page.evaluate("""() => {
           const root=document.querySelector('#ks-client-root').shadowRoot;
@@ -68,9 +71,10 @@ with sync_playwright() as p:
             gearInline:root.querySelector('#ks-gear').getAttribute('style'),
             closeInline:root.querySelector('#ks-close').getAttribute('style'),
             cssOverrides:root.getElementById('ks-theme-overrides')?.textContent.length||0,
-            accent:rgb('#ks-gear').borderColor,
+            gear:rgb('#ks-gear').borderColor,
             close:rgb('#ks-close').borderColor,
-            fps:rgb('#ks-fps').borderColor,
+            fps:rgb('#ks-fps').borderTopColor,
+            accent:rgb('#ks-apply').backgroundColor,
             background:rgb('#ks-panel').backgroundColor,
             panel:rgb('.ks-card').backgroundColor,
             label:rgb('.ks-label').color,
@@ -82,10 +86,11 @@ with sync_playwright() as p:
           };
         }""")
         assert result['preset']=='Custom',result
-        for k in ('accent','close'):
-            assert result[k]=='rgb(34, 119, 204)',result
+        assert result['accent']=='rgb(34, 119, 204)',result
+        for k in ('gear','close','fps'):
+            assert result[k]=='rgb(85, 119, 153)',result
         assert result['background']=='rgb(17, 34, 51)',result
-        assert result['panel']=='rgb(34, 51, 68)',result
+        assert result['panel']=='rgb(44, 64, 84)',result
         assert result['label']=='rgb(230, 237, 245)',result
         assert result['muted']=='rgb(170, 187, 204)',result
         assert 'Verdana' in result['font'],result
