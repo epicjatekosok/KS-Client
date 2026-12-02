@@ -1,7 +1,7 @@
 {
   "name": "ks-client-electron",
   "productName": "KS Client Electron",
-  "version": "1.0.38-beta",
+  "version": "1.0.39-beta",
   "private": true,
   "description": "Unofficial Kirka.io KS Client Electron runtime",
   "main": "main.cjs",

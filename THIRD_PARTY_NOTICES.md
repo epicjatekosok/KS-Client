@@ -71,3 +71,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
+
+## Discord mark
+
+The lobby Discord button uses the Discord logo distributed by [Simple Icons](https://simpleicons.org/). The icon path is distributed under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Discord retains its trademark rights.

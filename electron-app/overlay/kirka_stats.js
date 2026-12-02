@@ -42,38 +42,51 @@
         color:#f7f7fb;font:14px/1.45 'Segoe UI',Arial,sans-serif;display:grid;place-items:center}
       :host([hidden]){display:none}
       *,*::before,*::after{box-sizing:border-box}
-      article{--accent:#ff9b14;--muted:#b9bdc9;--line:#ffffff16;--card:#151820;
-        width:min(1470px,calc(100vw - 26px));height:min(880px,calc(100dvh - 24px));
+      article{--accent:#ff9200;--accent-contrast:#0b0906;--muted:#adafbc;--line:#ffffff16;--card:#15161c;
+        --panel:#080a0e;--text:#f7f7fb;--primary:linear-gradient(110deg,#ff9600,#ffb10c);
+        --selected:linear-gradient(107deg,#ff7700 5%,#ff9100 67%,#ffb900 100%);
+        width:min(1560px,calc(100vw - 26px));height:min(915px,calc(100dvh - 24px));
+        color:var(--text);font-family:var(--font,'Segoe UI',Arial,sans-serif);
         overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
-        border:1px solid #ff9a252e;border-radius:14px;color-scheme:dark;
-        background:radial-gradient(ellipse at 87% 2%,#26324b58,transparent 58%),
-          radial-gradient(ellipse at 0% 100%,#6a310c66,transparent 53%),#0a0c11;
-        box-shadow:0 28px 98px #000d}
+        border:1px solid #ff9a252e;border-radius:12px;color-scheme:dark;
+        background:
+          linear-gradient(132deg,transparent 0 28%,#ff92004d 28.1% 33.5%,transparent 33.6%) bottom left / 21% 31% no-repeat,
+          linear-gradient(132deg,transparent 0 63%,#ff7b004f 63.1% 65%,transparent 65.1%) top right / 17% 46% no-repeat,
+          radial-gradient(ellipse at 90% 12%,#3c4e7431,transparent 55%),
+          radial-gradient(ellipse at 12% 90%,#e1580528,transparent 55%),var(--panel);
+        box-shadow:0 35px 120px #000e}
       header{display:flex;align-items:center;justify-content:space-between;gap:14px;
-        min-width:0;padding:16px clamp(14px,2.1vw,30px);border-bottom:1px solid var(--line);background:#08090dbf}
+        min-width:0;padding:17px clamp(14px,3vw,43px);background:#08090d80}
       .brand,.actions,.tools,.pager,.detail-title{display:flex;align-items:center;gap:9px}
-      .brand{min-width:0;gap:16px}
-      .brand strong{font-size:clamp(20px,3vw,31px);line-height:1.04;font-weight:840;letter-spacing:-.7px;overflow-wrap:anywhere}
-      .logo{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:9px;
-        border:1px solid #ff9a254d;background:linear-gradient(145deg,#462414,#110d10 60%);
-        color:#ffa62b;font-size:26px;font-weight:900;font-style:italic;box-shadow:inset 0 1px #ffae4740}
+      .brand{min-width:0;gap:clamp(9px,2vw,26px)}
+      .brand strong{border-left:2px solid #f9f9fbb8;padding-left:clamp(9px,2vw,26px);
+        font-size:clamp(20px,3vw,35px);line-height:1.04;font-weight:840;letter-spacing:-.9px;overflow-wrap:anywhere}
+      .logo{display:grid;place-items:center;flex:none;width:60px;height:60px;object-fit:contain;
+        color:var(--accent);font-size:30px;font-weight:900;font-style:italic}
       .actions{flex-wrap:wrap;justify-content:end}
-      .workspace{min-height:0;display:grid;grid-template-columns:clamp(170px,20vw,238px) minmax(0,1fr)}
-      nav{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:5px;padding:20px 14px;
-        border-right:1px solid var(--line);background:linear-gradient(100deg,#0d0e13,#14151b)}
+      .workspace{min-height:0;display:grid;grid-template-columns:clamp(170px,21vw,294px) minmax(0,1fr)}
+      nav{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;padding:12px 18px 16px clamp(9px,2.3vw,32px);
+        border-right:1px solid var(--line);border-radius:0 18px 18px 0;
+        background:linear-gradient(90deg,#0b0c10ef,#141419e6);box-shadow:15px 0 45px #0004}
       button,input,select{min-width:0;font:inherit;color:inherit;min-height:36px;border:1px solid #ffffff24;
-        border-radius:8px;padding:7px 11px;background:linear-gradient(#292c35,#191b22)}
-      button{cursor:pointer;font-weight:650}
-      button:hover:not(:disabled){background:linear-gradient(#463125,#2c211c);border-color:#fa9b3aac}
+        border-radius:11px;padding:8px 14px;background:linear-gradient(#2a2b31,#1f2028)}
+      button{cursor:pointer;font-size:13px;font-weight:750}
+      button:hover:not(:disabled){background:#40404a;border-color:color-mix(in srgb,var(--accent) 53%,transparent)}
       button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{
         outline:2px solid #ffb347;outline-offset:2px}
       button:disabled{opacity:.42;cursor:default}
-      .close{color:#ffb949}
-      nav button{width:100%;text-align:left;display:flex;align-items:center;gap:12px;min-height:48px;
-        border-color:transparent;border-bottom-color:var(--line);background:none;overflow-wrap:anywhere}
-      nav svg{width:21px;height:21px;flex:none}
-      nav [aria-current=true],.tools [aria-pressed=true]{color:#fff4e3;border-color:#e78131;
-        background:linear-gradient(105deg,#7d3e12,#422411 59%,#241914);box-shadow:inset 3px 0 var(--accent)}
+      .close{background:#0e0d0d;border-color:color-mix(in srgb,var(--accent) 60%,transparent)}
+      .primary,form button[type=submit]{background:var(--primary);color:var(--accent-contrast);
+        border-color:var(--accent);font-weight:860;box-shadow:0 4px 17px #ff8f0038}
+      .primary:hover:not(:disabled),form button[type=submit]:hover{background:var(--primary);filter:brightness(1.14)}
+      nav button{width:100%;text-align:left;display:flex;align-items:center;gap:18px;min-height:57px;
+        border-color:transparent;border-bottom-color:var(--line);background:none;overflow-wrap:anywhere;font-size:15px}
+      nav svg{width:25px;height:25px;flex:none}
+      nav [aria-current=true]{color:white;border-color:#ffbd2b;background:var(--selected);
+        clip-path:polygon(0 0,calc(100% - 15px) 0,100% 50%,calc(100% - 15px) 100%,0 100%);
+        padding-right:19px;box-shadow:inset 0 1px 2px #ffffff72}
+      nav [aria-current=true]:hover{background:var(--selected);filter:brightness(1.12)}
+      .tools [aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:#513315}
       .content{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0}
       .context{padding:18px clamp(12px,2.6vw,34px) 11px}
       .context h1{font-size:clamp(20px,3vw,28px);line-height:1.08;letter-spacing:-.45px;margin:0}
@@ -86,7 +99,6 @@
       input[type=number]{flex:1 1 125px;max-width:155px}
       select{max-inline-size:100%}
       input::placeholder{color:var(--muted)}
-      form button[type=submit]{border-color:#ff9f3d9e;background:linear-gradient(#75411c,#462717);color:#fff1d2}
       main{overflow:auto;min-width:0;min-height:0;padding:0 clamp(12px,2.6vw,34px) 22px;
         scrollbar-color:#755737 #14161c;overflow-wrap:anywhere;overscroll-behavior:contain}
       main h2{margin:8px 0 10px;font-size:21px;line-height:1.2}
@@ -95,10 +107,11 @@
       small{color:var(--muted)}
       footer{min-width:0;padding:8px clamp(12px,2vw,27px);border-top:1px solid var(--line);background:#0b0d12;
         color:var(--muted);font-size:12px;overflow-wrap:anywhere}
-      .stat-card,details,.data-table{background:linear-gradient(146deg,#1b1e27,var(--card) 62%);
-        border:1px solid var(--line);border-radius:11px;margin:0 0 12px}
-      .stat-card,details{padding:12px}
-      .stat-card h3{margin:0 0 9px;color:#ffc36f;font-size:14px}
+      .stat-card,details,.data-table{background:linear-gradient(180deg,#232329e3,var(--card) 87%);
+        border:1px solid var(--line);border-radius:16px;margin:0 0 15px;box-shadow:inset 0 1px #fff1,0 12px 30px #0004}
+      .stat-card,details{padding:11px 20px 15px}
+      .stat-card h3{margin:0 0 11px;font-size:16px}
+      .stat-card h3::before{content:"▰";color:var(--accent);margin-right:9px}
       .stat-card dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px;margin:0}
       .stat-card dl div{min-width:0;padding:8px 10px;border-radius:7px;background:#0d0f159c;border:1px solid #ffffff0b}
       dt{color:var(--muted);font-size:12px}
@@ -120,7 +133,8 @@
         .actions{gap:4px}button{padding-inline:7px}
         .workspace{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
         nav{flex-direction:row;padding:6px;gap:4px;border-right:0;border-bottom:1px solid var(--line)}
-        nav button{width:auto;flex:none;min-height:35px;gap:6px}nav svg{width:14px;height:14px}
+        nav button{width:auto;flex:none;min-height:35px;gap:6px;font-size:13px}nav svg{width:14px;height:14px}
+        nav [aria-current=true]{clip-path:none;padding-right:7px}
         .context{padding-top:10px}.context h1{font-size:19px}
         th,td{padding:7px;min-width:82px}
       }
@@ -181,13 +195,32 @@
     market:'<path d="M4 9h16l-2-5H6L4 9Zm1 0v11h14V9M9 20v-6h6v6"/>',
     servers:'<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h1m-1 9h1"/>'
   };
+  function settingsBrand(){
+    const appearance=window.__KS_CLIENT__?.settingsAppearance?.();
+    const panel=at('article'),palette=appearance?.theme;
+    for(const [to,from] of Object.entries({accent:'accent',panel:'bg',card:'panel',text:'text',muted:'muted','accent-contrast':'accent-contrast'})){
+      const value=palette?.[from];
+      if(value)panel.style.setProperty('--'+to,value);else panel.style.removeProperty('--'+to);
+    }
+    if(palette){
+      panel.style.setProperty('--primary','var(--accent)');
+      panel.style.setProperty('--selected','color-mix(in srgb,var(--accent) 47%,var(--card))');
+    }else{
+      panel.style.removeProperty('--primary');panel.style.removeProperty('--selected');
+    }
+    panel.style.setProperty('--font',appearance?.font||'');
+    const mark=appearance?.logo ? el('img') : el('span','K');
+    mark.className='logo';mark.setAttribute('aria-hidden','true');
+    if(mark.tagName==='IMG'){mark.src=appearance.logo;mark.alt='';}
+    return mark;
+  }
   function chrome(){
     const back=btn('‹ '+t('Back'),()=>{const old=stack.pop();if(old)enter(old);});back.disabled=!stack.length;
-    const brand=el('div'),mark=el('span','K'),actions=el('div'),closeButton=btn('× '+t('Close'),close);
-    brand.className='brand';mark.className='logo';mark.setAttribute('aria-hidden','true');
-    brand.append(mark,el('strong','Kirka Stats'));
+    const brand=el('div'),actions=el('div'),closeButton=btn('× '+t('Close'),close);
+    brand.className='brand';brand.append(settingsBrand(),el('strong','Kirka Stats'));
     actions.className='actions';closeButton.className='close';
-    actions.append(back,btn(t('Refresh'),()=>reload()),closeButton);
+    const refresh=btn(t('Refresh'),()=>reload());refresh.className='primary';
+    actions.append(back,refresh,closeButton);
     at('header').replaceChildren(brand,actions);
     at('.context h1').textContent=t(titles[state.kind]||tabs[parentTab[state.kind]||state.kind]||'Leaderboard');
     const nav=at('nav');nav.replaceChildren();for(const [kind,label] of Object.entries(tabs)){
@@ -315,7 +348,7 @@
   function go(kind,arg='',filter=''){if(state)stack.push(state);if(stack.length>14)stack.shift();
     enter({kind,arg,filter,page:0,rarity:'',sort:'name',payload:null});}
   function open(kind='search',arg='',filter=''){
-    if(document.pointerLockElement||window.__KS_GAME_RUNTIME__?.getStatus?.()?.scene==='match')return;
+    if(inMatch())return;
     if(host.hidden){previousFocus=document.activeElement;stack=[];state=null;}
     try{language=JSON.parse(localStorage.getItem('ksclient.settings.alpha')||'{}').language||'en';}catch{}
     window.__KS_CLIENT__?.close?.();host.hidden=false;window.dispatchEvent(new Event('ks-stats-visibility'));go(kind,arg,filter);(aside.querySelector('input')||at('header button:last-child')).focus();
@@ -331,9 +364,9 @@
   document.addEventListener('visibilitychange',()=>{clearTimeout(timer);if(!document.hidden&&!host.hidden)reload();});
   window.__KS_KIRKA_STATS__=Object.freeze({open,close,isOpen:()=>!host.hidden});
   const surfaces=[
-    ['.clans,.my-clan,.champions-container,.list-top:has(.clan-name)','clans','Clans'],
+    ['.clans,.my-clan,.clan-profile,.clan-details,.champions-container,.list-top:has(.clan-name)','clans','Clans'],
     ['.trade-window,.inventory,.marketplace,.market','market','Market'],
-    ['.friends,.profile-cont,.profile-page,.card-profile','search','Players'],
+    ['.friends,.profile-cont,.profile-page,.card-profile,.player-profile','search','Players'],
     ['.servers','servers','Servers'],['.leaderboard-cont','leaderboard','Leaderboard']
   ];
   const clanNames='.clans .clan-name,.my-clan .clan-name,.list-top .clan-name,.champions-list .clan-name';
@@ -347,50 +380,47 @@
   }
   for(const ev of ['click','keydown'])document.addEventListener(ev,selectRank);
   const itemNames='.trade-window .oi-name,.trade-window .ii-name,.inventory .name-skin,.inventory .item-name,.inventory .item-card .name,.trade .item-name,.market .listing .name';
-  // Keep the shortcuts out of Kirka's flex rows, item grids and scroll tracks.
-  const shortcuts=document.createElement('div');
-  shortcuts.id='ks-public-shortcuts';
-  const shortcutStyle=document.createElement('style');
-  shortcutStyle.textContent=`
-    #ks-public-shortcuts{position:fixed;inset:0;pointer-events:none;z-index:2147483644}
-    #ks-public-shortcuts button{position:absolute;pointer-events:auto;font:650 12px/1.3 "Segoe UI",sans-serif;
-      color:#ffcd83;background:linear-gradient(#2c2724,#18191e);border:1px solid #9a6a37;
-      border-radius:7px;box-shadow:0 3px 12px #0007;padding:6px 10px;cursor:pointer}
+  // The dock is outside native rows so adding shortcuts never changes their geometry.
+  const shortcuts=el('div');shortcuts.id='ks-public-shortcuts';
+  const actions=el('div');actions.className='ks-public-actions';
+  const shortcutStyle=el('style',`
+    #ks-public-shortcuts{position:fixed;right:12px;bottom:12px;left:12px;z-index:2147483644;
+      display:flex;justify-content:flex-end;align-items:flex-end;gap:8px;pointer-events:none}
+    #ks-public-shortcuts[hidden],#ks-public-shortcuts button[hidden]{display:none}
+    #ks-public-shortcuts .ks-public-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;min-width:0}
+    #ks-public-shortcuts button{pointer-events:auto;font:750 12px/1.3 "Segoe UI",sans-serif;
+      color:#f8f8fb;background:linear-gradient(#2a2b31,#1f2028);border:1px solid #ff9a3266;
+      border-radius:11px;box-shadow:0 4px 14px #0007;padding:8px 13px;cursor:pointer}
     #ks-public-shortcuts button:hover,#ks-public-shortcuts button:focus-visible{
       border-color:#ffa951;color:white;outline:1px solid #ffa951}
-    #ks-public-shortcuts .surface{inset:auto 12px 12px auto}
-  `;
+    #ks-public-shortcuts [data-ks-public-action=item]{flex:none;color:#110d08;
+      background:linear-gradient(110deg,#ff9600,#ffb10c);border-color:#ffbc26}
+    #ks-public-shortcuts [data-ks-public-action=item]:disabled{opacity:.55;cursor:default}
+  `);
   document.head.append(shortcutStyle);
-  const surface=btn('Kirka Stats',()=>open(surfaceKind));surface.className='surface';surface.hidden=true;
-  const context=btn('',()=>contextAction?.());context.hidden=true;
-  shortcuts.append(surface,context);document.body.append(shortcuts);
-  let surfaceKind='search',contextTarget=null,contextAction=null;
-  function clearContext(){
-    contextTarget=null;contextAction=null;context.hidden=true;visibility.disconnect();
+  let pickedSkin=null,pickedDetail=null,actionSignature='',marketAvailable=false;
+  const price=btn(t('Price details'),()=>{if(pickedSkin)open('market','',pickedSkin.name);});
+  price.dataset.ksPublicAction='item';price.hidden=true;price.disabled=true;
+  shortcuts.append(actions,price);document.body.append(shortcuts);
+  const controlsVisible=()=>!document.hidden&&!inMatch();
+  function visibleNode(node){
+    return !!node?.getClientRects().length&&getComputedStyle(node).visibility==='visible';
   }
-  function positionContext(){
-    if(!contextTarget?.isConnected||!contextTarget.getClientRects().length){clearContext();return;}
-    const r=contextTarget.getBoundingClientRect();
-    if(r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth){clearContext();return;}
-    const width=context.offsetWidth,height=context.offsetHeight;
-    const x=r.right+width+12<=innerWidth?r.right+6:Math.max(6,r.left-width-6);
-    const y=Math.min(innerHeight-height-6,Math.max(6,r.top+(r.height-height)/2));
-    context.style.left=x+'px';context.style.top=y+'px';
+  function inMatch(){
+    if(document.pointerLockElement||/^\/games(?:\/|$)/.test(location.pathname))return true;
+    if(window.__KS_GAME_RUNTIME__?.getStatus?.()?.scene!=='match')return false;
+    // The ranked landing page can keep an inactive game canvas mounted.
+    return !/^\/hub\/ranked(?:\/|$)/.test(location.pathname)||
+      [...document.querySelectorAll('.desktop-game-interface,.game-interface canvas#game')].some(visibleNode);
   }
-  const visibility=new IntersectionObserver(entries=>{
-    if(entries.some(entry=>entry.target===contextTarget&&!entry.isIntersecting))clearContext();
-  });
-  function contextual(target,key,label,action){
-    if(!target.getClientRects().length)return;
-    if(target!==contextTarget){visibility.disconnect();visibility.observe(target);}
-    contextTarget=target;contextAction=action;
-    context.textContent=label;context.dataset.ksPublicAction=key;context.hidden=false;
-    positionContext();
-  }
-  window.addEventListener('scroll',()=>{if(contextTarget)positionContext();},{capture:true,passive:true});
-  window.addEventListener('resize',()=>{if(contextTarget)positionContext();});
   window.addEventListener('ks-stats-visibility',()=>{shortcuts.hidden=!host.hidden;});
-  window.__KS_GAME_RUNTIME__?.on?.('route',()=>{surface.hidden=true;clearContext();});
+  function routeChanged(){
+    pickedSkin=pickedDetail=null;
+    nativeLinks();schedule();
+  }
+  window.__KS_GAME_RUNTIME__?.on?.('route',routeChanged);
+  window.navigation?.addEventListener('currententrychange',routeChanged);
+  window.addEventListener('popstate',routeChanged);
   let lobbyButton=null,lobbyRegion='',nextCheck=0;
   async function lobbyLatency(manual=false){
     const rt=window.__KS_GAME_RUNTIME__;
@@ -416,35 +446,91 @@
   }
   let lobbyCheck=0;
   window.__KS_GAME_RUNTIME__?.on?.('refresh',()=>{if(Date.now()>lobbyCheck){lobbyCheck=Date.now()+3000;void lobbyLatency();}});
-  function nativeLinks(){
-    if(document.hidden||document.pointerLockElement||window.__KS_GAME_RUNTIME__?.getStatus?.()?.scene==='match'){
-      surface.hidden=true;clearContext();return;
+  const profilePanels='.profile-cont,.profile-page,.card-profile,.player-profile';
+  const clanPanels='.my-clan,.clan-profile,.clan-details';
+  const profileIds='.friends .friend-id,.friends [data-friend-id],.member-shortid';
+  function readPublicId(text){
+    const value=String(text||'').trim();
+    return /^#?[a-z\d]{6}$/i.test(value)?value.replace(/^#/,''):'';
+  }
+  function profileId(panel){
+    for(const node of panel.querySelectorAll('.short-id,.shortid,.profile-id,.player-id,.profile-code,[data-player-id]')){
+      if(!visibleNode(node))continue;
+      const direct=readPublicId(node.dataset.playerId||node.textContent);
+      const marked=readPublicId(node.textContent.match(/#[a-z\d]{6}(?![a-z\d])/i)?.[0]);
+      if(direct||marked)return direct||marked;
     }
-    const match=surfaces.find(([selector])=>[...document.querySelectorAll(selector)].some(panel=>panel.getClientRects().length));
-    surface.hidden=!match;
-    if(match){surfaceKind=match[1];surface.textContent='Kirka Stats · '+t(match[2]);surface.dataset.ksPublicAction=match[1];}
+    const path=location.pathname.match(/^\/(?:profile|player)\/([a-z\d]{6})\/?$/i);
+    return path?readPublicId(path[1]):readPublicId(panel.textContent.match(/#[a-z\d]{6}(?![a-z\d])/i)?.[0]);
+  }
+  function updatePrice(){
+    if(pickedSkin&&!visibleNode(pickedSkin.node))pickedSkin=null;
+    price.hidden=!marketAvailable&&!pickedSkin;
+    price.disabled=!pickedSkin;
+    price.textContent=t('Price details');
+    const label=t('Price details')+(pickedSkin?' · '+pickedSkin.name:'');
+    price.title=label;price.setAttribute('aria-label',label);
+  }
+  function nativeLinks(){
+    if(!controlsVisible()){
+      shortcuts.hidden=true;return;
+    }
+    shortcuts.hidden=!host.hidden;
+    const available=new Map();
+    const add=(key,kind,label,arg='',filter='')=>available.set(key,{kind,label,arg,filter});
+    const route=location.pathname.toLowerCase();
+    for(const [selector,kind,label] of surfaces){
+      const onPage=[...document.querySelectorAll(selector)].some(visibleNode);
+      if(onPage||({clans:/\/clans(?:\/|$)/,market:/\/(?:market|inventory)(?:\/|$)/,
+        search:/^\/(?:profile|friends|player)(?:\/|$)/,servers:/^\/servers(?:\/|$)/,
+        leaderboard:/\/(?:ranked|leaderboard)(?:\/|$)/})[kind]?.test(route))add(kind,kind,'Kirka Stats · '+t(label));
+    }
+    const profile=[...document.querySelectorAll(profilePanels)].find(visibleNode);
+    const clan=[...document.querySelectorAll(clanPanels)].find(visibleNode);
+    if(profile){
+      const id=profileId(profile);
+      const name=profile.querySelector('.nickname,.username,.player-name')?.textContent.trim()||'';
+      add('profile',id?'player':'search',t('Profile'),id,id?'':name);
+    }
+    if(clan){
+      const name=clan.querySelector('.clan-name,.clan-title,.name')?.textContent.trim();
+      add('clan',name?'clan':'clans',t('Clan details'),name||'');
+    }
+    if(pickedDetail&&!visibleNode(pickedDetail.node))pickedDetail=null;
+    if(pickedDetail&&!available.has(pickedDetail.key)){
+      add(pickedDetail.key,pickedDetail.kind,pickedDetail.label,pickedDetail.arg);
+    }
+    const signature=JSON.stringify([...available]);
+    if(signature!==actionSignature){
+      actionSignature=signature;
+      actions.replaceChildren(...[...available].map(([key,{kind,label,arg,filter}])=>{
+        const shortcut=btn(label,()=>open(kind,arg,filter));shortcut.dataset.ksPublicAction=key;return shortcut;
+      }));
+    }
+    marketAvailable=available.has('market');
+    updatePrice();
     for(const row of document.querySelectorAll(nativeRank)){
       const name=clanAtRank(row);if(!name||name==='~')continue;
-      row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-label',t('Clan details')+' · '+name);row.style.cursor='pointer';}
-    if(contextTarget&&!contextTarget.isConnected)clearContext();
+      row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-label',t('Clan details')+' · '+name);row.style.cursor='pointer';
+    }
   }
-  const profileIds='.friends .friend-id,.profile-cont .short-id,.profile-page .short-id,.member-shortid';
   function offerContext(event){
     const n=event.target;
-    if(!(n instanceof Element)||!host.hidden||document.pointerLockElement||shortcuts.contains(n)||
-       window.__KS_GAME_RUNTIME__?.getStatus?.()?.scene==='match')return;
+    if(!(n instanceof Element)||!host.hidden||!controlsVisible()||shortcuts.contains(n))return;
     const clan=n.closest(clanNames);
-    if(clan?.textContent.trim()){
-      contextual(clan,'clan',t('Clan details'),()=>open('clan',clan.textContent.trim()));return;
+    const name=clan?.textContent.trim();
+    if(name&&name!=='~'){
+      pickedDetail={node:clan,key:'clan',kind:'clan',arg:name,label:t('Clan details')};nativeLinks();return;
     }
-    const id=n.closest(profileIds);
-    if(id&&/^#?[\da-z]{6}$/i.test(id.textContent.trim())){
-      contextual(id,'profile',t('Profile'),()=>open('player',id.textContent.trim()));return;
-    }
+    const friend=n.closest(profileIds);
+    const id=friend&&readPublicId(friend.dataset.friendId||friend.textContent);
+    if(id){pickedDetail={node:friend,key:'profile',kind:'player',arg:id,label:t('Profile')};nativeLinks();return;}
     const row=n.closest('.offer-item,.inv-item,.inventory .item,.inventory .subject,.inventory .item-card,.trade-window .inventory-item,.market .listing');
     const label=n.closest(itemNames)||row?.querySelector('.oi-name,.ii-name,.name-skin,.item-name,.name,.subj-title');
-    if(label?.textContent.trim()){contextual(label,'item',t('Price details'),()=>open('market','',label.textContent.trim()));return;}
-    if(event.type==='click')clearContext();
+    const item=label?.textContent.trim();
+    if(item&&visibleNode(label)&&(pickedSkin?.node!==label||pickedSkin.name!==item)){
+      pickedSkin={node:label,name:item};updatePrice();
+    }
   }
   for(const event of ['pointerover','focusin','click'])document.addEventListener(event,offerContext,{passive:true});
   let scheduled=false;
@@ -453,10 +539,16 @@
     scheduled=true;setTimeout(()=>{scheduled=false;nativeLinks();},500);
   }
   const watch=new MutationObserver(changes=>{
-    if(document.pointerLockElement||document.hidden||window.__KS_GAME_RUNTIME__?.getStatus?.()?.scene==='match')return;
-    if(changes.some(c=>!shortcuts.contains(c.target)&&Array.from(c.addedNodes).some(n=>n.nodeType===1)))schedule();
+    if(!controlsVisible())return;
+    if(changes.some(c=>!shortcuts.contains(c.target)&&[...c.addedNodes,...c.removedNodes].some(n=>n.nodeType===1)))schedule();
   });
   watch.observe(document.body,{subtree:true,childList:true});
-  document.addEventListener('visibilitychange',schedule);document.addEventListener('pointerlockchange',schedule);
+  document.addEventListener('visibilitychange',nativeLinks);
+  document.addEventListener('pointerlockchange',nativeLinks);
+  window.__KS_GAME_RUNTIME__?.on?.('scene',nativeLinks);
+  window.addEventListener('ks-language-changed',()=>{
+    try{language=JSON.parse(localStorage.getItem('ksclient.settings.alpha')||'{}').language||'en';}catch{}
+    nativeLinks();
+  });
   nativeLinks();
 })();

@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.39
+
+See [Centered reticles and consistent Kirka Stats shortcuts](RELEASE_BETA_139_EN.md).
+
 ## Beta 1.0.38
 
 See [Kirka Stats dashboard and native menu layout fixes](RELEASE_BETA_138_EN.md).
