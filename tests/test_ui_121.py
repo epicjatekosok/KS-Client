@@ -1,4 +1,4 @@
-"""KS alpha 1.0.43: partial diagnostics must never break the gear or settings."""
+"""KS alpha 1.0.44: partial diagnostics must never break the gear or settings."""
 from pathlib import Path
 import subprocess
 import sys
@@ -99,14 +99,29 @@ def run(browser,engine):
       s.querySelector('[data-group="Advanced"]').click();
       s.querySelector('[data-tab="Updates"]').click();
       s.querySelector('[data-action="update-check"]').click();
-      window.__KS_CLIENT__.setUpdateStatus({state:'unavailable',message:'Public feed not published',current:'1.0.43'});
+      window.__KS_CLIENT__.setUpdateStatus({state:'unavailable',message:'Public feed not published',current:'1.0.44'});
       s.querySelector('[data-action="update-open-release"]').click();
     }""")
     assert page.evaluate("""() => window.__out.some(msg=>msg.type==='update-open-release')""")
     assert page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-update-status').textContent.includes('Public feed not published')""")
+    page.locator('.ks-tab[data-group="Display"]').click()
+    fullscreen=page.locator('[data-browser="fullscreenOnStartup"]')
+    assert fullscreen.is_checked() and not fullscreen.is_enabled()
+    page.evaluate("__KS_CLIENT__.setBrowserConfig({gpu:'enabled',angle:'default'})")
+    assert fullscreen.is_checked() and fullscreen.is_enabled()
+    fullscreen.uncheck()
+    assert page.evaluate("__out.at(-1).type==='browser-save' && __out.at(-1).browser.fullscreenOnStartup===false")
+    page.locator('#ks-apply').click()
+    page.evaluate("__KS_CLIENT__.open()")
+    page.evaluate("__KS_CLIENT__.setBrowserConfig({gpu:'enabled',angle:'default',fullscreenOnStartup:false})")
+    assert not fullscreen.is_checked()
+    fullscreen.check()
+    assert page.evaluate("__out.at(-1).browser.fullscreenOnStartup===true")
+    page.locator('#ks-cancel').click()
+    assert page.evaluate("__out.filter(m=>m.type==='browser-save').at(-1).browser.fullscreenOnStartup===false")
     assert not errors,errors
     page.close()
-    print('PASS: alpha 1.0.43 stable gear, diagnostics, profile migration, update UI',engine)
+    print('PASS: alpha 1.0.44 stable gear, diagnostics, profile migration, update UI',engine)
 
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True)

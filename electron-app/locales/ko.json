@@ -1267,5 +1267,9 @@
   "Customize the appearance of KS Client and Kirka menus.": "KS Client와 Kirka 메뉴의 모양을 바꿉니다.",
   "Share the palette, textures and corner styling with Kirka menus.": "팔레트, 질감, 모서리를 Kirka 메뉴에도 적용합니다.",
   "Use the same font and text scale in Kirka menus.": "Kirka 메뉴에도 같은 글꼴과 크기를 사용합니다.",
-  "Apply a fine grid or soft dots to the menu background.": "메뉴 배경에 가는 격자나 은은한 점을 추가합니다."
+  "Apply a fine grid or soft dots to the menu background.": "메뉴 배경에 가는 격자나 은은한 점을 추가합니다.",
+  "Button sounds": "버튼 소리",
+  "Play a quiet click when pointing at a menu control.": "메뉴 항목에 포인터를 올리면 작은 클릭 소리가 납니다.",
+  "Start in fullscreen": "전체 화면으로 시작",
+  "Applies on the next launch. Use F11 to change the current window.": "다음 실행부터 적용됩니다. 현재 창 모드는 F11로 변경하세요."
 }

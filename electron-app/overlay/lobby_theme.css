@@ -1,6 +1,9 @@
 /* Only Kirka menu selectors consume these aliases. KS overlays use the shared palette directly. */
 html[data-ks-game-theme] {
   --ks-game-accent: var(--ks-visual-accent);
+  --ks-game-lobby-primary-text: var(--ks-visual-lobby-primary-text);
+  --ks-game-accent-top: var(--ks-visual-accent-top);
+  --ks-game-accent-bottom: var(--ks-visual-accent-bottom);
   --ks-game-bg: var(--ks-visual-bg);
   --ks-game-panel: var(--ks-visual-panel);
   --ks-game-text: var(--ks-visual-text);
@@ -35,11 +38,12 @@ html[data-ks-game-theme] {
     --ks-lobby-text: var(--ks-game-text,#f7f8fb);
     --ks-lobby-muted: var(--ks-game-muted,#c9cbd3);
     --ks-lobby-amber: var(--ks-game-accent,#ffb638);
-    --ks-lobby-rim: color-mix(in srgb,var(--ks-game-border,#ffffff) 16%,transparent);
+    --ks-lobby-rim: color-mix(in srgb,var(--ks-game-border,#ffffff) 85%,transparent);
     --ks-lobby-panel: linear-gradient(155deg,color-mix(in srgb,var(--ks-game-card,#262830),white var(--ks-game-surface-light,0%)),var(--ks-game-panel,#15171e) 54%,var(--ks-game-bg,#121216));
     --ks-lobby-tile: linear-gradient(162deg,var(--ks-game-control,#2c2e36),var(--ks-game-input,#1a1b22) 54%,var(--ks-game-card,#211b18));
     --ks-lobby-sheen: inset 0 1px 0 #ffffff16,inset 0 -1px 0 color-mix(in srgb,var(--ks-game-accent,#ffad2c) 13%,transparent);
-    --ks-lobby-hot: linear-gradient(151deg,var(--ks-game-accent,#ffb51e) 0%,var(--ks-game-accent,#f67d0c) 48%,var(--ks-game-selected,#b84d00) 100%);
+    --ks-lobby-hot: linear-gradient(151deg,var(--ks-game-accent-top,#ffb51e) 0%,var(--ks-game-accent-bottom,#f67d0c) 51%,
+      color-mix(in srgb,var(--ks-game-accent-bottom,#f67d0c) 72%,var(--ks-game-selected,#b84d00)) 100%);
     --ks-lobby-glow: inset 0 1px 0 #fff2c0,inset 0 -2px 6px var(--ks-game-accent,#ffb525),
       0 0 calc(14px + var(--ks-game-glow,0px)) color-mix(in srgb,var(--ks-game-accent,#f78c36) 24%,transparent);
   }
@@ -124,27 +128,21 @@ html[data-ks-game-theme] {
   }
 
   #left-icons > .icon-btn {
-    background: linear-gradient(153deg,var(--ks-game-bar,#23252c),var(--ks-game-bar,#18191e) 70%);
+    background: linear-gradient(153deg,var(--ks-game-control,#23252c),var(--ks-game-panel,#18191e) 70%);
     color: var(--ks-lobby-text);
-    border-color: color-mix(in srgb,var(--ks-game-border,#ffffff) 8%,transparent);
+    border-color: var(--ks-lobby-rim);
     box-shadow: inset 0 1px 0 #fff1;
-  }
-
-  #left-icons > .icon-btn.HUB,
-  #left-icons > .icon-btn:is(.active,[aria-current="page"]) {
-    background: var(--ks-lobby-hot);
-    color: var(--ks-game-accent-contrast,#fff);
-    border-color: var(--ks-game-accent,#ffb942);
-    box-shadow: var(--ks-lobby-glow);
   }
 
   #left-icons > .icon-btn:hover {
     background: linear-gradient(150deg,var(--ks-game-hover,#653b21),var(--ks-game-control,#302327));
-    color: var(--ks-game-accent-contrast,#fff);
   }
 
-  #left-icons > .icon-btn.HUB:hover {
-    background: linear-gradient(151deg,var(--ks-game-accent,#ffc12e),var(--ks-game-accent,#fc810b) 62%,var(--ks-game-selected,#ca5e04));
+  #left-icons > .icon-btn:is(.HUB,.active,[aria-current="page"]) {
+    background: var(--ks-lobby-hot);
+    color: var(--ks-game-lobby-primary-text,#fff);
+    border-color: var(--ks-game-accent,#ffb942);
+    box-shadow: var(--ks-lobby-glow);
   }
 
   #right-interface .quests :is(.quest,.reward,.tab) {
@@ -252,7 +250,7 @@ html[data-ks-game-theme] {
     --top: var(--ks-game-accent,#ffbf4a) !important;
     --bottom: var(--ks-game-selected,#b55a10) !important;
     --hover-color: var(--ks-game-hover,#ed850d) !important;
-    color: var(--ks-game-accent-contrast,#fff);
+    color: var(--ks-game-lobby-primary-text,#fff);
     box-shadow: var(--ks-lobby-glow) !important;
   }
 

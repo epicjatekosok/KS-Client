@@ -1,5 +1,5 @@
 'use strict';
-// KS Client Beta 1.0.43: real Electron host. No WebView2 dependency.
+// KS Client Beta 1.0.44: real Electron host. No WebView2 dependency.
 const { app, BrowserWindow, ipcMain, screen, dialog, session, shell } = require('electron');
 const {execFile,spawn}=require('node:child_process');
 const fs = require('node:fs');
@@ -12,7 +12,7 @@ if (probeArg) {
   graphicsHost.runProbe(app,BrowserWindow,probeArg.slice('--ks-probe-angle='.length));
   return;
 }
-const APP_VERSION = 'Beta 1.0.43';
+const APP_VERSION = 'Beta 1.0.44';
 const GAME = 'https://kirka.io/';
 const STATS = 'https://kirka-stats.lovable.app/';
 const CLANS = 'https://kirka-clan-tracker-notpro9.lovable.app/';
@@ -22,7 +22,7 @@ const ROOT = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppDa
 const PROFILE = path.join(ROOT,'ElectronProfile');
 const PREFS_FILE = path.join(ROOT, 'browser-settings.json');
 const UPDATE_PREFS_FILE = path.join(ROOT, 'updater-preferences.json');
-const LOG_FILE = path.join(ROOT, 'electron-1.0.43.log');
+const LOG_FILE = path.join(ROOT, 'electron-1.0.44.log');
 fs.mkdirSync(ROOT,{recursive:true});
 fs.mkdirSync(PROFILE,{recursive:true});
 app.setPath('userData', PROFILE);
@@ -58,7 +58,7 @@ const freezeJS=fs.readFileSync(path.join(__dirname,'overlay','freeze_guard.js'),
 const earlyGameJS=[frameJS,integrationBootJS,drawTelemetryJS,graphicsJS,freezeJS,gameRuntimeJS].join('\n;\n');
 const SWAPPER=require('./swapper.cjs');
 SWAPPER.registerSchemes();
-const DEFAULT_PREFS = Object.freeze({gpu:'enabled',angle:'default',devTools:false,contextMenu:false,uncapFps:false});
+const DEFAULT_PREFS = Object.freeze({gpu:'enabled',angle:'default',devTools:false,contextMenu:false,uncapFps:false,fullscreenOnStartup:true});
 function validURL(value, gameOnly=false) {
   try {
     const u = new URL(value);
@@ -90,7 +90,8 @@ function openKSDiscord(){
 function normPrefs(o) {
   if (!o || typeof o !== 'object') o={};
   return {gpu:o.gpu==='disabled'?'disabled':'enabled',angle:Object.hasOwn(graphicsHost.backends,o.angle)?o.angle:'default',
-    devTools:o.devTools===true,contextMenu:o.contextMenu===true,uncapFps:o.uncapFps===true};
+    devTools:o.devTools===true,contextMenu:o.contextMenu===true,uncapFps:o.uncapFps===true,
+    fullscreenOnStartup:o.fullscreenOnStartup!==false};
 }
 function loadPrefs(){ try{return normPrefs(JSON.parse(fs.readFileSync(PREFS_FILE,'utf8')))}catch(_){return {...DEFAULT_PREFS}} }
 function savePrefs(p){
@@ -137,7 +138,7 @@ function updateSplashStatus(status){
 function emitUpdateStatus(payload){
   if(!payload || typeof payload!=='object'||Array.isArray(payload))return;
   const safe={state:String(payload.state||'error').slice(0,40),
-      current:String(payload.current||'1.0.43').slice(0,40),
+      current:String(payload.current||'1.0.44').slice(0,40),
       version:String(payload.version||'').slice(0,40),
       channel:String(payload.channel||nativeUpdatePreferences.channel).slice(0,12),
       message:String(payload.message||'').slice(0,380),
@@ -390,7 +391,7 @@ function installShortcuts(){
 }
 function createWindow(){
   win=new BrowserWindow({title:'KS Client '+APP_VERSION+' — Electron',width:1280,height:800,minWidth:800,minHeight:500,
-    autoHideMenuBar:true, backgroundColor:'#0d1015', icon:path.join(__dirname,'assets','ks-logo.png'),
+    autoHideMenuBar:true, fullscreen:desired.fullscreenOnStartup && !switchProbe, backgroundColor:'#090a0f', icon:path.join(__dirname,'assets','ks-logo.png'),
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,nodeIntegration:false,contextIsolation:true,
       webSecurity:true,devTools:true,backgroundThrottling:true,defaultFontFamily:{standard:'Segoe UI'}}});
   win.setMenu(null);
@@ -399,6 +400,7 @@ function createWindow(){
   win.on('resize',gameDisplay.apply);
   win.on('move',gameDisplay.apply);
   win.on('restore',gameDisplay.apply);
+  win.on('leave-full-screen',()=>setWindowSize(menuResolution));
   let displayTimer=null;
   const displayChanged=()=>{clearTimeout(displayTimer);displayTimer=setTimeout(sendDisplay,100);};
   for(const event of ['move','restore','enter-full-screen','leave-full-screen'])win.on(event,displayChanged);
@@ -421,7 +423,7 @@ function createWindow(){
     if(switchProbe)return;
     if(!validURL(win.webContents.getURL()))return;
     // Frame pacer is also installed at document start by preload where possible.
-    // The overlay runs after the page DOM exists, retaining its 1.0.43 settings UI.
+    // The overlay runs after the page DOM exists, retaining its 1.0.44 settings UI.
     try{
       // Let Kirka's original email/password and OAuth buttons handle their
       // own events without any injected KS listeners or render hooks.
@@ -671,6 +673,7 @@ function receiveMessage(event, raw){
       const section=String(raw.section||'');
       if(section==='graphics'){desired={...desired,gpu:'enabled',angle:'default',uncapFps:false}}
       else if(section==='controls'){desired={...desired,devTools:false,contextMenu:false}}
+      else if(section==='display'){desired={...desired,fullscreenOnStartup:DEFAULT_PREFS.fullscreenOnStartup}}
       else if(section==='all'){desired={...DEFAULT_PREFS}}
       else return;
       savePrefs(desired);browserConfig('Defaults saved. Restart if needed.');break;

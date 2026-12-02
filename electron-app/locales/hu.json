@@ -1267,5 +1267,9 @@
   "Customize the appearance of KS Client and Kirka menus.": "A KS Client és a Kirka menüinek testreszabása.",
   "Share the palette, textures and corner styling with Kirka menus.": "A színpaletta, textúrák és lekerekítések alkalmazása a Kirka menüire is.",
   "Use the same font and text scale in Kirka menus.": "A Kirka menüi is ezt a betűtípust és szövegméretet használják.",
-  "Apply a fine grid or soft dots to the menu background.": "Finom rács vagy pontminta a menük hátterén."
+  "Apply a fine grid or soft dots to the menu background.": "Finom rács vagy pontminta a menük hátterén.",
+  "Button sounds": "Gombhangok",
+  "Play a quiet click when pointing at a menu control.": "Halk kattanás hallatszik, amikor egy menügombra viszed az egeret.",
+  "Start in fullscreen": "Indítás teljes képernyőn",
+  "Applies on the next launch. Use F11 to change the current window.": "A következő indításkor lép életbe. Az aktuális ablak módját az F11 váltja."
 }

@@ -1267,5 +1267,9 @@
   "Customize the appearance of KS Client and Kirka menus.": "自定义 KS Client 和 Kirka 菜单的外观。",
   "Share the palette, textures and corner styling with Kirka menus.": "将配色、纹理和圆角应用到 Kirka 菜单。",
   "Use the same font and text scale in Kirka menus.": "在 Kirka 菜单中使用相同的字体和文字大小。",
-  "Apply a fine grid or soft dots to the menu background.": "给菜单背景添加细网格或柔和圆点。"
+  "Apply a fine grid or soft dots to the menu background.": "给菜单背景添加细网格或柔和圆点。",
+  "Button sounds": "按钮音效",
+  "Play a quiet click when pointing at a menu control.": "将指针移到菜单控件上时播放轻微的咔哒声。",
+  "Start in fullscreen": "以全屏模式启动",
+  "Applies on the next launch. Use F11 to change the current window.": "下次启动时生效。按 F11 切换当前窗口的显示模式。"
 }

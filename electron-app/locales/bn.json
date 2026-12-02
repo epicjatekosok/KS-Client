@@ -1267,5 +1267,9 @@
   "Customize the appearance of KS Client and Kirka menus.": "KS Client ও Kirka মেনুর চেহারা বদলান।",
   "Share the palette, textures and corner styling with Kirka menus.": "Kirka মেনুতেও প্যালেট, টেক্সচার ও কোণ প্রয়োগ করুন।",
   "Use the same font and text scale in Kirka menus.": "Kirka মেনুতে একই ফন্ট ও লেখার মাপ ব্যবহার করুন।",
-  "Apply a fine grid or soft dots to the menu background.": "মেনুর পটভূমিতে সূক্ষ্ম গ্রিড বা হালকা বিন্দু দিন।"
+  "Apply a fine grid or soft dots to the menu background.": "মেনুর পটভূমিতে সূক্ষ্ম গ্রিড বা হালকা বিন্দু দিন।",
+  "Button sounds": "বোতামের শব্দ",
+  "Play a quiet click when pointing at a menu control.": "মেনুর কোনো বোতামের ওপর পয়েন্টার নিলে হালকা ক্লিক শোনা যাবে।",
+  "Start in fullscreen": "পূর্ণ পর্দায় চালু করুন",
+  "Applies on the next launch. Use F11 to change the current window.": "পরের বার চালুর সময় কার্যকর হবে। বর্তমান উইন্ডো বদলাতে F11 চাপুন।"
 }
