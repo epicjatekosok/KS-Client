@@ -121,7 +121,8 @@ with sync_playwright() as pw:
         if(!action) return;
         calls.push(action);
         if(action==='settings' && !document.querySelector('.settings-holder')){
-          document.body.insertAdjacentHTML('beforeend','<section class="settings-holder"><div class="tab-header">Game settings</div></section>');
+          document.body.insertAdjacentHTML('beforeend','<section class="settings-holder"><div class="tab-header">' +
+            '<div class="text-2 tab active" data-v-native>General</div><div class="text-2 tab" data-v-native>Graphics</div></div></section>');
         }
         if(action==='event'){
           document.querySelector('.quests .daily').classList.remove('selected');
@@ -219,6 +220,7 @@ with sync_playwright() as pw:
     page.locator('.ks-settings-entry').click()
     assert page.evaluate('__KS_CLIENT__.isSettingsOpen()')
     page.locator('#ks-close').click()
+    page.locator('.settings-holder').evaluate('el => el.remove()')
 
     page.set_viewport_size({'width':800, 'height':500})
     page.wait_for_function("""() =>
