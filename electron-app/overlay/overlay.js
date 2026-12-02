@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.41 – Electron unified game overlay. */
+/* KS Client Beta 1.0.42 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.41';
+  const CLIENT_VERSION='1.0.42';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -17,6 +17,25 @@
 
   const isGamePage = location.hostname === 'kirka.io' || location.hostname === 'www.kirka.io';
   const KEY = 'ksclient.settings.alpha';
+  const baseColors = {
+    customAccent:['accent','Custom accent color'],customBackground:['bg','Background color'],
+    customPanel:['panel','Panel color'],customText:['text','Text color'],customMuted:['muted','Muted text color']
+  };
+  const surfaceColors = {
+    customBar:['bar','Navigation background'],customCard:['card','Card background'],
+    customControl:['control','Button background'],customHover:['hover','Hover background'],
+    customSelected:['selected','Selected background'],customInput:['input','Input background'],
+    customBorder:['border','Border color']
+  };
+  const detailColors = {
+    customPrimaryText:['accent-contrast','Primary button text'],
+    customLink:['link','Link color'],customProgress:['progress','Progress color'],
+    customBadge:['badge','Badge background'],customLobbyGlow:['lobby-glow','Lobby lighting color']
+  };
+  const extraColors={...surfaceColors,...detailColors};
+  const colorSettings={...baseColors,...extraColors};
+  const extraColorDefaults=Object.fromEntries(Object.keys(extraColors).map(key=>[key,'']));
+  const fonts=['Segoe UI','Arial','Verdana','Tahoma','Consolas','KS Custom Font'];
   const defaults = Object.freeze({
     crosshairEnabled: false,
     shape: 'cross',
@@ -57,9 +76,10 @@
     breakReminderMinutes: 0,
     lowLatency: false,
     performancePreset: 'Automatic',
-    themePreset: 'Amber', customAccent: '#f0aa35', customBackground: '#0d1015', customPanel: '#171c23', customText: '#edf0f6', customMuted: '#97a3b2', gameThemeEnabled: false,
+    themePreset: 'Amber', customAccent: '#f0aa35', customBackground: '#0d1015', customPanel: '#171c23', customText: '#edf0f6', customMuted: '#97a3b2',
+    ...extraColorDefaults, gameThemeEnabled: true,
     themeSurface:'Solid',themeGlow:0,themeRadius:12,themePattern:'None',themeDensity:'Comfortable',
-    fontFamily: 'Segoe UI', fontSize: 110, gameFontEnabled: false,
+    fontFamily: 'Segoe UI', fontSize: 110, gameFontEnabled: true,
     menuImageEnabled: true, menuSelector: '', uiImageSelector: '', menuSoundEnabled: false,
     minimalHUD: false, minimalSelectors: '', customCrosshairPresets: [],
     language: 'en', shortcuts: {}, communityThemes: [],
@@ -82,6 +102,14 @@
   const performanceNames=['Automatic','Low-End PC','Balanced','High Performance','Maximum FPS','Stable Competitive','Energy Saving','Custom'];
   const previousSettings=stored();
   let state={...defaults,...previousSettings};
+  // Earlier versions stored disabled values for the limited button-only overrides.
+  try {
+    if(localStorage.getItem('ksclient.shared-appearance')!=='1'){
+      state.gameThemeEnabled=state.gameFontEnabled=true;
+      localStorage.setItem(KEY,JSON.stringify(state));
+      localStorage.setItem('ksclient.shared-appearance','1');
+    }
+  } catch {}
   if(!Object.hasOwn(previousSettings,'qualityProfile')){
     state.qualityProfile=Object.keys(graphicsProfiles).find(k=>Object.entries(graphicsProfiles[k]).every(([key,v])=>state[key]===v))||'Custom';
     if(Object.hasOwn(previousSettings,'performancePreset'))state.performancePreset='Custom';
@@ -173,10 +201,10 @@
     'Game Integration':['lookInputMode','gameKeystrokes','gameStats','gameKeysPosition','gameKeysScale','gameAutoMouseCapture','gameQuickJoin','gameListFilters','gameScreenshotKey'],
     'Eye Comfort': ['eyeEnabled','eyePreset','eyeBrightness','eyeContrast','eyeSaturation','eyeWarmth','eyeSoftness','comfortStillMenus','comfortReading','breakReminderMinutes'],
     Crosshair: [...crosshairFields,'previewBackground','customCrosshairPresets'],
-    Appearance: ['themePreset','customAccent','customBackground','customPanel','customText','customMuted','themeSurface','themeGlow','themeRadius','themePattern','themeDensity','fontFamily','fontSize','uiAnimations'],
+    Appearance: ['themePreset',...Object.keys(colorSettings),'themeSurface','themeGlow','themeRadius','themePattern','themeDensity','fontFamily','fontSize','uiAnimations','gameThemeEnabled','gameFontEnabled'],
     Interface: ['showHUD','showBadge','reduceMotion','minimalHUD'],
     Resources: ['menuImageEnabled','menuSelector','uiImageSelector','menuSoundEnabled'],
-    'CSS Editor': ['gameThemeEnabled','gameFontEnabled','menuSelector','uiImageSelector','minimalSelectors','customCSSEnabled','customCSS'],
+    'CSS Editor': ['menuSelector','uiImageSelector','minimalSelectors','customCSSEnabled','customCSS'],
     Diagnostics: []
   });
   function resetCurrentSection() {
@@ -681,13 +709,11 @@
       -webkit-backdrop-filter:none;
     }
     #ks-panel {
-      --ks-orange:#ff8e00;
-      --ks-orange-light:#ffb321;
       position:relative;isolation:isolate;
       width:min(1560px,calc((100vw - 26px) / var(--ks-ui-scale,1)));
       height:min(915px,calc((100vh - 24px) / var(--ks-ui-scale,1)));
       max-height:calc((100vh - 24px) / var(--ks-ui-scale,1));
-      border:1px solid rgba(255,155,12,.13);border-radius:12px;
+      border:1px solid color-mix(in srgb,var(--ks-accent) 13%,transparent);border-radius:12px;
       background:#080a0e!important;
       box-shadow:0 0 0 1px rgba(0,0,0,.8),0 35px 120px rgba(0,0,0,.92);
       color:#f7f7fb;overflow:hidden;font-family:'Segoe UI',Arial,sans-serif;
@@ -695,19 +721,19 @@
     #ks-panel::before {
       content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
       background:
-        radial-gradient(ellipse 50% 60% at 90% 12%,rgba(60,78,116,.19),transparent 77%),
-        radial-gradient(ellipse 60% 70% at 12% 90%,rgba(225,88,5,.16),transparent 72%),
-        linear-gradient(145deg,rgba(11,12,18,.80) 6%,rgba(9,10,16,.84) 48%,rgba(13,14,20,.91)),
+        radial-gradient(ellipse 50% 60% at 90% 12%,color-mix(in srgb,var(--ks-panel) 65%,transparent),transparent 77%),
+        radial-gradient(ellipse 60% 70% at 12% 90%,color-mix(in srgb,var(--ks-accent) 16%,transparent),transparent 72%),
+        linear-gradient(145deg,color-mix(in srgb,var(--ks-bg) 80%,transparent),color-mix(in srgb,var(--ks-bg) 45%,transparent)),
         repeating-linear-gradient(90deg,transparent 0 128px,rgba(158,170,194,.02) 130px 132px),
-        #08090d;
+        transparent;
     }
     #ks-panel::after {
       content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
       background:
-        linear-gradient(132deg,transparent 0 10%,rgba(252,109,0,.42) 10.1% 10.7%,transparent 10.8% 100%) bottom left / 33% 40% no-repeat,
-        linear-gradient(132deg,transparent 0 28%,rgba(255,146,0,.48) 28.1% 33.5%,transparent 33.6% 100%) bottom left / 21% 31% no-repeat,
-        linear-gradient(132deg,transparent 0 63%,rgba(255,123,0,.49) 63.1% 65%,transparent 65.1% 100%) top right / 17% 46% no-repeat,
-        radial-gradient(circle at 16% 100%,rgba(236,101,9,.10),transparent 27%);
+        linear-gradient(132deg,transparent 0 10%,color-mix(in srgb,var(--ks-accent) 42%,transparent) 10.1% 10.7%,transparent 10.8% 100%) bottom left / 33% 40% no-repeat,
+        linear-gradient(132deg,transparent 0 28%,color-mix(in srgb,var(--ks-accent) 48%,transparent) 28.1% 33.5%,transparent 33.6% 100%) bottom left / 21% 31% no-repeat,
+        linear-gradient(132deg,transparent 0 63%,color-mix(in srgb,var(--ks-accent) 49%,transparent) 63.1% 65%,transparent 65.1% 100%) top right / 17% 46% no-repeat,
+        radial-gradient(circle at 16% 100%,color-mix(in srgb,var(--ks-accent) 10%,transparent),transparent 27%);
       opacity:.78;
     }
     #ks-panel>*,#ks-panel #ks-top,#ks-panel #ks-main,#ks-panel #ks-foot {
@@ -729,13 +755,13 @@
       background:rgba(4,5,9,.84);color:#f8f8fb;font:400 30px/1 'Segoe UI',sans-serif;
       box-shadow:0 3px 16px rgba(0,0,0,.22);
     }
-    #ks-panel #ks-close:hover {background:rgba(255,140,0,.23);color:#fff;}
+    #ks-panel #ks-close:hover {background:color-mix(in srgb,var(--ks-accent) 23%,transparent);color:#fff;}
     #ks-panel .ks-top-discord {
-      min-height:38px;border:1px solid rgba(255,154,19,.26);border-radius:11px;
-      background:rgba(13,16,24,.76);color:#f5a83a;padding:9px 14px;
+      min-height:38px;border:1px solid color-mix(in srgb,var(--ks-accent) 26%,transparent);border-radius:11px;
+      background:rgba(13,16,24,.76);color:var(--ks-accent);padding:9px 14px;
       font-size:12px;font-weight:750;cursor:pointer;
     }
-    #ks-panel .ks-top-discord:hover {color:#fff;border-color:#ff9a00;background:rgba(255,134,0,.18);}
+    #ks-panel .ks-top-discord:hover {color:#fff;border-color:var(--ks-accent);background:color-mix(in srgb,var(--ks-accent) 18%,transparent);}
     #ks-main {
       display:grid;grid-template-columns:294px minmax(0,1fr);
       flex:1;min-height:0;overflow:hidden;
@@ -759,7 +785,7 @@
       background:rgba(1,2,6,.62);color:#f5f6fa;padding:9px 12px;
       font:500 12px 'Segoe UI',Arial,sans-serif;
     }
-    #ks-menu-search:focus {border-color:rgba(255,153,0,.8);box-shadow:0 0 0 3px rgba(255,149,0,.11);}
+    #ks-menu-search:focus {border-color:color-mix(in srgb,var(--ks-accent) 80%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--ks-accent) 11%,transparent);}
     #ks-sidebar-groups {display:flex;flex-direction:column;gap:2px;padding-right:7px;}
     #ks-panel .ks-tab {
       position:relative;display:flex;align-items:center;gap:21px;
@@ -775,8 +801,8 @@
     }
     #ks-panel .ks-tab.active {
       transform:translateX(-5px);width:calc(100% + 12px);min-height:61px;
-      background:linear-gradient(107deg,#ff7700 5%,#ff9100 67%,#ffb900 100%);
-      border:1px solid rgba(255,189,43,.9);border-radius:12px;
+      background:linear-gradient(107deg,var(--ks-accent) 5%,var(--ks-accent) 67%,var(--ks-accent) 100%);
+      border:1px solid color-mix(in srgb,var(--ks-accent) 90%,transparent);border-radius:12px;
       clip-path:polygon(0 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,0 100%);
       color:#fff;font-weight:830;box-shadow:inset 0 1px 2px rgba(255,255,255,.45);
       padding-left:21px;
@@ -786,11 +812,11 @@
       margin-top:auto;padding:15px 12px 0;border-top:1px solid rgba(255,255,255,.085);
       color:#a3a5b2;font-size:10px;letter-spacing:.45px;line-height:1.5;
     }
-    #ks-nav .ks-sidebar-foot span {color:#ffac36;font-weight:800;}
+    #ks-nav .ks-sidebar-foot span {color:var(--ks-accent);font-weight:800;}
     #ks-body {
       min-width:0;min-height:0;max-height:none;overflow-y:auto;
       padding:10px 46px 29px 40px;
-      background:transparent;scrollbar-width:thin;scrollbar-color:rgba(244,155,36,.5) transparent;
+      background:transparent;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ks-accent) 50%,transparent) transparent;
     }
     #ks-panel .ks-subtabs {
       display:flex;gap:8px;align-items:center;flex-wrap:wrap;
@@ -802,11 +828,11 @@
       border-radius:9px;background:rgba(23,24,31,.82);
       color:#bdbec8;font-size:12px;font-weight:650;white-space:nowrap;
     }
-    #ks-panel .ks-subtab:hover {border-color:rgba(255,155,0,.45);color:#fff;}
+    #ks-panel .ks-subtab:hover {border-color:color-mix(in srgb,var(--ks-accent) 45%,transparent);color:#fff;}
     #ks-panel .ks-subtab.active {
-      color:#fff;border-color:rgba(255,152,0,.72);
-      background:linear-gradient(180deg,rgba(255,139,0,.26),rgba(255,139,0,.07));
-      box-shadow:inset 0 -2px 0 #ff9200;
+      color:#fff;border-color:color-mix(in srgb,var(--ks-accent) 72%,transparent);
+      background:linear-gradient(180deg,color-mix(in srgb,var(--ks-accent) 26%,transparent),color-mix(in srgb,var(--ks-accent) 7%,transparent));
+      box-shadow:inset 0 -2px 0 var(--ks-accent);
     }
     #ks-body .ks-title {
       display:flex;align-items:center;gap:15px;
@@ -815,7 +841,7 @@
     }
     #ks-body .ks-title::before {
       content:"";width:27px;height:22px;flex:none;display:block;
-      background:linear-gradient(108deg,transparent 0 16%,#ff8e00 16% 33%,transparent 33% 44%,#ff8e00 44% 63%,transparent 63% 100%);
+      background:linear-gradient(108deg,transparent 0 16%,var(--ks-accent) 16% 33%,transparent 33% 44%,var(--ks-accent) 44% 63%,transparent 63% 100%);
     }
     #ks-body .ks-sub {
       margin:0 0 19px;padding-left:42px;
@@ -825,7 +851,7 @@
       color:#f5f6fb;font-size:16px;line-height:1.3;
       font-weight:800;letter-spacing:-.2px;text-transform:none;margin:13px 0 11px;
     }
-    #ks-body .ks-section-heading::before {content:"▰";color:#ff9000;margin-right:9px;}
+    #ks-body .ks-section-heading::before {content:"▰";color:var(--ks-accent);margin-right:9px;}
     #ks-body .ks-card,#ks-body .ks-metric,#ks-body .ks-stability-stat {
       min-width:0;
       background:linear-gradient(180deg,rgba(35,35,41,.89),rgba(21,22,28,.91));
@@ -847,7 +873,7 @@
     #ks-body .ks-row>div:first-child {min-width:0;flex:1 1 180px;}
     #ks-body .ks-label {font-size:12px;font-weight:760;color:#fff;line-height:1.45;letter-spacing:-.08px;}
     #ks-body .ks-desc {font-size:11px;line-height:1.5;color:#adafbc;max-width:72ch;}
-    #ks-body .ks-code {color:#ffb84d;font-size:11px;}
+    #ks-body .ks-code {color:var(--ks-accent);font-size:11px;}
     #ks-body .ks-input {
       min-height:36px;background:#121217;color:#f2f2f5;
       border:1px solid rgba(195,197,207,.25);border-radius:10px;
@@ -856,17 +882,17 @@
     #ks-body input[type="checkbox"] {
       -webkit-appearance:none;appearance:none;display:block;flex:0 0 47px;
       width:47px;height:26px;border:0;border-radius:999px;cursor:pointer;
-      background:#4b4c55;position:relative;transition:background .16s ease;
+      background:var(--ks-visual-control,#4b4c55);position:relative;transition:background .16s ease;
     }
     #ks-body input[type="checkbox"]::before {
       content:"";display:block;position:absolute;left:4px;top:3px;
-      width:20px;height:20px;border-radius:50%;background:#f7f7fa;
+      width:20px;height:20px;border-radius:50%;background:var(--ks-text,#f7f7fa);
       box-shadow:0 2px 5px rgba(0,0,0,.25);transition:transform .16s ease;
     }
-    #ks-body input[type="checkbox"]:checked {background:linear-gradient(100deg,#ff8600,#ffae00);}
+    #ks-body input[type="checkbox"]:checked {background:var(--ks-accent);}
     #ks-body input[type="checkbox"]:checked::before {transform:translateX(20px);}
-    #ks-body input[type="checkbox"]:focus-visible {outline:2px solid #ffb523;outline-offset:3px;}
-    #ks-body input[type="range"] {accent-color:#ff9200;cursor:pointer;}
+    #ks-body input[type="checkbox"]:focus-visible {outline:2px solid var(--ks-accent);outline-offset:3px;}
+    #ks-body input[type="range"] {accent-color:var(--ks-visual-progress,var(--ks-accent));cursor:pointer;}
     #ks-body .ks-select-trigger {
       min-height:35px;border-radius:11px;color:#f7f7f9;
       border:1px solid rgba(175,181,194,.24);
@@ -874,9 +900,9 @@
       box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
       font-size:12px;font-weight:625;
     }
-    #ks-body .ks-select-trigger:hover {border-color:rgba(255,148,0,.68);}
-    .ks-select-popup {background:#16171d!important;border-color:rgba(255,147,0,.55)!important;border-radius:11px!important;box-shadow:0 14px 50px rgba(0,0,0,.75)!important;}
-    .ks-select-popup button:hover,.ks-select-popup button[aria-selected="true"] {background:rgba(255,144,0,.16)!important;color:#ffad31!important;}
+    #ks-body .ks-select-trigger:hover {border-color:color-mix(in srgb,var(--ks-accent) 68%,transparent);}
+    .ks-select-popup {background:#16171d!important;border-color:color-mix(in srgb,var(--ks-accent) 55%,transparent)!important;border-radius:11px!important;box-shadow:0 14px 50px rgba(0,0,0,.75)!important;}
+    .ks-select-popup button:hover,.ks-select-popup button[aria-selected="true"] {background:color-mix(in srgb,var(--ks-accent) 16%,transparent)!important;color:var(--ks-accent)!important;}
     #ks-panel .ks-btn {
       min-height:37px;border-radius:11px;padding:8px 15px;
       color:#f6f6fa;font-size:12px;font-weight:750;
@@ -884,13 +910,13 @@
       background:linear-gradient(180deg,rgba(42,43,49,.98),rgba(31,32,40,.98));
       box-shadow:0 4px 14px rgba(0,0,0,.16);
     }
-    #ks-panel .ks-btn:hover {background:#40404a;border-color:rgba(255,157,29,.43);color:#fff;}
+    #ks-panel .ks-btn:hover {background:#40404a;border-color:color-mix(in srgb,var(--ks-accent) 43%,transparent);color:#fff;}
     #ks-panel .ks-btn.primary {
       color:#0b0906;font-weight:880;
-      background:linear-gradient(110deg,#ff9600,#ffb10c);
-      border:1px solid #ffbc26;box-shadow:0 4px 17px rgba(255,143,0,.22);
+      background:linear-gradient(110deg,var(--ks-accent),var(--ks-accent));
+      border:1px solid var(--ks-accent);box-shadow:0 4px 17px color-mix(in srgb,var(--ks-accent) 22%,transparent);
     }
-    #ks-panel .ks-btn.primary:hover {background:linear-gradient(110deg,#ffae00,#ffd050);color:#120a00;}
+    #ks-panel .ks-btn.primary:hover {background:linear-gradient(110deg,var(--ks-accent),#ffd050);color:#120a00;}
     #ks-body .ks-note,#ks-body .ks-hint {
       color:#bbc0cb;font-size:11px;line-height:1.55;
       border:1px solid rgba(183,189,201,.10);border-radius:11px;
@@ -899,13 +925,13 @@
     #ks-body .ks-stat-details {color:#b9b9c5;font-size:11px;}
     #ks-body .ks-metric-name {color:#b6b8c5;}
     #ks-body .ks-metric-value {color:#fff;}
-    #ks-body #ks-graph-fps,#ks-body #ks-graph-ms {border-radius:11px;border-color:rgba(255,147,0,.22);background:rgba(7,8,12,.85);}
+    #ks-body #ks-graph-fps,#ks-body #ks-graph-ms {border-radius:11px;border-color:color-mix(in srgb,var(--ks-accent) 22%,transparent);background:rgba(7,8,12,.85);}
     #ks-body .ks-graphic-presets {margin:9px 0 20px;}
     #ks-body .ks-graphic-presets-label {
       display:flex;gap:10px;align-items:center;margin:0 0 12px;
       color:#f4f4f7;font-size:14px;font-weight:780;
     }
-    #ks-body .ks-graphic-presets-label::before {content:"▰▰";color:#ff9a0a;letter-spacing:-6px;margin-right:6px;}
+    #ks-body .ks-graphic-presets-label::before {content:"▰▰";color:var(--ks-accent);letter-spacing:-6px;margin-right:6px;}
     #ks-body .ks-graphic-preset-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;}
     #ks-body .ks-graphic-preset {
       min-height:130px;position:relative;overflow:hidden;text-align:center;
@@ -919,8 +945,8 @@
     #ks-body .ks-preset-landscape {
       display:block;width:100%;height:86px;
       background:
-        linear-gradient(135deg,transparent 0 32%,rgba(228,123,22,.38) 32% 38%,transparent 39%),
-        linear-gradient(115deg,rgba(24,32,48,.15),rgba(255,150,13,.27)),
+        linear-gradient(135deg,transparent 0 32%,color-mix(in srgb,var(--ks-accent) 38%,transparent) 32% 38%,transparent 39%),
+        linear-gradient(115deg,rgba(24,32,48,.15),color-mix(in srgb,var(--ks-accent) 27%,transparent)),
         repeating-linear-gradient(90deg,rgba(28,43,66,.90) 0 17px,rgba(58,68,84,.74) 17px 30px,rgba(22,31,49,.9) 30px 42px);
       mask-image:linear-gradient(black,rgba(0,0,0,.45));
     }
@@ -934,12 +960,12 @@
       background:linear-gradient(180deg,#202127,#191a20);
     }
     #ks-body .ks-graphic-preset.active {
-      border-color:#ffad11;box-shadow:0 0 0 1px rgba(255,144,0,.5),0 0 23px rgba(255,140,0,.46);
+      border-color:var(--ks-accent);box-shadow:0 0 0 1px color-mix(in srgb,var(--ks-accent) 50%,transparent),0 0 23px color-mix(in srgb,var(--ks-accent) 46%,transparent);
     }
-    #ks-body .ks-graphic-preset:hover {border-color:#ffad11;transform:translateY(-1px);}
+    #ks-body .ks-graphic-preset:hover {border-color:var(--ks-accent);transform:translateY(-1px);}
     #ks-body .ks-preset-check {
       display:none;position:absolute;right:7px;top:7px;
-      width:29px;height:29px;border-radius:50%;background:#ff9900;
+      width:29px;height:29px;border-radius:50%;background:var(--ks-accent);
       color:#fff;font-size:20px;line-height:29px;font-weight:950;text-align:center;
       box-shadow:0 2px 9px rgba(0,0,0,.38);
     }
@@ -959,16 +985,16 @@
       /* Sit next to the existing KS gear, not over Kirka's bottom-right lobby buttons. */
       position:absolute;left:66px;top:16px;right:auto;bottom:auto;z-index:2;
       display:none;align-items:center;justify-content:center;
-      min-height:35px;padding:8px 13px;border:1px solid rgba(255,157,24,.6);
+      min-height:35px;padding:8px 13px;border:1px solid color-mix(in srgb,var(--ks-accent) 60%,transparent);
       border-radius:10px;color:#fff;background:rgba(14,13,13,.92);
       font:760 12px 'Segoe UI',Arial,sans-serif;
       pointer-events:auto;cursor:pointer;box-shadow:0 6px 25px rgba(0,0,0,.38);
     }
-    #ks-discord-quick:hover {background:linear-gradient(105deg,#ff7900,#ffad00);border-color:#ffc146;color:#17100a;}
+    #ks-discord-quick:hover {background:linear-gradient(105deg,var(--ks-accent),var(--ks-accent));border-color:var(--ks-accent);color:#17100a;}
     #ks-community-status {
       position:absolute;right:16px;bottom:60px;max-width:310px;
       padding:10px 14px;border-radius:10px;
-      border:1px solid rgba(255,148,0,.57);background:rgba(10,11,16,.97);
+      border:1px solid color-mix(in srgb,var(--ks-accent) 57%,transparent);background:rgba(10,11,16,.97);
       box-shadow:0 8px 30px rgba(0,0,0,.5);
       color:#fff;font:600 11px/1.5 'Segoe UI',Arial,sans-serif;
       pointer-events:none;z-index:4;
@@ -1053,7 +1079,7 @@
     #ks-quick #ks-gear,#ks-quick #ks-discord-quick {
       position:relative;inset:auto;right:auto;bottom:auto;left:auto;top:auto;
       min-height:36px;height:36px;
-      border:1px solid rgba(255,157,24,.60);border-radius:10px;
+      border:1px solid color-mix(in srgb,var(--ks-accent) 60%,transparent);border-radius:10px;
       background:rgba(14,13,13,.92);color:#fff;
       font:760 12px/1 'Segoe UI',Arial,sans-serif;
       box-shadow:0 6px 25px rgba(0,0,0,.38);
@@ -1065,11 +1091,11 @@
     #ks-quick #ks-gear .ks-gear-icon {font-size:18px;line-height:1;color:inherit;}
     #ks-quick #ks-discord-quick {min-width:91px;width:auto;padding:0 13px;}
     #ks-quick #ks-gear:hover,#ks-quick #ks-discord-quick:hover {
-      background:linear-gradient(105deg,#ff7900,#ffad00);border-color:#ffc146;
-      color:#17100a;transform:translateY(-1px);box-shadow:0 9px 26px rgba(255,132,0,.19);
+      background:linear-gradient(105deg,var(--ks-accent),var(--ks-accent));border-color:var(--ks-accent);
+      color:#17100a;transform:translateY(-1px);box-shadow:0 9px 26px color-mix(in srgb,var(--ks-accent) 19%,transparent);
     }
     #ks-quick :is(#ks-gear,#ks-discord-quick):active {transform:scale(.96);}
-    #ks-quick :is(#ks-gear,#ks-discord-quick):focus-visible {outline:2px solid #ffb838;outline-offset:3px;}
+    #ks-quick :is(#ks-gear,#ks-discord-quick):focus-visible {outline:2px solid var(--ks-accent);outline-offset:3px;}
 
     /* Animated Settings interactions: no layout jumps, only opacity/transform. */
     @keyframes ks123-panel-in {
@@ -1086,7 +1112,7 @@
     }
     @keyframes ks123-glow-in {
       from {box-shadow:0 0 0 rgba(255,145,0,0);}
-      to {box-shadow:0 0 0 1px rgba(255,145,0,.22),0 0 14px rgba(255,145,0,.20);}
+      to {box-shadow:0 0 0 1px color-mix(in srgb,var(--ks-accent) 22%,transparent),0 0 14px color-mix(in srgb,var(--ks-accent) 20%,transparent);}
     }
     #ks-dimmer.visible #ks-panel {animation:ks123-panel-in .24s cubic-bezier(.2,.72,.25,1) both;}
     #ks-body .ks-title,#ks-body .ks-subtabs {animation:ks123-content-in .20s cubic-bezier(.22,.78,.34,1) both;}
@@ -1110,7 +1136,7 @@
     #ks-body input[type="checkbox"],#ks-body input[type="checkbox"]::before {
       transition:background .20s ease,box-shadow .20s ease,transform .20s cubic-bezier(.2,.8,.3,1);
     }
-    #ks-body input[type="checkbox"]:hover {box-shadow:0 0 0 3px rgba(255,144,0,.10);}
+    #ks-body input[type="checkbox"]:hover {box-shadow:0 0 0 3px color-mix(in srgb,var(--ks-accent) 10%,transparent);}
     #ks-body input[type="range"] {transition:filter .17s ease;}
     #ks-body input[type="range"]:hover {filter:brightness(1.22);}
     #ks-screen .ks-select-popup {animation:ks123-pop-in .16s ease-out both;}
@@ -2307,6 +2333,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.42',en:['New lobby artwork and coordinated colors, fonts and textures for KS Client and Kirka menus.'],hu:['Új lobbyháttér és egységes színek, betűtípusok és textúrák a KS Client és a Kirka menüiben.']},
     {v:'Beta 1.0.41',en:['Improved native menu transitions and textures, added consistent hover sounds, and moved skin details to the bottom left.'],hu:['Simább Kirka-menük, egységesebb textúrák és rámutatási hang. A skinstatisztika gombja a bal alsó sarokba került.']},
     {v:'Beta 1.0.40',en:['Aligned the lobby floor with the character, restored profile and skin statistics shortcuts, and expanded translations.'],hu:['A lobby talaja a karakterhez igazodik. Visszatértek a profilok és skinek Kirka Stats gombjai, és bővültek a fordítások.']},
     {v:'Beta 1.0.34',en:['Added a 2000 FPS target and fixed sub-millisecond pacing.'],hu:['Új 2000 FPS-es cél és javított ütemezés egy ezredmásodperces vagy rövidebb képkockaidőhöz.']},
@@ -2420,26 +2447,49 @@
     const candidate = themeColors[state.themePreset] || state.customAccent;
     return /^#[0-9a-f]{6}$/i.test(String(candidate)) ? candidate : '#f0aa35';
   }
-  const themeColor = (color,fallback) => /^#[0-9a-f]{6}$/i.test(String(color)) ? String(color) : fallback;
+  const isHexColor = color => typeof color==='string' && /^#[0-9a-f]{6}$/i.test(color);
+  const themeColor = (color,fallback) => isHexColor(color) ? color : fallback;
+  function blendColors(background, foreground, fraction) {
+    return '#'+[1,3,5].map(offset=>{
+      const start=parseInt(background.slice(offset,offset+2),16),end=parseInt(foreground.slice(offset,offset+2),16);
+      return Math.round(start+(end-start)*fraction).toString(16).padStart(2,'0');
+    }).join('');
+  }
   function themeContrast(hex) {
     const rgb=[1,3,5].map(offset=>parseInt(hex.slice(offset,offset+2),16)/255)
       .map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4);
     return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722 > .19 ? '#101115' : '#ffffff';
   }
-  function customPaletteEnabled() {
-    return state.themePreset !== 'Amber' ||
-      ['customBackground','customPanel','customText','customMuted'].some(k=>state[k]!==defaults[k]);
+  function resolvedPalette() {
+    const preset=Object.hasOwn(themePalettes,state.themePreset)?themePalettes[state.themePreset]:null;
+    const base=Object.fromEntries(Object.entries(baseColors).map(([key,[role]])=>[
+      role,preset?.[role]||themeColor(state[key],defaults[key])
+    ]));
+    const {accent,bg,panel,text}=base;
+    const derived={
+      bar:blendColors(bg,panel,.45),card:blendColors(panel,text,.035),control:blendColors(panel,text,.085),
+      hover:blendColors(panel,accent,.19),selected:blendColors(panel,accent,.29),input:blendColors(bg,panel,.20),
+      border:blendColors(panel,text,.26),'accent-contrast':themeContrast(accent),link:blendColors(accent,text,.29),
+      progress:accent,badge:blendColors(panel,accent,.17),'lobby-glow':accent
+    };
+    for(const [key,[role]] of Object.entries(extraColors))derived[role]=themeColor(state[key],derived[role]);
+    return {...base,...derived};
+  }
+  function colorRows(group,palette) {
+    return Object.entries(group).map(([key,[role,label]])=>
+      `<label class="ks-row"><span class="ks-label">${label}</span>
+        <input data-setting="${key}" aria-label="${label}" type="color" value="${palette[role]}"></label>`
+    ).join('');
   }
   const savedPresets = () => Array.isArray(state.customCrosshairPresets) ? state.customCrosshairPresets : [];
   const assetLabel = key => assetMeta[key] || 'No local file selected';
   const uploadRow = (titleText, description, key, accept) => `<div class="ks-row"><div><div class="ks-label">${titleText}</div><div class="ks-desc">${description}</div><div class="ks-asset-summary" data-asset-summary="${key}">${esc(assetLabel(key))}</div></div><div class="ks-stack"><label class="ks-btn" style="cursor:pointer">Browse<input type="file" data-asset="${key}" accept="${accept}" hidden></label><button class="ks-btn" data-clear-asset="${key}">Remove</button></div></div>`;
 
-  const colorsForSharing=['customAccent','customBackground','customPanel','customText','customMuted'];
   function parseTheme(doc){
     if(doc?.format!=='ks-theme'||doc.api!==1||typeof doc.name!=='string'||!doc.name.trim()||
-       !colorsForSharing.every(k=>/^#[a-f0-9]{6}$/i.test(doc.colors?.[k])))return null;
+       !Object.keys(baseColors).every(k=>isHexColor(doc.colors?.[k])))return null;
     return {format:'ks-theme',api:1,name:doc.name.trim().slice(0,60),author:String(doc.author||'').slice(0,60),version:String(doc.version||'1').slice(0,24),
-      colors:Object.fromEntries(colorsForSharing.map(k=>[k,doc.colors[k]]))};
+      colors:Object.fromEntries(Object.keys(colorSettings).map(k=>[k,themeColor(doc.colors[k],'')]))};
   }
   const CSS_LIMIT=262144;
   let styleMessage='',discordActivity={status:'waiting',enabled:true,applicationId:'',bundled:false};
@@ -2524,7 +2574,7 @@
     const themes=Array.isArray(state.communityThemes)?state.communityThemes.map(parseTheme).filter(Boolean):[];
     return '<details><summary>Shared themes</summary><p>Import a local KS theme to preview its palette. Importing the same author and name updates it.</p>'+
       '<input id="ks-theme-file" type="file" accept=".json"><button data-action="theme-import">Import</button><input id="ks-theme-name" placeholder="Theme name"><input id="ks-theme-author" placeholder="Author"><button data-action="theme-export">Export current palette</button>'+
-      themes.map((d,i)=>'<div class="ks-row"><div>'+esc(d.name)+' · '+esc(d.author)+' · '+esc(d.version)+'<div>'+Object.values(d.colors).map(c=>'<span style="color:'+c+'">■</span>').join('')+'</div></div><button data-action="theme-use-'+i+'">Apply</button><button data-action="theme-remove-'+i+'">Remove</button></div>').join('')+'<p id="ks-theme-status"></p></details>';
+      themes.map((d,i)=>'<div class="ks-row"><div>'+esc(d.name)+' · '+esc(d.author)+' · '+esc(d.version)+'<div>'+Object.values(d.colors).filter(Boolean).map(c=>'<span style="color:'+c+'">■</span>').join('')+'</div></div><button data-action="theme-use-'+i+'">Apply</button><button data-action="theme-remove-'+i+'">Remove</button></div>').join('')+'<p id="ks-theme-status"></p></details>';
   }
   async function sharedThemeAction(action){
     const list=(state.communityThemes||[]).map(parseTheme).filter(Boolean);
@@ -2535,7 +2585,9 @@
         const kept=list.filter(x=>x.name!==d.name||x.author!==d.author);if(kept.length>=24)throw Error('Maximum 24 themes.');
         state.communityThemes=[...kept,d];
       }else if(action==='theme-export'){
-        const d=parseTheme({format:'ks-theme',api:1,name:$('ks-theme-name').value,author:$('ks-theme-author').value,version:'1',colors:state});
+        const palette=resolvedPalette();
+        const colors=Object.fromEntries(Object.entries(colorSettings).map(([key,[role]])=>[key,palette[role]]));
+        const d=parseTheme({format:'ks-theme',api:1,name:$('ks-theme-name').value,author:$('ks-theme-author').value,version:'1',colors});
         if(!d)throw Error('Enter a theme name.');const url=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));
         const link=document.createElement('a');link.href=url;link.download='KS-theme.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return;
       }else{
@@ -2800,29 +2852,31 @@
             {value:'default',label:'Default'},{value:'black',label:'Black'},{value:'white',label:'White'}]) +
           `<p class="ks-hint">Preview uses the same vector drawing as the in-game overlay. Center dot and outlines are independent.</p>` +
           `</div></aside></div>`;
-      case 'Appearance':
-        return title('Appearance & Themes','Complete ready-made color palettes and optional visual-only effects. Your gameplay settings never change.') +
+      case 'Appearance': {
+        const palette=resolvedPalette();
+        return title('Appearance & Themes','Customize the appearance of KS Client and Kirka menus.') +
           `<div class="ks-grid"><div class="ks-card"><h3 class="ks-section-heading">Ready-made color palettes</h3>`+
           styleImporter() + paletteTiles() + communityCard() +
           selectRow('Client theme','Apply a complete palette or keep custom colors','themePreset',Object.keys(themePalettes).map(name=>({value:name,label:name})).concat([{value:'Custom',label:'Custom colors'}])) +
-          `<div class="ks-row"><div class="ks-label">Custom accent color</div><input data-setting="customAccent" type="color" value="${esc(state.customAccent)}"></div>` +
-          `<div class="ks-row"><div class="ks-label">Background color</div><input data-setting="customBackground" type="color" value="${esc(state.customBackground)}"></div>` +
-          `<div class="ks-row"><div class="ks-label">Panel color</div><input data-setting="customPanel" type="color" value="${esc(state.customPanel)}"></div>` +
-          `<div class="ks-row"><div class="ks-label">Text color</div><input data-setting="customText" type="color" value="${esc(state.customText)}"></div>` +
-          `<div class="ks-row"><div class="ks-label">Muted text color</div><input data-setting="customMuted" type="color" value="${esc(state.customMuted)}"></div>` +
+          toggleRow('Apply theme to game HTML menus','Share the palette, textures and corner styling with Kirka menus.','gameThemeEnabled') +
+          `</div><div class="ks-card"><h3 class="ks-section-heading">Colors & Theme</h3>` + colorRows(baseColors,palette) +
+          `</div><div class="ks-card"><h3 class="ks-section-heading">Surfaces & controls</h3>` + colorRows(surfaceColors,palette) +
+          `</div><div class="ks-card"><h3 class="ks-section-heading">Highlights</h3>` + colorRows(detailColors,palette) +
           `</div><div class="ks-card"><h3 class="ks-section-heading">Extra visual effects</h3>`+
           selectRow('Surface style','Flat, frosted glass or subtle neon frame','themeSurface',[{value:'Solid',label:'Solid / Classic'},{value:'Frosted',label:'Frosted Glass'},{value:'Neon',label:'Neon Edge'}]) +
-          selectRow('Background texture','Pattern inside KS Settings only','themePattern',[{value:'None',label:'None'},{value:'Grid',label:'Fine Grid'},{value:'Dots',label:'Soft Dots'}]) +
+          selectRow('Background texture','Apply a fine grid or soft dots to the menu background.','themePattern',[{value:'None',label:'None'},{value:'Grid',label:'Fine Grid'},{value:'Dots',label:'Soft Dots'}]) +
           selectRow('Spacing density','Only adjusts menu row spacing','themeDensity',[{value:'Compact',label:'Compact'},{value:'Comfortable',label:'Comfortable'},{value:'Spacious',label:'Spacious'}]) +
           rangeRow('Accent glow','themeGlow',0,100,'%') +
           rangeRow('Corner rounding','themeRadius',6,24,'px') +
           `<p class="ks-hint">Visual-only effects: no changes to game rendering, mouse control, hit detection, network or performance presets.</p></div>` +
           `<div class="ks-card"><h3 class="ks-section-heading">Typography & motion</h3>`+
-          selectRow('Font family','Fonts already available in Windows / Electron','fontFamily',[{value:'Segoe UI',label:'Segoe UI'},{value:'Arial',label:'Arial'},{value:'Verdana',label:'Verdana'},{value:'Tahoma',label:'Tahoma'},{value:'Consolas',label:'Consolas'},{value:'KS Custom Font',label:'Uploaded font (Resources)'}]) +
+          selectRow('Font family','Fonts already available in Windows / Electron','fontFamily',fonts.map(value=>({value,label:value==='KS Custom Font'?'Uploaded font (Resources)':value}))) +
           rangeRow('Client font size','fontSize',90,150,'%') +
+          toggleRow('Apply font to game HTML menus','Use the same font and text scale in Kirka menus.','gameFontEnabled') +
           toggleRow('Menu animations','Enable client transitions and blur effects.','uiAnimations') +
           `<p class="ks-hint">Colors update instantly. Settings are saved automatically on this device.</p>`+
           `</div></div>`;
+      }
       case 'Resources':
         return title('Resource Swapper','Load local UI image, background, sound or font. Files stay on your device.') +
           `<div class="ks-card">` +
@@ -2839,8 +2893,6 @@
       case 'CSS Editor':
         return title('Custom CSS Editor','Personalize HTML-based Kirka.io menus with your own stylesheet.') +
           styleImporter() + `<div class="ks-card"><h3 class="ks-section-heading">Game HTML styling options</h3>` +
-          toggleRow('Apply theme to game HTML menus','Best effort CSS styling of HTML buttons only; does not recolor WebGL-rendered menus.','gameThemeEnabled') +
-          toggleRow('Apply font to game HTML menus','Optional HTML-only font override; not WebGL textures.','gameFontEnabled') +
           `<label class="ks-field"><span class="ks-label">Game menu CSS selector (advanced)</span><input class="ks-input" data-setting="menuSelector" value="${esc(state.menuSelector)}" placeholder="Optional HTML element selector e.g. .menu-background" maxlength="120"></label>` +
           `<label class="ks-field"><span class="ks-label">UI image target selector (advanced)</span><input class="ks-input" data-setting="uiImageSelector" value="${esc(state.uiImageSelector)}" placeholder="Optional HTML element selector" maxlength="120"></label>` +
           `<label class="ks-field"><span class="ks-label">Optional game HTML elements to hide (CSS selector)</span><input class="ks-input" data-setting="minimalSelectors" value="${esc(state.minimalSelectors)}" maxlength="120" placeholder="e.g. .optional-panel"></label>` +
@@ -3040,16 +3092,7 @@
     const css=[];
     const accent=currentAccent();
     if(state.customCSSEnabled)css.push(String(state.customCSS).slice(0,CSS_LIMIT));
-    if(state.gameThemeEnabled)css.push(`button:not([disabled]),[role="button"]{accent-color:${accent};}button:focus-visible{outline-color:${accent} !important;}`);
-    if(state.gameFontEnabled) {
-      let family=state.fontFamily;
-      if(family==='KS Custom Font' && assetURLs.localFont) {
-        css.push(`@font-face{font-family:"KS Custom Font";src:url("${assetURLs.localFont}");font-display:swap;}`);
-        family='KS Custom Font';
-      }
-      if(family==='KS Custom Font'&&!assetURLs.localFont) family='Segoe UI';
-      css.push(`button,input,select,textarea{font-family:"${family}" !important;font-size:calc(1em * ${Math.max(.9,Math.min(1.5,Number(state.fontSize)/100))}) !important;}`);
-    }
+    if(assetURLs.localFont)css.push(`@font-face{font-family:"KS Custom Font";src:url("${assetURLs.localFont}");font-display:swap;}`);
     const menuSelector=safeSelector(state.menuSelector);
     if(state.menuImageEnabled && assetURLs.menuBackground && menuSelector) css.push(`${menuSelector}{background-image:url("${assetURLs.menuBackground}") !important;background-size:cover !important;background-position:center !important;}`);
     const imageSelector=safeSelector(state.uiImageSelector);
@@ -3572,106 +3615,103 @@
     const scale = Math.max(1, Math.min(1.6, Number(state.uiScale)/100 || 1));
     $('ks-panel').style.setProperty('--ks-ui-scale', String(scale));
 
-    const accent = currentAccent();
-    $('ks-screen').style.setProperty('--ks-accent', accent);
-    $('ks-screen').style.setProperty('--ks-bg', themeColor(state.customBackground,defaults.customBackground));
-    $('ks-screen').style.setProperty('--ks-panel', themeColor(state.customPanel,defaults.customPanel));
-    $('ks-screen').style.setProperty('--ks-text', themeColor(state.customText,defaults.customText));
-    $('ks-screen').style.setProperty('--ks-muted', themeColor(state.customMuted,defaults.customMuted));
-    $('ks-screen').style.setProperty('--ks-soft', themeColor(state.customBackground,defaults.customBackground));
-    $('ks-screen').style.setProperty('--ks-accent-contrast', themeContrast(accent));
-    $('ks-screen').style.setProperty('--ks-font-scale', String(state.fontSize / 100));
-    const family = state.fontFamily === 'KS Custom Font' && assetURLs.localFont ? 'KS Custom Font' : state.fontFamily;
-    $('ks-screen').style.setProperty('--ks-font-family', (family === 'KS Custom Font' ? '"KS Custom Font"' : `'${family.replace(/'/g,'')}'`) + ', sans-serif');
-    const fontStyle = $('ks-local-font-style') || document.createElement('style');
-    fontStyle.id = 'ks-local-font-style';
-    fontStyle.textContent = assetURLs.localFont ? `@font-face{font-family:"KS Custom Font";src:url("${assetURLs.localFont}");font-display:swap;}` : '';
-    if (!fontStyle.isConnected) shadow.appendChild(fontStyle);
-    // Beta 1.0.1: the 1.0.0 visual polish used hard-coded orange/white
-    // !important rules. Override ONLY when a custom palette is selected.
-    // Keep the original dark-orange Beta design for unchanged profiles.
-    const themeStyle=$('ks-theme-overrides') || document.createElement('style');
-    themeStyle.id='ks-theme-overrides';
-    const typographyRules=`
-      #ks-screen #ks-panel {font-family:var(--ks-font-family)!important;}
-      #ks-screen #ks-panel :is(button,input,select,textarea,.ks-label,.ks-tab,.ks-subtab,.ks-hint,.ks-desc,.ks-field,.ks-status,.ks-pill) {
-        font-family:var(--ks-font-family)!important;
-      }
-      #ks-screen #ks-panel :is(.ks-label,.ks-tab,.ks-subtab,.ks-btn,.ks-input,.ks-select-trigger,.ks-field) {
-        font-size:calc(12px * var(--ks-font-scale))!important;
-      }
-      #ks-screen #ks-panel :is(.ks-desc,.ks-hint,.ks-status,.ks-sidebar-foot,.ks-release-body,.ks-note) {
-        font-size:calc(11px * var(--ks-font-scale))!important;
-      }
-    `;
-    const paletteRules=`
-      #ks-screen #ks-panel{background-color:var(--ks-bg)!important;color:var(--ks-text)!important;}
-      #ks-screen #ks-panel :is(#ks-top,#ks-nav,#ks-foot){background:var(--ks-bg)!important;color:var(--ks-text)!important;}
-      #ks-screen #ks-panel :is(.ks-card,.ks-note,.ks-section-reset,.ks-release,.ks-history,.ks-hint-box) {
-        background-color:var(--ks-panel)!important;color:var(--ks-text)!important;
-      }
-      #ks-screen #ks-panel :is(.ks-title,.ks-label,.ks-graphic-presets-label,#ks-brand-main,.ks-metric-value,.ks-history-heading) {
-        color:var(--ks-text)!important;
-      }
-      #ks-screen #ks-panel :is(.ks-desc,.ks-hint,.ks-sub,.ks-sidebar-caption,.ks-sidebar-foot,#ks-brand-sub,#ks-autosave-status) {
-        color:var(--ks-muted)!important;
-      }
-      #ks-screen #ks-panel :is(.ks-section-heading,.ks-code,.ks-tab-icon,.ks-select-chevron,.ks-experimental-badge) {
-        color:var(--ks-accent)!important;
-      }
-      #ks-screen #ks-panel :is(.ks-tab.active,.ks-subtab.active,.ks-select-popup button[aria-selected="true"]) {
-        border-color:var(--ks-accent)!important;color:var(--ks-text)!important;
-        background-color:color-mix(in srgb,var(--ks-accent) 15%,var(--ks-panel))!important;
-      }
-      #ks-screen #ks-panel :is(.ks-input,.ks-select-trigger,.ks-btn:not(.primary):not(.danger)) {
-        background-color:var(--ks-bg)!important;color:var(--ks-text)!important;
-        border-color:color-mix(in srgb,var(--ks-accent) 38%,transparent)!important;
-      }
-      #ks-screen #ks-panel :is(.ks-btn.primary,#ks-apply) {
-        background:var(--ks-accent)!important;color:var(--ks-accent-contrast)!important;
-        border-color:var(--ks-accent)!important;
-      }
-      #ks-screen #ks-panel :is(#ks-close,#ks-discord-menu,.ks-top-discord),#ks-screen #ks-quick :is(#ks-gear,#ks-discord-quick) {
-        border-color:var(--ks-accent)!important;background:var(--ks-panel)!important;color:var(--ks-text)!important;
-      }
-      #ks-screen #ks-panel :is(#ks-close,#ks-discord-menu,.ks-top-discord):hover,
-      #ks-screen #ks-quick :is(#ks-gear,#ks-discord-quick):hover {
-        background:var(--ks-accent)!important;color:var(--ks-accent-contrast)!important;
-      }
-      #ks-screen :is(#ks-fps,#ks-break-reminder,#ks-badge,#ks-community-status) {
-        border-color:var(--ks-accent)!important;background:var(--ks-panel)!important;color:var(--ks-text)!important;
-      }
-      #ks-screen #ks-fps{border-left-color:var(--ks-accent)!important;}
-      #ks-screen #ks-panel :is(button,input,select,textarea):focus-visible {outline-color:var(--ks-accent)!important;}
-    `;
-    themeStyle.textContent=typographyRules+(customPaletteEnabled()?paletteRules:'');
-    if(!themeStyle.isConnected)shadow.appendChild(themeStyle);
-    // Beta's older full-border shorthand used !important. Native color
-    // pickers must win this conflict without changing the default design.
-    for (const id of ['ks-gear','ks-discord-quick','ks-close']) {
-      const control=$(id);
-      if(customPaletteEnabled()) {
-        control.style.setProperty('border-color',accent,'important');
-      } else {
-        control.style.removeProperty('border-color');
-      }
-    }
-    // Scoped to KS Settings; do not inject styling into Kirka's gameplay DOM.
-    const visualExtras=$('ks-visual-extras')||document.createElement('style');
-    visualExtras.id='ks-visual-extras';
+    const palette=resolvedPalette();
+    const font=fonts.includes(state.fontFamily) &&
+      (state.fontFamily!=='KS Custom Font'||assetURLs.localFont)?state.fontFamily:'Segoe UI';
+    const fontFamily='"'+font+'", Arial, sans-serif';
+    const fontScale=Math.max(.9,Math.min(1.5,Number(state.fontSize)/100||1.1));
     const radius=Math.max(6,Math.min(24,Number(state.themeRadius)||12));
     const glow=Math.max(0,Math.min(100,Number(state.themeGlow)||0))/100;
-    const surface=['Solid','Frosted','Neon'].includes(state.themeSurface)?state.themeSurface:'Solid';
-    const pattern=['None','Grid','Dots'].includes(state.themePattern)?state.themePattern:'None';
-    const density=['Compact','Comfortable','Spacious'].includes(state.themeDensity)?state.themeDensity:'Comfortable';
+    const surface=state.themeSurface;
+    const pattern=state.themePattern;
+    const rowPad=state.themeDensity==='Compact'?7:state.themeDensity==='Spacious'?16:11;
     const glowBlur=Math.round(glow*36);
-    const glowAlpha=(glow*.32).toFixed(3);
-    const lineAlpha=(.13+glow*.27).toFixed(3);
-    const rowPad=density==='Compact'?7:density==='Spacious'?16:11;
     const frost=surface==='Frosted' && !(open&&state.limitSettingsFPS);
     const patternImage=pattern==='Grid'
-      ?'linear-gradient(to right, color-mix(in srgb,var(--ks-accent) 9%,transparent) 1px, transparent 1px),linear-gradient(to bottom,color-mix(in srgb,var(--ks-accent) 9%,transparent) 1px,transparent 1px)'
-      :pattern==='Dots'?'radial-gradient(color-mix(in srgb,var(--ks-accent) 20%,transparent) 1px,transparent 1px)':'none';
+      ?'linear-gradient(to right, color-mix(in srgb,var(--ks-visual-accent) 9%,transparent) 1px, transparent 1px),linear-gradient(to bottom,color-mix(in srgb,var(--ks-visual-accent) 9%,transparent) 1px,transparent 1px)'
+      :pattern==='Dots'?'radial-gradient(color-mix(in srgb,var(--ks-visual-accent) 20%,transparent) 1px,transparent 1px)':'none';
+    const patternSize=pattern==='Grid'?'24px 24px':pattern==='Dots'?'15px 15px':'auto';
+    const html=document.documentElement;
+    const visualProps={...palette,font:fontFamily,scale:String(fontScale),radius:radius+'px',
+      'row-padding':rowPad+'px',glow:glowBlur+'px',pattern:patternImage,'pattern-size':patternSize,
+      'surface-light':surface==='Frosted'?'9%':surface==='Neon'?'6%':'0%'};
+    html.toggleAttribute('data-ks-game-font',isGamePage && state.gameFontEnabled);
+    html.toggleAttribute('data-ks-game-theme',isGamePage && state.gameThemeEnabled);
+    html.toggleAttribute('data-ks-lobby-tint',state.themePreset!=='Amber');
+    for(const [role,value] of Object.entries(visualProps)){
+      const key='--ks-visual-'+role;
+      if(html.style.getPropertyValue(key)!==value)html.style.setProperty(key,value);
+    }
+    const screen=$('ks-screen').style;
+    for(const role of ['accent','bg','panel','text','muted','accent-contrast'])screen.setProperty('--ks-'+role,palette[role]);
+    screen.setProperty('--ks-soft',palette.bar);
+    screen.setProperty('--ks-font-family',fontFamily);
+    screen.setProperty('--ks-font-scale',String(fontScale));
+    const fontStyle = $('ks-local-font-style') || document.createElement('style');
+    fontStyle.id = 'ks-local-font-style';
+    const fontFace = assetURLs.localFont ? `@font-face{font-family:"KS Custom Font";src:url("${assetURLs.localFont}");font-display:swap;}` : '';
+    if (fontStyle.textContent!==fontFace)fontStyle.textContent=fontFace;
+    if (!fontStyle.isConnected) shadow.appendChild(fontStyle);
+
+    const themeStyle=$('ks-theme-overrides') || document.createElement('style');
+    themeStyle.id='ks-theme-overrides';
+    if(!themeStyle.isConnected){
+      themeStyle.textContent=`
+        #ks-screen {font-family:var(--ks-font-family)}
+        #ks-screen :is(button,input,select,textarea,.ks-tab,.ks-subtab,.ks-label,.ks-status,.ks-pill,.ks-metric-value,.ks-quick-btn) {
+          font-family:var(--ks-font-family)!important;
+        }
+        #ks-screen #ks-panel :is(.ks-label,.ks-tab,.ks-subtab,.ks-btn,.ks-input,.ks-select-trigger,.ks-field) {
+          font-size:calc(12px * var(--ks-font-scale))!important;
+        }
+        #ks-screen #ks-panel :is(.ks-desc,.ks-hint,.ks-status,.ks-sidebar-foot,.ks-release-body,.ks-note) {
+          font-size:calc(11px * var(--ks-font-scale))!important;
+        }
+        #ks-screen #ks-panel {background-color:var(--ks-bg)!important;color:var(--ks-text)!important;border-color:var(--ks-visual-border)!important}
+        #ks-screen #ks-panel :is(#ks-top,#ks-nav,#ks-foot){background:var(--ks-visual-bar)!important;color:var(--ks-text)!important;border-color:var(--ks-visual-border)!important}
+        #ks-screen #ks-panel :is(.ks-card,.ks-note,.ks-section-reset,.ks-release,.ks-history,.ks-hint-box,.ks-metric,.ks-stability-stat,.ks-crosshair-advice) {
+          background:var(--ks-visual-card)!important;color:var(--ks-text)!important;border-color:var(--ks-visual-border)!important;
+        }
+        #ks-screen #ks-panel :is(.ks-title,.ks-label,.ks-graphic-presets-label,#ks-brand-main,.ks-metric-value,.ks-history-heading) {
+          color:var(--ks-text)!important;
+        }
+        #ks-screen #ks-panel :is(.ks-desc,.ks-hint,.ks-sub,.ks-sidebar-caption,.ks-sidebar-foot,#ks-brand-sub,#ks-autosave-status){
+          color:var(--ks-muted)!important;
+        }
+        #ks-screen :is(.ks-section-heading,.ks-code,.ks-tab-icon,.ks-select-chevron) {color:var(--ks-accent)!important}
+        #ks-screen :is(.ks-experimental-badge,.ks-pill,.ks-alpha) {background:var(--ks-visual-badge)!important;color:var(--ks-text)!important;border-color:var(--ks-visual-border)!important}
+        #ks-screen #ks-panel :is(.ks-tab.active,.ks-subtab.active,.ks-palette-tile.selected,.ks-graphic-preset.active,.ks-graphic-preset.selected) {
+          border-color:var(--ks-accent)!important;color:var(--ks-text)!important;background:var(--ks-visual-selected)!important;
+        }
+        #ks-screen :is(.ks-input,.ks-select-trigger,.ks-select-popup,#ks-menu-search,input[type="color"]) {
+          background:var(--ks-visual-input)!important;color:var(--ks-text)!important;border-color:var(--ks-visual-border)!important;
+        }
+        #ks-screen :is(.ks-select-popup button,#ks-panel .ks-btn:not(.primary,.danger),
+          #ks-close,#ks-discord-menu,.ks-top-discord,#ks-gear,#ks-discord-quick,#ks-reset-main,#ks-cancel) {
+          background:var(--ks-visual-control)!important;color:var(--ks-text)!important;border-color:var(--ks-visual-border)!important;
+        }
+        #ks-screen :is(.ks-select-popup button[aria-selected="true"],.ks-select-popup button[aria-current="true"]) {
+          background:var(--ks-visual-selected)!important;color:var(--ks-text)!important;
+        }
+        #ks-screen :is(.ks-select-popup button,#ks-panel .ks-btn:not(.primary,.danger),.ks-tab:not(.active),
+          .ks-subtab:not(.active),.ks-select-trigger,#ks-close,#ks-discord-menu,.ks-top-discord,#ks-gear,#ks-discord-quick,#ks-reset-main,#ks-cancel):hover:not(:disabled) {
+          background:var(--ks-visual-hover)!important;color:var(--ks-text)!important;
+        }
+        #ks-screen #ks-panel :is(.ks-btn.primary,#ks-apply) {
+          background:var(--ks-accent)!important;color:var(--ks-accent-contrast)!important;border-color:var(--ks-accent)!important;
+        }
+        #ks-screen :is(#ks-fps,#ks-break-reminder,#ks-badge,#ks-community-status,#ks-frame-hud) {
+          border-color:var(--ks-visual-border)!important;background:var(--ks-visual-badge)!important;color:var(--ks-text)!important;
+          font-family:var(--ks-font-family)!important;
+        }
+        #ks-screen #ks-fps{border-left-color:var(--ks-visual-progress)!important}
+        #ks-screen a:not(.ks-btn){color:var(--ks-visual-link)!important}
+        #ks-screen :is(button,input,select,textarea,a):focus-visible{outline-color:var(--ks-accent)!important}
+      `;
+      shadow.appendChild(themeStyle);
+    }
+    const visualExtras=$('ks-visual-extras')||document.createElement('style');
+    visualExtras.id='ks-visual-extras';
     visualExtras.textContent=`
       #ks-screen #ks-panel {
         border-radius:${radius+6}px!important;
@@ -3684,7 +3724,7 @@
       }
       #ks-screen #ks-panel :is(.ks-card,.ks-note,.ks-hint-box) {
         border-radius:${radius}px!important;
-        border-color:color-mix(in srgb,var(--ks-accent) ${Math.round(13+glow*27)}%,transparent)!important;
+        border-color:var(--ks-visual-border)!important;
         box-shadow:0 0 ${glowBlur}px color-mix(in srgb,var(--ks-accent) ${Math.round(glow*22)}%,transparent)!important;
         ${frost?'backdrop-filter:blur(12px)!important;':''}
       }
@@ -3706,8 +3746,8 @@
     if(!visualExtras.isConnected)shadow.appendChild(visualExtras);
     const panel = $('ks-panel');
     panel.style.background = state.menuImageEnabled && assetURLs.menuBackground
-      ? `linear-gradient(rgba(8,12,16,.88),rgba(8,12,16,.94)), url("${assetURLs.menuBackground}") center/cover no-repeat`
-      : (state.customBackground || '#0d1015');
+      ? `linear-gradient(color-mix(in srgb,var(--ks-bg) 74%,transparent),color-mix(in srgb,var(--ks-bg) 90%,transparent)), url("${assetURLs.menuBackground}") center/cover no-repeat`
+      : 'var(--ks-bg)';
     const logo = $('ks-brand-icon');
     const activeLogo = assetURLs.uiImage || DEFAULT_LOGO_DATA;
     logo.style.display = activeLogo ? 'block' : 'none';
@@ -3740,7 +3780,7 @@
     let eyeStyle=document.getElementById('ks-client-eye-filter');
     if(!eyeStyle) {eyeStyle=document.createElement('style');eyeStyle.id='ks-client-eye-filter';(document.head||document.body).appendChild(eyeStyle);}
     const filters=isGamePage && state.eyeEnabled ? `canvas#game{filter:${comfortFilterCSS()} !important;}` : '';
-    document.documentElement.toggleAttribute('data-ks-still-menus',isGamePage && state.comfortStillMenus);
+    html.toggleAttribute('data-ks-still-menus',isGamePage && (state.comfortStillMenus||state.gameThemeEnabled&&!state.uiAnimations));
     const motion=isGamePage && state.comfortStillMenus
       ? ':is(.interface,.servers,.friends,.inventory,.market) :is(button,.btn,.button,.item-card){animation:none!important;transition:none!important;scroll-behavior:auto!important}' : '';
     const smoothing=isGamePage && state.smoothGameEdges ? 'canvas#game{image-rendering:auto!important}' : '';
@@ -3855,7 +3895,7 @@
     if (k === 'themePreset' && !Object.hasOwn(themeColors,value)) return;
     if(k==='themePreset' && value!=='Custom'){
       const palette=themePalettes[value];
-      if(palette)Object.assign(state,{customAccent:palette.accent,customBackground:palette.bg,
+      if(palette)Object.assign(state,{...extraColorDefaults,customAccent:palette.accent,customBackground:palette.bg,
         customPanel:palette.panel,customText:palette.text,customMuted:palette.muted});
     }
     if(k==='themeSurface' && !['Solid','Frosted','Neon'].includes(value))return;
@@ -3863,12 +3903,12 @@
     if(k==='themeDensity' && !['Compact','Comfortable','Spacious'].includes(value))return;
     if(k==='themeGlow')value=Math.max(0,Math.min(100,Math.round(Number(value)||0)));
     if(k==='themeRadius')value=Math.max(6,Math.min(24,Math.round(Number(value)||12)));
-    if (k === 'fontFamily' && !['Segoe UI','Arial','Verdana','Tahoma','Consolas','KS Custom Font'].includes(value)) return;
-    if (['customAccent','customBackground','customPanel','customText','customMuted'].includes(k) &&
-        !/^#[a-f0-9]{6}$/i.test(value)) return;
+    if (k === 'fontFamily' && !fonts.includes(value)) return;
+    if (Object.hasOwn(colorSettings,k) &&
+        !isHexColor(value)) return;
     // Once any swatch is edited, show Custom rather than falsely implying
     // the exact named palette is still active.
-    if (['customAccent','customBackground','customPanel','customText','customMuted'].includes(k))
+    if (Object.hasOwn(colorSettings,k))
       state.themePreset='Custom';
     if(k==='fpsLimit') { value=Number(value); if ((!Number.isInteger(value)||value<0||value>2000))return; }
     if(k==='uiScale') {
@@ -4029,7 +4069,9 @@
     if(typeof value!==typeof def)return undefined;
     if(typeof def==='number' && (!Number.isFinite(value)||Math.abs(value)>20000))return undefined;
     if(typeof def==='string' && value.length>(key==='customCSS'?CSS_LIMIT:12000))return undefined;
-    if(['color','customAccent','centerDotColor','centerDotOutlineColor','outlineColor','shadowColor'].includes(key) && !/^#[a-f0-9]{6}$/i.test(value))return undefined;
+    if(Object.hasOwn(colorSettings,key) && !isHexColor(value) && !(value===''&&Object.hasOwn(extraColors,key)))return undefined;
+    if(['color','centerDotColor','centerDotOutlineColor','outlineColor','shadowColor'].includes(key) && !isHexColor(value))return undefined;
+    if(key==='fontFamily'&&!fonts.includes(value))return undefined;
     if(key==='language' && !Object.hasOwn(languageNames,value))return undefined;
     if(key==='fpsLimit' && (!Number.isInteger(value)||value<0||value>2000))return undefined;
     if(key==='gameResolution' && !['native','adaptive','720','1080','1440','2160'].includes(value))return undefined;
@@ -4231,7 +4273,7 @@
     setSetting(k, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
     // Refresh the theme dropdown after the native color chooser closes,
     // not during every input frame (which would close the chooser).
-    if(['customAccent','customBackground','customPanel','customText','customMuted'].includes(k) && e.target.type==='color')renderTab();
+    if(Object.hasOwn(colorSettings,k) && e.target.type==='color')renderTab();
   });
 
   $('ks-body').addEventListener('click', async e => {
@@ -4656,7 +4698,7 @@
   document.addEventListener('visibilitychange',syncMeasurement);
   window.addEventListener('ks-stats-visibility',syncActivityLimit);
   window.addEventListener('ks-native-menu-navigation',()=>{
-    if(state.comfortStillMenus)return;
+    if(document.documentElement.hasAttribute('data-ks-still-menus'))return;
     clearTimeout(nativeMenuOpening);
     nativeMenuOpening=setTimeout(()=>{nativeMenuOpening=null;syncActivityLimit();},220);
     syncActivityLimit();
@@ -4726,11 +4768,10 @@
   window.__KS_CLIENT__ = {
     galleryThemes,openCommunity,
     settingsAppearance(){
-      const panel=$('ks-screen').style;
-      const theme=customPaletteEnabled() ? Object.fromEntries(
-        ['accent','bg','panel','text','muted','accent-contrast'].map(key=>[key,panel.getPropertyValue('--ks-'+key)])
-      ) : null;
-      return {logo:$('ks-brand-icon').getAttribute('src'),font:panel.getPropertyValue('--ks-font-family'),theme};
+      return {logo:$('ks-brand-icon').getAttribute('src'),theme:resolvedPalette(),
+        font:fonts.includes(state.fontFamily)&&state.fontFamily!=='KS Custom Font'?state.fontFamily:'Segoe UI',
+        fontScale:Math.max(.9,Math.min(1.5,Number(state.fontSize)/100||1.1)),
+        radius:Math.max(6,Math.min(24,Number(state.themeRadius)||12))};
     },
     setDiscordActivity(info){
       if(!info||!Object.hasOwn(discordLabels,info.status))return;

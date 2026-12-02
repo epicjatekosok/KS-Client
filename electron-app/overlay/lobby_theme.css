@@ -1,30 +1,59 @@
+/* Only Kirka menu selectors consume these aliases. KS overlays use the shared palette directly. */
+html[data-ks-game-theme] {
+  --ks-game-accent: var(--ks-visual-accent);
+  --ks-game-bg: var(--ks-visual-bg);
+  --ks-game-panel: var(--ks-visual-panel);
+  --ks-game-text: var(--ks-visual-text);
+  --ks-game-muted: var(--ks-visual-muted);
+  --ks-game-bar: var(--ks-visual-bar);
+  --ks-game-card: var(--ks-visual-card);
+  --ks-game-control: var(--ks-visual-control);
+  --ks-game-hover: var(--ks-visual-hover);
+  --ks-game-selected: var(--ks-visual-selected);
+  --ks-game-input: var(--ks-visual-input);
+  --ks-game-border: var(--ks-visual-border);
+  --ks-game-accent-contrast: var(--ks-visual-accent-contrast);
+  --ks-game-link: var(--ks-visual-link);
+  --ks-game-progress: var(--ks-visual-progress);
+  --ks-game-badge: var(--ks-visual-badge);
+  --ks-game-lobby-glow: var(--ks-visual-lobby-glow);
+  --ks-game-radius: var(--ks-visual-radius);
+  --ks-game-glow: var(--ks-visual-glow);
+  --ks-game-row-padding: var(--ks-visual-row-padding);
+  --ks-game-pattern: var(--ks-visual-pattern);
+  --ks-game-pattern-size: var(--ks-visual-pattern-size);
+  --ks-game-surface-light: var(--ks-visual-surface-light);
+}
+
 /* Use Kirka's existing menu controls, layout and player canvas. */
 @scope (#app > .interface:has(> #left-icons):has(> #lobby-group):has(> #play)) {
   :scope {
     --ks-lobby-feet: 84%;
-    --ks-lobby-text: #f7f8fb;
-    --ks-lobby-muted: #c9cbd3;
-    --ks-lobby-amber: #ffb638;
-    --ks-lobby-rim: #ffffff29;
-    --ks-lobby-panel: linear-gradient(155deg,#262830,#15171e 54%,#121216);
-    --ks-lobby-tile: linear-gradient(162deg,#2c2e36,#1a1b22 54%,#211b18);
-    --ks-lobby-sheen: inset 0 1px 0 #ffffff16,inset 0 -1px 0 #ffad2c20;
-    --ks-lobby-hot: linear-gradient(151deg,#ffb51e 0%,#f67d0c 48%,#b84d00 100%);
-    --ks-lobby-glow: inset 0 1px 0 #fff2c0,inset 0 -2px 6px #ffb525,
-      0 0 14px #f78c363c;
+    --ks-lobby-text: var(--ks-game-text,#f7f8fb);
+    --ks-lobby-muted: var(--ks-game-muted,#c9cbd3);
+    --ks-lobby-amber: var(--ks-game-accent,#ffb638);
+    --ks-lobby-rim: color-mix(in srgb,var(--ks-game-border,#ffffff) 16%,transparent);
+    --ks-lobby-panel: linear-gradient(155deg,color-mix(in srgb,var(--ks-game-card,#262830),white var(--ks-game-surface-light,0%)),var(--ks-game-panel,#15171e) 54%,var(--ks-game-bg,#121216));
+    --ks-lobby-tile: linear-gradient(162deg,var(--ks-game-control,#2c2e36),var(--ks-game-input,#1a1b22) 54%,var(--ks-game-card,#211b18));
+    --ks-lobby-sheen: inset 0 1px 0 #ffffff16,inset 0 -1px 0 color-mix(in srgb,var(--ks-game-accent,#ffad2c) 13%,transparent);
+    --ks-lobby-hot: linear-gradient(151deg,var(--ks-game-accent,#ffb51e) 0%,var(--ks-game-accent,#f67d0c) 48%,var(--ks-game-selected,#b84d00) 100%);
+    --ks-lobby-glow: inset 0 1px 0 #fff2c0,inset 0 -2px 6px var(--ks-game-accent,#ffb525),
+      0 0 calc(14px + var(--ks-game-glow,0px)) color-mix(in srgb,var(--ks-game-accent,#f78c36) 24%,transparent);
   }
 
   :scope > .background {
     background:
-      linear-gradient(0deg,#08090edb,transparent 23% 86%,#080b1288),
-      linear-gradient(90deg,#090b1499,transparent 29% 71%,#090b1499),
+      var(--ks-game-pattern,none) 0 0 / var(--ks-game-pattern-size,auto),
+      linear-gradient(0deg,var(--ks-lobby-tint,transparent),transparent 76%),
+      linear-gradient(0deg,color-mix(in srgb,var(--ks-game-bg,#08090e) 86%,transparent),transparent 23% 86%,color-mix(in srgb,var(--ks-game-bg,#080b12) 53%,transparent)),
+      linear-gradient(90deg,color-mix(in srgb,var(--ks-game-bg,#090b14) 60%,transparent),transparent 29% 71%,color-mix(in srgb,var(--ks-game-bg,#090b14) 60%,transparent)),
       var(--ks-lobby-plaza,none) center var(--ks-plaza-top,50%) / var(--ks-plaza-size,cover) no-repeat,
-      linear-gradient(145deg,#0d1017 6%,#18253b 48%,#0f1018 88%);
+      linear-gradient(145deg,var(--ks-game-bg,#0d1017) 6%,var(--ks-game-panel,#18253b) 48%,var(--ks-game-bg,#0f1018) 88%);
   }
 
   :scope > .background > .bg-radial {
-    background: radial-gradient(ellipse at 50% 49%,#254b82a6,transparent 58%),
-      radial-gradient(ellipse at 52% 91%,#94511d35,transparent 25%);
+    background: radial-gradient(ellipse at 50% 45%,#10244527,transparent 62%),
+      radial-gradient(ellipse at 52% 91%,color-mix(in srgb,var(--ks-game-lobby-glow,#94511d) 21%,transparent),transparent 25%);
   }
 
   :scope > .background > .pattern-bg {
@@ -41,8 +70,8 @@
   }
 
   #left-interface :is(.avatar-info,.user-info):hover {
-    background: linear-gradient(145deg,#3b3331,#211d21);
-    border-color: #e09843;
+    background: linear-gradient(145deg,var(--ks-game-hover,#3b3331),var(--ks-game-panel,#211d21));
+    border-color: var(--ks-game-border,#e09843);
   }
 
   #left-interface :is(.moneys,.progress-top,.level-value,.level-text,.exp-values,.username) {
@@ -54,7 +83,7 @@
   }
 
   #left-interface .level-value {
-    background: #101015;
+    background: var(--ks-game-input,#101015);
     box-shadow: inset 0 0 0 1px #ffffff18;
   }
 
@@ -67,9 +96,9 @@
   }
 
   #left-interface .special-message-home {
-    background: linear-gradient(150deg,#673914,#27201d 48%,#2e2018) !important;
-    border-color: #ec901f !important;
-    box-shadow: inset 0 0 12px #f7822045,0 0 10px #f7822038;
+    background: linear-gradient(150deg,var(--ks-game-selected,#673914),var(--ks-game-control,#27201d) 48%,var(--ks-game-panel,#2e2018)) !important;
+    border-color: var(--ks-game-accent,#ec901f) !important;
+    box-shadow: inset 0 0 12px color-mix(in srgb,var(--ks-game-accent,#f78220) 27%,transparent),0 0 10px color-mix(in srgb,var(--ks-game-accent,#f78220) 22%,transparent);
   }
 
   #left-interface .special-message-title {
@@ -81,27 +110,27 @@
   }
 
   #left-icons > .icon-btn {
-    background: linear-gradient(153deg,#23252c,#18191e 70%);
+    background: linear-gradient(153deg,var(--ks-game-bar,#23252c),var(--ks-game-bar,#18191e) 70%);
     color: var(--ks-lobby-text);
-    border-color: #ffffff15;
+    border-color: color-mix(in srgb,var(--ks-game-border,#ffffff) 8%,transparent);
     box-shadow: inset 0 1px 0 #fff1;
   }
 
   #left-icons > .icon-btn.HUB,
   #left-icons > .icon-btn:is(.active,[aria-current="page"]) {
     background: var(--ks-lobby-hot);
-    color: #fff;
-    border-color: #ffb942;
+    color: var(--ks-game-accent-contrast,#fff);
+    border-color: var(--ks-game-accent,#ffb942);
     box-shadow: var(--ks-lobby-glow);
   }
 
   #left-icons > .icon-btn:hover {
-    background: linear-gradient(150deg,#653b21,#302327);
-    color: #fff;
+    background: linear-gradient(150deg,var(--ks-game-hover,#653b21),var(--ks-game-control,#302327));
+    color: var(--ks-game-accent-contrast,#fff);
   }
 
   #left-icons > .icon-btn.HUB:hover {
-    background: linear-gradient(151deg,#ffc12e,#fc810b 62%,#ca5e04);
+    background: linear-gradient(151deg,var(--ks-game-accent,#ffc12e),var(--ks-game-accent,#fc810b) 62%,var(--ks-game-selected,#ca5e04));
   }
 
   #right-interface .quests :is(.quest,.reward,.tab) {
@@ -112,9 +141,9 @@
   }
 
   #right-interface .quests .tab.selected {
-    background: linear-gradient(150deg,#7a481d,#3e281b 51%,#533119);
-    border-color: #da8c2c;
-    box-shadow: inset 0 0 0 1px #fca63b,inset 0 0 12px #ff9a1f55;
+    background: linear-gradient(150deg,var(--ks-game-selected,#7a481d),var(--ks-game-selected,#3e281b) 51%,var(--ks-game-hover,#533119));
+    border-color: var(--ks-game-border,#da8c2c);
+    box-shadow: inset 0 0 0 1px var(--ks-game-accent,#fca63b),inset 0 0 12px color-mix(in srgb,var(--ks-game-accent,#ff9a1f) 33%,transparent);
   }
 
   #right-interface :is(.expire,.rewards .label) {
@@ -122,46 +151,46 @@
   }
 
   :is(#left-interface,#right-interface) .progress-line {
-    background: linear-gradient(#292a31,#47484e);
+    background: linear-gradient(var(--ks-game-input,#292a31),var(--ks-game-card,#47484e));
     box-shadow: inset 0 1px 2px #000b;
   }
 
   :is(#left-interface,#right-interface) .progress-line > .progress {
-    background: linear-gradient(180deg,#ffc742,#f78608) !important;
+    background: linear-gradient(180deg,var(--ks-game-progress,#ffc742),var(--ks-game-progress,#f78608)) !important;
   }
 
   #play :is(.select-region,.select-mod,.button),
   #lobby-group .invite-btn {
     background: var(--ks-lobby-tile) !important;
-    --top: #7a7b83 !important;
-    --bottom: #111217 !important;
-    --hover-color: #52311d !important;
+    --top: var(--ks-game-control,#7a7b83) !important;
+    --bottom: var(--ks-game-bg,#111217) !important;
+    --hover-color: var(--ks-game-hover,#52311d) !important;
     color: var(--ks-lobby-text);
     border-color: var(--ks-lobby-rim);
     box-shadow: var(--ks-lobby-sheen) !important;
   }
 
   #play :is(#create-btn,#join-btn,.create-btn,.join-btn,.select-mod,.custom-modes-btn) {
-    background: linear-gradient(160deg,#49362b,#222126 45%,#18191d) !important;
-    border-color: #b879465e !important;
-    border-radius: 9px;
+    background: linear-gradient(160deg,var(--ks-game-hover,#49362b),var(--ks-game-control,#222126) 45%,var(--ks-game-control,#18191d)) !important;
+    border-color: color-mix(in srgb,var(--ks-game-border,#b87946) 37%,transparent) !important;
+    border-radius: var(--ks-game-radius,9px);
   }
 
   #play :is(.custom-modes-wrap,.play-content-up,.select-mods-cont) {
-    border-color: #b879465e;
+    border-color: color-mix(in srgb,var(--ks-game-border,#b87946) 37%,transparent);
   }
 
   #play .custom-modes-new {
-    background: #e48d24 !important;
-    color: #141113;
+    background: var(--ks-game-badge,#e48d24) !important;
+    color: var(--ks-game-text,#141113);
   }
 
   #lobby-group .invite-btn {
-    background: radial-gradient(ellipse at 50% 106%,#ea8a3c70,transparent 42%),
-      linear-gradient(160deg,#3b3330,#201f24 54%,#191719) !important;
-    border-color: #d392625e !important;
-    border-radius: 10px;
-    box-shadow: inset 0 1px 0 #ffffff36,inset 0 -1px 0 #eaaa69a0 !important;
+    background: radial-gradient(ellipse at 50% 106%,color-mix(in srgb,var(--ks-game-lobby-glow,#ea8a3c) 44%,transparent),transparent 42%),
+      linear-gradient(160deg,var(--ks-game-control,#3b3330),var(--ks-game-control,#201f24) 54%,var(--ks-game-panel,#191719)) !important;
+    border-color: color-mix(in srgb,var(--ks-game-border,#d39262) 37%,transparent) !important;
+    border-radius: var(--ks-game-radius,10px);
+    box-shadow: inset 0 1px 0 #ffffff36,inset 0 -1px 0 color-mix(in srgb,var(--ks-game-accent,#eaaa69) 63%,transparent) !important;
   }
 
   #lobby-group .levels {
@@ -183,26 +212,26 @@
     width: 209px;
     height: 27px;
     border-radius: 50%;
-    border: 3px solid #ffba37;
-    box-shadow: 0 0 12px #ffa319,inset 0 0 14px #ff8400,0 9px 28px #f97b03;
-    background: radial-gradient(ellipse,#fca24728,transparent 64%);
+    border: 3px solid var(--ks-game-lobby-glow,#ffba37);
+    box-shadow: 0 0 12px var(--ks-game-lobby-glow,#ffa319),inset 0 0 14px var(--ks-game-lobby-glow,#ff8400),0 9px 28px var(--ks-game-lobby-glow,#f97b03);
+    background: radial-gradient(ellipse,color-mix(in srgb,var(--ks-game-lobby-glow,#fca247) 16%,transparent),transparent 64%);
     z-index: -1;
   }
 
   #lobby-group #team-section:has(> .player-cont > #players-lobby)::after {
     width: 348px;
     height: 48px;
-    border: 2px solid #fc86175b;
+    border: 2px solid color-mix(in srgb,var(--ks-game-lobby-glow,#fc8617) 36%,transparent);
     background: none;
-    box-shadow: 0 0 30px #fc801028,inset 0 -11px 26px #fc86171e;
+    box-shadow: 0 0 30px color-mix(in srgb,var(--ks-game-lobby-glow,#fc8010) 16%,transparent),inset 0 -11px 26px color-mix(in srgb,var(--ks-game-lobby-glow,#fc8617) 12%,transparent);
   }
 
   #play .play-btn {
     background: var(--ks-lobby-hot) !important;
-    --top: #ffbf4a !important;
-    --bottom: #b55a10 !important;
-    --hover-color: #ed850d !important;
-    color: #fff;
+    --top: var(--ks-game-accent,#ffbf4a) !important;
+    --bottom: var(--ks-game-selected,#b55a10) !important;
+    --hover-color: var(--ks-game-hover,#ed850d) !important;
+    color: var(--ks-game-accent-contrast,#fff);
     box-shadow: var(--ks-lobby-glow) !important;
   }
 
@@ -211,17 +240,17 @@
   }
 
   #play :is(.select-regions-cont,.select-mods-cont) hr {
-    background-color: #292a31;
-    border-color: #ffffff23;
+    background-color: var(--ks-game-input,#292a31);
+    border-color: color-mix(in srgb,var(--ks-game-border,#ffffff) 14%,transparent);
   }
 
   :is(#play,#lobby-group,#left-interface,#settings-and-socicons) :is(.button,.select-region,.select-mod,.soc-group,.settings):hover:not(:disabled) {
-    border-color: #f5a74a !important;
-    box-shadow: var(--ks-lobby-sheen),inset 0 0 0 1px #ffb04d9e !important;
+    border-color: var(--ks-game-border,#f5a74a) !important;
+    box-shadow: var(--ks-lobby-sheen),inset 0 0 0 1px color-mix(in srgb,var(--ks-game-accent,#ffb04d) 62%,transparent) !important;
   }
 
   :is(#left-icons,#play,#right-interface,#lobby-group) :focus-visible {
-    outline-color: #ffc062;
+    outline-color: var(--ks-game-accent,#ffc062);
   }
 }
 
@@ -232,9 +261,10 @@ body:has(#app > .interface > #lobby-group) #ks-client-root {
 
 /* Repaint the native backdrop elements as well as exposed body and app areas. */
 html[data-ks-kirka-menu]:not(:has(.desktop-game-interface,.game-interface canvas#game)) {
-  --ks-menu-backdrop: radial-gradient(ellipse at 12% 0%,#8d4a202d,transparent 55%),
+  --ks-menu-backdrop: var(--ks-game-pattern,none) 0 0 / var(--ks-game-pattern-size,auto),
+    radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--ks-game-accent,#8d4a20) 18%,transparent),transparent 55%),
     repeating-linear-gradient(137deg,#ffffff06 0 1px,transparent 1px 5px),
-    linear-gradient(155deg,#202026,#121317 58%,#0b0c0f);
+    linear-gradient(155deg,var(--ks-game-panel,#202026),var(--ks-game-bg,#121317) 58%,var(--ks-game-bg,#0b0c0f));
   & :is(body,#app,#app > :is(.page,.menu-page,.hub,.interface):not(:has(> #lobby-group))) {
     background: var(--ks-menu-backdrop) !important;
   }
@@ -261,41 +291,41 @@ html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
   #app > .interface:has(> #lobby-group) :is(.modal,dialog,[role="dialog"]))) {
   :scope {
     color-scheme: dark;
-    color: #f3f4f8;
-    accent-color: #f7951a;
-    --ks-menu-panel: linear-gradient(152deg,#252830,#17191f 58%,#1d1919);
-    --ks-menu-control: linear-gradient(155deg,#31333b,#1d1e25 65%,#1b1a1e);
-    --ks-menu-selected: linear-gradient(153deg,#704020,#492b17 52%,#28221f);
-    --ks-menu-rim: #8889945e;
-    --ks-menu-highlight: #ffb638;
-    --ks-menu-muted: #c9cbd3;
-    --white: #f3f4f8;
-    --primary-1: #ffad2e;
-    --primary-2: #ffc661;
-    --primary-3: #ba6923;
-    --background-1: #15171e;
-    --background-2: #1a1c24;
-    --ui-panel: #20232a;
+    color: var(--ks-game-text,#f3f4f8);
+    accent-color: var(--ks-game-accent,#f7951a);
+    --ks-menu-panel: linear-gradient(152deg,color-mix(in srgb,var(--ks-game-card,#252830),white var(--ks-game-surface-light,0%)),var(--ks-game-panel,#17191f) 58%,var(--ks-game-panel,#1d1919));
+    --ks-menu-control: linear-gradient(155deg,var(--ks-game-control,#31333b),var(--ks-game-control,#1d1e25) 65%,var(--ks-game-panel,#1b1a1e));
+    --ks-menu-selected: linear-gradient(153deg,var(--ks-game-selected,#704020),var(--ks-game-selected,#492b17) 52%,var(--ks-game-hover,#28221f));
+    --ks-menu-rim: color-mix(in srgb,var(--ks-game-border,#888994) 37%,transparent);
+    --ks-menu-highlight: var(--ks-game-accent,#ffb638);
+    --ks-menu-muted: var(--ks-game-muted,#c9cbd3);
+    --white: var(--ks-game-text,#f3f4f8);
+    --primary-1: var(--ks-game-accent,#ffad2e);
+    --primary-2: var(--ks-game-link,#ffc661);
+    --primary-3: var(--ks-game-selected,#ba6923);
+    --background-1: var(--ks-game-panel,#15171e);
+    --background-2: var(--ks-game-card,#1a1c24);
+    --ui-panel: var(--ks-game-card,#20232a);
     /* Palette variables shared by the current Kirka Vue components. */
-    --WNMmwnWw-1: #262830;
-    --WNMmwnWw-2: #333643;
-    --WNMmwnWw-3: #181a20;
-    --WNMmwnWw-4: #343640;
-    --WNMmwnWw-5: #292b34;
-    --WNMmwnWw-6: #15161c;
-    scrollbar-color: #746456 #181920;
+    --WNMmwnWw-1: var(--ks-game-card,#262830);
+    --WNMmwnWw-2: var(--ks-game-control,#333643);
+    --WNMmwnWw-3: var(--ks-game-panel,#181a20);
+    --WNMmwnWw-4: var(--ks-game-hover,#343640);
+    --WNMmwnWw-5: var(--ks-game-card,#292b34);
+    --WNMmwnWw-6: var(--ks-game-bg,#15161c);
+    scrollbar-color: var(--ks-game-border,#746456) var(--ks-game-input,#181920);
   }
 
   :scope.settings-holder,
   :scope :is(.card-cont,.container-card,.panel,.menu-panel,.sidebar,.tab-header,.tab-content,.tabs-holder,
     .server-list,.friends-list,.quest-list,.clan-list,.market-list,.inventory-panel,.shop-panel,.table-wrap) {
-    background-color: #1d2027;
+    background-color: var(--ks-game-panel,#1d2027);
     border-color: var(--ks-menu-rim);
-    color: #f3f4f8;
+    color: var(--ks-game-text,#f3f4f8);
   }
 
   :is(:scope, :scope *) :is(.modal-mask,.modal-backdrop,.vm--overlay,.dialog-backdrop) {
-    background: #07080bd9 !important;
+    background: color-mix(in srgb,var(--ks-game-bg,#07080b) 85%,transparent) !important;
     backdrop-filter: none !important;
   }
 
@@ -305,6 +335,7 @@ html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
     .select-mods-cont,.experiment-panel,.party-list) {
     background: var(--ks-menu-panel) !important;
     border-color: var(--ks-menu-rim);
+    border-radius: var(--ks-game-radius,revert-layer);
     backdrop-filter: none !important;
   }
 
@@ -325,7 +356,7 @@ html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
   :scope.settings-holder,
   :scope :is(.card-cont,.container-card,.menu-panel,.tab-header,.tabs-holder) {
     background-image: var(--ks-menu-panel);
-    box-shadow: inset 0 1px 0 #ffffff17,inset 0 -1px 0 #ed8c242b;
+    box-shadow: inset 0 1px 0 #ffffff17,inset 0 -1px 0 color-mix(in srgb,var(--ks-game-accent,#ed8c24) 17%,transparent);
   }
 
   :scope :is(.button,.btn,.tab,[role="tab"],.menu-item,.nav-item,.settings-entry)
@@ -333,31 +364,34 @@ html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
     color: inherit;
   }
 
-  :scope :is(.button,.btn,.tab,[role="tab"],.menu-item,.nav-item,.settings-entry):not(
-    :is(.red,.green,.danger,.success,.positive,.negative,[class*="rarity"])
+  :scope :is(button,.button,.btn,.tab,[role="tab"],.menu-item,.nav-item,.settings-entry):not(
+    :is(.red,.green,.danger,.success,.positive,.negative,[class*="rarity"],.ks-lobby-control,.ks-settings-entry,
+      .item-card,.inv-item,.inventory-item,.offer-item,.skin-card,.listing,[data-skin-name])
   ) {
-    --top: #676a77 !important;
-    --bottom: #17171e !important;
-    --hover-color: #543821 !important;
+    --top: var(--ks-game-control,#676a77) !important;
+    --bottom: var(--ks-game-bg,#17171e) !important;
+    --hover-color: var(--ks-game-hover,#543821) !important;
     background: var(--ks-menu-control) !important;
     border-color: var(--ks-menu-rim);
-    color: #f3f4f8;
-    box-shadow: inset 0 1px 0 #ffffff17,inset 0 -1px 0 #f7a24832;
+    color: var(--ks-game-text,#f3f4f8);
+    border-radius: var(--ks-game-radius,revert-layer);
+    box-shadow: inset 0 1px 0 #ffffff17,inset 0 -1px 0 color-mix(in srgb,var(--ks-game-accent,#f7a248) 20%,transparent);
   }
 
   :scope :is(.button,.btn,.tab,[role="tab"],.menu-item,.nav-item,a):is(
     .active,.selected,.router-link-active,.router-link-exact-active,[aria-current="page"],[aria-selected="true"]
   ) {
-    --top: #f4a747 !important;
-    --bottom: #71431c !important;
+    --top: var(--ks-game-accent,#f4a747) !important;
+    --bottom: var(--ks-game-selected,#71431c) !important;
     background: var(--ks-menu-selected) !important;
-    color: #ffdfab;
-    border-color: #e19a43;
-    box-shadow: inset 0 0 0 1px #ffae46a6,inset 0 0 10px #ed8c243a;
+    color: var(--ks-game-text,#ffdfab);
+    border-color: var(--ks-game-border,#e19a43);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--ks-game-accent,#ffae46) 65%,transparent),inset 0 0 10px color-mix(in srgb,var(--ks-game-accent,#ed8c24) 23%,transparent);
   }
 
   :scope :is(.button,.btn,.tab,[role="tab"],.menu-item,.nav-item):hover:not(:disabled,[aria-disabled="true"]) {
-    border-color: #edac59;
+    border-color: var(--ks-game-accent,#edac59);
+    background: var(--ks-game-hover,var(--ks-menu-control)) !important;
   }
 
   :scope :is(.button,.btn):disabled,
@@ -366,9 +400,9 @@ html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
   }
 
   :scope :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="color"]),select,textarea) {
-    background-color: #1a1b22;
-    color: #f3f4f8;
-    border-color: #686975;
+    background-color: var(--ks-game-input,#1a1b22);
+    color: var(--ks-game-text,#f3f4f8);
+    border-color: var(--ks-game-border,#686975);
     accent-color: var(--ks-menu-highlight);
   }
 
@@ -377,26 +411,54 @@ html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
   }
 
   :scope :is(th,.table-header,.list-header,.section-header) {
-    background-color: #262831;
+    background-color: var(--ks-game-bar,#262831);
     border-color: var(--ks-menu-rim);
-    color: #ffce86;
+    color: var(--ks-game-link,#ffce86);
   }
 
   :scope :is(td,.server-row,.friend-row,.quest-row,.clan-row) {
-    background-color: #181a21;
-    border-color: #ffffff19;
+    background-color: var(--ks-game-card,#181a21);
+    border-color: color-mix(in srgb,var(--ks-game-border,#ffffff) 10%,transparent);
+  }
+
+  :scope :is(th,td) {
+    padding-block: var(--ks-game-row-padding,revert-layer);
+  }
+
+  :scope :is(.progress-line,.progress-bar) > .progress {
+    background: var(--ks-game-progress,var(--ks-menu-highlight)) !important;
   }
 
   :scope :is(tr:hover > td,.server-row:hover,.friend-row:hover,.quest-row:hover,.clan-row:hover) {
-    background-color: #2f2927;
+    background-color: var(--ks-game-hover,#2f2927);
   }
 
   :scope :is(article,.news-card,.terms-content) a[href]:not(.button,.btn) {
-    color: #ffca7b;
+    color: var(--ks-game-link,#ffca7b) !important;
   }
 
   :scope :focus-visible {
     outline-color: var(--ks-menu-highlight);
+  }
+}
+
+html[data-ks-game-theme][data-ks-lobby-tint] #app > .interface > .background {
+  --ks-lobby-tint: color-mix(in srgb,var(--ks-game-lobby-glow) 21%,transparent);
+}
+
+@scope (:is(html[data-ks-game-font][data-ks-kirka-menu] #app,html[data-ks-game-font] :is(#app > .interface,
+  .settings-holder,#join-modal-modal,.create-modal,.create-room,.create-game,
+  .invite-modal,.party-modal,.play-settings-modal,.user-experiments-modal,.custom-modes-modal)))
+  to (.desktop-game-interface,.game-interface:has(canvas#game)) {
+  :scope {
+    font-family: var(--ks-visual-font) !important;
+  }
+  :scope :is(button,input,select,textarea,a,[role="button"],[role="tab"],.tab,.icon-btn,.button,.btn,
+    .nickname,.username,.name-skin,.item-name,.title,.description,.label,.text-icon) {
+    font-family: var(--ks-visual-font) !important;
+  }
+  :scope :is(.tab,[role="tab"],input:not([type="range"],[type="checkbox"]),select,textarea) {
+    font-size: calc(13px * var(--ks-visual-scale)) !important;
   }
 }
 
@@ -435,8 +497,8 @@ html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
   pointer-events: none;
   padding: 3px 6px;
   border-radius: 4px;
-  color: #ffce80;
-  background: #101117e8;
-  font: 11px/1.3 "Segoe UI",sans-serif;
+  color: var(--ks-visual-text,#ffce80);
+  background: var(--ks-visual-badge,#101117e8);
+  font: calc(11px * var(--ks-visual-scale,1))/1.3 var(--ks-visual-font,"Segoe UI",sans-serif);
 }
 [data-ks-deep-inventory][hidden] { display: none; }

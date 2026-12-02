@@ -8,22 +8,22 @@
   style.textContent = `
     .settings-and-socicons [data-ks-native-slot] {display:none!important}
     .settings-and-socicons .ks-lobby-control,.settings-holder .ks-settings-entry {
-      font:760 17px/1.1 'Segoe UI',Arial,sans-serif;cursor:pointer;color:#f8f8fb;
-      background:linear-gradient(#292a31,#1d2027);border:1px solid #ff9a3266;border-radius:11px;display:inline-flex;
+      font:760 calc(16px * var(--ks-visual-scale,1))/1.1 var(--ks-visual-font,'Segoe UI',Arial,sans-serif);cursor:pointer;color:var(--ks-visual-text,#f8f8fb);
+      background:var(--ks-visual-control,#26272d);border:1px solid var(--ks-visual-border,#ff9a3266);border-radius:var(--ks-visual-radius,11px);display:inline-flex;
       justify-content:center;align-items:center;gap:10px;padding:8px 13px;min-width:0;
       box-shadow:inset 0 1px #ffffff16,0 5px 16px #0005;
     }
     .settings-and-socicons .ks-lobby-control {align-self:stretch}
-    .settings-and-socicons .ks-settings-control {flex:1 1 auto;color:#15100b;
-      background:linear-gradient(110deg,#ff9600,#ffb10c);border-color:#ffbc26;
-      box-shadow:inset 0 1px #fff6,0 5px 17px #ff8f003b}
-    .settings-and-socicons .ks-community-control {flex:0 0 73px;color:#fff4de}
-    .ks-settings-control .ks-control-label {font-size:16px;line-height:1.04;text-align:left;white-space:nowrap}
+    .settings-and-socicons .ks-settings-control {flex:1 1 auto;color:var(--ks-visual-accent-contrast,#15100b);
+      background:var(--ks-visual-accent,#ff9600);border-color:var(--ks-visual-accent,#ffbc26);
+      box-shadow:inset 0 1px #fff6,0 5px 17px color-mix(in srgb,var(--ks-visual-accent,#ff8f00) 23%,transparent)}
+    .settings-and-socicons .ks-community-control {flex:0 0 73px;color:var(--ks-visual-text,#fff4de)}
+    .ks-settings-control .ks-control-label {font-size:calc(15px * var(--ks-visual-scale,1));line-height:1.04;text-align:left;white-space:nowrap}
     .ks-settings-control .ks-control-label small {display:block;font-size:.74em;font-weight:600}
     .ks-lobby-control svg {width:26px;height:26px;flex:none}
     .settings-holder .ks-settings-entry {align-self:stretch;font-size:1rem;padding:0 .6rem;white-space:nowrap}
     .ks-lobby-control:hover,.ks-settings-entry:hover {filter:brightness(1.22)}
-    .ks-lobby-control:focus-visible,.ks-settings-entry:focus-visible {outline:3px solid #ffbf54;outline-offset:-3px}
+    .ks-lobby-control:focus-visible,.ks-settings-entry:focus-visible {outline:3px solid var(--ks-visual-accent,#ffbf54);outline-offset:-3px}
   `;
   document.head.append(style);
   // Discord's brand mark, distributed by Simple Icons.

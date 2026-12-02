@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.42
+
+See [New lobby artwork and shared appearance controls](RELEASE_BETA_142_EN.md).
+
 ## Beta 1.0.41
 
 See [Native Kirka menus, hover feedback and skin shortcuts](RELEASE_BETA_141_EN.md).
