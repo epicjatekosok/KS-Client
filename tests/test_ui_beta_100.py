@@ -42,7 +42,8 @@ with sync_playwright() as p:
   }""")
   assert info['defaultFps']=='none',info
   assert info['fpsBorder']=='10px' and info['closeBorder']=='10px',info
-  assert info['fpsBackground']=='rgb(60, 52, 38)' and info['closeBackground']=='rgb(41, 46, 53)',info
+  assert info['fpsBackground']=='rgb(25, 24, 26)',info
+  assert info['closeBackground']=='rgb(14, 14, 19)',info
   assert info['version']=='KS · 1.0.44' and info['workshopBadge'],info
   page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('[data-group="Workshop"]').click()""")
   assert page.evaluate("""() => {
