@@ -6,8 +6,6 @@ r=Path(__file__).resolve().parents[1]
 js=(r/'electron-app/overlay/overlay.js').read_text(encoding='utf8')
 palettes=['Amber','Ember','Ice','Forest','Violet','Midnight','Ocean','Crimson','Cyber',
           'Rose','Sand','Monochrome','Copper']
-for name in palettes:
- assert name+':{accent:' in js, name
 with sync_playwright() as p:
  browser=p.chromium.launch(headless=True)
  for engine in ('Electron',):
@@ -38,7 +36,7 @@ with sync_playwright() as p:
    return page.evaluate("""() => {
     const root=document.querySelector('#ks-client-root').shadowRoot;
     const saved=JSON.parse(window.__store.get('ksclient.settings.alpha'));
-    return {saved,paletteTiles:root.querySelectorAll('[data-palette]').length,swatches:root.querySelectorAll('[data-setting^="custom"][type="color"]').length,
+    return {saved,paletteTiles:[...root.querySelectorAll('[data-palette]')].map(tile=>tile.dataset.palette),swatches:root.querySelectorAll('[data-setting^="custom"][type="color"]').length,
       panelBg:getComputedStyle(root.querySelector('#ks-panel')).backgroundColor,
       radius:getComputedStyle(root.querySelector('#ks-panel')).borderRadius,
       style:root.querySelector('#ks-visual-extras')?.textContent||'',
@@ -46,7 +44,7 @@ with sync_playwright() as p:
    }""")
   before=data()
   assert before['version']=='KS · 1.0.44',before
-  assert before['paletteTiles']==13,before
+  assert before['paletteTiles']==palettes,before
   assert before['swatches']==17 and before['saved']['gameThemeEnabled'] and before['saved']['gameFontEnabled'],before
   original={key:before['saved'][key] for key in
     ['gameStats','gameAutoMouseCapture','showFPS','fpsLimit','uiScale','gameQuickJoin']}
