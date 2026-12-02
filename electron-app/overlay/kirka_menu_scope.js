@@ -9,12 +9,95 @@
     'news', 'terms', 'settings', 'leaderboard'
   ]);
   const root = document.documentElement;
+  const clanPanels = '.clans,.my-clan,.champions-list,.champions-container,.list-top:has(.clan-name)';
+  const rosterLists = '.items,.list,.clan-list,.clan-members,.member-list,.members-list,.members,[role="list"],ul';
+  const skinLists = '.items,.item-list,.skins,.skin-list,.skin-grid,.inventory-grid,.inventory-list,.inventory-items,.inv-list';
+  const gearGroups = '.equipped-weapons,.equipped-items,.weapon-slots,.selected-weapons,.loadout,.equipment,.inventory-equipment,.equipped,.weapons';
+  function write(el,key,value) {
+    if (el.style.getPropertyValue(key) !== value) el.style.setProperty(key,value);
+  }
+  function scale(el,rect,axis) {
+    return axis==='height' ? (el.offsetHeight ? rect.height/el.offsetHeight : 1)
+      : (el.offsetWidth ? rect.width/el.offsetWidth : 1);
+  }
+  function fitRosters() {
+    const app = document.getElementById('app');
+    if (!app) return;
+    const lists = new Set();
+    for (const panel of app.querySelectorAll(clanPanels)) {
+      for (const list of panel.querySelectorAll(rosterLists)) {
+        if (!list.querySelector(rosterLists) && list.childElementCount>1) lists.add(list);
+      }
+    }
+    for (const list of lists) {
+      const rect = list.getBoundingClientRect();
+      if (!rect.width || !rect.height) continue;
+      let bottom = innerHeight - 8;
+      for (let parent=list.parentElement; parent && parent!==document.body; parent=parent.parentElement) {
+        if (!/^(hidden|clip|auto|scroll)$/.test(getComputedStyle(parent).overflowY)) continue;
+        const box = parent.getBoundingClientRect();
+        bottom=Math.min(bottom,box.top+(parent.clientTop+parent.clientHeight)*scale(parent,box,'height')-2);
+      }
+      const available = Math.floor((bottom-rect.top)/scale(list,rect,'height'));
+      if (available < 48) continue;
+      list.toggleAttribute('data-ks-fit-roster',true);
+      write(list,'--ks-roster-height',available+'px');
+    }
+  }
+  function fitInventory() {
+    const inventory=document.querySelector('#app .inventory');
+    if (!inventory) return;
+    const cards='.inv-item,.item-card,.name-skin,.item-name,.subject';
+    const skins=[...inventory.querySelectorAll(skinLists)].find(el=>
+      el.querySelector(cards)&&el.getBoundingClientRect().width);
+    if (!skins) return;
+    const gear=[...inventory.querySelectorAll(gearGroups)].find(el=>
+      !skins.contains(el)&&!el.contains(skins)&&el.childElementCount>=2&&el.getBoundingClientRect().width);
+    if (!gear) return;
+    const a=gear.getBoundingClientRect(), b=skins.getBoundingClientRect();
+    const sameHeight=a.bottom>b.top&&b.bottom>a.top;
+    // Fit the equipped row inside the character column when the skins sit beside it.
+    const room=Math.floor((b.left-a.left-8)/scale(gear,a,'width'));
+    if (sameHeight&&room>=64&&(a.right>b.left-8||gear.hasAttribute('data-ks-fit-equipment'))) {
+      gear.toggleAttribute('data-ks-fit-equipment',true);
+      write(gear,'--ks-equipment-width',room+'px');
+    } else {
+      gear.removeAttribute('data-ks-fit-equipment');
+    }
+    // At narrow widths the inventory may stack. Reserve vertical space above its cards.
+    const stacked=sameHeight&&room<64&&a.left<b.right&&a.right>b.left;
+    gear.toggleAttribute('data-ks-stacked-equipment',stacked);
+    if (stacked) {
+      skins.toggleAttribute('data-ks-inventory-clearance',true);
+      write(skins,'--ks-inventory-clearance',Math.ceil((a.bottom-b.top+8)/scale(skins,b,'height'))+'px');
+    } else skins.removeAttribute('data-ks-inventory-clearance');
+  }
+  function layoutKind() {
+    const path=location.pathname.toLowerCase();
+    if (path==='/hub' || /^\/(?:hub\/clans|clans)(?:\/|$)/.test(path)) return 'clans';
+    if (/^\/inventory(?:\/|$)/.test(path)) return 'inventory';
+  }
+  function layout() {
+    const kind=layoutKind();
+    if (kind==='clans') fitRosters();
+    if (kind==='inventory') fitInventory();
+  }
+  const observer = new MutationObserver(layout);
+  let observedApp;
   function refresh() {
     const [,section] = location.pathname.toLowerCase().split('/');
     root.toggleAttribute('data-ks-kirka-menu', menuRoutes.has(section));
+    const app = layoutKind() ? document.getElementById('app') : null;
+    if (observedApp!==app) {
+      observer.disconnect();
+      if (app) observer.observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
+      observedApp=app;
+    }
+    layout();
   }
   refresh();
   window.navigation?.addEventListener('currententrychange', refresh);
   window.addEventListener('popstate', refresh);
+  window.addEventListener('resize', layout);
   window.__KS_GAME_RUNTIME__?.on('route', refresh);
 })();

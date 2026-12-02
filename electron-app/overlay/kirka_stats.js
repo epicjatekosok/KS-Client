@@ -24,7 +24,8 @@
     'Price details':'Ár részletei','Clan details':'Klánstatisztika','All rarities':'Minden ritkaság','Sort':'Rendezés',
     'Profile':'Profil','Members':'Tagok','Season':'Szezon','Price estimates in coins':'Becsült árak aranyban',
     'Average level':'Átlagos szint','Activity observed (24h)':'Megfigyelt aktivitás (24 óra)',Banned:'Kitiltva',discordLink:'Discord',
-    'Regional sample':'Regionális mintavétel','Public matches':'Nyilvános mérkőzések','Joined':'Csatlakozott'
+    'Regional sample':'Regionális mintavétel','Public matches':'Nyilvános mérkőzések','Joined':'Csatlakozott',
+    'Account':'Fiók','Progression':'Előrehaladás','Performance':'Teljesítmény','Other details':'További adatok'
   };
   const english={shortId:'Player ID',createdAt:'Created',membersCount:'Members',monthScores:'Monthly score',allScores:'Lifetime score',
     currentClanWarPosition:'Clan war position',lastSeen:'Last observed activity',totalXp:'Total XP',xpSinceLastLevel:'XP this level',
@@ -35,7 +36,106 @@
   let language='en',state,timer,generation=0,previousFocus,busy=false,stack=[];
   const host=document.createElement('section');host.id='ks-public-stats';host.hidden=true;
   const root=host.attachShadow({mode:'open'});document.body.append(host);
-  root.innerHTML='<style>:host{all:initial;position:fixed;inset:0;z-index:2147483646;background:#05070bc9;color:#f4f5f8;font:15px/1.5 system-ui,sans-serif;display:grid;place-items:center}:host([hidden]){display:none}article{box-sizing:border-box;width:min(1000px,96vw);height:min(760px,91vh);background:#14161d;border:1px solid #544530;border-radius:14px;display:flex;flex-direction:column;padding:clamp(12px,2vw,24px);gap:10px}header,nav,form,.tools,.pager{display:flex;align-items:center;flex-wrap:wrap;gap:8px}header strong{font-size:22px;margin-right:auto}button,input,select{font:inherit;border:1px solid #484b55;border-radius:6px;background:#22252e;color:inherit;padding:5px 10px}button{cursor:pointer}button:hover,button[aria-current=true]{color:#ffbf62;border-color:#e79d30}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #ffb642}input{min-width:min(260px,55vw)}main{overflow:auto;flex:1;min-height:0}small{color:#bbc1cc}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:7px;border-bottom:1px solid #30343c;overflow-wrap:anywhere}th{color:#ffc26b}h2{margin:5px 0}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}dl div{padding:8px;background:#20232b;border-radius:6px}dt{color:#bdc2cd;font-size:13px}dd{margin:2px 0;overflow-wrap:anywhere}section{overflow-x:auto}button:disabled{opacity:.45}</style><article role="dialog" aria-modal="true" aria-label="KirkaStats"><header></header><nav></nav><aside></aside><small role="status"></small><main></main></article>';
+  root.innerHTML=`
+    <style>
+      :host{all:initial;position:fixed;inset:0;z-index:2147483646;background:#020307d4;
+        color:#f7f7fb;font:14px/1.45 'Segoe UI',Arial,sans-serif;display:grid;place-items:center}
+      :host([hidden]){display:none}
+      *,*::before,*::after{box-sizing:border-box}
+      article{--accent:#ff9b14;--muted:#b9bdc9;--line:#ffffff16;--card:#151820;
+        width:min(1470px,calc(100vw - 26px));height:min(880px,calc(100dvh - 24px));
+        overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+        border:1px solid #ff9a252e;border-radius:14px;color-scheme:dark;
+        background:radial-gradient(ellipse at 87% 2%,#26324b58,transparent 58%),
+          radial-gradient(ellipse at 0% 100%,#6a310c66,transparent 53%),#0a0c11;
+        box-shadow:0 28px 98px #000d}
+      header{display:flex;align-items:center;justify-content:space-between;gap:14px;
+        min-width:0;padding:16px clamp(14px,2.1vw,30px);border-bottom:1px solid var(--line);background:#08090dbf}
+      .brand,.actions,.tools,.pager,.detail-title{display:flex;align-items:center;gap:9px}
+      .brand{min-width:0;gap:16px}
+      .brand strong{font-size:clamp(20px,3vw,31px);line-height:1.04;font-weight:840;letter-spacing:-.7px;overflow-wrap:anywhere}
+      .logo{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:9px;
+        border:1px solid #ff9a254d;background:linear-gradient(145deg,#462414,#110d10 60%);
+        color:#ffa62b;font-size:26px;font-weight:900;font-style:italic;box-shadow:inset 0 1px #ffae4740}
+      .actions{flex-wrap:wrap;justify-content:end}
+      .workspace{min-height:0;display:grid;grid-template-columns:clamp(170px,20vw,238px) minmax(0,1fr)}
+      nav{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:5px;padding:20px 14px;
+        border-right:1px solid var(--line);background:linear-gradient(100deg,#0d0e13,#14151b)}
+      button,input,select{min-width:0;font:inherit;color:inherit;min-height:36px;border:1px solid #ffffff24;
+        border-radius:8px;padding:7px 11px;background:linear-gradient(#292c35,#191b22)}
+      button{cursor:pointer;font-weight:650}
+      button:hover:not(:disabled){background:linear-gradient(#463125,#2c211c);border-color:#fa9b3aac}
+      button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{
+        outline:2px solid #ffb347;outline-offset:2px}
+      button:disabled{opacity:.42;cursor:default}
+      .close{color:#ffb949}
+      nav button{width:100%;text-align:left;display:flex;align-items:center;gap:12px;min-height:48px;
+        border-color:transparent;border-bottom-color:var(--line);background:none;overflow-wrap:anywhere}
+      nav svg{width:21px;height:21px;flex:none}
+      nav [aria-current=true],.tools [aria-pressed=true]{color:#fff4e3;border-color:#e78131;
+        background:linear-gradient(105deg,#7d3e12,#422411 59%,#241914);box-shadow:inset 3px 0 var(--accent)}
+      .content{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0}
+      .context{padding:18px clamp(12px,2.6vw,34px) 11px}
+      .context h1{font-size:clamp(20px,3vw,28px);line-height:1.08;letter-spacing:-.45px;margin:0}
+      aside:empty{display:none}
+      aside{display:grid;gap:10px;margin-top:12px}
+      form,.tools,.detail-title{display:flex;flex-wrap:wrap}
+      form{gap:8px;align-items:center}
+      input,select{background:#12141b}
+      input[type=search]{flex:1 1 200px;max-width:480px}
+      input[type=number]{flex:1 1 125px;max-width:155px}
+      select{max-inline-size:100%}
+      input::placeholder{color:var(--muted)}
+      form button[type=submit]{border-color:#ff9f3d9e;background:linear-gradient(#75411c,#462717);color:#fff1d2}
+      main{overflow:auto;min-width:0;min-height:0;padding:0 clamp(12px,2.6vw,34px) 22px;
+        scrollbar-color:#755737 #14161c;overflow-wrap:anywhere;overscroll-behavior:contain}
+      main h2{margin:8px 0 10px;font-size:21px;line-height:1.2}
+      .detail-title{justify-content:space-between;margin-bottom:8px}
+      .detail-title h2{margin:0}
+      small{color:var(--muted)}
+      footer{min-width:0;padding:8px clamp(12px,2vw,27px);border-top:1px solid var(--line);background:#0b0d12;
+        color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+      .stat-card,details,.data-table{background:linear-gradient(146deg,#1b1e27,var(--card) 62%);
+        border:1px solid var(--line);border-radius:11px;margin:0 0 12px}
+      .stat-card,details{padding:12px}
+      .stat-card h3{margin:0 0 9px;color:#ffc36f;font-size:14px}
+      .stat-card dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px;margin:0}
+      .stat-card dl div{min-width:0;padding:8px 10px;border-radius:7px;background:#0d0f159c;border:1px solid #ffffff0b}
+      dt{color:var(--muted);font-size:12px}
+      dd{margin:2px 0 0;font-weight:700;font-variant-numeric:tabular-nums}
+      .data-table{overflow:auto;max-height:min(56dvh,540px);scrollbar-color:#755737 #14161c}
+      table{border-collapse:separate;border-spacing:0;width:100%;text-align:left}
+      th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left}
+      th{background:#20222b;color:#ffc36f;position:sticky;top:0;z-index:1;font-size:12px}
+      td{background:#15171e}
+      tr:nth-child(even) td{background:#1b1d25}
+      tr:hover td{background:#28231f}
+      td button{max-width:100%;text-align:left;overflow-wrap:anywhere;min-height:32px}
+      .number{text-align:right;font-variant-numeric:tabular-nums}
+      .pager{justify-content:flex-end;flex-wrap:wrap;margin:0 0 12px}
+      @media(max-width:720px){
+        article{width:calc(100vw - 12px);height:calc(100dvh - 12px)}
+        header{padding:9px 10px;gap:8px}
+        .brand{gap:7px}.logo{width:31px;height:31px;font-size:19px}
+        .actions{gap:4px}button{padding-inline:7px}
+        .workspace{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+        nav{flex-direction:row;padding:6px;gap:4px;border-right:0;border-bottom:1px solid var(--line)}
+        nav button{width:auto;flex:none;min-height:35px;gap:6px}nav svg{width:14px;height:14px}
+        .context{padding-top:10px}.context h1{font-size:19px}
+        th,td{padding:7px;min-width:82px}
+      }
+    </style>
+    <article role="dialog" aria-modal="true" aria-label="KirkaStats">
+      <header></header>
+      <div class="workspace">
+        <nav aria-label="KirkaStats"></nav>
+        <section class="content">
+          <div class="context"><h1></h1><aside></aside></div>
+          <main></main>
+        </section>
+      </div>
+      <footer role="status"></footer>
+    </article>`;
   const at=s=>root.querySelector(s),main=at('main'),aside=at('aside'),status=at('[role=status]');
   function el(tag,content){const n=document.createElement(tag);if(content!=null)n.textContent=content;return n;}
   function btn(label,fn){const n=el('button',label);n.type='button';n.onclick=fn;return n;}
@@ -43,10 +143,25 @@
     if(typeof x==='string'&&/^\d{4}-\d\d-\d\dT/.test(x)&&Number.isFinite(Date.parse(x)))return new Date(x).toLocaleString(language);
     return String(x);}
   function display(n,x){if(x instanceof Node)n.append(x);else n.textContent=fmt(x);}
-  function stats(parent,obj){const dl=el('dl');for(const [k,v] of Object.entries(obj)){const item=el('div'),dd=el('dd');display(dd,v);item.append(el('dt',t(k)),dd);dl.append(item);}parent.append(dl);}
+  function stats(parent,obj,title){
+    const entries=Object.entries(obj);
+    if(!entries.length)return;
+    const card=el('section'),dl=el('dl');
+    card.className='stat-card';
+    if(title)card.append(el('h3',t(title)));
+    for(const [k,v] of entries){
+      const item=el('div'),dd=el('dd');display(dd,v);item.append(el('dt',t(k)),dd);dl.append(item);
+    }
+    card.append(dl);parent.append(card);
+  }
+  const numeric=new Set(['position','level','score','scores','monthScores','allScores','membersCount',
+    'count','rating','Published rooms','HTTP (ms)','average','trend','amount']);
   function table(cols,rows){const section=el('section'),tab=el('table'),thead=el('thead'),tr=el('tr'),body=el('tbody');
-    cols.forEach(c=>tr.append(el('th',t(c))));thead.append(tr);tab.append(thead,body);
-    for(const row of rows){const tr=el('tr');row.forEach(v=>{const td=el('td');display(td,v);tr.append(td);});body.append(tr);}
+    section.className='data-table';
+    section.tabIndex=0;
+    section.setAttribute('aria-label',cols.map(t).join(', '));
+    cols.forEach(c=>{const th=el('th',t(c));th.scope='col';if(numeric.has(c))th.className='number';tr.append(th);});thead.append(tr);tab.append(thead,body);
+    for(const row of rows){const tr=el('tr');row.forEach((v,i)=>{const td=el('td');if(numeric.has(cols[i]))td.className='number';display(td,v);tr.append(td);});body.append(tr);}
     section.append(tab);main.append(section);}
   function remember(r){const id=r.shortId||r.userId;if(r.name&&id){players.set(id,r.name);if(players.size>6000)players.delete(players.keys().next().value);}}
   function profileButton(r){remember(r);const id=r.shortId||r.userId;return id?btn(r.name,()=>go('player',id)):r.name;}
@@ -57,12 +172,29 @@
       const b=btn(t(label),()=>{state.page+=delta;draw();main.scrollTop=0;});b.disabled=(state.page+delta)<0||(state.page+delta)*size>=rows.length;bar.append(b);}
       bar.append(el('small',(state.page+1)+' / '+Math.ceil(rows.length/size)));main.append(bar);}}
   const tabs={search:'Players',clans:'Clans',leaderboard:'Leaderboard',market:'Market',servers:'Servers'};
+  const parentTab={player:'search',inventory:'search',clan:'clans',skin:'market',ranked1V1:'leaderboard',ranked2V2:'leaderboard',rankedSAD:'leaderboard'};
+  const titles={player:'Profile',inventory:'Inventory',clan:'Clan details',skin:'Price details'};
+  const tabIcon={
+    search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
+    clans:'<path d="M12 22c5-2 8-7 8-12V5l-8-3-8 3v5c0 5 3 10 8 12Z"/><path d="m9 12 2 2 4-5"/>',
+    leaderboard:'<path d="M7 3h10v5a5 5 0 0 1-10 0V3Zm5 10v6m-4 2h8M7 5H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4"/>',
+    market:'<path d="M4 9h16l-2-5H6L4 9Zm1 0v11h14V9M9 20v-6h6v6"/>',
+    servers:'<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h1m-1 9h1"/>'
+  };
   function chrome(){
     const back=btn('‹ '+t('Back'),()=>{const old=stack.pop();if(old)enter(old);});back.disabled=!stack.length;
-    at('header').replaceChildren(el('strong','KirkaStats'),back,btn(t('Refresh'),()=>reload()),btn('× '+t('Close'),close));
+    const brand=el('div'),mark=el('span','K'),actions=el('div'),closeButton=btn('× '+t('Close'),close);
+    brand.className='brand';mark.className='logo';mark.setAttribute('aria-hidden','true');
+    brand.append(mark,el('strong','Kirka Stats'));
+    actions.className='actions';closeButton.className='close';
+    actions.append(back,btn(t('Refresh'),()=>reload()),closeButton);
+    at('header').replaceChildren(brand,actions);
+    at('.context h1').textContent=t(titles[state.kind]||tabs[parentTab[state.kind]||state.kind]||'Leaderboard');
     const nav=at('nav');nav.replaceChildren();for(const [kind,label] of Object.entries(tabs)){
-      const b=btn(t(label),()=>go(kind));b.setAttribute('aria-current',String(kind===state.kind||
-        ({player:'search',inventory:'search',clan:'clans',skin:'market',ranked1V1:'leaderboard',ranked2V2:'leaderboard',rankedSAD:'leaderboard'})[state.kind]===kind));nav.append(b);}
+      const b=btn('',()=>go(kind));
+      b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+tabIcon[kind]+'</svg>';
+      b.append(el('span',t(label)));
+      b.setAttribute('aria-current',String(kind===(parentTab[state.kind]||state.kind)));nav.append(b);}
     aside.replaceChildren();const k=state.kind;
     if(['search','clans','clan','market','inventory','leaderboard','ranked1V1','ranked2V2','rankedSAD'].includes(k)){
       const form=el('form'),input=el('input');input.type='search';input.maxLength=80;
@@ -84,7 +216,9 @@
           box.oninput=()=>{state[key]=box.value;state.page=0;draw();};form.append(box);}
       }
       aside.append(form);}
-    if(k==='leaderboard'||k.startsWith('ranked')){const modes=el('div');modes.className='tools';for(const [a,b] of Object.entries({leaderboard:'Solo',ranked1V1:'1v1',ranked2V2:'2v2',rankedSAD:'S&D'}))modes.append(btn(t(b),()=>go(a)));aside.append(modes);}
+    if(k==='leaderboard'||k.startsWith('ranked')){const modes=el('div');modes.className='tools';for(const [a,b] of Object.entries({leaderboard:'Solo',ranked1V1:'1v1',ranked2V2:'2v2',rankedSAD:'S&D'})){
+      const button=btn(t(b),()=>go(a));button.setAttribute('aria-pressed',String(k===a));modes.append(button);
+    }aside.append(modes);}
   }
   function draw(){
     const k=state.kind,d=state.payload?.data,q=state.filter.trim().toLowerCase(),has=(...vs)=>vs.some(v=>String(v??'').toLowerCase().includes(q));
@@ -96,11 +230,24 @@
     }
     if(!d)return;
     if(k==='player'){
-      main.append(el('h2',d.name+'  #'+d.shortId),btn(t('Inventory'),()=>go('inventory',d.shortId)));
+      const title=el('div');title.className='detail-title';
+      title.append(el('h2',d.name+'  #'+d.shortId),btn(t('Inventory'),()=>go('inventory',d.shortId)));main.append(title);
       if(d.rank){const badge=el('strong',t('rank')+' · '+d.rank);badge.className='rank';main.append(badge);}
       const ratio=(a,b,f=1)=>a!=null&&b>0?a/b*f:null;
       const {id,name,shortId,banReported,...details}=d;if(banReported)main.append(el('strong',t('Banned')));
-      stats(main,{...details,clan:d.clan?btn(d.clan,()=>go('clan',d.clan)):null,'K/D':ratio(d.kills,d.deaths),'Win rate (%)':ratio(d.wins,d.games,100)});return;
+      const values={...details,clan:d.clan?btn(d.clan,()=>go('clan',d.clan)):null,
+        'K/D':ratio(d.kills,d.deaths),'Win rate (%)':ratio(d.wins,d.games,100)};
+      const groups={
+        Account:['clan','createdAt','bio','coins','diamonds'],
+        Performance:['games','wins','kills','deaths','headshots','scores','K/D','Win rate (%)'],
+        Progression:['level','totalXp','xpSinceLastLevel','xpUntilNextLevel','rank','klo','klo1V1','kloRanked','kloPOINT2V2','kloSAD'],
+        Inventory:['body','weapon']
+      };
+      for(const [label,keys] of Object.entries(groups)){
+        const group={};for(const key of keys)if(Object.hasOwn(values,key)){group[key]=values[key];delete values[key];}
+        stats(main,group,label);
+      }
+      stats(main,values,'Other details');return;
     }
     if(k==='inventory'){const priced=d.filter(x=>x.average>0&&x.amount!=null);stats(main,{'Estimated inventory value':priced.length?priced.reduce((sum,x)=>sum+x.average*x.amount,0):null,'Priced entries':priced.length+' / '+d.length});
       const favorites=new Set((window.__KS_WORKSHOP__?.getConfig()?.inventory||[]).filter(x=>x.favorite).map(x=>x.item.toLowerCase()));
@@ -155,7 +302,11 @@
       if(version!==generation)return;view.payload=data;
       status.textContent=data.source+' · '+t(data.stale?'Cached data':'Last successful read')+' · '+new Date(data.stamp).toLocaleString(language);
       const scroll=main.scrollTop,focus=main.contains(root.activeElement)?root.activeElement?.textContent:null;
+      const positions=Array.from(main.querySelectorAll('.data-table'),table=>[table.scrollLeft,table.scrollTop]);
       draw();main.scrollTop=scroll;
+      main.querySelectorAll('.data-table').forEach((table,index)=>{
+        if(positions[index])table.scrollTo(...positions[index]);
+      });
       if(focus){const next=[...main.querySelectorAll('button,summary')].find(n=>n.textContent===focus);(next||at('header button:last-child')).focus({preventScroll:true});}
     }catch{if(version===generation){status.textContent=t('Source unavailable. Try again.');if(view.payload)status.textContent+=' · '+t('Cached data');}}
     finally{if(version===generation){busy=false;if(!host.hidden&&!document.hidden)timer=setTimeout(reload,k==='inventory'?120000:['market','skin'].includes(k)||k.startsWith('ranked')?60000:30000);}}
@@ -172,7 +323,7 @@
   function close(){if(host.hidden)return;clearTimeout(timer);generation++;busy=false;host.hidden=true;window.dispatchEvent(new Event('ks-stats-visibility'));state=null;stack=[];main.replaceChildren();
     if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});}
   host.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close();}
-    if(e.key==='Tab'){const nodes=[...root.querySelectorAll('button:not(:disabled),input,select,summary')];
+    if(e.key==='Tab'){const nodes=[...root.querySelectorAll('button:not(:disabled),input,select,summary,[tabindex="0"]')];
       if(e.shiftKey&&root.activeElement===nodes[0]){e.preventDefault();nodes.at(-1)?.focus();}
       if(!e.shiftKey&&root.activeElement===nodes.at(-1)){e.preventDefault();nodes[0]?.focus();}}});
   host.addEventListener('click',e=>{if(e.composedPath()[0]===host)close();});
@@ -196,14 +347,50 @@
   }
   for(const ev of ['click','keydown'])document.addEventListener(ev,selectRank);
   const itemNames='.trade-window .oi-name,.trade-window .ii-name,.inventory .name-skin,.inventory .item-name,.inventory .item-card .name,.trade .item-name,.market .listing .name';
-  function dataButton(parent,key,label,action,after=false){
-    const existing=after?parent.nextElementSibling:parent.querySelector(':scope > [data-ks-public-action]');
-    if(existing?.dataset.ksPublicAction===key)return;
-    const b=btn(label,e=>{e.preventDefault();e.stopPropagation();action();});
-    b.dataset.ksPublicAction=key;
-    b.style.cssText='display:inline-block;position:relative;z-index:2;margin:2px 5px;padding:4px 8px;font:600 12px/1.25 system-ui;color:#ffc063;background:#191b21;border:1px solid #765323;border-radius:5px;cursor:pointer';
-    if(after)parent.after(b);else parent.prepend(b);
+  // Keep the shortcuts out of Kirka's flex rows, item grids and scroll tracks.
+  const shortcuts=document.createElement('div');
+  shortcuts.id='ks-public-shortcuts';
+  const shortcutStyle=document.createElement('style');
+  shortcutStyle.textContent=`
+    #ks-public-shortcuts{position:fixed;inset:0;pointer-events:none;z-index:2147483644}
+    #ks-public-shortcuts button{position:absolute;pointer-events:auto;font:650 12px/1.3 "Segoe UI",sans-serif;
+      color:#ffcd83;background:linear-gradient(#2c2724,#18191e);border:1px solid #9a6a37;
+      border-radius:7px;box-shadow:0 3px 12px #0007;padding:6px 10px;cursor:pointer}
+    #ks-public-shortcuts button:hover,#ks-public-shortcuts button:focus-visible{
+      border-color:#ffa951;color:white;outline:1px solid #ffa951}
+    #ks-public-shortcuts .surface{inset:auto 12px 12px auto}
+  `;
+  document.head.append(shortcutStyle);
+  const surface=btn('Kirka Stats',()=>open(surfaceKind));surface.className='surface';surface.hidden=true;
+  const context=btn('',()=>contextAction?.());context.hidden=true;
+  shortcuts.append(surface,context);document.body.append(shortcuts);
+  let surfaceKind='search',contextTarget=null,contextAction=null;
+  function clearContext(){
+    contextTarget=null;contextAction=null;context.hidden=true;visibility.disconnect();
   }
+  function positionContext(){
+    if(!contextTarget?.isConnected||!contextTarget.getClientRects().length){clearContext();return;}
+    const r=contextTarget.getBoundingClientRect();
+    if(r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth){clearContext();return;}
+    const width=context.offsetWidth,height=context.offsetHeight;
+    const x=r.right+width+12<=innerWidth?r.right+6:Math.max(6,r.left-width-6);
+    const y=Math.min(innerHeight-height-6,Math.max(6,r.top+(r.height-height)/2));
+    context.style.left=x+'px';context.style.top=y+'px';
+  }
+  const visibility=new IntersectionObserver(entries=>{
+    if(entries.some(entry=>entry.target===contextTarget&&!entry.isIntersecting))clearContext();
+  });
+  function contextual(target,key,label,action){
+    if(!target.getClientRects().length)return;
+    if(target!==contextTarget){visibility.disconnect();visibility.observe(target);}
+    contextTarget=target;contextAction=action;
+    context.textContent=label;context.dataset.ksPublicAction=key;context.hidden=false;
+    positionContext();
+  }
+  window.addEventListener('scroll',()=>{if(contextTarget)positionContext();},{capture:true,passive:true});
+  window.addEventListener('resize',()=>{if(contextTarget)positionContext();});
+  window.addEventListener('ks-stats-visibility',()=>{shortcuts.hidden=!host.hidden;});
+  window.__KS_GAME_RUNTIME__?.on?.('route',()=>{surface.hidden=true;clearContext();});
   let lobbyButton=null,lobbyRegion='',nextCheck=0;
   async function lobbyLatency(manual=false){
     const rt=window.__KS_GAME_RUNTIME__;
@@ -230,31 +417,36 @@
   let lobbyCheck=0;
   window.__KS_GAME_RUNTIME__?.on?.('refresh',()=>{if(Date.now()>lobbyCheck){lobbyCheck=Date.now()+3000;void lobbyLatency();}});
   function nativeLinks(){
-    if(document.hidden||document.pointerLockElement||window.__KS_GAME_RUNTIME__?.getStatus?.()?.scene==='match')return;
-    for(const [selector,kind,label] of surfaces)for(const panel of document.querySelectorAll(selector)){
-      if(!panel.getClientRects().length)continue;
-      dataButton(panel,kind,'KirkaStats · '+t(label),()=>open(kind));}
+    if(document.hidden||document.pointerLockElement||window.__KS_GAME_RUNTIME__?.getStatus?.()?.scene==='match'){
+      surface.hidden=true;clearContext();return;
+    }
+    const match=surfaces.find(([selector])=>[...document.querySelectorAll(selector)].some(panel=>panel.getClientRects().length));
+    surface.hidden=!match;
+    if(match){surfaceKind=match[1];surface.textContent='Kirka Stats · '+t(match[2]);surface.dataset.ksPublicAction=match[1];}
     for(const row of document.querySelectorAll(nativeRank)){
       const name=clanAtRank(row);if(!name||name==='~')continue;
       row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-label',t('Clan details')+' · '+name);row.style.cursor='pointer';}
-    for(const n of document.querySelectorAll(clanNames)){
-      if(n.getClientRects().length)dataButton(n,'clan',t('Clan details'),()=>open('clan',n.textContent.trim()),true);}
-    for(const n of document.querySelectorAll('.friends .friend-id,.profile-cont .short-id,.profile-page .short-id,.member-shortid')){
-      if(n.getClientRects().length && /^#?[\da-z]{6}$/i.test(n.textContent.trim()))
-        dataButton(n,'profile',t('Profile'),()=>open('player',n.textContent.trim()),true);}
+    if(contextTarget&&!contextTarget.isConnected)clearContext();
   }
-  // One contextual price button for the pointed or focused item. Native item clicks still work.
-  let lastItem=null;
-  function offerPrice(event){
+  const profileIds='.friends .friend-id,.profile-cont .short-id,.profile-page .short-id,.member-shortid';
+  function offerContext(event){
     const n=event.target;
-    if(!(n instanceof Element)||document.pointerLockElement||host.contains(n))return;
+    if(!(n instanceof Element)||!host.hidden||document.pointerLockElement||shortcuts.contains(n)||
+       window.__KS_GAME_RUNTIME__?.getStatus?.()?.scene==='match')return;
+    const clan=n.closest(clanNames);
+    if(clan?.textContent.trim()){
+      contextual(clan,'clan',t('Clan details'),()=>open('clan',clan.textContent.trim()));return;
+    }
+    const id=n.closest(profileIds);
+    if(id&&/^#?[\da-z]{6}$/i.test(id.textContent.trim())){
+      contextual(id,'profile',t('Profile'),()=>open('player',id.textContent.trim()));return;
+    }
     const row=n.closest('.offer-item,.inv-item,.inventory .item,.inventory .subject,.inventory .item-card,.trade-window .inventory-item,.market .listing');
     const label=n.closest(itemNames)||row?.querySelector('.oi-name,.ii-name,.name-skin,.item-name,.name,.subj-title');
-    if(!label||!label.textContent.trim()||!label.getClientRects().length)return;
-    if(lastItem!==label){if(lastItem?.nextElementSibling?.dataset.ksPublicAction==='item')lastItem.nextElementSibling.remove();lastItem=label;}
-    dataButton(label,'item',t('Price details'),()=>open('market','',label.textContent.trim()),true);
+    if(label?.textContent.trim()){contextual(label,'item',t('Price details'),()=>open('market','',label.textContent.trim()));return;}
+    if(event.type==='click')clearContext();
   }
-  for(const event of ['pointerover','focusin','click'])document.addEventListener(event,offerPrice,{passive:true});
+  for(const event of ['pointerover','focusin','click'])document.addEventListener(event,offerContext,{passive:true});
   let scheduled=false;
   function schedule(){
     if(scheduled||document.hidden||document.pointerLockElement)return;
@@ -262,7 +454,7 @@
   }
   const watch=new MutationObserver(changes=>{
     if(document.pointerLockElement||document.hidden||window.__KS_GAME_RUNTIME__?.getStatus?.()?.scene==='match')return;
-    if(changes.some(c=>Array.from(c.addedNodes).some(n=>n.nodeType===1&&!n.hasAttribute('data-ks-public-action'))))schedule();
+    if(changes.some(c=>!shortcuts.contains(c.target)&&Array.from(c.addedNodes).some(n=>n.nodeType===1)))schedule();
   });
   watch.observe(document.body,{subtree:true,childList:true});
   document.addEventListener('visibilitychange',schedule);document.addEventListener('pointerlockchange',schedule);

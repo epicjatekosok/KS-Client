@@ -238,6 +238,45 @@ with sync_playwright() as pw:
     }""")
     assert page.evaluate(check_style, '.desktop-game-interface .button') == 'none'
     assert 'gradient(' in page.evaluate(check_style, '.settings-holder .button')
+
+    for path, panel, rank_list in [
+        ('/hub/clans/champions-league', 'clans champions-list', 'items'),
+        ('/hub/clans/my-clan', 'my-clan', 'members-list'),
+    ]:
+        page.evaluate("""([path, panel, rankList]) => {
+          history.pushState({}, '', path);
+          const rows=Array.from({length:48}, (_,i)=>'<div style="height:25px">Member '+(i+1)+'</div>').join('');
+          document.querySelector('#app').innerHTML = '<div class="'+panel+'" style="position:fixed;inset:30px 12px 25px;overflow:hidden">' +
+            '<div style="height:62px">Clan header</div><div class="'+rankList+'" style="height:790px;overflow:hidden">'+rows+'</div></div>';
+        }""", [path, panel, rank_list])
+        roster = page.locator('[data-ks-fit-roster]')
+        expect(roster).to_have_count(1)
+        roster.evaluate('el => {el.scrollTop=el.scrollHeight}')
+        assert roster.evaluate("""el => {
+          const last=el.lastElementChild.getBoundingClientRect(), box=el.getBoundingClientRect();
+          return last.bottom <= box.bottom + 1 && last.bottom <= innerHeight - 24;
+        }"""), path
+
+    for small in (False, True):
+        page.set_viewport_size({'width': 560 if small else 960, 'height': 540})
+        page.evaluate("""stacked => {
+          history.pushState({}, '', '/inventory');
+          const skinPosition=stacked ? 'top:160px;left:8px;right:8px' : 'top:84px;left:240px;right:8px';
+          document.querySelector('#app').innerHTML = '<div class="inventory" style="position:fixed;inset:0">' +
+            '<div class="equipped-weapons" style="position:absolute;left:12px;top:150px;width:345px;display:flex">' +
+            ['Rifle','Pistol','Knife'].map(label=>'<button style="min-width:110px;height:38px">'+label+'</button>').join('') +
+            '</div><div class="skin-list" style="position:absolute;'+skinPosition+';bottom:40px;overflow:auto">' +
+            '<button class="item-card">Skin card</button></div></div>';
+        }""", small)
+        weapon_slots = page.locator('.equipped-weapons')
+        if small:
+            expect(page.locator('[data-ks-inventory-clearance]')).to_have_count(1)
+            assert page.locator('.item-card').bounding_box()['y'] >= weapon_slots.bounding_box()['y'] + weapon_slots.bounding_box()['height']
+        else:
+            expect(page.locator('[data-ks-fit-equipment]')).to_have_count(1)
+            assert weapon_slots.bounding_box()['x'] + weapon_slots.bounding_box()['width'] < page.locator('.skin-list').bounding_box()['x']
+        for label in ('Rifle','Pistol','Knife','Skin card'):
+            page.get_by_role('button',name=label,exact=True).click()
     browser.close()
 
-print('PASS: native lobby artwork, shortcuts, menu subroutes and settings palette')
+print('PASS: lobby theme and shortcuts, native clan scroll limits and equipment clearance')

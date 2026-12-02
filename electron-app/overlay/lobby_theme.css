@@ -332,3 +332,44 @@ html[data-ks-kirka-menu]:not(:has(.desktop-game-interface,.game-interface canvas
     outline-color: var(--ks-menu-highlight);
   }
 }
+
+/* These are Kirka's own scrolling viewports and equipment groups. */
+[data-ks-fit-roster] {
+  box-sizing: border-box;
+  min-block-size: 0 !important;
+  max-block-size: var(--ks-roster-height) !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain;
+  scroll-padding-block-end: 8px;
+}
+
+[data-ks-fit-equipment] {
+  box-sizing: border-box;
+  min-inline-size: 0 !important;
+  max-inline-size: var(--ks-equipment-width) !important;
+  flex-wrap: wrap !important;
+}
+[data-ks-fit-equipment] > * {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+[data-ks-fit-equipment] img { max-inline-size: 100%; object-fit: contain; }
+[data-ks-stacked-equipment] { z-index: 1; }
+[data-ks-inventory-clearance] {
+  box-sizing: border-box;
+  padding-block-start: var(--ks-inventory-clearance) !important;
+}
+[data-ks-deep-inventory] {
+  position: fixed;
+  inset: auto auto 12px 12px;
+  max-inline-size: min(60vw,430px);
+  z-index: 20;
+  pointer-events: none;
+  padding: 3px 6px;
+  border-radius: 4px;
+  color: #ffce80;
+  background: #101117e8;
+  font: 11px/1.3 "Segoe UI",sans-serif;
+}
+[data-ks-deep-inventory][hidden] { display: none; }

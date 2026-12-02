@@ -289,14 +289,19 @@ function addProfileNote(){
   el.appendChild(note);
  }
 }
+let inventoryCountNote;
 function addInventoryCount(){
- const el=document.querySelector('.inventory .items,.inventory .item-list,.inventory');if(!el)return;
- const note=el.querySelector('[data-ks-deep-inventory]')||document.createElement('div');note.dataset.ksDeepInventory='true';
- note.style.cssText='color:#e8b657;font:11px Segoe UI,Arial;margin:4px 0;pointer-events:none';
+ if(!document.querySelector('.inventory'))return;
+ if(!inventoryCountNote){
+  inventoryCountNote=document.createElement('div');
+  inventoryCountNote.dataset.ksDeepInventory='true';
+  document.body.append(inventoryCountNote);
+ }
+ const note=inventoryCountNote;
+ note.hidden=false;
  const count=inventorySnapshot().visibleCount;const label=window.__KS_CLIENT__?.translate?.('KS Client: {0} visible inventory items (not account total)',count)
    ?? ('KS Client: '+count+' visible inventory items (not account total)');
  if(note.textContent!==label)note.textContent=label;
- if(!note.isConnected)el.prepend(note);
 }
 let timer=null;
 function refresh(){
@@ -306,8 +311,9 @@ function refresh(){
  if(current==='match'){readStats();attachFeeds();}
  if(current==='profile')addProfileNote();
  if(current==='inventory')addInventoryCount();
+ else if(inventoryCountNote)inventoryCountNote.hidden=true;
 }
-function destroy(){clearInterval(timer);unsubscribeScene?.();for(const unsub of runtimeSubscriptions)unsub();runtimeSubscriptions=[];detachFeeds();listeners.clear();}
+function destroy(){clearInterval(timer);unsubscribeScene?.();for(const unsub of runtimeSubscriptions)unsub();runtimeSubscriptions=[];inventoryCountNote?.remove();detachFeeds();listeners.clear();}
 window.__KS_DEEP__=Object.freeze({getSnapshot,inventorySnapshot,marketSnapshot,scanFriends,friendsSnapshot,profileSnapshot,getStatus:()=>({scene:scene(),lastError,lastJoin,joinMode,observers:observers.size}),join,on,refresh,destroy});
 // Prefer instant transitions from the shared integration core; keep a
 // lightweight timer because Kirka's SPA changes DOM without changing routes.
