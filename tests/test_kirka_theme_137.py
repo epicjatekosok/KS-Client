@@ -450,7 +450,8 @@ with sync_playwright() as pw:
     expect(page.locator('.market input')).to_have_css('font-family','Verdana, Arial, sans-serif')
     expect(page.locator('.market input')).to_have_css('font-size','16.9px')
     expect(page.locator('.market article a')).to_have_css('color','rgb(140, 200, 255)')
-    assert '24px 24px' in page.locator('.page-background').evaluate('el => getComputedStyle(el).backgroundSize')
+    grid_paint=page.evaluate(check_style,'.page-background')
+    assert grid_paint.count('24px')==2 and grid_paint.count('repeating-linear-gradient')>=2,grid_paint
     expect(page.locator('#ks-menu-search')).to_have_css('background-color','rgb(24, 65, 108)')
     page.evaluate("chooseAppearance('gameThemeEnabled',false)")
     expect(page.locator('.market input')).to_have_css('background-color','rgb(26, 27, 34)')
