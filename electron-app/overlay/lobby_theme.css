@@ -29,6 +29,9 @@ html[data-ks-game-theme] {
 @scope (#app > .interface:has(> #left-icons):has(> #lobby-group):has(> #play)) {
   :scope {
     --ks-lobby-feet: 84%;
+    --ks-lobby-player-offset: 110px;
+    --ks-lobby-ring-width: clamp(144px,18.75vw,324px);
+    --ks-lobby-stage-light: var(--ks-game-lobby-glow,#ffb438);
     --ks-lobby-text: var(--ks-game-text,#f7f8fb);
     --ks-lobby-muted: var(--ks-game-muted,#c9cbd3);
     --ks-lobby-amber: var(--ks-game-accent,#ffb638);
@@ -45,6 +48,17 @@ html[data-ks-game-theme] {
     background:
       var(--ks-game-pattern,none) 0 0 / var(--ks-game-pattern-size,auto),
       linear-gradient(0deg,var(--ks-lobby-tint,transparent),transparent 76%),
+      radial-gradient(ellipse calc(var(--ks-plaza-light-radius,0px) * .19) 8%
+        at calc(var(--ks-plaza-light-x,50%) - var(--ks-plaza-light-radius,0px) * .75)
+           calc(var(--ks-plaza-light-y,100%) + 3.5%),
+        color-mix(in srgb,var(--ks-lobby-stage-light) 48%,transparent),transparent),
+      radial-gradient(ellipse calc(var(--ks-plaza-light-radius,0px) * .19) 8%
+        at calc(var(--ks-plaza-light-x,50%) + var(--ks-plaza-light-radius,0px) * .75)
+           calc(var(--ks-plaza-light-y,100%) + 3.5%),
+        color-mix(in srgb,var(--ks-lobby-stage-light) 48%,transparent),transparent),
+      radial-gradient(ellipse var(--ks-plaza-light-radius,0px) 7%
+        at var(--ks-plaza-light-x,50%) calc(var(--ks-plaza-light-y,100%) + 2.5%),
+        color-mix(in srgb,var(--ks-lobby-stage-light) 24%,transparent),transparent),
       linear-gradient(0deg,color-mix(in srgb,var(--ks-game-bg,#08090e) 86%,transparent),transparent 23% 86%,color-mix(in srgb,var(--ks-game-bg,#080b12) 53%,transparent)),
       linear-gradient(90deg,color-mix(in srgb,var(--ks-game-bg,#090b14) 60%,transparent),transparent 29% 71%,color-mix(in srgb,var(--ks-game-bg,#090b14) 60%,transparent)),
       var(--ks-lobby-plaza,none) center var(--ks-plaza-top,50%) / var(--ks-plaza-size,cover) no-repeat,
@@ -199,31 +213,38 @@ html[data-ks-game-theme] {
     box-shadow: inset 0 0 0 1px var(--ks-lobby-rim);
   }
 
-  /* The native group applies its own responsive scale to the player canvas.
-     Anchor the light at the local player's feet in that same coordinate space. */
+  /* Keep the native avatar above both concentric rings, even without a native z-index. */
+  #lobby-group #team-section:has(> .player-cont > #players-lobby) {
+    isolation: isolate;
+  }
+
   #lobby-group #team-section:has(> .player-cont > #players-lobby)::before,
   #lobby-group #team-section:has(> .player-cont > #players-lobby)::after {
     position: absolute;
     content: "";
     pointer-events: none;
-    left: calc(50% + 110px);
+    left: calc(50% + var(--ks-lobby-player-offset));
     top: var(--ks-lobby-feet);
     translate: -50% -50%;
-    width: 209px;
-    height: 27px;
+    box-sizing: border-box;
+    width: var(--ks-lobby-ring-width);
+    aspect-ratio: 6.55;
     border-radius: 50%;
-    border: 3px solid var(--ks-game-lobby-glow,#ffba37);
-    box-shadow: 0 0 12px var(--ks-game-lobby-glow,#ffa319),inset 0 0 14px var(--ks-game-lobby-glow,#ff8400),0 9px 28px var(--ks-game-lobby-glow,#f97b03);
-    background: radial-gradient(ellipse,color-mix(in srgb,var(--ks-game-lobby-glow,#fca247) 16%,transparent),transparent 64%);
+    border: 3px solid color-mix(in srgb,var(--ks-lobby-stage-light) 55%,#fff9d1);
+    box-shadow: 0 0 9px var(--ks-lobby-stage-light),
+      inset 0 0 9px color-mix(in srgb,var(--ks-lobby-stage-light) 80%,transparent),
+      0 9px 28px color-mix(in srgb,var(--ks-lobby-stage-light) 62%,transparent);
+    background: radial-gradient(ellipse,color-mix(in srgb,var(--ks-lobby-stage-light) 20%,transparent),transparent 72%);
     z-index: -1;
   }
 
   #lobby-group #team-section:has(> .player-cont > #players-lobby)::after {
-    width: 348px;
-    height: 48px;
-    border: 2px solid color-mix(in srgb,var(--ks-game-lobby-glow,#fc8617) 36%,transparent);
+    width: calc(var(--ks-lobby-ring-width) * 2.4);
+    aspect-ratio: 7.65;
+    border: 2px solid color-mix(in srgb,var(--ks-lobby-stage-light) 34%,transparent);
     background: none;
-    box-shadow: 0 0 30px color-mix(in srgb,var(--ks-game-lobby-glow,#fc8010) 16%,transparent),inset 0 -11px 26px color-mix(in srgb,var(--ks-game-lobby-glow,#fc8617) 12%,transparent);
+    box-shadow: 0 0 13px color-mix(in srgb,var(--ks-lobby-stage-light) 17%,transparent);
+    z-index: -2;
   }
 
   #play .play-btn {

@@ -10,7 +10,7 @@ app_dir = Path(__file__).resolve().parents[1] / 'electron-app'
 overlay = app_dir / 'overlay'
 logo = 'data:image/png;base64,' + base64.b64encode((app_dir / 'assets/ks-logo.png').read_bytes()).decode()
 plaza = (app_dir / 'assets/lobby-plaza.webp').read_bytes()
-assert sha256(plaza).hexdigest() == '6df8115f6b40ea55c423e2a3ab31dceefbf62cf5cd761d0b5e6a066f626dab08'
+assert sha256(plaza).hexdigest() == '8cc1624bbdb94c99c1bdb9aef07d77b8bf8ba6708a2d28d2f226cdedbe34e5dd'
 theme_css = (overlay / 'lobby_theme.css').read_text(encoding='utf8')
 theme_css += '#app > .interface { --ks-lobby-plaza:url(data:image/webp;base64,' + base64.b64encode(plaza).decode() + '); }'
 navigation = ('HUB', 'STORE', 'SERVERS', 'QUESTS', 'FRIENDS', 'INVENTORY', 'EDITOR')
@@ -157,8 +157,18 @@ with sync_playwright() as pw:
     expect(page.locator('#ks-gear')).to_be_hidden()
 
     stage = page.locator('#team-section')
-    assert stage.evaluate("(el) => getComputedStyle(el,'::before').pointerEvents") == 'none'
-    assert stage.evaluate("(el) => getComputedStyle(el,'::before').borderTopColor") == 'rgb(240, 170, 53)'
+    assert stage.evaluate("""el => {
+      const inner=getComputedStyle(el,'::before'),outer=getComputedStyle(el,'::after');
+      const paint=document.createElement('canvas').getContext('2d');
+      paint.fillStyle=inner.borderTopColor;
+      paint.fillRect(0,0,1,1);
+      const [red,green,blue]=paint.getImageData(0,0,1,1).data;
+      return inner.pointerEvents==='none' && outer.pointerEvents==='none' &&
+        inner.left===outer.left && inner.top===outer.top &&
+        parseFloat(outer.width)>2.35*parseFloat(inner.width) &&
+        Number(outer.zIndex)<Number(inner.zIndex) &&
+        red>235 && green>195 && blue<175;
+    }""")
     assert 'data:image/webp;base64,' in page.evaluate(check_style, '#app > .interface > .background')
 
     def aligned_floor():
@@ -168,8 +178,14 @@ with sync_playwright() as pw:
           const size=getComputedStyle(scene).backgroundSize.split(', ').find(value=>/^auto [0-9]+px$/.test(value)).split(' ');
           const top=parseFloat(scene.style.getPropertyValue('--ks-plaza-top'));
           const height=parseFloat(size[1]);
+          const lightX=parseFloat(scene.style.getPropertyValue('--ks-plaza-light-x'));
+          const lightY=parseFloat(scene.style.getPropertyValue('--ks-plaza-light-y'));
+          const scale=box.width/scene.clientWidth;
+          const nativeScale=stage.width/team.offsetWidth;
           return top<=0 && top+height>=box.height-1 && height*1500/844>=box.width-1 &&
-            Math.abs(box.top+top+.76*height-stage.top-.84*stage.height)<1;
+            Math.abs(box.top+top+.76*height-stage.top-.84*stage.height)<1 &&
+            Math.abs(lightX*scale+box.left-stage.left-stage.width/2-110*nativeScale)<1 &&
+            Math.abs(lightY*box.height/scene.clientHeight+box.top-stage.top-.84*stage.height)<1;
         }""")
 
     assert aligned_floor()

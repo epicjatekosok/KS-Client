@@ -31,22 +31,30 @@
       : (el.offsetWidth ? rect.width/el.offsetWidth : 1);
   }
   const lobbySelector='#app > .interface:has(> #left-icons):has(> #lobby-group):has(> #play)';
+  const plazaProperties=['--ks-plaza-size','--ks-plaza-top','--ks-plaza-light-x','--ks-plaza-light-y','--ks-plaza-light-radius'];
   let background,team;
   const lobbySize=new ResizeObserver(fitLobbyFloor);
   function fitLobbyFloor() {
     if (!background?.isConnected || !team?.isConnected) return;
     const box=background.getBoundingClientRect(),stage=team.getBoundingClientRect();
     const width=background.clientWidth,height=background.clientHeight;
-    if (!width || !height || !stage.height || !box.height) return;
-    const feet=(parseFloat(getComputedStyle(team).getPropertyValue('--ks-lobby-feet'))||84)/100;
+    if (!width || !height || !stage.width || !stage.height || !box.width || !box.height) return;
+    const styling=getComputedStyle(team);
+    const feet=(parseFloat(styling.getPropertyValue('--ks-lobby-feet'))||84)/100;
     const y=(stage.top+stage.height*feet-box.top)*height/box.height;
     if (y<=0 || y>=height) return;
-    // The plaza's orange reflection is at 76% of the original artwork.
-    // Enlarge the artwork enough to align it while still covering the background.
+    // Keep the intended spot on the pavement under the avatar at every window size.
     const floor=.76;
     const imageHeight=Math.ceil(Math.max(height,width*844/1500,y/floor,(height-y)/(1-floor)));
     write(background,'--ks-plaza-size','auto '+imageHeight+'px');
     write(background,'--ks-plaza-top',(y-imageHeight*floor)+'px');
+    const offset=parseFloat(styling.getPropertyValue('--ks-lobby-player-offset'))||110;
+    const stageScale=scale(team,stage,'width');
+    const x=(stage.left+stage.width/2+offset*stageScale-box.left)*width/box.width;
+    const ringWidth=Math.min(324,Math.max(144,innerWidth*.1875));
+    write(background,'--ks-plaza-light-x',x+'px');
+    write(background,'--ks-plaza-light-y',y+'px');
+    write(background,'--ks-plaza-light-radius',ringWidth*stageScale*.52*width/box.width+'px');
   }
   function findLobbyFloor() {
     const lobby=document.querySelector(lobbySelector);
@@ -54,8 +62,7 @@
     const nextTeam=lobby?.querySelector('#lobby-group #team-section:has(> .player-cont > #players-lobby)');
     if (background!==nextBackground || team!==nextTeam) {
       lobbySize.disconnect();
-      background?.style.removeProperty('--ks-plaza-size');
-      background?.style.removeProperty('--ks-plaza-top');
+      if(background)for(const property of plazaProperties)background.style.removeProperty(property);
       background=nextBackground;
       team=nextTeam;
       if (background && team) {
