@@ -1,6 +1,7 @@
 /* Use Kirka's existing menu controls, layout and player canvas. */
 @scope (#app > .interface:has(> #left-icons):has(> #lobby-group):has(> #play)) {
   :scope {
+    --ks-lobby-feet: 84%;
     --ks-lobby-text: #f7f8fb;
     --ks-lobby-muted: #c9cbd3;
     --ks-lobby-amber: #ffb638;
@@ -17,7 +18,7 @@
     background:
       linear-gradient(0deg,#08090edb,transparent 23% 86%,#080b1288),
       linear-gradient(90deg,#090b1499,transparent 29% 71%,#090b1499),
-      var(--ks-lobby-plaza,none) center / cover no-repeat,
+      var(--ks-lobby-plaza,none) center var(--ks-plaza-top,50%) / var(--ks-plaza-size,cover) no-repeat,
       linear-gradient(145deg,#0d1017 6%,#18253b 48%,#0f1018 88%);
   }
 
@@ -160,7 +161,7 @@
     content: "";
     pointer-events: none;
     left: calc(50% + 110px);
-    top: 84%;
+    top: var(--ks-lobby-feet);
     translate: -50% -50%;
     width: 209px;
     height: 27px;

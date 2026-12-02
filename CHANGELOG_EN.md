@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.40
+
+See [Lobby floor alignment, restored statistics shortcuts and interface translations](RELEASE_BETA_140_EN.md).
+
 ## Beta 1.0.39
 
 See [Centered reticles and consistent Kirka Stats shortcuts](RELEASE_BETA_139_EN.md).

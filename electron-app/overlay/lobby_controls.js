@@ -43,7 +43,6 @@
       label.className='ks-control-label';
       label.append('KS CLIENT');
       const subtitle=document.createElement('small');
-      subtitle.textContent='SETTINGS';
       label.append(subtitle);
       b.append(label);
     }
@@ -88,6 +87,9 @@
       const label=b.dataset.ksEntry==='community' ? 'Kirka Stats Discord' :
         window.__KS_CLIENT__.translate('Open KS Client settings');
       if(b.title!==label){b.title=label;b.setAttribute('aria-label',label);}
+      const subtitle=b.querySelector('small');
+      const settings=window.__KS_CLIENT__.translate('SETTINGS');
+      if(subtitle&&subtitle.textContent!==settings)subtitle.textContent=settings;
     }
   }
   refresh();

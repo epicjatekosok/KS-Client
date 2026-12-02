@@ -1,4 +1,4 @@
-"""Engine-independent KS Client 1.0.39 UI smoke test in local Chromium.
+"""Engine-independent KS Client 1.0.40 UI smoke test in local Chromium.
 Not a live test of Windows Electron, CEF, or FPS unlock.
 """
 from pathlib import Path
@@ -130,8 +130,8 @@ with sync_playwright() as play:
   assert page.locator('[data-setting="crosshairEnabled"]').count()==1
   page.locator('.ks-tab[data-group="Advanced"]').click()
   page.locator('.ks-subtab[data-tab="General"]').click()
-  assert page.locator('.ks-release').first.inner_text().startswith('KS Client Beta 1.0.39')
+  assert page.locator('.ks-release').first.inner_text().startswith('KS Client Beta 1.0.40')
   assert not errors,(width,errors)
-  print('PASS 1.0.39 engine UI',width,height)
+  print('PASS 1.0.40 engine UI',width,height)
   page.close()
  browser.close()

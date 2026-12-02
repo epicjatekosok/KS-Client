@@ -90,14 +90,14 @@ hub = f"""
 </div>
 """
 native_css = """
-#app > .interface { position:relative; font:16px sans-serif; min-height:440px }
+#app > .interface { position:relative; font:16px sans-serif; min-height:calc(100vh - 16px) }
 .background { position:absolute; inset:0; z-index:-1; background:#26335b }
 #left-interface,#left-icons,#play,#lobby-group,#right-interface { display:inline-block; vertical-align:top; width:17%; }
 #logo { width:48px; vertical-align:top; }
 .icon-btn,.button,.tab,.settings,.quest { background:#3b4975; border:2px solid #26335b; }
 .play-btn { background:#6a8b25; }
 .progress-line { display:flex; background:#52659d; }
-#team-section { position:relative; }
+#team-section { position:relative; margin-top:42vh; }
 #players-lobby { width:100%; }
 .section-probe { background:var(--WNMmwnWw-5, #3b4975); }
 .progress-line > .progress { height:4px; background:#8b9b25; }
@@ -142,7 +142,11 @@ with sync_playwright() as pw:
     assert page.evaluate(check_style, '#left-icons .HUB') == 'none'
     assert page.evaluate(check_style, '#right-interface .quest') == 'none'
     theme = page.add_style_tag(content=theme_css)
-    assert page.evaluate("document.querySelector('#app').outerHTML === originalMarkup")
+    assert page.evaluate("""() => {
+      const current=document.querySelector('#app').cloneNode(true);
+      current.querySelector('.background').removeAttribute('style');
+      return current.outerHTML===originalMarkup;
+    }""")
     assert page.evaluate('originalNodes.every((el,i) => el === document.querySelectorAll("#app *")[i])')
     assert page.evaluate('boxes()') == before
     for target in ('#play-btn', '#left-icons .HUB', '#left-icons .STORE', '#right-interface .quest',
@@ -155,6 +159,18 @@ with sync_playwright() as pw:
     assert stage.evaluate("(el) => getComputedStyle(el,'::before').borderTopColor") == 'rgb(255, 186, 55)'
     assert 'data:image/webp;base64,' in page.evaluate(check_style, '#app > .interface > .background')
 
+    def aligned_floor():
+        return page.evaluate("""() => {
+          const scene=document.querySelector('.background'),team=document.querySelector('#team-section');
+          const box=scene.getBoundingClientRect(),stage=team.getBoundingClientRect();
+          const size=getComputedStyle(scene).backgroundSize.split(', ')[2].split(' ');
+          const top=parseFloat(scene.style.getPropertyValue('--ks-plaza-top'));
+          const height=parseFloat(size[1]);
+          return top<=0 && top+height>=box.height-1 && height*1500/844>=box.width-1 &&
+            Math.abs(box.top+top+.72*height-stage.top-.84*stage.height)<1;
+        }""")
+
+    assert aligned_floor()
     page.add_script_tag(content=(overlay / 'lobby_controls.js').read_text(encoding='utf8'))
     toolbar = page.locator('#settings-and-socicons')
     expect(toolbar.locator(':scope > :visible')).to_have_count(3)
@@ -187,6 +203,13 @@ with sync_playwright() as pw:
     page.locator('#ks-close').click()
 
     page.set_viewport_size({'width':800, 'height':500})
+    page.wait_for_function("""() =>
+      Math.abs(document.querySelector('.background').getBoundingClientRect().top+
+        parseFloat(document.querySelector('.background').style.getPropertyValue('--ks-plaza-top'))+
+        .72*parseFloat(document.querySelector('.background').style.getPropertyValue('--ks-plaza-size').split(' ')[1])-
+        document.querySelector('#team-section').getBoundingClientRect().top-
+        .84*document.querySelector('#team-section').getBoundingClientRect().height)<1""")
+    assert aligned_floor()
     themed_small = page.evaluate('boxes()')
     theme.evaluate('(el) => { el.disabled = true }')
     assert page.evaluate('boxes()') == themed_small

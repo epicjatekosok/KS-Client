@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import os
 from playwright.sync_api import sync_playwright, expect
 source=Path(__file__).resolve().parents[1]/'electron-app/overlay/kirka_stats.js'
@@ -6,24 +7,47 @@ with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get('KS_CHROMIUM') or None)
     page=browser.new_page()
     page.route('https://kirka.io/**',lambda r:r.fulfill(content_type='text/html',body="""
+      <style>
+        .offer-item,.inventory-item,.product-card,.listing,.subject{display:inline-block;width:100px;height:53px}
+        .profile-page{height:80px;padding-top:34px}
+        .scrolling{height:63px;width:210px;overflow:auto}
+      </style>
       <div class="clans"><div class="champions-list"><div class="lists"><div class="items"><div class="item">Alpha<div class="stats">123</div></div></div></div></div></div>
-      <div class="trade-window"><div class="offer-item"><span class="oi-name">Ice</span></div>
-      <div class="offer-item"><span class="oi-name">Fire</span></div></div>
+      <div class="trade-window"><button class="offer-item"><span class="oi-name">Ice</span></button>
+      <div class="inventory-item"><span class="ii-name">Fire</span></div></div>
+      <div class="inventory scrolling"><div class="subject"><span class="name-skin">Echo</span></div>
+        <div style="height:140px"></div><div class="subject"><span class="subj-title">Onyx</span></div></div>
+      <div class="store"><div class="product-card" data-skin-name="Echo" data-weapon-type="LAR"></div></div>
+      <div class="market"><a href="#listing" class="listing"><span class="name">onyx</span></a></div>
       <div class="my-clan"><span class="clan-name">Alpha</span></div>
       <div class="profile-page"><span class="nickname">Bravo</span><span class="short-id">ID: #ABC123</span></div>
       <div class="servers">Servers</div><div class="leaderboard-cont">Leaderboard</div>"""))
     page.goto('https://kirka.io/')
-    page.evaluate("""()=>{window.reads=[];window.__KS_PUBLIC_STATS__={get:async(k,a)=>{
+    page.evaluate("""()=>{window.reads=[];window.nativeClicks=0;
+      document.querySelector('.offer-item').addEventListener('click',()=>++nativeClicks);
+      window.__KS_PUBLIC_STATS__={get:async(k,a)=>{
       reads.push([k,a]);const data={clan:{name:'Alpha',members:[{name:'Bravo',shortId:'ABC123',level:5}]},
       player:{name:'Bravo',shortId:'ABC123',kills:10,deaths:5},
-      market:[{name:'Ice',type:'LAR',average:300,fate:350},{name:'Fire',type:'LAR',average:100,fate:150}]};
+      market:[{name:'Ice',type:'LAR',average:300,fate:350},{name:'Fire',type:'LAR',average:100,fate:150},
+      {name:'Echo',type:'AR9',average:50},{name:'Echo',type:'LAR',average:450},
+      {name:'Onyx',type:'LAR',average:900}]};
       return {source:'test',stamp:1,data:data[k]}}}}""")
     page.add_script_tag(path=str(source))
     dialog=page.get_by_role('dialog')
+    def anchored(button, selector):
+        bounds=page.locator(selector).bounding_box()
+        action=button.bounding_box()
+        assert action['x']>=bounds['x'] and action['y']>=bounds['y']
+        assert action['x']+action['width']<=bounds['x']+bounds['width']
+        assert action['y']+action['height']<=bounds['y']+bounds['height']
+
     assert page.locator('.clans [data-ks-public-action]').count()==0
     for action in ('clans','market','search','servers','leaderboard','clan','profile'):
         expect(page.locator(f'[data-ks-public-action="{action}"]')).to_be_visible()
-    page.locator('[data-ks-public-action="profile"]').click()
+    profile=page.locator('[data-ks-public-action="profile"]')
+    expect(profile).to_be_visible()
+    anchored(profile,'.profile-page')
+    profile.click()
     expect(dialog.get_by_role('heading',name='Bravo  #ABC123')).to_be_visible()
     page.keyboard.press('Escape')
     page.locator('[data-ks-public-action="clan"]').click()
@@ -38,21 +62,51 @@ with sync_playwright() as p:
     expect(dialog.locator('dd').get_by_text('2',exact=True)).to_be_visible()
     page.keyboard.press('Escape')
     page.set_viewport_size({'width':560,'height':500})
-    price=page.locator('[data-ks-public-action="item"]')
-    before=price.bounding_box()
-    page.get_by_text('Fire',exact=True).hover()
-    expect(price).to_have_attribute('title','Price details · Fire')
-    assert price.bounding_box()==before
-    page.get_by_text('Ice',exact=True).hover()
-    expect(price).to_have_attribute('title','Price details · Ice')
-    assert price.bounding_box()==before
+    prices=page.locator('[data-ks-public-action="item"]')
+    expect(prices).to_have_count(6)
+    ice=page.get_by_role('button',name='Skin details · Ice')
+    anchored(ice,'.offer-item')
+    anchored(page.get_by_role('button',name='Skin details · Fire'),'.inventory-item')
+    anchored(page.locator('[title="Skin details · Echo"]').last,'.product-card')
     assert page.locator('.offer-item [data-ks-public-action]').count()==0
-    price.click()
-    expect(dialog.get_by_role('heading',name='Market')).to_be_visible()
+    ice.focus()
+    page.keyboard.press('Enter')
+    expect(dialog.get_by_role('heading',name='Ice',exact=True)).to_be_visible()
+    assert page.evaluate('nativeClicks')==0
     assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth + 2")
-    dialog.get_by_role('button',name='Ice',exact=True).click()
     expect(dialog.locator('dd').get_by_text('350',exact=True)).to_be_visible()
     page.keyboard.press('Escape')
+    echo=page.get_by_role('button',name='Skin details · Echo')
+    echo.first.click()
+    expect(dialog.get_by_role('button',name='Echo')).to_have_count(2)
+    page.keyboard.press('Escape')
+    echo.last.click()
+    expect(dialog.locator('dd').get_by_text('450',exact=True)).to_be_visible()
+    page.keyboard.press('Escape')
+    onyx=page.locator('[title="Skin details · Onyx"]')
+    expect(onyx).to_be_hidden()
+    page.locator('.inventory').evaluate('(el) => { el.scrollTop=1000 }')
+    expect(onyx).to_be_visible()
+    anchored(onyx,'.inventory .subject:last-child')
+    onyx.click()
+    expect(dialog.get_by_role('heading',name='Onyx')).to_be_visible()
+    page.keyboard.press('Escape')
+    page.locator('.listing').evaluate("(el) => { el.querySelector('.name').firstChild.data='Fire' }")
+    expect(page.locator('[title="Skin details · Fire"]')).to_have_count(2)
+    page.locator('.profile-page').evaluate('(el) => { el.hidden=true }')
+    expect(profile).to_have_count(0)
+    for language in ('hu','de','ja','bn'):
+        catalog=json.loads((source.parents[1]/'locales'/f'{language}.json').read_text(encoding='utf-8'))
+        page.evaluate("""([language,catalog])=>{
+          localStorage.setItem('ksclient.settings.alpha',JSON.stringify({language}));
+          window.__KS_CLIENT__={translate:text=>catalog[text]||text};
+          window.dispatchEvent(new Event('ks-language-changed'));
+        }""",[language,catalog])
+        price=page.get_by_role('button',name=catalog['Skin details']+' · Ice',exact=True)
+        price.click()
+        expect(dialog.get_by_role('heading',name=catalog['Skin details'],exact=True)).to_be_visible()
+        expect(dialog.get_by_role('heading',name='Ice',exact=True)).to_be_visible()
+        page.keyboard.press('Escape')
     assert page.url=='https://kirka.io/'
     assert ['clan','Alpha'] in page.evaluate('reads')
     browser.close()

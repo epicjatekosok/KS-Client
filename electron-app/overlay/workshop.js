@@ -460,7 +460,10 @@
      if(stats && a==='analytics-reset'&&confirm('Erase local Analytics history?'))stats.reset();
      return true;
    }
-   if(a==='gallery'){notify('workshop-gallery',{paths:observedAssets().slice(-12)});return true;}
+   if(a==='gallery'){
+     const language=document.getElementById('ks-client-root')?.shadowRoot?.getElementById('ks-panel')?.lang;
+     notify('workshop-gallery',{paths:observedAssets().slice(-12),language});return true;
+   }
    if(a==='regions'){window.__KS_KIRKA_STATS__?.open('servers');return true;}
    if(a==='clans'){window.__KS_KIRKA_STATS__?.open('clans');return true;}
    if(a.startsWith('pack-')){

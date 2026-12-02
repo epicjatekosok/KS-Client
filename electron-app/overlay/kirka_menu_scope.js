@@ -20,6 +20,41 @@
     return axis==='height' ? (el.offsetHeight ? rect.height/el.offsetHeight : 1)
       : (el.offsetWidth ? rect.width/el.offsetWidth : 1);
   }
+  const lobbySelector='#app > .interface:has(> #left-icons):has(> #lobby-group):has(> #play)';
+  let background,team;
+  const lobbySize=new ResizeObserver(fitLobbyFloor);
+  function fitLobbyFloor() {
+    if (!background?.isConnected || !team?.isConnected) return;
+    const box=background.getBoundingClientRect(),stage=team.getBoundingClientRect();
+    const width=background.clientWidth,height=background.clientHeight;
+    if (!width || !height || !stage.height || !box.height) return;
+    const feet=(parseFloat(getComputedStyle(team).getPropertyValue('--ks-lobby-feet'))||84)/100;
+    const y=(stage.top+stage.height*feet-box.top)*height/box.height;
+    if (y<=0 || y>=height) return;
+    // The plaza's orange reflection starts at 72% of the original artwork.
+    // Enlarge the artwork enough to align it while still covering the background.
+    const floor=.72;
+    const imageHeight=Math.ceil(Math.max(height,width*844/1500,y/floor,(height-y)/(1-floor)));
+    write(background,'--ks-plaza-size','auto '+imageHeight+'px');
+    write(background,'--ks-plaza-top',(y-imageHeight*floor)+'px');
+  }
+  function findLobbyFloor() {
+    const lobby=document.querySelector(lobbySelector);
+    const nextBackground=lobby?.querySelector(':scope > .background');
+    const nextTeam=lobby?.querySelector('#lobby-group #team-section:has(> .player-cont > #players-lobby)');
+    if (background!==nextBackground || team!==nextTeam) {
+      lobbySize.disconnect();
+      background?.style.removeProperty('--ks-plaza-size');
+      background?.style.removeProperty('--ks-plaza-top');
+      background=nextBackground;
+      team=nextTeam;
+      if (background && team) {
+        lobbySize.observe(background);
+        lobbySize.observe(team);
+      }
+    }
+    fitLobbyFloor();
+  }
   function fitRosters() {
     const app = document.getElementById('app');
     if (!app) return;
@@ -74,15 +109,24 @@
   }
   function layoutKind() {
     const path=location.pathname.toLowerCase();
+    if (path==='/') return 'lobby';
     if (path==='/hub' || /^\/(?:hub\/clans|clans)(?:\/|$)/.test(path)) return 'clans';
     if (/^\/inventory(?:\/|$)/.test(path)) return 'inventory';
   }
   function layout() {
     const kind=layoutKind();
+    if (kind==='lobby'||kind==='clans'||background) findLobbyFloor();
     if (kind==='clans') fitRosters();
     if (kind==='inventory') fitInventory();
   }
-  const observer = new MutationObserver(layout);
+  let layoutFrame;
+  const observer = new MutationObserver(()=>{
+    if (layoutFrame) return;
+    layoutFrame=requestAnimationFrame(()=>{
+      layoutFrame=0;
+      layout();
+    });
+  });
   let observedApp;
   function refresh() {
     const [,section] = location.pathname.toLowerCase().split('/');
