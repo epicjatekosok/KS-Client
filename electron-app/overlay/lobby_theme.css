@@ -58,15 +58,14 @@
   }
 
   #left-interface :is(.special-message-home,.daily-rewards-btn,.free-coins),
-  #settings-and-socicons :is(.soc-group,.settings,.ks-settings-control) {
+  #settings-and-socicons :is(.soc-group,.settings) {
     background: var(--ks-lobby-tile) !important;
     border-color: var(--ks-lobby-rim) !important;
     box-shadow: var(--ks-lobby-sheen);
     color: var(--ks-lobby-text);
   }
 
-  #left-interface .special-message-home,
-  #settings-and-socicons .ks-community-control {
+  #left-interface .special-message-home {
     background: linear-gradient(150deg,#673914,#27201d 48%,#2e2018) !important;
     border-color: #ec901f !important;
     box-shadow: inset 0 0 12px #f7822045,0 0 10px #f7822038;

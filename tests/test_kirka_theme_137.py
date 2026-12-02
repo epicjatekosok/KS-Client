@@ -164,6 +164,7 @@ with sync_playwright() as pw:
         'community', 'settings', 'settings'
     ]
     discord = toolbar.get_by_role('button', name='Kirka Stats Discord')
+    expect(discord.locator('svg[data-ks-icon=discord] path')).to_have_count(1)
     discord.focus()
     page.keyboard.press('Enter')
     assert page.evaluate("sent.filter(m => m.type==='discord-community').length") == 1

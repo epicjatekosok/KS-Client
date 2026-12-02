@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 scripts = Path(__file__).resolve().parents[1] / 'electron-app' / 'overlay'
 with sync_playwright() as pw:
     browser = pw.chromium.launch(args=['--no-sandbox', '--enable-unsafe-swiftshader'])
-    page = browser.new_page()
+    page = browser.new_page(device_scale_factor=1.5)
     page.route('https://kirka.io/**', lambda route: route.fulfill(
         content_type='text/html', body='<div class="interface">Lobby</div><div class="crosshair-cont"><i class="crosshair-dot">+</i></div><canvas id="game" width="32" height="32"></canvas>'))
     page.goto('https://kirka.io/')
@@ -47,6 +47,18 @@ with sync_playwright() as pw:
     assert page.evaluate('window.__KS_FRAME_PACER__.getStats().effectiveLimit') == 30
     menu = sample()
     assert 0 < menu <= 32, menu
+    page.locator('.ks-tab[data-group="Display"]').click()
+    page.locator('.ks-subtab[data-tab="Crosshair"]').click()
+    picker=page.locator('.ks-select-shell:has(select[data-setting="shape"]) .ks-select-trigger')
+    assert picker.locator('svg.ks-reticle-thumbnail').count()==1
+    picker.click()
+    options=page.locator('.ks-select-popup [role=option]')
+    assert options.count()==19
+    thumbnails=options.locator('svg.ks-reticle-thumbnail')
+    assert thumbnails.count()==19
+    assert len(set(thumbnails.evaluate_all('els => els.map(el => el.innerHTML)')))==19
+    options.filter(has_text='Double chevron').click()
+    assert picker.locator('.ks-select-value').text_content()=='Double chevron'
     page.evaluate("""() => {
       window.__KS_CLIENT__.close();
       document.querySelector('.interface').className='desktop-game-interface';
@@ -56,15 +68,16 @@ with sync_playwright() as pw:
     assert page.evaluate('window.__KS_FRAME_PACER__.getStats().nativeWakes') > 0
     assert cross.is_visible()
     assert not page.locator(".crosshair-dot").is_visible()
+    assert cross.locator('svg path').count()==1
     page.evaluate("document.querySelector('canvas').style.cssText='position:fixed;left:43.5px;top:19px;width:407px;height:221px'")
     def centered():
         page.wait_for_function('''() => {
           const a=document.querySelector('canvas').getBoundingClientRect();
           const b=document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-crosshair svg').getBoundingClientRect();
-          return Math.abs(a.left+a.width/2+2/devicePixelRatio-b.left-b.width/2)<.05 && Math.abs(a.top+a.height/2-b.top-b.height/2)<.05;
+          return Math.abs(a.left+a.width/2-b.left-b.width/2)<.05 && Math.abs(a.top+a.height/2-b.top-b.height/2)<.05;
         }''')
     centered()
-    page.evaluate("document.querySelector('canvas').style.width='406px'")
+    page.evaluate("window.__KS_OUTPUT_PIXEL_RATIO__=.72;document.querySelector('canvas').style.width='406px'")
     centered()
     page.evaluate("document.querySelector('.desktop-game-interface').className='interface';window.__KS_GAME_RUNTIME__.refresh()")
     assert not cross.is_visible()

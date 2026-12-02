@@ -8,13 +8,16 @@
   style.textContent = `
     .settings-and-socicons [data-ks-native-slot] {display:none!important}
     .settings-and-socicons .ks-lobby-control,.settings-holder .ks-settings-entry {
-      font:700 18px/1.1 system-ui,sans-serif;cursor:pointer;color:#fff5dd;
-      background:#191b23;border:2px solid #aa7429;border-radius:9px;display:inline-flex;
-      justify-content:center;align-items:center;gap:9px;padding:8px 12px;min-width:0;
+      font:760 17px/1.1 'Segoe UI',Arial,sans-serif;cursor:pointer;color:#f8f8fb;
+      background:linear-gradient(#292a31,#1d2027);border:1px solid #ff9a3266;border-radius:11px;display:inline-flex;
+      justify-content:center;align-items:center;gap:10px;padding:8px 13px;min-width:0;
+      box-shadow:inset 0 1px #ffffff16,0 5px 16px #0005;
     }
     .settings-and-socicons .ks-lobby-control {align-self:stretch}
-    .settings-and-socicons .ks-settings-control {flex:1 1 auto;min-width:0;color:#fff4de}
-    .settings-and-socicons .ks-community-control {flex:0 0 80px;border-color:#ed9524;color:#fff4de}
+    .settings-and-socicons .ks-settings-control {flex:1 1 auto;color:#15100b;
+      background:linear-gradient(110deg,#ff9600,#ffb10c);border-color:#ffbc26;
+      box-shadow:inset 0 1px #fff6,0 5px 17px #ff8f003b}
+    .settings-and-socicons .ks-community-control {flex:0 0 73px;color:#fff4de}
     .ks-settings-control .ks-control-label {font-size:16px;line-height:1.04;text-align:left;white-space:nowrap}
     .ks-settings-control .ks-control-label small {display:block;font-size:.74em;font-weight:600}
     .ks-lobby-control svg {width:26px;height:26px;flex:none}
@@ -23,16 +26,17 @@
     .ks-lobby-control:focus-visible,.ks-settings-entry:focus-visible {outline:3px solid #ffbf54;outline-offset:-3px}
   `;
   document.head.append(style);
+  // Discord's brand mark, distributed by Simple Icons.
   const icons = {
     settings:'<path d="M4 6h7m4 0h5M4 12h2m4 0h10M4 18h10m4 0h2"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>',
-    community:'<path d="M4 4h16v12H11l-5 4v-4H4z"/><path d="M8 9h1m3 0h1m3 0h1"/>'
+    community:'<path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/>'
   };
   function button(kind, tab=false) {
     const b=document.createElement('button');
     b.type='button';
     b.className=tab?'ks-settings-entry':'ks-lobby-control ks-'+kind+'-control';
     b.dataset.ksEntry=tab?'tab':kind;
-    if(!tab)b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+icons[kind]+'</svg>';
+    if(!tab)b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" data-ks-icon="'+(kind==='community'?'discord':'settings')+'" '+(kind==='community'?'fill="currentColor"':'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"')+'>'+icons[kind]+'</svg>';
     if(tab)b.append('KS Client');
     else if(kind==='settings'){
       const label=document.createElement('span');

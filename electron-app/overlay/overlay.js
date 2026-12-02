@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.38 – Electron unified game overlay. */
+/* KS Client Beta 1.0.39 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.38';
+  const CLIENT_VERSION='1.0.39';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -156,7 +156,14 @@
   const assetURLs = Object.create(null);
   let resourceStatus = 'Assets are stored locally in this browser profile.';
   const crosshairFields = ['shape','color','size','gap','thickness','opacity','centerDot','centerDotShape','centerDotSize','centerDotColor','centerDotOutline','centerDotOutlineColor','centerDotOutlineThickness','outlineEnabled','outlineColor','outlineThickness','shadowEnabled','shadowColor','shadowBlur','shadowOffsetX','shadowOffsetY'];
-  const crosshairShapes = ['cross','plus','x','t','chevron','circle','square','diamond','triangle','bullseye','four-dots','dot'];
+  const crosshairLabels = {
+    cross:'Cross (4 arms)', plus:'Plus (connected)', x:'X (diagonal)', t:'T-shaped', chevron:'Chevron (4 corners)',
+    circle:'Circle', square:'Square', diamond:'Diamond', triangle:'Triangle', bullseye:'Bullseye',
+    'four-dots':'Four dots', dot:'Single dot', 'halo-dot':'Halo and dot', 'ring-cross':'Ring and cross',
+    'split-diamond':'Split diamond', brackets:'Square brackets', 'arc-sight':'Four arcs',
+    'double-chevron':'Double chevron', 'three-spoke':'Three spokes'
+  };
+  const crosshairShapes = Object.keys(crosshairLabels);
 
   const resetSections = Object.freeze({
     General: [],
@@ -291,7 +298,7 @@
     }
     #ks-crosshair {
       position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-      display: none; line-height: 0; filter: drop-shadow(0 1px 2px rgba(0,0,0,.75));
+      display: none; line-height: 0; pointer-events: none;
     }
     #ks-crosshair svg {display:block;}
     #ks-quick {
@@ -497,6 +504,10 @@
     .ks-select-popup button:hover,.ks-select-popup button:focus-visible {outline:0;background:#2e3137;color:white;}
     .ks-select-popup button[aria-selected="true"] {background:rgba(242,162,37,.12);color:var(--ks-accent,#f0aa35);}
     .ks-select-popup button[aria-selected="true"]::after {content:'✓';font-weight:900;}
+    .ks-reticle-thumbnail {display:block;width:32px;height:32px;flex:none;border-radius:6px;
+      border:1px solid #ffffff24;background:#080b13}
+    .ks-select-trigger .ks-reticle-thumbnail {width:27px;height:27px}
+    .ks-reticle-choice {flex:1;min-width:0;white-space:normal;}
     /* Electron / Chromium scrollbar track and arrows; no native white arrow buttons. */
     #ks-nav::-webkit-scrollbar,#ks-body::-webkit-scrollbar,.ks-select-popup::-webkit-scrollbar,#ks-panel textarea::-webkit-scrollbar {width:7px;height:7px;}
     #ks-nav::-webkit-scrollbar-track,#ks-body::-webkit-scrollbar-track,.ks-select-popup::-webkit-scrollbar-track,#ks-panel textarea::-webkit-scrollbar-track {background:transparent;}
@@ -1294,7 +1305,14 @@
     "KS Engine coming soon":"Hamarosan érkezik a KS saját motorja",
   "Live preview":"Élő előnézet",
   "Crosshair shape":"Célkereszt formája",
-  "Select one of 12 shapes":"Válassz a 12 célkeresztforma közül",
+  "Choose a shape with a preview":"Válassz célkeresztformát az előnézet alapján",
+  "Halo and dot":"Gyűrű ponttal",
+  "Ring and cross":"Gyűrű kereszttel",
+  "Split diamond":"Nyitott rombusz",
+  "Square brackets":"Szögletes zárójelek",
+  "Four arcs":"Négy ív",
+  "Double chevron":"Dupla ék",
+  "Three spokes":"Három szár",
   "Cross (4 arms)":"Kereszt (4 szár)",
   "Plus (connected)":"Plusz (összefüggő)",
   "X (diagonal)":"X (átlós)",
@@ -2290,7 +2308,7 @@
 
 
   const releaseHistory = [
-    {v:'Beta 1.0.38',en:['Added a 2000 FPS target and fixed sub-millisecond pacing.'],hu:['Új 2000 FPS-es cél és javított ütemezés egy ezredmásodperces vagy rövidebb képkockaidőhöz.']},
+    {v:'Beta 1.0.39',en:['Added a 2000 FPS target and fixed sub-millisecond pacing.'],hu:['Új 2000 FPS-es cél és javított ütemezés egy ezredmásodperces vagy rövidebb képkockaidőhöz.']},
     {v:'Beta 1.0.33',en:['Display-rate pacing, selectable mouse look input, motion diagnostics and smoother mip transitions.'],hu:['Kijelzőhöz igazított ütemezés, választható egérbevitel, egérmozgás-mérés és finomabb textúraátmenetek.']},
     {v:'Beta 1.0.32',en:['Updated high-refresh frame pacing and reduced match HUD overhead.'],hu:['Javított magas FPS-es ütemezés és kisebb HUD-terhelés.']},
     {v:'Beta 1.0.31',en:['Native animation pacing, verified backend selection and separate performance and quality profiles.'],hu:['Natív képkockaütemezés, ellenőrzött grafikus módok és külön teljesítmény- és képminőségi profilok.']},
@@ -2750,12 +2768,8 @@
           `<div class="ks-crosshair-controls">` +
           `<div class="ks-card"><h3 class="ks-section-heading">Crosshair shape</h3>` +
           toggleRow('Enable custom crosshair','Restore the original reticle by switching this off.','crosshairEnabled') +
-          selectRow('Shape','Select one of 12 shapes','shape',[
-            {value:'cross',label:'Cross (4 arms)'},{value:'plus',label:'Plus (connected)'},{value:'x',label:'X (diagonal)'},
-            {value:'t',label:'T-shaped'},{value:'chevron',label:'Chevron (4 corners)'},{value:'circle',label:'Circle'},
-            {value:'square',label:'Square'},{value:'diamond',label:'Diamond'},{value:'triangle',label:'Triangle'},
-            {value:'bullseye',label:'Bullseye'},{value:'four-dots',label:'Four dots'},{value:'dot',label:'Single dot'}
-          ]) +
+          selectRow('Shape','Choose a shape with a preview','shape',
+            crosshairShapes.map(value=>({value,label:crosshairLabels[value]}))) +
           `<div class="ks-row"><div class="ks-label">Crosshair color</div><input data-setting="color" type="color" value="${esc(state.color)}"></div>` +
           rangeRow('Size','size',4,36,'px') + rangeRow('Gap','gap',0,24,'px') + rangeRow('Thickness','thickness',1,9,'px') + rangeRow('Opacity','opacity',20,100,'%') +
           `</div><div class="ks-card"><h3 class="ks-section-heading">Center dot</h3>` +
@@ -2892,14 +2906,14 @@
     const shadow = state.shadowEnabled ? Number(state.shadowBlur) * 2 + Math.max(Math.abs(Number(state.shadowOffsetX)),Math.abs(Number(state.shadowOffsetY))) : 0;
     return Math.max(50, Math.ceil(main + dot / 2 + edge + shadow + 8));
   }
-  function drawCrosshair(svg, size = 160) {
+  function drawCrosshair(svg, size = 160, reticle = state) {
     if (!svg) return;
     const clamp=(v,a,b)=>Math.max(a,Math.min(b,Number(v)||0));
     const hex=v=>/^#[0-9a-f]{6}$/i.test(String(v))?String(v):'#ffffff';
-    const c=hex(state.color), t=clamp(state.thickness,1,9), s=clamp(state.size,4,36), g=clamp(state.gap,0,24);
+    const c=hex(reticle.color), t=clamp(reticle.thickness,1,9), s=clamp(reticle.size,4,36), g=clamp(reticle.gap,0,24);
     const mid=size/2;
-    const outline=!!state.outlineEnabled;
-    const oc=hex(state.outlineColor), ot=clamp(state.outlineThickness,1,6);
+    const outline=!!reticle.outlineEnabled;
+    const oc=hex(reticle.outlineColor), ot=clamp(reticle.outlineThickness,1,6);
     let parts=[];
     function strokeShape(tag, attrs) {
       if(outline) parts.push(`<${tag} ${attrs} fill="none" stroke="${oc}" stroke-width="${t+2*ot}" stroke-linecap="round" stroke-linejoin="round"/>`);
@@ -2910,7 +2924,41 @@
       else parts.push(`<${tag} ${attrs} fill="${c}"/>`);
     }
     const d4=`M ${mid} ${mid-g-s} V ${mid-g} M ${mid} ${mid+g} V ${mid+g+s} M ${mid-g-s} ${mid} H ${mid-g} M ${mid+g} ${mid} H ${mid+g+s}`;
-    switch(state.shape) {
+    switch(reticle.shape) {
+      case 'halo-dot':
+        strokeShape('circle',`cx="${mid}" cy="${mid}" r="${s+g/2}"`);
+        fillShape('circle',`cx="${mid}" cy="${mid}" r="${Math.max(1.5,t/2)}"`);break;
+      case 'ring-cross':
+        strokeShape('circle',`cx="${mid}" cy="${mid}" r="${Math.max(2,g/2)}"`);
+        strokeShape('path',`d="${d4}"`);break;
+      case 'split-diamond': {
+        const q=s+g/2,k=Math.max(1,q*.32);
+        strokeShape('path',`d="M ${mid-k} ${mid-q+k} L ${mid} ${mid-q} L ${mid+k} ${mid-q+k}
+          M ${mid+q-k} ${mid-k} L ${mid+q} ${mid} L ${mid+q-k} ${mid+k}
+          M ${mid+k} ${mid+q-k} L ${mid} ${mid+q} L ${mid-k} ${mid+q-k}
+          M ${mid-q+k} ${mid+k} L ${mid-q} ${mid} L ${mid-q+k} ${mid-k}"`);break;
+      }
+      case 'brackets': {
+        const q=s+g/2,k=s/2;
+        strokeShape('path',`d="M ${mid-q+k} ${mid-k} H ${mid-q} V ${mid+k} H ${mid-q+k}
+          M ${mid+q-k} ${mid-k} H ${mid+q} V ${mid+k} H ${mid+q-k}"`);break;
+      }
+      case 'arc-sight': {
+        const radius=s+g/2;
+        for(const angle of [0,90,180,270]){
+          const x=Math.cos(Math.PI/6)*radius,y=radius/2;
+          strokeShape('path',`transform="rotate(${angle} ${mid} ${mid})" d="M ${mid+x} ${mid-y} A ${radius} ${radius} 0 0 1 ${mid+x} ${mid+y}"`);
+        }
+        break;
+      }
+      case 'double-chevron': {
+        const q=s*.7,k=g/2+1;
+        strokeShape('path',`d="M ${mid-k-q} ${mid-q} L ${mid-k} ${mid} L ${mid-k-q} ${mid+q}
+          M ${mid+k+q} ${mid-q} L ${mid+k} ${mid} L ${mid+k+q} ${mid+q}"`);break;
+      }
+      case 'three-spoke':
+        for(const angle of [0,120,240])strokeShape('path',`transform="rotate(${angle} ${mid} ${mid})" d="M ${mid} ${mid-g-s} V ${mid-g}"`);
+        break;
       case 'dot': fillShape('circle',`cx="${mid}" cy="${mid}" r="${Math.max(2,t+1)}"`);break;
       case 'circle': strokeShape('circle',`cx="${mid}" cy="${mid}" r="${Math.max(3,s+g/2)}"`);break;
       case 'square': strokeShape('rect',`x="${mid-s-g/2}" y="${mid-s-g/2}" width="${(s+g/2)*2}" height="${(s+g/2)*2}" rx="1"`);break;
@@ -2924,20 +2972,20 @@
       case 'plus': strokeShape('path',`d="M ${mid} ${mid-s-g} V ${mid+s+g} M ${mid-s-g} ${mid} H ${mid+s+g}"`);break;
       default: strokeShape('path',`d="${d4}"`);
     }
-    if(state.centerDot) {
-      const r=clamp(state.centerDotSize,1,14), cc=hex(state.centerDotColor),
-            dOutline=!!state.centerDotOutline,
-            da= dOutline ? `stroke="${hex(state.centerDotOutlineColor)}" stroke-width="${clamp(state.centerDotOutlineThickness,1,5)*2}" paint-order="stroke"` : '';
-      if(state.centerDotShape==='square')parts.push(`<rect x="${mid-r}" y="${mid-r}" width="${2*r}" height="${2*r}" rx="0" fill="${cc}" ${da}/>`);
-      else if(state.centerDotShape==='diamond')parts.push(`<path d="M ${mid} ${mid-r} L ${mid+r} ${mid} L ${mid} ${mid+r} L ${mid-r} ${mid} Z" fill="${cc}" ${da}/>`);
+    if(reticle.centerDot) {
+      const r=clamp(reticle.centerDotSize,1,14), cc=hex(reticle.centerDotColor),
+            dOutline=!!reticle.centerDotOutline,
+            da= dOutline ? `stroke="${hex(reticle.centerDotOutlineColor)}" stroke-width="${clamp(reticle.centerDotOutlineThickness,1,5)*2}" paint-order="stroke"` : '';
+      if(reticle.centerDotShape==='square')parts.push(`<rect x="${mid-r}" y="${mid-r}" width="${2*r}" height="${2*r}" rx="0" fill="${cc}" ${da}/>`);
+      else if(reticle.centerDotShape==='diamond')parts.push(`<path d="M ${mid} ${mid-r} L ${mid+r} ${mid} L ${mid} ${mid+r} L ${mid-r} ${mid} Z" fill="${cc}" ${da}/>`);
       else parts.push(`<circle cx="${mid}" cy="${mid}" r="${r}" fill="${cc}" ${da}/>`);
     }
-    const blur=clamp(state.shadowBlur,0,12),dx=clamp(state.shadowOffsetX,-8,8),dy=clamp(state.shadowOffsetY,-8,8);
+    const blur=clamp(reticle.shadowBlur,0,12),dx=clamp(reticle.shadowOffsetX,-8,8),dy=clamp(reticle.shadowOffsetY,-8,8);
     // CSS drop-shadow works reliably inside Electron Shadow DOM. SVG url(#filter)
     // references can fail to resolve across that boundary and hide the drawing.
     svg.setAttribute('viewBox',`0 0 ${size} ${size}`);
-    svg.style.filter=state.shadowEnabled?`drop-shadow(${dx}px ${dy}px ${blur}px ${hex(state.shadowColor)})`:'none';
-    svg.innerHTML=`<g opacity="${clamp(state.opacity,20,100)/100}">${parts.join('')}</g>`;
+    svg.style.filter=reticle.shadowEnabled?`drop-shadow(${dx}px ${dy}px ${blur}px ${hex(reticle.shadowColor)})`:'none';
+    svg.innerHTML=`<g opacity="${clamp(reticle.opacity,20,100)/100}">${parts.join('')}</g>`;
   }
 
   // Per-origin IndexedDB stores local UI assets as Blobs (no upload or external server).
@@ -3309,6 +3357,13 @@
     if (activePopup) {activePopup.remove();activePopup=null;}
     activeSelect=null;
   }
+  function reticleThumbnail(shape) {
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.classList.add('ks-reticle-thumbnail');
+    svg.setAttribute('aria-hidden','true');
+    drawCrosshair(svg,42,{...defaults,shape,color:'#f7f7fb',size:10,gap:4,thickness:2});
+    return svg;
+  }
   function enhanceCustomSelects() {
     $('ks-body').querySelectorAll('select.ks-input,select[data-setting]').forEach(select=>{
       const shell=document.createElement('span');shell.className='ks-select-shell';
@@ -3319,6 +3374,7 @@
       const selected=select.options[select.selectedIndex];
       button.innerHTML=`<span class="ks-select-value"></span><span class="ks-select-chevron">▾</span>`;
       button.querySelector('.ks-select-value').textContent=selected?.textContent||'';
+      if(select.dataset.setting==='shape'&&selected)button.prepend(reticleThumbnail(selected.value));
       button.setAttribute('aria-label',select.getAttribute('aria-label')||select.closest('.ks-row')?.querySelector('.ks-label')?.textContent||L('Choose option'));
       shell.appendChild(button);
       button.addEventListener('click',()=>{if(activeSelect===shell) closeCustomSelect();else openCustomSelect(shell,select);});
@@ -3335,9 +3391,19 @@
     popup.setAttribute('aria-label',trigger.getAttribute('aria-label')||L('Options'));
     Array.from(select.options).forEach((option,i)=>{
       const b=document.createElement('button');b.type='button';b.setAttribute('role','option');
-      b.setAttribute('aria-selected',String(option.selected));b.textContent=option.textContent;
+      b.setAttribute('aria-selected',String(option.selected));
+      const shapePicker=select.dataset.setting==='shape';
+      if(shapePicker){
+        const label=document.createElement('span');label.className='ks-reticle-choice';label.textContent=option.textContent;
+        b.append(reticleThumbnail(option.value),label);
+      }else b.textContent=option.textContent;
       b.disabled=option.disabled;
-      b.addEventListener('click',()=>{select.selectedIndex=i;trigger.querySelector('.ks-select-value').textContent=option.textContent;closeCustomSelect();select.dispatchEvent(new Event('change',{bubbles:true}));trigger.focus();});
+      b.addEventListener('click',()=>{
+        select.selectedIndex=i;
+        trigger.querySelector('.ks-select-value').textContent=option.textContent;
+        if(shapePicker)trigger.querySelector('.ks-reticle-thumbnail')?.replaceWith(reticleThumbnail(option.value));
+        closeCustomSelect();select.dispatchEvent(new Event('change',{bubbles:true}));trigger.focus();
+      });
       popup.appendChild(b);
     });
     $('ks-screen').appendChild(popup);
@@ -3462,7 +3528,7 @@
       replaceNativeReticle(false);cross.style.display='none';return;
     }
     replaceNativeReticle(true);
-    cross.style.left=(rect.left+rect.width/2+2/(window.__KS_OUTPUT_PIXEL_RATIO__ || window.devicePixelRatio || 1))+'px';
+    cross.style.left=(rect.left+rect.width/2)+'px';
     cross.style.top=(rect.top+rect.height/2)+'px';
     cross.style.display='block';
   }
@@ -4647,6 +4713,13 @@
   }
   window.__KS_CLIENT__ = {
     galleryThemes,openCommunity,
+    settingsAppearance(){
+      const panel=$('ks-screen').style;
+      const theme=customPaletteEnabled() ? Object.fromEntries(
+        ['accent','bg','panel','text','muted','accent-contrast'].map(key=>[key,panel.getPropertyValue('--ks-'+key)])
+      ) : null;
+      return {logo:$('ks-brand-icon').getAttribute('src'),font:panel.getPropertyValue('--ks-font-family'),theme};
+    },
     setDiscordActivity(info){
       if(!info||!Object.hasOwn(discordLabels,info.status))return;
       discordActivity=info;
