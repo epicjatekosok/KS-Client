@@ -3656,7 +3656,8 @@
       'surface-light':surface==='Frosted'?'9%':surface==='Neon'?'6%':'3%',
       'accent-top':state.themePreset==='Amber'?'#ffbb19':blendColors(palette.accent,palette.text,.24),
       'accent-bottom':state.themePreset==='Amber'?'#ff8200':blendColors(palette.accent,palette.bg,.26),
-      'lobby-primary-text':state.themePreset==='Amber'?palette.text:palette['accent-contrast']};
+      'lobby-primary-text':state.themePreset==='Amber'?palette.text:palette['accent-contrast'],
+      'frame-border':state.themePreset==='Amber'?blendColors(palette.border,palette.accent,.42):palette.border};
     html.toggleAttribute('data-ks-game-font',isGamePage && state.gameFontEnabled);
     html.toggleAttribute('data-ks-game-theme',isGamePage && state.gameThemeEnabled);
     html.toggleAttribute('data-ks-lobby-tint',state.themePreset!=='Amber');
@@ -3757,7 +3758,7 @@
         }
         #ks-screen #ks-panel :is(#ks-close,.ks-top-discord) {
           background-color:var(--ks-visual-input)!important;
-          border-color:color-mix(in srgb,var(--ks-accent) 42%,var(--ks-visual-border))!important;
+          border-color:var(--ks-visual-frame-border)!important;
         }
         #ks-screen #ks-panel .ks-top-discord {color:var(--ks-visual-link)!important;}
         #ks-screen :is(#ks-fps,#ks-break-reminder,#ks-badge,#ks-community-status,#ks-frame-hud) {
