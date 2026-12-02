@@ -105,7 +105,7 @@ native_css = """
 .settings-holder { position:fixed; top:20%; left:25%; z-index:20; }
 """
 with sync_playwright() as pw:
-    browser = pw.chromium.launch()
+    browser = pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
     page = browser.new_page(viewport={'width': 1672, 'height': 941})
     page.route('https://kirka.io/**', lambda route: route.fulfill(
         body='<!doctype html><style>' + native_css + '</style><div id="app">' + hub + '</div>',
@@ -231,6 +231,53 @@ with sync_playwright() as pw:
     expect(page.locator('#settings-and-socicons > :visible')).to_have_count(3)
     expect(page.locator('#settings-and-socicons .ks-lobby-control')).to_have_count(2)
 
+    page.evaluate("""() => {
+      window.menuSounds=0;
+      const start=AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start=function(...args){
+        if(this.buffer?.duration>0)menuSounds++;
+        return start.apply(this,args);
+      };
+    }""")
+    page.add_script_tag(path=str(overlay / 'menu_hover.js'))
+    page.locator('#join-btn').hover()
+    page.wait_for_function('menuSounds === 1')
+    page.locator('.ks-settings-control svg').hover()
+    page.wait_for_function('menuSounds === 2')
+    page.locator('.ks-settings-control small').hover()
+    assert page.evaluate('menuSounds') == 2  # Children of one button don't replay it.
+    page.locator('.ks-settings-control').click()
+    page.locator('#ks-close').hover()
+    page.wait_for_function('menuSounds >= 3')
+    previous=page.evaluate('menuSounds')
+    page.locator('.ks-tab[data-group="Display"]').hover()
+    page.wait_for_function('menuSounds > '+str(previous))
+    page.locator('#ks-close').click()
+
+    for action, modal in [
+        ('private','<div class="create-modal">'),
+        ('join','<div id="join-modal-modal">'),
+        ('play-settings','<div class="play-settings-modal">'),
+        ('experiments','<div class="user-experiments-modal">'),
+        ('invite-left1','<div class="party-modal">'),
+    ]:
+        page.evaluate("""([action,markup])=>{
+          document.querySelector('[data-action="'+action+'"]').addEventListener('click',()=>{
+            document.body.insertAdjacentHTML('beforeend',markup+'<section class="modal-content modal-enter-active">'+
+              '<button class="button">Fixture control</button></section></div>');
+            const panel=document.querySelector('.modal-enter-active');
+            panel.style.cssText='background:#284e82;backdrop-filter:blur(16px);transition:all 2s .4s';
+          },{once:true});
+        }""", [action,modal])
+        page.locator(f'[data-action="{action}"]').click()
+        panel=page.locator('.modal-enter-active')
+        expect(panel).to_be_visible()
+        assert 'gradient(' in panel.evaluate('el => getComputedStyle(el).backgroundImage')
+        expect(panel).to_have_css('transition-property','opacity, transform')
+        expect(panel).to_have_css('transition-duration','0.14s')
+        expect(panel).to_have_css('backdrop-filter','none')
+        panel.evaluate('el => el.parentElement.remove()')
+
     # Representative nested routes all mount their own controls under the same app.
     paths = (
         '/store', '/store/chests/preview', '/crafting', '/servers', '/servers/parkour',
@@ -244,11 +291,13 @@ with sync_playwright() as pw:
         page.evaluate("""path => {
           history.pushState({},'', path);
           document.querySelector('#app').innerHTML =
-            '<section class="section-probe"><div class="card-cont">Panel</div>' +
+            '<section class="section-probe"><div class="page-background" style="background:#2b4a81"><div class="bg-radial" style="background:#7398ce"></div></div><div class="card-cont">Panel</div>' +
             '<button class="tab selected">Selected</button><button class="button">Action</button></section>';
         }""", path)
         assert page.evaluate("document.documentElement.hasAttribute('data-ks-kirka-menu')"), path
         assert page.locator('.section-probe').evaluate("el => getComputedStyle(el).backgroundColor") == 'rgb(41, 43, 52)', path
+        assert 'repeating-linear-gradient' in page.evaluate(check_style, '.page-background'), path
+        expect(page.locator('.page-background .bg-radial')).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
         assert 'gradient(' in page.evaluate(check_style, '.card-cont'), path
         assert 'gradient(' in page.evaluate(check_style, '.tab.selected'), path
         assert 'gradient(' in page.evaluate(check_style, '.button'), path

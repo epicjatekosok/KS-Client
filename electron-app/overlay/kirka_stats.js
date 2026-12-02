@@ -422,10 +422,10 @@
       border-color:#ffa951;color:white;outline:1px solid #ffa951}
     #ks-public-card-actions{position:fixed;inset:0;pointer-events:none;z-index:2147483643}
     #ks-public-card-actions button{position:fixed;position-visibility:anchors-visible;
-      right:calc(anchor(right) + 5px);bottom:calc(anchor(bottom) + 5px);padding:3px 7px;
+      left:calc(anchor(left) + 5px);bottom:calc(anchor(bottom) + 5px);padding:3px 7px;
       color:#110d08;background:linear-gradient(110deg,#ff9600,#ffb10c);border-color:#ffbc26}
     #ks-public-card-actions [data-ks-public-action=profile]{
-      bottom:auto;top:calc(anchor(top) + 6px);right:auto;left:calc(anchor(left) + 6px)}
+      bottom:auto;top:calc(anchor(top) + 6px);left:calc(anchor(left) + 6px)}
     #ks-public-card-actions button svg{display:block;width:17px;height:17px}
   `);
   document.head.append(shortcutStyle);
@@ -455,7 +455,8 @@
   window.addEventListener('ks-stats-visibility',setActionsVisibility);
   function routeChanged(){
     pickedDetail=null;
-    nativeLinks();schedule();
+    setActionsVisibility();
+    schedule();
   }
   window.__KS_GAME_RUNTIME__?.on?.('route',routeChanged);
   window.navigation?.addEventListener('currententrychange',routeChanged);

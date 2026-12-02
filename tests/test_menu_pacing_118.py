@@ -42,6 +42,9 @@ with sync_playwright() as pw:
       window.__KS_CLIENT__.setBrowserConfig(prefs,prefs,true,'');
     }""")
     assert page.evaluate('window.__KS_FRAME_PACER__.getStats().effectiveLimit') == 60
+    page.evaluate("window.dispatchEvent(new Event('ks-native-menu-navigation'))")
+    assert page.evaluate('window.__KS_FRAME_PACER__.getStats().effectiveLimit') == 120
+    page.wait_for_function('window.__KS_FRAME_PACER__.getStats().effectiveLimit === 60')
     page.evaluate('window.__KS_CLIENT__.open()')
     page.locator('.ks-subtab[data-tab="Frame Stability"]').click()
     assert page.evaluate('window.__KS_FRAME_PACER__.getStats().effectiveLimit') == 30

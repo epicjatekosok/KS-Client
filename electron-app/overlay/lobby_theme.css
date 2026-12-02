@@ -141,9 +141,26 @@
     box-shadow: var(--ks-lobby-sheen) !important;
   }
 
+  #play :is(#create-btn,#join-btn,.create-btn,.join-btn,.select-mod,.custom-modes-btn) {
+    background: linear-gradient(160deg,#49362b,#222126 45%,#18191d) !important;
+    border-color: #b879465e !important;
+    border-radius: 9px;
+  }
+
+  #play :is(.custom-modes-wrap,.play-content-up,.select-mods-cont) {
+    border-color: #b879465e;
+  }
+
+  #play .custom-modes-new {
+    background: #e48d24 !important;
+    color: #141113;
+  }
+
   #lobby-group .invite-btn {
     background: radial-gradient(ellipse at 50% 106%,#ea8a3c70,transparent 42%),
-      var(--ks-lobby-tile) !important;
+      linear-gradient(160deg,#3b3330,#201f24 54%,#191719) !important;
+    border-color: #d392625e !important;
+    border-radius: 10px;
     box-shadow: inset 0 1px 0 #ffffff36,inset 0 -1px 0 #eaaa69a0 !important;
   }
 
@@ -213,13 +230,35 @@ body:has(#app > .interface > #lobby-group) #ks-client-root {
   --ks-lobby-quick-display: none;
 }
 
-/* The menu routes share Kirka's theme tokens, so lazy-loaded child views
-   inherit the same colors as soon as Vue mounts them. */
-html[data-ks-kirka-menu]:not(:has(.desktop-game-interface,.game-interface canvas#game)) body {
-  background: radial-gradient(ellipse at 50% 12%,#233146,#11131a 65%,#0d0e13);
+/* Repaint the native backdrop elements as well as exposed body and app areas. */
+html[data-ks-kirka-menu]:not(:has(.desktop-game-interface,.game-interface canvas#game)) {
+  --ks-menu-backdrop: radial-gradient(ellipse at 12% 0%,#8d4a202d,transparent 55%),
+    repeating-linear-gradient(137deg,#ffffff06 0 1px,transparent 1px 5px),
+    linear-gradient(155deg,#202026,#121317 58%,#0b0c0f);
+  & :is(body,#app,#app > :is(.page,.menu-page,.hub,.interface):not(:has(> #lobby-group))) {
+    background: var(--ks-menu-backdrop) !important;
+  }
+  & #app :is(.background,.menu-background,.page-background,.bg-default):not(
+    .interface:has(> #lobby-group) .background
+  ) {
+    background: var(--ks-menu-backdrop) !important;
+    backdrop-filter: none !important;
+  }
+  & #app :is(.background,.menu-background,.page-background) > :is(.bg-radial,.pattern-bg):not(
+    .interface:has(> #lobby-group) .background *
+  ) {
+    background: none !important;
+  }
 }
 
-@scope (:is(html[data-ks-kirka-menu] #app:not(:has(.desktop-game-interface,.game-interface canvas#game)),.settings-holder)) {
+/* These dialogs can be mounted on their own or teleported outside the lobby. */
+html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
+
+@scope (:is(html[data-ks-kirka-menu] #app:not(:has(.desktop-game-interface,.game-interface canvas#game)),
+  #app > .interface:has(> #lobby-group):has(> #play) > :is(#lobby-group,#play),
+  .settings-holder,#join-modal-modal,.create-modal,.create-room,.create-game,
+  .invite-modal,.party-modal,.play-settings-modal,.user-experiments-modal,.custom-modes-modal,
+  #app > .interface:has(> #lobby-group) :is(.modal,dialog,[role="dialog"]))) {
   :scope {
     color-scheme: dark;
     color: #f3f4f8;
@@ -253,6 +292,34 @@ html[data-ks-kirka-menu]:not(:has(.desktop-game-interface,.game-interface canvas
     background-color: #1d2027;
     border-color: var(--ks-menu-rim);
     color: #f3f4f8;
+  }
+
+  :is(:scope, :scope *) :is(.modal-mask,.modal-backdrop,.vm--overlay,.dialog-backdrop) {
+    background: #07080bd9 !important;
+    backdrop-filter: none !important;
+  }
+
+  :is(:scope, :scope *) :is(.settings-holder,#join-modal-modal,.create-modal,.create-room,.create-game,
+    .invite-modal,.party-modal,.play-settings-modal,.user-experiments-modal,.custom-modes-modal,
+    .modal-content,.modal-body,.modal-container,.vm--modal,.dialog-panel,dialog,[role="dialog"],
+    .select-mods-cont,.experiment-panel,.party-list) {
+    background: var(--ks-menu-panel) !important;
+    border-color: var(--ks-menu-rim);
+    backdrop-filter: none !important;
+  }
+
+  :is(:scope, :scope *) :is([class*="-enter-active"],[class*="-leave-active"]) {
+    /* Avoid repainting blur and interpolating layout during Vue transitions. */
+    backdrop-filter: none !important;
+    transition-property: opacity, transform !important;
+    transition-duration: var(--ks-native-menu-duration,140ms) !important;
+    transition-delay: 0s !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(:scope, :scope *) :is([class*="-enter-active"],[class*="-leave-active"]) {
+      transition-duration: 0s !important;
+    }
   }
 
   :scope.settings-holder,

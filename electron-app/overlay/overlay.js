@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.40 – Electron unified game overlay. */
+/* KS Client Beta 1.0.41 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.40';
+  const CLIENT_VERSION='1.0.41';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -2307,6 +2307,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.41',en:['Improved native menu transitions and textures, added consistent hover sounds, and moved skin details to the bottom left.'],hu:['Simább Kirka-menük, egységesebb textúrák és rámutatási hang. A skinstatisztika gombja a bal alsó sarokba került.']},
     {v:'Beta 1.0.40',en:['Aligned the lobby floor with the character, restored profile and skin statistics shortcuts, and expanded translations.'],hu:['A lobby talaja a karakterhez igazodik. Visszatértek a profilok és skinek Kirka Stats gombjai, és bővültek a fordítások.']},
     {v:'Beta 1.0.34',en:['Added a 2000 FPS target and fixed sub-millisecond pacing.'],hu:['Új 2000 FPS-es cél és javított ütemezés egy ezredmásodperces vagy rövidebb képkockaidőhöz.']},
     {v:'Beta 1.0.33',en:['Display-rate pacing, selectable mouse look input, motion diagnostics and smoother mip transitions.'],hu:['Kijelzőhöz igazított ütemezés, választható egérbevitel, egérmozgás-mérés és finomabb textúraátmenetek.']},
@@ -3739,6 +3740,7 @@
     let eyeStyle=document.getElementById('ks-client-eye-filter');
     if(!eyeStyle) {eyeStyle=document.createElement('style');eyeStyle.id='ks-client-eye-filter';(document.head||document.body).appendChild(eyeStyle);}
     const filters=isGamePage && state.eyeEnabled ? `canvas#game{filter:${comfortFilterCSS()} !important;}` : '';
+    document.documentElement.toggleAttribute('data-ks-still-menus',isGamePage && state.comfortStillMenus);
     const motion=isGamePage && state.comfortStillMenus
       ? ':is(.interface,.servers,.friends,.inventory,.market) :is(button,.btn,.button,.item-card){animation:none!important;transition:none!important;scroll-behavior:auto!important}' : '';
     const smoothing=isGamePage && state.smoothGameEdges ? 'canvas#game{image-rendering:auto!important}' : '';
@@ -4604,6 +4606,7 @@
     notify('game-resolution',{preset:adaptiveHeight});
     nextAdaptiveSample=now+4000;
   }
+  let nativeMenuOpening=null;
   function syncActivityLimit(){
     const runtime=window.__KS_GAME_RUNTIME__;
     const scene=runtime?.scene;
@@ -4613,7 +4616,10 @@
     const lobby=(state.limitLobbyFPS||(state.protectUnlockedMenus&&browserActive.uncapFps)) &&
       ((menuScene && verifiedMenu)||window.__KS_KIRKA_STATS__?.isOpen?.()) && !document.pointerLockElement;
     const unfocused=state.limitUnfocusedFPS && (document.hidden || !document.hasFocus());
-    window.__KS_FRAME_PACER__?.setActivityLimit?.(unfocused?state.backgroundCap:lobby&&!open?state.lobbyCap:0);
+    // Let navigation animate at the display cadence during automatic menu protection.
+    // A user-selected lobby cap and the main FPS limit still apply.
+    const menuCap=nativeMenuOpening!==null&&!state.limitLobbyFPS?Math.max(state.lobbyCap,currentHz()||120):state.lobbyCap;
+    window.__KS_FRAME_PACER__?.setActivityLimit?.(unfocused?state.backgroundCap:lobby&&!open?menuCap:0);
   }
   let collectingMatch=false;
   function syncTimingCapture(){
@@ -4649,6 +4655,12 @@
   }
   document.addEventListener('visibilitychange',syncMeasurement);
   window.addEventListener('ks-stats-visibility',syncActivityLimit);
+  window.addEventListener('ks-native-menu-navigation',()=>{
+    if(state.comfortStillMenus)return;
+    clearTimeout(nativeMenuOpening);
+    nativeMenuOpening=setTimeout(()=>{nativeMenuOpening=null;syncActivityLimit();},220);
+    syncActivityLimit();
+  });
   window.addEventListener('focus',syncActivityLimit);
   window.addEventListener('blur',syncActivityLimit);
   window.__KS_GAME_RUNTIME__?.on('scene',()=>{syncTimingCapture();syncActivityLimit();});

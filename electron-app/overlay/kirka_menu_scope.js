@@ -6,13 +6,23 @@
   const menuRoutes = new Set([
     'store', 'shop', 'crafting', 'servers', 'quests', 'friends', 'inventory',
     'hub', 'today', 'ranked', 'clans', 'market', 'kirkatv', 'kirka-tv', 'live',
-    'news', 'terms', 'settings', 'leaderboard'
+    'news', 'terms', 'settings', 'leaderboard', 'profile', 'player', 'trade', 'trades'
   ]);
   const root = document.documentElement;
   const clanPanels = '.clans,.my-clan,.champions-list,.champions-container,.list-top:has(.clan-name)';
   const rosterLists = '.items,.list,.clan-list,.clan-members,.member-list,.members-list,.members,[role="list"],ul';
   const skinLists = '.items,.item-list,.skins,.skin-list,.skin-grid,.inventory-grid,.inventory-list,.inventory-items,.inv-list';
   const gearGroups = '.equipped-weapons,.equipped-items,.weapon-slots,.selected-weapons,.loadout,.equipment,.inventory-equipment,.equipped,.weapons';
+  const navigationControls='#left-icons .icon-btn,#play :is(.button,.select-mod,.select-region),'+
+    '#lobby-group .invite-btn,#settings-and-socicons .settings,'+
+    '#app :is(a[href],.tab,[role="tab"],.menu-item,.nav-item)';
+  function menuNavigation() {
+    window.dispatchEvent(new Event('ks-native-menu-navigation'));
+  }
+  document.addEventListener('click',event=>{
+    if(!document.pointerLockElement && !/^\/games(?:\/|$)/.test(location.pathname) &&
+      event.target.closest?.(navigationControls)) menuNavigation();
+  },{capture:true,passive:true});
   function write(el,key,value) {
     if (el.style.getPropertyValue(key) !== value) el.style.setProperty(key,value);
   }
@@ -64,6 +74,7 @@
         if (!list.querySelector(rosterLists) && list.childElementCount>1) lists.add(list);
       }
     }
+    const measurements=[];
     for (const list of lists) {
       const rect = list.getBoundingClientRect();
       if (!rect.width || !rect.height) continue;
@@ -74,7 +85,9 @@
         bottom=Math.min(bottom,box.top+(parent.clientTop+parent.clientHeight)*scale(parent,box,'height')-2);
       }
       const available = Math.floor((bottom-rect.top)/scale(list,rect,'height'));
-      if (available < 48) continue;
+      if (available >= 48) measurements.push([list,available]);
+    }
+    for (const [list,available] of measurements) {
       list.toggleAttribute('data-ks-fit-roster',true);
       write(list,'--ks-roster-height',available+'px');
     }
@@ -127,10 +140,13 @@
       layout();
     });
   });
-  let observedApp;
+  let observedApp, previousPath;
   function refresh() {
-    const [,section] = location.pathname.toLowerCase().split('/');
-    root.toggleAttribute('data-ks-kirka-menu', menuRoutes.has(section));
+    const path=location.pathname.toLowerCase();
+    const isMenu=menuRoutes.has(path.split('/')[1]);
+    root.toggleAttribute('data-ks-kirka-menu',isMenu);
+    if(previousPath!==undefined && path!==previousPath && (isMenu||path==='/')) menuNavigation();
+    previousPath=path;
     const app = layoutKind() ? document.getElementById('app') : null;
     if (observedApp!==app) {
       observer.disconnect();

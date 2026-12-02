@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.41
+
+See [Native Kirka menus, hover feedback and skin shortcuts](RELEASE_BETA_141_EN.md).
+
 ## Beta 1.0.40
 
 See [Lobby floor alignment, restored statistics shortcuts and interface translations](RELEASE_BETA_140_EN.md).
