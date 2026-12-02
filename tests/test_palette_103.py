@@ -1,4 +1,4 @@
-"""Beta 1.0.43 UI regression: complete palettes and advanced visual-only extras."""
+"""Beta 1.0.44 UI regression: complete palettes and advanced visual-only extras."""
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
@@ -6,8 +6,6 @@ r=Path(__file__).resolve().parents[1]
 js=(r/'electron-app/overlay/overlay.js').read_text(encoding='utf8')
 palettes=['Amber','Ember','Ice','Forest','Violet','Midnight','Ocean','Crimson','Cyber',
           'Rose','Sand','Monochrome','Copper']
-for name in palettes:
- assert name+':{accent:' in js, name
 with sync_playwright() as p:
  browser=p.chromium.launch(headless=True)
  for engine in ('Electron',):
@@ -38,15 +36,15 @@ with sync_playwright() as p:
    return page.evaluate("""() => {
     const root=document.querySelector('#ks-client-root').shadowRoot;
     const saved=JSON.parse(window.__store.get('ksclient.settings.alpha'));
-    return {saved,paletteTiles:root.querySelectorAll('[data-palette]').length,swatches:root.querySelectorAll('[data-setting^="custom"][type="color"]').length,
+    return {saved,paletteTiles:[...root.querySelectorAll('[data-palette]')].map(tile=>tile.dataset.palette),swatches:root.querySelectorAll('[data-setting^="custom"][type="color"]').length,
       panelBg:getComputedStyle(root.querySelector('#ks-panel')).backgroundColor,
       radius:getComputedStyle(root.querySelector('#ks-panel')).borderRadius,
       style:root.querySelector('#ks-visual-extras')?.textContent||'',
       version:root.querySelector('#ks-badge').textContent};
    }""")
   before=data()
-  assert before['version']=='KS · 1.0.43',before
-  assert before['paletteTiles']==13,before
+  assert before['version']=='KS · 1.0.44',before
+  assert before['paletteTiles']==palettes,before
   assert before['swatches']==17 and before['saved']['gameThemeEnabled'] and before['saved']['gameFontEnabled'],before
   original={key:before['saved'][key] for key in
     ['gameStats','gameAutoMouseCapture','showFPS','fpsLimit','uiScale','gameQuickJoin']}
@@ -90,8 +88,8 @@ with sync_playwright() as p:
     const root=document.querySelector('#ks-client-root').shadowRoot;
     root.querySelector('[data-palette="Amber"]').click();
   }""")
-  assert data()['saved']['customAccent']=='#f0aa35'
-  assert data()['saved']['customBackground']=='#0d1015'
+  assert data()['saved']['customAccent']=='#ff9d05'
+  assert data()['saved']['customBackground']=='#090a0f'
   # Editing either a base or detailed swatch must switch to Custom without
   # discarding any gameplay controls or forcing a full client reload.
   page.evaluate("""() => {
@@ -112,5 +110,5 @@ with sync_playwright() as p:
   expect(page.locator('#ks-cancel')).to_have_css('background-color','rgb(38, 62, 87)')
   assert not errors,(engine,errors)
   page.close()
-  print('PASS: Beta 1.0.43 13 palettes + extra appearance without changing gameplay',engine)
+  print('PASS: Beta 1.0.44 13 palettes + extra appearance without changing gameplay',engine)
  browser.close()

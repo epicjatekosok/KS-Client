@@ -1267,5 +1267,9 @@
   "Customize the appearance of KS Client and Kirka menus.": "KS Client と Kirka のメニューの外観をカスタマイズします。",
   "Share the palette, textures and corner styling with Kirka menus.": "配色、テクスチャ、角の形を Kirka メニューにも適用します。",
   "Use the same font and text scale in Kirka menus.": "Kirka のメニューにも同じフォントと文字サイズを使います。",
-  "Apply a fine grid or soft dots to the menu background.": "メニューの背景に細い格子や淡い点を加えます。"
+  "Apply a fine grid or soft dots to the menu background.": "メニューの背景に細い格子や淡い点を加えます。",
+  "Button sounds": "ボタンの効果音",
+  "Play a quiet click when pointing at a menu control.": "メニュー項目にポインターを合わせると小さなクリック音が鳴ります。",
+  "Start in fullscreen": "全画面で起動",
+  "Applies on the next launch. Use F11 to change the current window.": "次回の起動時に適用されます。現在のウィンドウは F11 で切り替えられます。"
 }

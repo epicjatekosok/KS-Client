@@ -253,13 +253,19 @@ with sync_playwright() as pw:
       window.menuSounds=0;
       const start=AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start=function(...args){
-        if(this.buffer?.duration>0)menuSounds++;
+        if(this.buffer?.duration>0){
+          menuSounds++;
+          const signal=this.buffer.getChannelData(0);
+          window.buttonClick={duration:this.buffer.duration,peak:Math.max(...signal.map(Math.abs))};
+        }
         return start.apply(this,args);
       };
     }""")
     page.add_script_tag(path=str(overlay / 'menu_hover.js'))
     page.locator('#join-btn').hover()
     page.wait_for_function('menuSounds === 1')
+    cue=page.evaluate('buttonClick')
+    assert .010 < cue['duration'] < .025 and .001 < cue['peak'] <= .07, cue
     page.locator('.ks-settings-control svg').hover()
     page.wait_for_function('menuSounds === 2')
     page.locator('.ks-settings-control small').hover()
@@ -270,7 +276,21 @@ with sync_playwright() as pw:
     previous=page.evaluate('menuSounds')
     page.locator('.ks-tab[data-group="Display"]').hover()
     page.wait_for_function('menuSounds > '+str(previous))
-    page.locator('#ks-close').click()
+    page.locator('.ks-tab[data-group="Interface"]').click()
+    page.locator('.ks-subtab[data-tab="Interface"]').click()
+    sounds=page.locator('[data-setting="buttonSounds"]')
+    expect(sounds).to_be_checked()
+    sounds.uncheck()
+    page.locator('#ks-apply').click()
+    previous=page.evaluate('menuSounds')
+    page.locator('#join-btn').hover()
+    assert page.evaluate('menuSounds') == previous
+    assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).buttonSounds") is False
+    page.locator('.ks-settings-control').click()
+    sounds.check()
+    page.locator('#ks-apply').click()
+    page.locator('#join-btn').hover()
+    page.wait_for_function('menuSounds > '+str(previous))
 
     for action, modal in [
         ('private','<div class="create-modal">'),
@@ -313,7 +333,7 @@ with sync_playwright() as pw:
             '<button class="tab selected">Selected</button><button class="button">Action</button></section>';
         }""", path)
         assert page.evaluate("document.documentElement.hasAttribute('data-ks-kirka-menu')"), path
-        assert page.locator('.section-probe').evaluate("el => getComputedStyle(el).backgroundColor") == 'rgb(30, 35, 42)', path
+        assert page.locator('.section-probe').evaluate("el => getComputedStyle(el).backgroundColor") == 'rgb(30, 31, 38)', path
         assert 'repeating-linear-gradient' in page.evaluate(check_style, '.page-background'), path
         expect(page.locator('.page-background .bg-radial')).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
         assert 'gradient(' in page.evaluate(check_style, '.card-cont'), path

@@ -1267,5 +1267,9 @@
   "Customize the appearance of KS Client and Kirka menus.": "Personaliza KS Client y los menús de Kirka.",
   "Share the palette, textures and corner styling with Kirka menus.": "Aplica la paleta, las texturas y las esquinas a los menús de Kirka.",
   "Use the same font and text scale in Kirka menus.": "Usa la misma fuente y tamaño en los menús de Kirka.",
-  "Apply a fine grid or soft dots to the menu background.": "Añade una cuadrícula fina o puntos suaves al fondo del menú."
+  "Apply a fine grid or soft dots to the menu background.": "Añade una cuadrícula fina o puntos suaves al fondo del menú.",
+  "Button sounds": "Sonidos de los botones",
+  "Play a quiet click when pointing at a menu control.": "Reproduce un clic suave al pasar el puntero sobre un control del menú.",
+  "Start in fullscreen": "Iniciar en pantalla completa",
+  "Applies on the next launch. Use F11 to change the current window.": "Se aplica en el próximo inicio. Pulsa F11 para cambiar el modo de la ventana actual."
 }

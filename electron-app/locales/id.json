@@ -1267,5 +1267,9 @@
   "Customize the appearance of KS Client and Kirka menus.": "Sesuaikan tampilan KS Client dan menu Kirka.",
   "Share the palette, textures and corner styling with Kirka menus.": "Terapkan palet, tekstur, dan sudut pada menu Kirka.",
   "Use the same font and text scale in Kirka menus.": "Gunakan font dan ukuran teks yang sama di menu Kirka.",
-  "Apply a fine grid or soft dots to the menu background.": "Tambahkan kisi halus atau titik lembut ke latar menu."
+  "Apply a fine grid or soft dots to the menu background.": "Tambahkan kisi halus atau titik lembut ke latar menu.",
+  "Button sounds": "Suara tombol",
+  "Play a quiet click when pointing at a menu control.": "Putar bunyi klik pelan saat penunjuk berada di atas kontrol menu.",
+  "Start in fullscreen": "Mulai dalam layar penuh",
+  "Applies on the next launch. Use F11 to change the current window.": "Berlaku saat aplikasi dibuka lagi. Tekan F11 untuk mengubah mode jendela saat ini."
 }

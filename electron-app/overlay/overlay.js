@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.43 – Electron unified game overlay. */
+/* KS Client Beta 1.0.44 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.43';
+  const CLIENT_VERSION='1.0.44';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -36,6 +36,13 @@
   const colorSettings={...baseColors,...extraColors};
   const extraColorDefaults=Object.fromEntries(Object.keys(extraColors).map(key=>[key,'']));
   const fonts=['Segoe UI','Arial','Verdana','Tahoma','Consolas','KS Custom Font'];
+  const amberPalette=Object.freeze({
+    accent:'#ff9d05',bg:'#090a0f',panel:'#181920',text:'#f7f7fa',muted:'#b2b1bb',
+    bar:'#111217',card:'#1e1f26',control:'#282930',hover:'#3b3532',
+    selected:'#583a1d',input:'#0e0e13',border:'#303039',
+    'accent-contrast':'#100d08',link:'#ffb33c',progress:'#ff9b0a',
+    badge:'#19181a','lobby-glow':'#ffb438'
+  });
   const defaults = Object.freeze({
     crosshairEnabled: false,
     shape: 'cross',
@@ -76,11 +83,13 @@
     breakReminderMinutes: 0,
     lowLatency: false,
     performancePreset: 'Automatic',
-    themePreset: 'Amber', customAccent: '#f0aa35', customBackground: '#0d1015', customPanel: '#171c23', customText: '#edf0f6', customMuted: '#97a3b2',
+    themePreset:'Amber',
+    ...Object.fromEntries(Object.entries(baseColors).map(([key,[role]])=>[key,amberPalette[role]])),
     ...extraColorDefaults, gameThemeEnabled: true,
     themeSurface:'Solid',themeGlow:0,themeRadius:12,themePattern:'None',themeDensity:'Comfortable',
     fontFamily: 'Segoe UI', fontSize: 110, gameFontEnabled: true,
     menuImageEnabled: true, menuSelector: '', uiImageSelector: '', menuSoundEnabled: false,
+    buttonSounds: true,
     minimalHUD: false, minimalSelectors: '', customCrosshairPresets: [],
     language: 'en', shortcuts: {}, communityThemes: [],
     gameKeystrokes: false, gameStats: true, gameListFilters: true, gameScreenshotKey: false,
@@ -164,7 +173,7 @@
   let measuredLabel = 'Waiting for page animation callbacks';
   // Named presets are complete visual palettes; they never touch gameplay settings.
   const themePalettes = Object.freeze({
-    Amber:{accent:'#f0aa35',bg:'#0d1015',panel:'#171c23',text:'#edf0f6',muted:'#97a3b2'},
+    Amber:amberPalette,
     Ember:{accent:'#ef7958',bg:'#151012',panel:'#251a20',text:'#fff0e9',muted:'#bea5a1'},
     Ice:{accent:'#74cce8',bg:'#0b1620',panel:'#172a37',text:'#e9f8ff',muted:'#9cb9c7'},
     Forest:{accent:'#78c99c',bg:'#0e1815',panel:'#1a2b23',text:'#e9f8ee',muted:'#a3c0b0'},
@@ -202,7 +211,7 @@
     'Eye Comfort': ['eyeEnabled','eyePreset','eyeBrightness','eyeContrast','eyeSaturation','eyeWarmth','eyeSoftness','comfortStillMenus','comfortReading','breakReminderMinutes'],
     Crosshair: [...crosshairFields,'previewBackground','customCrosshairPresets'],
     Appearance: ['themePreset',...Object.keys(colorSettings),'themeSurface','themeGlow','themeRadius','themePattern','themeDensity','fontFamily','fontSize','uiAnimations','gameThemeEnabled','gameFontEnabled'],
-    Interface: ['showHUD','showBadge','reduceMotion','minimalHUD'],
+    Interface: ['showHUD','showBadge','reduceMotion','minimalHUD','buttonSounds'],
     Resources: ['menuImageEnabled','menuSelector','uiImageSelector','menuSoundEnabled'],
     'CSS Editor': ['menuSelector','uiImageSelector','minimalSelectors','customCSSEnabled','customCSS'],
     Diagnostics: []
@@ -214,7 +223,13 @@
     for (const key of keys) state[key] = Array.isArray(defaults[key]) ? [] : defaults[key];
     if (keys.includes('fpsLimit')) applyGameTarget();
     if (keys.includes('gameResolution')) applySelectedResolution();
-    if (keys.includes('menuResolution')) notify('menu-resolution',{preset:state.menuResolution});
+    if (keys.includes('menuResolution')) {
+      notify('menu-resolution',{preset:state.menuResolution});
+      if(browserPrefsLoaded){
+        browserPrefs={...browserPrefs,fullscreenOnStartup:true};
+        notify('browser-reset',{section:'display'});
+      }
+    }
     save(); renderTab(); apply();
   }
   function sectionResetMarkup() {
@@ -714,7 +729,7 @@
       height:min(915px,calc((100vh - 24px) / var(--ks-ui-scale,1)));
       max-height:calc((100vh - 24px) / var(--ks-ui-scale,1));
       border:1px solid color-mix(in srgb,var(--ks-accent) 13%,transparent);border-radius:12px;
-      background:#080a0e!important;
+      background-color:var(--ks-bg);
       box-shadow:0 0 0 1px rgba(0,0,0,.8),0 35px 120px rgba(0,0,0,.92);
       color:#f7f7fb;overflow:hidden;font-family:'Segoe UI',Arial,sans-serif;
     }
@@ -1278,7 +1293,7 @@
     pt:'Português',it:'Italiano',ru:'Русский',zh:'简体中文',ja:'日本語',
     hi:'हिन्दी',bn:'বাংলা',id:'Bahasa Indonesia',ko:'한국어',tr:'Türkçe'
   };
-  let browserPrefs = { gpu:'enabled', angle:'default', devTools:false, contextMenu:false, uncapFps:false };
+  let browserPrefs = { gpu:'enabled', angle:'default', devTools:false, contextMenu:false, uncapFps:false, fullscreenOnStartup:true };
   let browserActive = { ...browserPrefs };
   let browserPrefsLoaded = false;
   let browserPendingRestart = false;
@@ -2333,6 +2348,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.44',en:['Graphite and orange default theme, quiet optional button clicks, and fullscreen startup.'],hu:['Grafit és narancs alapértelmezett téma, halk és kikapcsolható gombhangok, valamint teljes képernyős indítás.']},
     {v:'Beta 1.0.43',en:['A blue night courtyard with two gold floor rings and reflections beneath the lobby character.'],hu:['Kék éjszakai udvar két aranyszínű fénygyűrűvel és padlótükröződéssel a karakter talpa alatt.']},
     {v:'Beta 1.0.42',en:['New lobby artwork and coordinated colors, fonts and textures for KS Client and Kirka menus.'],hu:['Új lobbyháttér és egységes színek, betűtípusok és textúrák a KS Client és a Kirka menüiben.']},
     {v:'Beta 1.0.41',en:['Improved native menu transitions and textures, added consistent hover sounds, and moved skin details to the bottom left.'],hu:['Simább Kirka-menük, egységesebb textúrák és rámutatási hang. A skinstatisztika gombja a bal alsó sarokba került.']},
@@ -2446,7 +2462,7 @@
   }
   function currentAccent() {
     const candidate = themeColors[state.themePreset] || state.customAccent;
-    return /^#[0-9a-f]{6}$/i.test(String(candidate)) ? candidate : '#f0aa35';
+    return /^#[0-9a-f]{6}$/i.test(String(candidate)) ? candidate : amberPalette.accent;
   }
   const isHexColor = color => typeof color==='string' && /^#[0-9a-f]{6}$/i.test(color);
   const themeColor = (color,fallback) => isHexColor(color) ? color : fallback;
@@ -2473,7 +2489,7 @@
       border:blendColors(panel,text,.26),'accent-contrast':themeContrast(accent),link:blendColors(accent,text,.29),
       progress:accent,badge:blendColors(panel,accent,.17),'lobby-glow':accent
     };
-    for(const [key,[role]] of Object.entries(extraColors))derived[role]=themeColor(state[key],derived[role]);
+    for(const [key,[role]] of Object.entries(extraColors))derived[role]=themeColor(state[key],preset?.[role]||derived[role]);
     return {...base,...derived};
   }
   function colorRows(group,palette) {
@@ -2650,6 +2666,7 @@
       case 'Display':
         return title('Display & Resolution', 'Separate presets for the KS Client menu area and the Kirka.io game rendering density.') +
           `<div class="ks-card">` +
+          browserCheckbox('Start in fullscreen','Applies on the next launch. Use F11 to change the current window.','fullscreenOnStartup') +
           selectRow('Menu resolution preset', 'Auto-fit the current monitor work area, or select a fixed window size.', 'menuResolution', [
             { value: 'native', label: 'Match monitor / automatic' },
             { value: '720', label: '1280 × 720 (720p)' },
@@ -2909,6 +2926,7 @@
           toggleRow('Show KS Client badge', 'Small KS Client label in the lower-left corner', 'showBadge') +
           toggleRow('Reduce client animations', 'Disable blur and decorative transitions in the KS interface', 'reduceMotion') +
           toggleRow('Minimal HUD', 'Hide nonessential KS overlays while keeping Settings accessible.', 'minimalHUD') +
+          toggleRow('Button sounds','Play a quiet click when pointing at a menu control.','buttonSounds') +
           `<div class="ks-row"><div class="ks-label">Quick hide / show</div><button class="ks-btn" data-action="hud">Toggle client HUD · F10</button></div>` +
           `</div>` +
           `<p class="ks-hint">The KS menu theme now follows your black / orange KirkaStats and clan tracker style, including the darker panel cards and outlined action buttons.</p>`;
@@ -3635,10 +3653,15 @@
     const html=document.documentElement;
     const visualProps={...palette,font:fontFamily,scale:String(fontScale),radius:radius+'px',
       'row-padding':rowPad+'px',glow:glowBlur+'px',pattern:patternImage,'pattern-size':patternSize,
-      'surface-light':surface==='Frosted'?'9%':surface==='Neon'?'6%':'0%'};
+      'surface-light':surface==='Frosted'?'9%':surface==='Neon'?'6%':'3%',
+      'accent-top':state.themePreset==='Amber'?'#ffbb19':blendColors(palette.accent,palette.text,.24),
+      'accent-bottom':state.themePreset==='Amber'?'#ff8200':blendColors(palette.accent,palette.bg,.26),
+      'lobby-primary-text':state.themePreset==='Amber'?palette.text:palette['accent-contrast'],
+      'frame-border':state.themePreset==='Amber'?blendColors(palette.border,palette.accent,.42):palette.border};
     html.toggleAttribute('data-ks-game-font',isGamePage && state.gameFontEnabled);
     html.toggleAttribute('data-ks-game-theme',isGamePage && state.gameThemeEnabled);
     html.toggleAttribute('data-ks-lobby-tint',state.themePreset!=='Amber');
+    html.toggleAttribute('data-ks-button-sounds-off',!state.buttonSounds);
     for(const [role,value] of Object.entries(visualProps)){
       const key='--ks-visual-'+role;
       if(html.style.getPropertyValue(key)!==value)html.style.setProperty(key,value);
@@ -3668,9 +3691,23 @@
         #ks-screen #ks-panel :is(.ks-desc,.ks-hint,.ks-status,.ks-sidebar-foot,.ks-release-body,.ks-note) {
           font-size:calc(11px * var(--ks-font-scale))!important;
         }
-        #ks-screen #ks-panel {background-color:var(--ks-bg)!important;color:var(--ks-text)!important;border-color:var(--ks-visual-border)!important}
-        #ks-screen #ks-panel :is(#ks-top,#ks-nav,#ks-foot){background:var(--ks-visual-bar)!important;color:var(--ks-text)!important;border-color:var(--ks-visual-border)!important}
-        #ks-screen #ks-panel :is(.ks-card,.ks-note,.ks-section-reset,.ks-release,.ks-history,.ks-hint-box,.ks-metric,.ks-stability-stat,.ks-crosshair-advice) {
+        #ks-screen #ks-panel {background-color:var(--ks-bg);color:var(--ks-text);border-color:color-mix(in srgb,var(--ks-visual-border) 52%,transparent)}
+        #ks-screen #ks-top {background:linear-gradient(180deg,var(--ks-bg),transparent)}
+        #ks-screen #ks-nav {
+          background:linear-gradient(100deg,var(--ks-visual-bar),color-mix(in srgb,var(--ks-visual-bar) 84%,var(--ks-panel)));
+          border-color:color-mix(in srgb,var(--ks-visual-border) 55%,transparent);
+        }
+        #ks-screen #ks-foot {
+          background:linear-gradient(180deg,var(--ks-visual-bar),var(--ks-bg));
+          border-color:color-mix(in srgb,var(--ks-visual-border) 55%,transparent);
+        }
+        #ks-screen #ks-panel .ks-card {
+          background-color:var(--ks-visual-card)!important;
+          background-image:linear-gradient(180deg,
+            color-mix(in srgb,var(--ks-visual-card),white var(--ks-visual-surface-light)),
+            color-mix(in srgb,var(--ks-visual-card) 60%,var(--ks-panel)))!important;
+        }
+        #ks-screen #ks-panel :is(.ks-note,.ks-section-reset,.ks-release,.ks-history,.ks-hint-box,.ks-metric,.ks-stability-stat,.ks-crosshair-advice) {
           background:var(--ks-visual-card)!important;color:var(--ks-text)!important;border-color:var(--ks-visual-border)!important;
         }
         #ks-screen #ks-panel :is(.ks-title,.ks-label,.ks-graphic-presets-label,#ks-brand-main,.ks-metric-value,.ks-history-heading) {
@@ -3679,17 +3716,33 @@
         #ks-screen #ks-panel :is(.ks-desc,.ks-hint,.ks-sub,.ks-sidebar-caption,.ks-sidebar-foot,#ks-brand-sub,#ks-autosave-status){
           color:var(--ks-muted)!important;
         }
-        #ks-screen :is(.ks-section-heading,.ks-code,.ks-tab-icon,.ks-select-chevron) {color:var(--ks-accent)!important}
+        #ks-screen #ks-panel .ks-section-heading {color:var(--ks-text)}
+        #ks-screen :is(.ks-code,.ks-tab-icon,.ks-select-chevron,.ks-top-discord) {color:var(--ks-accent)}
+        #ks-screen #ks-panel .ks-tab.active .ks-tab-icon {color:inherit}
         #ks-screen :is(.ks-experimental-badge,.ks-pill,.ks-alpha) {background:var(--ks-visual-badge)!important;color:var(--ks-text)!important;border-color:var(--ks-visual-border)!important}
-        #ks-screen #ks-panel :is(.ks-tab.active,.ks-subtab.active,.ks-palette-tile.selected,.ks-graphic-preset.active,.ks-graphic-preset.selected) {
+        #ks-screen #ks-panel :is(.ks-subtab.active,.ks-palette-tile.selected,.ks-graphic-preset.active,.ks-graphic-preset.selected) {
           border-color:var(--ks-accent)!important;color:var(--ks-text)!important;background:var(--ks-visual-selected)!important;
         }
+        #ks-screen #ks-panel .ks-tab.active {
+          background:linear-gradient(107deg,var(--ks-visual-accent-bottom) 8%,var(--ks-visual-accent-top))!important;
+          border-color:var(--ks-visual-accent-top);
+        }
+        #ks-screen #ks-panel .ks-subtab.active {
+          background:linear-gradient(180deg,var(--ks-visual-selected),var(--ks-visual-control))!important;
+          box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ks-accent) 74%,transparent),
+            0 0 10px color-mix(in srgb,var(--ks-accent) 19%,transparent);
+        }
         #ks-screen :is(.ks-input,.ks-select-trigger,.ks-select-popup,#ks-menu-search,input[type="color"]) {
-          background:var(--ks-visual-input)!important;color:var(--ks-text)!important;border-color:var(--ks-visual-border)!important;
+          background-color:var(--ks-visual-input)!important;color:var(--ks-text)!important;border-color:var(--ks-visual-border)!important;
+          background-image:linear-gradient(180deg,color-mix(in srgb,var(--ks-visual-input) 91%,var(--ks-visual-control)),
+            var(--ks-visual-input))!important;
         }
         #ks-screen :is(.ks-select-popup button,#ks-panel .ks-btn:not(.primary,.danger),
           #ks-close,#ks-discord-menu,.ks-top-discord,#ks-gear,#ks-discord-quick,#ks-reset-main,#ks-cancel) {
-          background:var(--ks-visual-control)!important;color:var(--ks-text)!important;border-color:var(--ks-visual-border)!important;
+          background-color:var(--ks-visual-control)!important;color:var(--ks-text)!important;border-color:var(--ks-visual-border)!important;
+          background-image:linear-gradient(180deg,
+            color-mix(in srgb,var(--ks-visual-control) 97%,var(--ks-text)),
+            color-mix(in srgb,var(--ks-visual-control) 60%,var(--ks-panel)))!important;
         }
         #ks-screen :is(.ks-select-popup button[aria-selected="true"],.ks-select-popup button[aria-current="true"]) {
           background:var(--ks-visual-selected)!important;color:var(--ks-text)!important;
@@ -3699,8 +3752,15 @@
           background:var(--ks-visual-hover)!important;color:var(--ks-text)!important;
         }
         #ks-screen #ks-panel :is(.ks-btn.primary,#ks-apply) {
-          background:var(--ks-accent)!important;color:var(--ks-accent-contrast)!important;border-color:var(--ks-accent)!important;
+          background-color:var(--ks-accent)!important;
+          background-image:linear-gradient(107deg,var(--ks-visual-accent-bottom),var(--ks-visual-accent-top))!important;
+          color:var(--ks-accent-contrast)!important;border-color:var(--ks-visual-accent-top)!important;
         }
+        #ks-screen #ks-panel :is(#ks-close,.ks-top-discord) {
+          background-color:var(--ks-visual-input)!important;
+          border-color:var(--ks-visual-frame-border)!important;
+        }
+        #ks-screen #ks-panel .ks-top-discord {color:var(--ks-visual-link)!important;}
         #ks-screen :is(#ks-fps,#ks-break-reminder,#ks-badge,#ks-community-status,#ks-frame-hud) {
           border-color:var(--ks-visual-border)!important;background:var(--ks-visual-badge)!important;color:var(--ks-text)!important;
           font-family:var(--ks-font-family)!important;
@@ -3726,7 +3786,8 @@
       #ks-screen #ks-panel :is(.ks-card,.ks-note,.ks-hint-box) {
         border-radius:${radius}px!important;
         border-color:var(--ks-visual-border)!important;
-        box-shadow:0 0 ${glowBlur}px color-mix(in srgb,var(--ks-accent) ${Math.round(glow*22)}%,transparent)!important;
+        box-shadow:inset 0 1px 0 #ffffff08,
+          0 0 ${glowBlur}px color-mix(in srgb,var(--ks-accent) ${Math.round(glow*22)}%,transparent)!important;
         ${frost?'backdrop-filter:blur(12px)!important;':''}
       }
       #ks-screen #ks-panel :is(.ks-input,.ks-select-trigger,.ks-btn,.ks-palette-tile) {
@@ -3909,8 +3970,11 @@
         !isHexColor(value)) return;
     // Once any swatch is edited, show Custom rather than falsely implying
     // the exact named palette is still active.
-    if (Object.hasOwn(colorSettings,k))
+    if (Object.hasOwn(colorSettings,k) && state.themePreset!=='Custom') {
+      const current=resolvedPalette();
+      for(const [key,[role]] of Object.entries(colorSettings))state[key]=current[role];
       state.themePreset='Custom';
+    }
     if(k==='fpsLimit') { value=Number(value); if ((!Number.isInteger(value)||value<0||value>2000))return; }
     if(k==='uiScale') {
       value=Math.max(100,Math.min(160,Math.round(Number(value)||100)));
@@ -4829,7 +4893,10 @@
     setBrowserConfig: (desired,active,needsRestart,status,backends) => {
       if(Array.isArray(backends))availableBackends=backends;
       if (desired && ['enabled','disabled'].includes(desired.gpu) && ['default','d3d11','d3d11on12','opengl','vulkan','software'].includes(desired.angle)) {
-        browserPrefs={gpu:desired.gpu,angle:desired.angle,devTools:!!desired.devTools,contextMenu:!!desired.contextMenu,uncapFps:!!desired.uncapFps};
+        browserPrefs={gpu:desired.gpu,angle:desired.angle,devTools:!!desired.devTools,
+          contextMenu:!!desired.contextMenu,uncapFps:!!desired.uncapFps,fullscreenOnStartup:desired.fullscreenOnStartup!==false};
+        const fullscreenToggle=shadow.querySelector('[data-browser="fullscreenOnStartup"]');
+        if(fullscreenToggle){fullscreenToggle.checked=browserPrefs.fullscreenOnStartup;fullscreenToggle.disabled=false;}
         browserActive=active||browserPrefs;
         window.__KS_FRAME_PACER__?.setDisplaySync?.(active?.uncapFps===false);
         browserPrefsLoaded=true;

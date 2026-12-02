@@ -1267,5 +1267,9 @@
   "Customize the appearance of KS Client and Kirka menus.": "Настройте внешний вид KS Client и меню Kirka.",
   "Share the palette, textures and corner styling with Kirka menus.": "Примените палитру, текстуры и скругление к меню Kirka.",
   "Use the same font and text scale in Kirka menus.": "Используйте тот же шрифт и размер текста в меню Kirka.",
-  "Apply a fine grid or soft dots to the menu background.": "Добавьте тонкую сетку или точки на фон меню."
+  "Apply a fine grid or soft dots to the menu background.": "Добавьте тонкую сетку или точки на фон меню.",
+  "Button sounds": "Звуки кнопок",
+  "Play a quiet click when pointing at a menu control.": "Воспроизводить тихий щелчок при наведении на элемент меню.",
+  "Start in fullscreen": "Запускать в полноэкранном режиме",
+  "Applies on the next launch. Use F11 to change the current window.": "Применяется при следующем запуске. Нажмите F11, чтобы изменить режим текущего окна."
 }

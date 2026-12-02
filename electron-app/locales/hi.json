@@ -1267,5 +1267,9 @@
   "Customize the appearance of KS Client and Kirka menus.": "KS Client और Kirka मेनू का रूप बदलें।",
   "Share the palette, textures and corner styling with Kirka menus.": "Kirka मेनू में पैलेट, बनावट और गोल कोने लागू करें।",
   "Use the same font and text scale in Kirka menus.": "Kirka मेनू में वही फ़ॉन्ट और टेक्स्ट आकार रखें।",
-  "Apply a fine grid or soft dots to the menu background.": "मेनू की पृष्ठभूमि पर महीन ग्रिड या हल्के बिंदु लगाएँ।"
+  "Apply a fine grid or soft dots to the menu background.": "मेनू की पृष्ठभूमि पर महीन ग्रिड या हल्के बिंदु लगाएँ।",
+  "Button sounds": "बटन की आवाज़ें",
+  "Play a quiet click when pointing at a menu control.": "मेन्यू के किसी नियंत्रण पर पॉइंटर ले जाने पर हल्की क्लिक बजाएँ।",
+  "Start in fullscreen": "पूर्ण स्क्रीन में शुरू करें",
+  "Applies on the next launch. Use F11 to change the current window.": "अगली बार शुरू करने पर लागू होगा। मौजूदा विंडो का मोड बदलने के लिए F11 दबाएँ।"
 }
