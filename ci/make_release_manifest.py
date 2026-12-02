@@ -10,10 +10,10 @@ from pathlib import Path
 
 root=Path(__file__).resolve().parents[1]
 files=[
-    "KS-Client-beta-1.0.40-Portable.zip",
-    "KS-Client-beta-1.0.40-Setup.exe",
-    "KS-Client-beta-1.0.40-Source.zip",
-    "KS-Client-beta-1.0.40-Source.sha256.txt",
+    "KS-Client-beta-1.0.41-Portable.zip",
+    "KS-Client-beta-1.0.41-Setup.exe",
+    "KS-Client-beta-1.0.41-Source.zip",
+    "KS-Client-beta-1.0.41-Source.sha256.txt",
     "CI-TEST-RESULT.txt",
     "SIGNING-STATUS.txt",
 ]
@@ -28,7 +28,7 @@ for name in files:
             digest.update(block)
     records.append({"name":name,"bytes":target.stat().st_size,"sha256":digest.hexdigest()})
 manifest={
-    "product":"KS Client","version":"1.0.40","release":"beta",
+    "product":"KS Client","version":"1.0.41","release":"beta",
     "source_repo":"epicjatekosok/KS-Client",
     "source_commit":os.getenv("GITHUB_SHA","unknown"),
     "github_run":os.getenv("GITHUB_RUN_ID","local"),

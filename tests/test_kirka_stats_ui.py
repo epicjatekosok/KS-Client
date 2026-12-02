@@ -40,6 +40,9 @@ with sync_playwright() as p:
         assert action['x']>=bounds['x'] and action['y']>=bounds['y']
         assert action['x']+action['width']<=bounds['x']+bounds['width']
         assert action['y']+action['height']<=bounds['y']+bounds['height']
+        if button.get_attribute('data-ks-public-action')=='item':
+            assert abs(action['x']-bounds['x']-5)<1
+            assert abs(bounds['y']+bounds['height']-action['y']-action['height']-5)<1
 
     assert page.locator('.clans [data-ks-public-action]').count()==0
     for action in ('clans','market','search','servers','leaderboard','clan','profile'):
