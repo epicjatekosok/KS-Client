@@ -284,11 +284,14 @@ app.on('child-process-gone',(_event,details)=>{
 });
 let win=null;
 const {createPresence,ownershipPipe}=require('./discord-presence.cjs');
-const presenceFile=path.join(ROOT,'discord-presence.json');
+const presenceFilename='discord-presence.json';
+const presenceFile=path.join(ROOT,presenceFilename);
 let activityPreferences={enabled:true};
+function readActivityPreference(){
+  return JSON.parse(fs.readFileSync(presenceFile,'utf8')).enabled!==false;
+}
 try{
-  const saved=JSON.parse(fs.readFileSync(presenceFile,'utf8'));
-  activityPreferences={enabled:saved.enabled!==false};
+  activityPreferences={enabled:readActivityPreference()};
 }catch{}
 const presence=createPresence({
   config:require('./discord-application.json'),
@@ -303,6 +306,23 @@ function sendActivityStatus(){
 function applyActivity(){
   if(activityPreferences.enabled)presence.start();
   else void presence.stop();
+}
+let presenceWatcher=null;
+function watchActivityPreference(){
+  try{
+    presenceWatcher=fs.watch(ROOT,{persistent:false},(_event,file)=>{
+      if(file&&file!==presenceFilename)return;
+      try{
+        const enabled=readActivityPreference();
+        if(enabled!==activityPreferences.enabled){
+          activityPreferences={enabled};
+          applyActivity();
+          sendActivityStatus();
+        }
+      }catch{}
+    });
+    presenceWatcher.on('error',error=>log('Discord preference watch: '+String(error.message).slice(0,160)));
+  }catch(error){log('Discord preference watch: '+String(error.message).slice(0,160));}
 }
 let activityDialog=false;
 async function saveActivity(raw){
@@ -414,6 +434,8 @@ function createWindow(){
   win.once('closed',()=>{
     clearTimeout(displayTimer);
     for(const event of ['display-added','display-removed','display-metrics-changed'])screen.off(event,displayChanged);
+    presenceWatcher?.close();
+    presenceWatcher=null;
     void presence.stop();
   });
   win.on('unresponsive',()=>{graphicsFault='Game window unresponsive';startup.fail();log(graphicsFault);});
@@ -857,7 +879,10 @@ app.whenReady().then(()=>{
     gpuVsyncSwitch:app.commandLine.hasSwitch('disable-frame-rate-limit') || app.commandLine.hasSwitch('disable-gpu-vsync')
   }));
   createWindow();
-  if(!switchProbe)applyActivity();
+  if(!switchProbe){
+    watchActivityPreference();
+    applyActivity();
+  }
 }).catch(e=>{log(e.stack||e);dialog.showErrorBox('KS Client Electron',String(e.message||e));app.exit(1)});
 app.on('will-quit',event=>{
   const cleanup=presence.stop();

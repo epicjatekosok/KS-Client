@@ -80,10 +80,10 @@ async function waitFor(message, condition) {
 
 let closing = false;
 app.on('will-quit', () => {
-  if (!closing || activities.length !== 4 || activities[3] !== null) return;
+  if (!closing || activities.length !== 6 || activities[5] !== null) return;
   closing = false;
   clearTimeout(watchdog);
-  report('PASS: packaged Electron published on launch, kept the timer across reload, saved Off and On, and cleared on window close.');
+  report('PASS: packaged Electron published on launch, kept the timer across reload, saved Off and On, honored a shared preference change, and cleared on window close.');
   peer.close();
 });
 
@@ -130,6 +130,15 @@ async function run() {
   assert.equal(confirmed, 1);
   assert.deepEqual(activities[2], activities[0]);
   assert.deepEqual(JSON.parse(fs.readFileSync(preferences, 'utf8')), { enabled: true });
+
+  // Mirror the atomic settings update made by a second running instance.
+  fs.writeFileSync(preferences + '.fixture', '{"enabled":false}');
+  fs.renameSync(preferences + '.fixture', preferences);
+  await waitFor('An Off change from another window did not clear activity', () => activities.length === 4);
+  assert.equal(activities[3], null);
+  await send(true);
+  await waitFor('Turning presence on after a shared Off did not restore it', () => activities.length === 5);
+  assert.deepEqual(activities[4], activities[0]);
 
   closing = true;
   game.close();
