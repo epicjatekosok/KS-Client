@@ -12,7 +12,7 @@ assert "timeout:lookup?48000:20000" in electron, 'Automatic check deadline must 
 assert "lookup=args.includes('--ks-update-check')" in electron
 assert "error.code==='ETIMEDOUT'" in electron
 assert "GitHub update lookup took too long" in electron
-assert "Timeout:18*time.Second" in native
+assert "Timeout:18*time.Second" in ''.join(native.split())
 for overlay in ('electron-app/overlay/overlay.js',):
  assert '},55000);' in (root/overlay).read_text(encoding='utf8'), 'UI must outlive a bounded native retry'
 assert "releases?per_page=20" in native, 'Do not fetch huge release history for one check'
@@ -25,6 +25,6 @@ for safety in ['validUpdateAsset','digestPattern','expectedURL','https://github.
                'CheckRedirect']:
  assert safety in native, safety
 assert 'TestUpdateChannels' in tests and 'nextBeta' in tests and 'TestNoCurrentVersionOffered' in tests
-assert "v1.0.48-beta" in publish and "RELEASE_BETA_148_EN.md" in publish
+assert "v1.0.49-beta" in publish and "RELEASE_BETA_149_EN.md" in publish
 assert "epicjatekosok/KS-Client-Updates" in native
 print('PASS: Beta 1.0.7 bounded retry, longer UI deadline, exact SHA-256-pinned release selection')

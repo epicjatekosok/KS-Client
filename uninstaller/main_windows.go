@@ -13,10 +13,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 )
 
-const uninstallKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\KSClientTwoEngine`
+const uninstallKey = "KSClientTwoEngine"
 
 var uninstallProgress func(string, string, float64)
 
@@ -26,7 +25,7 @@ func status(stage, detail string, progress float64) {
 	}
 }
 
-const oldUninstallKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\KSClient`
+const oldUninstallKey = "KSClient"
 
 func message(title, body string, _ uintptr) uintptr { ksui.Alert(title, body); return 1 }
 func installedReleaseLabel(folder string)string{
@@ -56,7 +55,7 @@ func isExpectedFolder(dir string) bool {
 		return false
 	}
 	allowed := []string{filepath.Join(root, "KS Client Electron CEF"), filepath.Join(root, "KS Client alpha 1.1.0"), filepath.Join(root, "KS Client")}
-	if registered, err := readRegistryString("KSClientTwoEngine", "InstallLocation"); err == nil {
+	if registered, err := ksui.ReadInstallValue(uninstallKey, "InstallLocation"); err == nil {
 		allowed = append(allowed, registered)
 	}
 	for _, name := range allowed {
@@ -83,28 +82,16 @@ func removeShortcuts() {
 		}
 	}
 }
-func deleteRegistryKey(key string) error {
-	cmd := exec.Command("reg.exe", "delete", key, "/f")
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		// If the key is absent, nothing needs to be removed.
-		if !strings.Contains(strings.ToLower(string(output)), "unable to find") && !strings.Contains(strings.ToLower(string(output)), "not found") {
-			return fmt.Errorf("could not remove Installed apps entry: %w", err)
-		}
-	}
-	return nil
-}
 func removeRegistry(folder string) error {
-	registered, err := readRegistryString("KSClientTwoEngine", "InstallLocation")
+	registered, err := ksui.ReadInstallValue(uninstallKey, "InstallLocation")
 	if err == nil && strings.EqualFold(filepath.Clean(registered), filepath.Clean(folder)) {
-		if err := deleteRegistryKey(uninstallKey); err != nil {
+		if err := ksui.DeleteInstallRegistration(uninstallKey); err != nil {
 			return err
 		}
 	}
-	old, err := readRegistryString("KSClient", "InstallLocation")
+	old, err := ksui.ReadInstallValue(oldUninstallKey, "InstallLocation")
 	if err == nil && strings.EqualFold(filepath.Clean(old), filepath.Clean(folder)) {
-		if err := deleteRegistryKey(oldUninstallKey); err != nil {
+		if err := ksui.DeleteInstallRegistration(oldUninstallKey); err != nil {
 			return err
 		}
 	}
@@ -114,22 +101,46 @@ func removeProgramFiles(folder string) error {
 	if !isExpectedFolder(folder) {
 		return fmt.Errorf("refusing unexpected installation path %q", folder)
 	}
-	entries, err := os.ReadDir(folder)
+	programs, err := os.OpenRoot(filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs"))
 	if os.IsNotExist(err) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
+	defer programs.Close()
+	rel, err := filepath.Rel(programs.Name(), folder)
+	if err != nil {
+		return err
+	}
+	appDir, err := programs.OpenRoot(rel)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer appDir.Close()
+	directory, err := appDir.Open(".")
+	if err != nil {
+		return err
+	}
+	entries, err := directory.ReadDir(-1)
+	_ = directory.Close()
+	if err != nil {
+		return err
+	}
 	for i, entry := range entries {
 		status("REMOVING PROGRAM FILES", entry.Name(), .04+.83*float64(i)/float64(max(1, len(entries))))
-		file := filepath.Join(folder, entry.Name())
-		if err := os.RemoveAll(file); err != nil {
+		if err := appDir.RemoveAll(entry.Name()); err != nil {
 			return fmt.Errorf("could not remove %s: %w. Close KS Client and Electron before uninstalling", entry.Name(), err)
 		}
 	}
 	status("REMOVING PROGRAM FILES", "Finishing the application directory…", .88)
-	return os.Remove(folder)
+	if err := appDir.Close(); err != nil {
+		return err
+	}
+	return programs.Remove(rel)
 }
 func cleanup(folder string, deleteData bool) error {
 	if err := removeProgramFiles(folder); err != nil {

@@ -1,6 +1,6 @@
 # Prepare the verified x64 Electron runtime on Windows.
 [CmdletBinding()]
-param([string]$Version = '45.3.2')
+param([string]$Version = '45.6.1')
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -20,6 +20,9 @@ Invoke-WebRequest -Uri ($base + $file) -OutFile $zip -MaximumRedirection 5
 $line = Get-Content $checksums | Where-Object { $_.TrimEnd().EndsWith($file) } | Select-Object -First 1
 if (-not $line -or $line -notmatch '^\s*([0-9a-fA-F]{64})\s+') { throw 'Official Electron SHA256 entry missing' }
 $expected = $Matches[1].ToLowerInvariant()
+if ($Version -eq '45.6.1' -and $expected -ne 'e7677a96d51a3c6f4eb6b3d9fc68600f50720e31b9d9ce2f5afab1bbe091348d') {
+  throw 'Official Electron checksum differs from the reviewed Windows x64 release'
+}
 $actual = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
 if ($actual -ne $expected) { throw "Electron ZIP SHA256 mismatch: $actual" }
 Write-Host "Official Electron SHA256 verified: $actual"

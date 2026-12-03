@@ -19,15 +19,14 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 )
 
 var installationVersion string // supplied by the embedded tested installer payload
-const uninstallKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\KSClientTwoEngine`
-const oldUninstallKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\KSClient`
+const uninstallKey = "KSClientTwoEngine"
+const oldUninstallKey = "KSClient"
 
-//go:embed KS-Client-beta-1.0.48-Portable.zip
+//go:embed KS-Client-beta-1.0.49-Portable.zip
 var archive []byte
 
 // Read the version actually present in the embedded, smoke-tested offline
@@ -102,7 +101,7 @@ var updateTargetDir string
 func safeUpdateTarget(folder string) bool {
  if folder==""||!filepath.IsAbs(folder) {return false}
  cleaned:=filepath.Clean(folder)
- if strings.HasPrefix(cleaned,`\\\\`) || cleaned==filepath.VolumeName(cleaned)+string(filepath.Separator) {return false}
+ if strings.HasPrefix(cleaned,`\\`) || cleaned==filepath.VolumeName(cleaned)+string(filepath.Separator) {return false}
  if info,err:=os.Lstat(cleaned);err!=nil||!info.IsDir()||info.Mode()&os.ModeSymlink!=0{return false}
  for _,name:=range []string{"KS-Client.exe","runtime/Electron/electron.exe"} {
   stat,err:=os.Lstat(filepath.Join(cleaned,filepath.FromSlash(name)))
@@ -134,7 +133,7 @@ func selectInstallDir() (installSelection, error) {
 	if err != nil {
 		return installSelection{}, err
 	}
-	registered, err := readRegistryString("KSClientTwoEngine", "InstallLocation")
+	registered, err := ksui.ReadInstallValue(uninstallKey, "InstallLocation")
 	if err == nil && safeProgramDir(registered) && hasInstalledExe(registered) {
 		return installSelection{registered, true, false}, nil
 	}
@@ -148,7 +147,7 @@ func selectInstallDir() (installSelection, error) {
 	}
 	// Earlier WebView2 editions used a distinct registration and install folder.
 	// If no new-engine installation exists, upgrade that existing client in place.
-	old, err := readRegistryString("KSClient", "InstallLocation")
+	old, err := ksui.ReadInstallValue(oldUninstallKey, "InstallLocation")
 	if err == nil && safeProgramDir(old) && hasInstalledExe(old) {
 		return installSelection{old, true, true}, nil
 	}
@@ -226,13 +225,13 @@ type appliedFile struct {
 	hadOld         bool
 }
 
-func copyFile(src, dst string) error {
+func copyFile(src string, root *os.Root, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+	out, err := root.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
 	if err != nil {
 		return err
 	}
@@ -243,15 +242,15 @@ func copyFile(src, dst string) error {
 	}
 	return closeErr
 }
-func rollback(files []appliedFile) error {
+func rollback(root *os.Root, files []appliedFile) error {
 	var failures []string
 	for i := len(files) - 1; i >= 0; i-- {
 		f := files[i]
-		if err := os.Remove(f.target); err != nil && !os.IsNotExist(err) {
+		if err := root.Remove(f.target); err != nil && !os.IsNotExist(err) {
 			failures = append(failures, err.Error())
 		}
 		if f.hadOld {
-			if err := os.Rename(f.backup, f.target); err != nil {
+			if err := root.Rename(f.backup, f.target); err != nil {
 				failures = append(failures, err.Error())
 			}
 		}
@@ -262,17 +261,46 @@ func rollback(files []appliedFile) error {
 	return nil
 }
 
-// installFiles is transaction-like: stage all files, then replace individually
-// with rollback upon failure. Crucially it NEVER overwrites runtime/ or profiles.
-func installFiles(staging, folder string) error {
+func openInstallRoot(folder string) (*os.Root, error) {
 	if !safeProgramDir(folder) {
-		return fmt.Errorf("untrusted installation directory: %s", folder)
+		return nil, fmt.Errorf("untrusted installation directory: %s", folder)
 	}
-	if err := os.MkdirAll(folder, 0755); err != nil {
+	if updateTargetDir != "" {
+		// In-place portable updates use an existing local directory.
+		return os.OpenRoot(folder)
+	}
+	base, err := localPrograms()
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(base, 0755); err != nil {
+		return nil, err
+	}
+	programs, err := os.OpenRoot(base)
+	if err != nil {
+		return nil, err
+	}
+	defer programs.Close()
+	rel, err := filepath.Rel(base, folder)
+	if err != nil {
+		return nil, err
+	}
+	if err := programs.MkdirAll(rel, 0755); err != nil {
+		return nil, err
+	}
+	return programs.OpenRoot(rel)
+}
+
+// Stage all files, then replace them with rollback. Keep package writes inside
+// the opened installation directory, including when a subdirectory is a junction.
+func installFiles(staging, folder string) error {
+	root, err := openInstallRoot(folder)
+	if err != nil {
 		return err
 	}
+	defer root.Close()
 	var staged []string
-	err := filepath.Walk(staging, func(file string, info os.FileInfo, err error) error {
+	err = filepath.Walk(staging, func(file string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}
@@ -287,7 +315,7 @@ func installFiles(staging, folder string) error {
 	token := fmt.Sprintf("%d", time.Now().UnixNano())
 	applied := make([]appliedFile, 0, len(staged))
 	fail := func(original error) error {
-		if e := rollback(applied); e != nil {
+		if e := rollback(root, applied); e != nil {
 			return fmt.Errorf("%w; %v", original, e)
 		}
 		return original
@@ -298,84 +326,92 @@ func installFiles(staging, folder string) error {
 		if err != nil {
 			return fail(err)
 		}
-		target := filepath.Join(folder, rel)
-		if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
+		target := rel
+		if err := root.MkdirAll(filepath.Dir(target), 0755); err != nil {
 			return fail(err)
 		}
 		// Atomic same-directory rename, after writing a complete replacement.
 		suffix := fmt.Sprintf(".ksnew-%s-%d", token, index)
 		pending := target + suffix
-		if err := copyFile(file, pending); err != nil {
-			_ = os.Remove(pending)
+		if err := copyFile(file, root, pending); err != nil {
+			_ = root.Remove(pending)
 			return fail(fmt.Errorf("could not prepare %s: %w", rel, err))
 		}
 		rec := appliedFile{target: target}
-		if _, err := os.Stat(target); err == nil {
+		if info, err := root.Lstat(target); err == nil {
+			if !info.Mode().IsRegular() {
+				_ = root.Remove(pending)
+				return fail(fmt.Errorf("could not replace non-regular file %s", rel))
+			}
 			rec.hadOld = true
 			rec.backup = target + fmt.Sprintf(".ksold-%s-%d", token, index)
-			if err := os.Rename(target, rec.backup); err != nil {
-				_ = os.Remove(pending)
+			if err := root.Rename(target, rec.backup); err != nil {
+				_ = root.Remove(pending)
 				return fail(fmt.Errorf("could not replace %s (close KS Client and try again): %w", rel, err))
 			}
 		} else if !os.IsNotExist(err) {
-			_ = os.Remove(pending)
+			_ = root.Remove(pending)
 			return fail(err)
 		}
-		if err := os.Rename(pending, target); err != nil {
-			_ = os.Remove(pending)
+		if err := root.Rename(pending, target); err != nil {
+			_ = root.Remove(pending)
 			if rec.hadOld {
-				_ = os.Rename(rec.backup, target)
+				applied = append(applied, rec)
 			}
 			return fail(fmt.Errorf("could not finish replacing %s: %w", rel, err))
 		}
 		applied = append(applied, rec)
 	}
 	// Retire only KS's bundled runtime. Profiles live under LOCALAPPDATA/KSClient.
-    runtimeDir := filepath.Join(folder, "runtime")
+    runtimeDir := "runtime"
     legacy := filepath.Join(runtimeDir, "CEF")
-    if info, statErr := os.Lstat(legacy); statErr == nil {
-        parent, parentErr := os.Lstat(runtimeDir)
+    if info, statErr := root.Lstat(legacy); statErr == nil {
+        parent, parentErr := root.Lstat(runtimeDir)
         if parentErr != nil || !parent.Mode().IsDir() || parent.Mode()&os.ModeSymlink != 0 ||
             !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
             return fail(fmt.Errorf("unexpected legacy runtime path"))
         }
-        if file, err := os.Lstat(filepath.Join(legacy, "KS.Cef.Client.exe")); err == nil && file.Mode().IsRegular() {
+        if file, err := root.Lstat(filepath.Join(legacy, "KS.Cef.Client.exe")); err == nil && file.Mode().IsRegular() {
             retired := legacy+".ksold-"+token
-            if err := os.Rename(legacy, retired); err != nil { return fail(err) }
-            if err := os.RemoveAll(retired); err != nil { writeLog("Retired runtime cleanup: "+err.Error()) }
+            if err := root.Rename(legacy, retired); err != nil { return fail(err) }
+            if err := root.RemoveAll(retired); err != nil { writeLog("Retired runtime cleanup: "+err.Error()) }
         }
     } else if !os.IsNotExist(statErr) { return fail(statErr) }
     for _, rec := range applied {
 		if rec.hadOld {
-			_ = os.Remove(rec.backup)
+			_ = root.Remove(rec.backup)
 		}
 	}
 	return nil
 }
 
-// A readable command line for the Windows shell shortcut operation is less
-// likely to resemble an obfuscated script than -EncodedCommand. All paths are
-// passed through psQuote(); no downloaded or user-provided script is executed.
-func psShortcut(source string) error {
-	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", source)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	return cmd.Run()
-}
-func psQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
-func shortcut(target, link string) error {
-	code := fmt.Sprintf("$ErrorActionPreference='Stop'; $w=New-Object -ComObject WScript.Shell; $x=$w.CreateShortcut(%s); $x.TargetPath=%s; $x.WorkingDirectory=%s; $x.IconLocation=%s; $x.Save()",
-		psQuote(link), psQuote(target), psQuote(filepath.Dir(target)), psQuote(target+",0"))
-	return psShortcut(code)
-}
-func regAdd(name, value string) error {
-	cmd := exec.Command("reg.exe", "add", uninstallKey, "/v", name, "/t", "REG_SZ", "/d", value, "/f")
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	out, err := cmd.CombinedOutput()
+func saveInstallMarker(folder string) error {
+	root, err := openInstallRoot(folder)
 	if err != nil {
-		return fmt.Errorf("registry value %s: %w (%s)", name, err, strings.TrimSpace(string(out)))
+		return err
 	}
-	return nil
+	defer root.Close()
+	const name = ".ks-installed"
+	if info, err := root.Lstat(name); err == nil {
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("installation marker is not a regular file")
+		}
+		return nil
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	file, err := root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	_, writeErr := file.WriteString("KS Client installed by Setup\n")
+	closeErr := file.Close()
+	if writeErr != nil {
+		return writeErr
+	}
+	return closeErr
 }
+
 func registerInstall(folder string) error {
 	exe := filepath.Join(folder, "KS-Client.exe")
 	uninstall := filepath.Join(folder, "Uninstall-KS-Client.exe")
@@ -384,28 +420,14 @@ func registerInstall(folder string) error {
 		{"Publisher", "KS Client"}, {"InstallLocation", folder}, {"DisplayIcon", exe + ",0"},
 		{"UninstallString", "\"" + uninstall + "\""},
 	}
-	for _, f := range fields {
-		if err := regAdd(f[0], f[1]); err != nil {
-			return err
-		}
-	}
-	for _, v := range []string{"NoModify", "NoRepair"} {
-		cmd := exec.Command("reg.exe", "add", uninstallKey, "/v", v, "/t", "REG_DWORD", "/d", "1", "/f")
-		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("registry flag %s: %w (%s)", v, err, string(out))
-		}
-	}
-	return nil
+	return ksui.WriteInstallRegistration(uninstallKey, fields)
 }
 func removeLegacyRegistration(folder string) {
-	old, err := readRegistryString("KSClient", "InstallLocation")
+	old, err := ksui.ReadInstallValue(oldUninstallKey, "InstallLocation")
 	if err != nil || !strings.EqualFold(filepath.Clean(old), filepath.Clean(folder)) {
 		return
 	}
-	cmd := exec.Command("reg.exe", "delete", oldUninstallKey, "/f")
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	_ = cmd.Run()
+	_ = ksui.DeleteInstallRegistration(oldUninstallKey)
 	_ = os.Remove(filepath.Join(folder, "uninstall.exe")) // historical WebView2 uninstaller
 }
 func writeLog(s string) {
@@ -552,7 +574,7 @@ func main() {
 		if warning := makeShortcuts(folder); warning != "" {
 			w.AddLog(warning)
 		}
-		  if err:=os.WriteFile(filepath.Join(folder,".ks-installed"),[]byte("KS Client installed by Setup\\n"),0600);err!=nil{
+		  if err:=saveInstallMarker(folder);err!=nil{
             w.AddLog("Could not save installation marker: "+err.Error())
           }
         }

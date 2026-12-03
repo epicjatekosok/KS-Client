@@ -6,10 +6,10 @@
 | --- | --- | --- |
 | Windows x64 | Windows Server 2022 in CI | Build and run the Windows startup and installer tests |
 | PowerShell | 7.x (`pwsh`) | Prepare Electron, build native executables, and run Windows tests |
-| Go | 1.23.x | Build the launcher, uninstaller and offline installer. The Go modules declare 1.22 as their minimum. |
+| Go | 1.27.4 | Build the launcher, uninstaller and offline installer. Setup and the uninstaller require Go 1.25 or newer. |
 | Python | 3.12 | Icon generation, packaging and verification |
 | Node.js | 22.x | JavaScript source tests |
-| Electron | 45.3.2 x64 | Downloaded and SHA-256 verified by `ci/Prepare-Electron.ps1` |
+| Electron | 45.6.1 x64 | Downloaded and SHA-256 verified by `ci/Prepare-Electron.ps1` |
 | Windows SDK | SignTool, optional | Authenticode-sign developer or publisher builds |
 
 Allow access to GitHub Releases, PyPI and the Playwright browser download host when preparing dependencies. The Electron app has no npm packages to install. The Go programs use the standard library and the included `ksui` module. Git and GitHub CLI are useful for maintainers and are optional for rebuilding the downloadable archive.
@@ -19,7 +19,7 @@ Allow access to GitHub Releases, PyPI and the Playwright browser download host w
 Download the project Source ZIP and accompanying `Source.sha256.txt` from the same [release](https://github.com/epicjatekosok/KS-Client-Updates/releases). In a directory with the downloads, run:
 
 ```powershell
-$zip = 'KS-Client-beta-1.0.48-Source.zip'
+$zip = 'KS-Client-beta-1.0.49-Source.zip'
 $expected = ((Get-Content ($zip -replace '\.zip$', '.sha256.txt') -Raw).Trim() -split '\s+')[0]
 if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) { throw 'Source checksum mismatch' }
 Expand-Archive $zip -DestinationPath .\ks-client-source
@@ -35,7 +35,7 @@ Use an x64 PowerShell 7 session in the extracted source root. The Windows smoke 
 ```powershell
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
-python -m pip install Pillow
+python -m pip install --only-binary=:all: --require-hashes -r ci/windows-build-requirements.txt
 ./ci/Prepare-Electron.ps1
 ./ci/Test-GameResolution.ps1
 ./ci/Test-Engines.ps1 -Engine Electron
@@ -48,7 +48,7 @@ python ci/verify_offline.py
 ./ci/Verify-Signing.ps1
 ```
 
-The root contains `KS-Client-beta-1.0.48-Portable.zip` and `KS-Client-beta-1.0.48-Setup.exe`. The setup embeds the portable payload. For a manual smoke test, extract the portable build into a separate directory and launch `KS-Client.exe`. Use a disposable Windows account for installation and engine-migration tests that interact with the local profile. Setup works offline, though connecting to Kirka.io requires internet access.
+The root contains `KS-Client-beta-1.0.49-Portable.zip` and `KS-Client-beta-1.0.49-Setup.exe`. The setup embeds the portable payload. For a manual smoke test, extract the portable build into a separate directory and launch `KS-Client.exe`. Use a disposable Windows account for installation and engine-migration tests that interact with the local profile. Setup works offline, though connecting to Kirka.io requires internet access.
 
 ## Run tests
 
@@ -60,7 +60,7 @@ node tests/test_native_login_111.cjs
 python ci/check_source.py
 python tests/test_public_source_103.py
 python tests/test_ci_release_gates.py
-python -m pip install playwright
+python -m pip install --only-binary=:all: --require-hashes -r ci/ui-test-requirements.txt
 python -m playwright install chromium
 python tests/test_kirka_stats_ui.py
 python tests/test_workshop_125.py
