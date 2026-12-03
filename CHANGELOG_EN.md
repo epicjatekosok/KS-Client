@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.48
+
+See [Sortable Kirka Stats market, clan rosters and sprays](RELEASE_BETA_148_EN.md).
+
 ## Beta 1.0.47
 
 See [Lower rendering overhead, Ultra Low and the native match menu](RELEASE_BETA_147_EN.md).

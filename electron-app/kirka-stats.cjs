@@ -48,6 +48,7 @@ function readRoute(html) {
   }
   return {data:value(0), stamp:Number(marker[1])};
 }
+const marketOrigins = require('./assets/market-origins.json');
 const KS = 'https://kirka-stats.lovable.app', HUB = 'https://kirkahub.online/api';
 const TRADES = 'https://kirka.lukeskywalk.com';
 const regions = ['eu','na','sa','asia','india','oceania'];
@@ -69,14 +70,29 @@ function profile(p) {
 function board(p) {
   return list(p.results).slice(0,1000).map((r,i)=>({position:i+1,...fields(r,'name shortId userId scores klo clanId membersCount')}));
 }
+function category(type) {
+  switch (norm(type)) {
+    case 'character': case 'body': return 'character';
+    case 'spray': case 'sprays': return 'spray';
+    case '': case 'chest': case 'card': case 'unknown': return 'other';
+    default: return 'weapon';
+  }
+}
+function positivePrice(value) { return num(value)>0?value:null; }
 function market(prices,archive) {
   const key = r=>JSON.stringify([r.itemName,r.type]);
   const history=new Map(list(archive).map(r=>[key(r),r]));
   const all=new Map([...archive,...list(prices)].map(r=>[key(r),r]));
-  return [...all.values()].filter(r=>r.itemName).map(r=>{
-    const h=(history.get(key(r))?.history||[]).filter(x=>num(x)>0);
-    const prev=h.at(-2),last=h.at(-1);
-    return {name:text(r.itemName),...fields(r,'type rarity average bros bolt fate inventory createdAt'),
+  return [...all.values()].filter(r=>text(r.itemName)).map(r=>{
+    const archived=history.get(key(r));
+    const h=(Array.isArray(archived?.history)?archived.history:[]).filter(x=>positivePrice(x)!==null);
+    const prev=h.at(-2),last=h.at(-1),name=text(r.itemName),type=text(r.type);
+    const source=Object.hasOwn(marketOrigins,type)?marketOrigins[type]:null;
+    const origin=text(r.source)||text(archived?.source)||
+      (source&&Object.hasOwn(source,name)?source[name]:'');
+    return {name,type,category:category(type),origin,rarity:text(r.rarity),
+      average:positivePrice(r.average),bros:positivePrice(r.bros),bolt:positivePrice(r.bolt),
+      fate:positivePrice(r.fate),inventory:num(r.inventory),createdAt:text(r.createdAt),
       min:h.length?Math.min(...h):null,max:h.length?Math.max(...h):null,trend:prev?(last-prev)*100/prev:null};
   });
 }
@@ -85,9 +101,12 @@ function inventory(items,prices) {
   for(const p of prices){const k=norm(p.name); if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p);}
   return list(items).slice(0,8000).map(({item,amount})=>{
     const name=text(item?.name),type=text(item?.parent?.name)||text(item?.type),matches=groups.get(norm(name))||[];
-    const exact=matches.filter(p=>norm(p.type)===norm(type));
-    const match=exact.length===1?exact[0]:matches.length===1?matches[0]:null;
-    return {name,type,rarity:text(item?.rarity),amount:num(amount),average:match?.average||null};
+    const kind=category(type);
+    const exact=matches.filter(p=>norm(p.type)===norm(type)||
+      ((kind==='spray'||kind==='character')&&category(p.type)===kind));
+    const generic=!type||['skin','weaponskin','weapon'].includes(norm(type));
+    const match=exact.length===1?exact[0]:generic&&matches.length===1?matches[0]:null;
+    return {name,type:match?.type||type,rarity:text(item?.rarity),amount:num(amount),average:match?.average??null};
   }).filter(x=>x.name);
 }
 function rooms(rows) {

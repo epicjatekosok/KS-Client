@@ -133,6 +133,16 @@
       tr:hover td{background:var(--ks-visual-hover,#28231f)}
       td button{max-width:100%;text-align:left;overflow-wrap:anywhere;min-height:32px}
       .number{text-align:right;font-variant-numeric:tabular-nums}
+      th[aria-sort]{padding:4px 6px}
+      .sort-column{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 6px;
+        border-color:transparent;background:none;font:inherit;font-weight:750;white-space:nowrap;color:inherit}
+      .sort-column span{color:var(--muted)}
+      th:is([aria-sort=ascending],[aria-sort=descending]) .sort-column span{color:var(--accent)}
+      .market-data :is(th,td):first-child{min-width:118px}
+      .market-data :is(th,td):nth-child(2){min-width:135px;max-width:210px}
+      .market-data .number{white-space:nowrap}
+      .trend-up{color:var(--ks-visual-link,#c4edaa)}
+      .trend-down{color:#ffac9e}
       .pager{justify-content:flex-end;flex-wrap:wrap;margin:0 0 12px}
       @media(max-width:720px){
         article{width:calc(100vw - 12px);height:calc(100dvh - 12px)}
@@ -176,20 +186,82 @@
     }
     card.append(dl);parent.append(card);
   }
+  const marketLabels={name:'Skin',origin:'Acquisition',type:'Type',rarity:'Rarity',average:'Avg price',
+    min:'Min price',max:'Max price',bros:'Bros price',bolt:'Bolt price',fate:'Fate price',trend:'Trend',inventory:'Item count'};
+  const marketCols=Object.keys(marketLabels);
+  const clanCols=['name','level','role','monthScores','allScores','Joined','lastSeen'];
+  const rarityNames={C:'Common',R:'Rare',E:'Epic',L:'Legendary',M:'Mythical',P:'Paranormal'};
+  const rarityLevels=Object.keys(rarityNames);
+  const rarityLabel=rarity=>Object.hasOwn(rarityNames,rarity)?t(rarityNames[rarity]):rarity;
+  const categoryNames={all:'All',character:'Characters',weapon:'Weapons',spray:'Sprays'};
+  const itemType=type=>type==='Spray'?t('Spray'):type;
   const numeric=new Set(['position','level','score','scores','monthScores','allScores','membersCount',
-    'count','rating','Published rooms','HTTP (ms)','average','trend','amount']);
-  function table(cols,rows){const section=el('section'),tab=el('table'),thead=el('thead'),tr=el('tr'),body=el('tbody');
-    section.className='data-table';
+    'count','rating','Published rooms','HTTP (ms)','average','min','max','bros','bolt','fate','trend','inventory','amount']);
+  const dateColumns={Joined:'createdAt',lastSeen:'lastSeen'};
+  function orderRows(rows){
+    const {key,direction}=state.order;
+    const collator=new Intl.Collator(language,{numeric:true,sensitivity:'base'});
+    function value(row){
+      if(Object.hasOwn(dateColumns,key)){
+        const date=row[dateColumns[key]],timestamp=typeof date==='number'?date:Date.parse(date);
+        return Number.isFinite(timestamp)?timestamp:null;
+      }
+      if(key==='rarity'){
+        const rank=rarityLevels.indexOf(row.rarity);
+        return rank>=0?rank:null;
+      }
+      if(numeric.has(key))return Number.isFinite(row[key])?row[key]:null;
+      return row[key]||null;
+    }
+    const compare=(a,b)=>a===null?Number(b!==null):b===null?-1:
+      direction*(typeof a==='number'&&typeof b==='number'?a-b:collator.compare(a,b));
+    return rows.map(row=>({row,value:value(row)})).sort((a,b)=>compare(a.value,b.value)||
+      collator.compare(a.row.name,b.row.name)||collator.compare(a.row.type||'',b.row.type||'')).map(item=>item.row);
+  }
+  function changeOrder(key,direction,header){
+    const {order}=state,scroll=main.scrollTop;
+    const left=header?.closest('.data-table').scrollLeft??main.querySelector('.data-table')?.scrollLeft??0;
+    state.order={key,direction:direction??(order.key===key?-order.direction:numeric.has(key)||Object.hasOwn(dateColumns,key)?-1:1)};
+    state.page=0;
+    draw();
+    syncMarketControls();
+    const next=main.querySelector('.data-table');
+    if(next)next.scrollLeft=left;
+    if(header)next?.querySelector('[data-sort-column="'+CSS.escape(key)+'"]')?.focus({preventScroll:true});
+    main.scrollTop=scroll;
+  }
+  function table(cols,rows,{labels={},sortable=false,wide=false}={}){
+    const section=el('section'),tab=el('table'),thead=el('thead'),tr=el('tr'),body=el('tbody');
+    section.className=wide?'data-table market-data':'data-table';
     section.tabIndex=0;
-    section.setAttribute('aria-label',cols.map(t).join(', '));
-    cols.forEach(c=>{const th=el('th',t(c));th.scope='col';if(numeric.has(c))th.className='number';tr.append(th);});thead.append(tr);tab.append(thead,body);
-    for(const row of rows){const tr=el('tr');row.forEach((v,i)=>{const td=el('td');if(numeric.has(cols[i]))td.className='number';display(td,v);tr.append(td);});body.append(tr);}
-    section.append(tab);main.append(section);}
+    const label=key=>t(labels[key]||key);
+    section.setAttribute('aria-label',cols.map(label).join(', '));
+    for(const c of cols){
+      const th=el('th');th.scope='col';
+      if(numeric.has(c))th.className='number';
+      if(sortable){
+        const direction=state.order.key===c?state.order.direction:0;
+        th.setAttribute('aria-sort',direction===1?'ascending':direction===-1?'descending':'none');
+        const sort=btn(label(c),()=>changeOrder(c,null,sort));
+        sort.className='sort-column';sort.dataset.sortColumn=c;
+        const arrow=el('span',direction===1?'↑':direction===-1?'↓':'↕');
+        arrow.setAttribute('aria-hidden','true');sort.append(arrow);th.append(sort);
+      }else th.textContent=label(c);
+      tr.append(th);
+    }
+    thead.append(tr);tab.append(thead,body);
+    for(const row of rows){
+      const tr=el('tr');
+      row.forEach((v,i)=>{const td=el('td');if(numeric.has(cols[i]))td.className='number';display(td,v);tr.append(td);});
+      body.append(tr);
+    }
+    section.append(tab);main.append(section);
+  }
   function remember(r){const id=r.shortId||r.userId;if(r.name&&id){players.set(id,r.name);if(players.size>6000)players.delete(players.keys().next().value);}}
   function profileButton(r){remember(r);const id=r.shortId||r.userId;return id?btn(r.name,()=>go('player',id)):r.name;}
-  function page(rows,cols,convert){const size=32;state.page=Math.min(state.page,Math.max(0,Math.ceil(rows.length/size)-1));
+  function page(rows,cols,convert,options){const size=32;state.page=Math.min(state.page,Math.max(0,Math.ceil(rows.length/size)-1));
     if(!rows.length){main.append(el('p',t('No results')));return;}
-    table(cols,rows.slice(state.page*size,(state.page+1)*size).map(convert));
+    table(cols,rows.slice(state.page*size,(state.page+1)*size).map(convert),options);
     if(rows.length>size){const bar=el('div');bar.className='pager';for(const [label,delta] of [['Previous',-1],['Next',1]]){
       const b=btn(t(label),()=>{state.page+=delta;draw();main.scrollTop=0;});b.disabled=(state.page+delta)<0||(state.page+delta)*size>=rows.length;bar.append(b);}
       bar.append(el('small',(state.page+1)+' / '+Math.ceil(rows.length/size)));main.append(bar);}}
@@ -210,6 +282,57 @@
     if(mark.tagName==='IMG'){mark.src=appearance.logo;mark.alt='';}
     return mark;
   }
+  function marketSelect(key,label,options,change){
+    const select=el('select');select.dataset.marketFilter=key;select.setAttribute('aria-label',t(label));
+    for(const [value,name] of options){const option=el('option',name);option.value=value;select.append(option);}
+    select.onchange=()=>change(select.value);
+    return select;
+  }
+  function syncMarketControls(){
+    if(state.kind!=='market')return;
+    for(const button of aside.querySelectorAll('[data-market-category]'))
+      button.setAttribute('aria-pressed',String(button.dataset.marketCategory===state.category));
+    const types=[...new Set((state.payload?.data??[]).filter(row=>row.category==='weapon').map(row=>row.type))]
+      .sort((a,b)=>a.localeCompare(b,language,{numeric:true}));
+    const weapon=aside.querySelector('[data-market-filter="weapon"]');
+    if(!weapon)return;
+    const current=[...weapon.options].slice(1).map(o=>o.value);
+    if(types.length!==current.length||types.some((type,i)=>type!==current[i])){
+      weapon.length=1;
+      for(const type of types){const option=el('option',type);option.value=type;weapon.append(option);}
+    }
+    if(state.payload!=null&&!types.includes(state.weaponType))state.weaponType='';
+    weapon.value=state.weaponType;
+    aside.querySelector('[data-market-filter="rarity"]').value=state.rarity;
+    aside.querySelector('[data-market-filter="sort"]').value=state.order.key;
+    aside.querySelector('[data-market-filter="direction"]').value=String(state.order.direction);
+  }
+  function marketFilters(form){
+    const categories=el('div');categories.className='tools';
+    categories.setAttribute('role','group');categories.setAttribute('aria-label',t('Item category'));
+    function update(){state.page=0;syncMarketControls();draw();}
+    for(const [key,label] of Object.entries(categoryNames)){
+      const button=btn(t(label),()=>{
+        state.category=key;
+        if(key==='character'||key==='spray')state.weaponType='';
+        update();
+      });
+      button.dataset.marketCategory=key;categories.append(button);
+    }
+    aside.append(categories);
+    form.append(
+      marketSelect('weapon','Weapon type',[['',t('All weapon types')]],value=>{
+        state.weaponType=value;
+        if(value&&(state.category==='character'||state.category==='spray'))state.category='all';
+        update();
+      }),
+      marketSelect('rarity','Rarity',[['',t('All rarities')],...rarityLevels.map(value=>[value,rarityLabel(value)])],
+        value=>{state.rarity=value;update();}),
+      marketSelect('sort','Sort',marketCols.map(key=>[key,t(marketLabels[key])]),key=>changeOrder(key,null)),
+      marketSelect('direction','Sort direction',[['1',t('Ascending')],['-1',t('Descending')]],
+        value=>changeOrder(state.order.key,Number(value)))
+    );
+  }
   function chrome(){
     const back=btn('‹ '+t('Back'),()=>{const old=stack.pop();if(old)enter(old);});back.disabled=!stack.length;
     const brand=el('div'),actions=el('div'),closeButton=btn('× '+t('Close'),close);
@@ -227,14 +350,12 @@
     aside.replaceChildren();const k=state.kind;
     if(['search','clans','clan','market','inventory','leaderboard','ranked1V1','ranked2V2','rankedSAD'].includes(k)){
       const form=el('form'),input=el('input');input.type='search';input.maxLength=80;
-      input.placeholder=t(k==='search'?'Player ID or known name':k==='market'?'Search skins or weapons':'Filter');
+      input.placeholder=t(k==='search'?'Player ID or known name':k==='market'?'Search skins, sprays or origins':'Filter');
       input.setAttribute('aria-label',input.placeholder);input.value=state.filter;
       input.oninput=()=>{state.filter=input.value;state.page=0;draw();};
       form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(k==='search'&&/^#?[a-z\d]{6}$/i.test(q))go('player',q);};
       form.append(input);if(k==='search'){const b=el('button',t('Search'));b.type='submit';form.append(b);}
-      if(k==='market'){for(const [key,opts] of [['rarity',['','C','R','E','L','M','P']],['sort',['name','average','trend','inventory']]]){
-        const sel=el('select');sel.setAttribute('aria-label',t(key==='sort'?'Sort':'rarity'));for(const v of opts){const o=el('option',v?t(v):t('All rarities'));o.value=v;sel.append(o);}
-        sel.value=state[key];sel.onchange=()=>{state[key]=sel.value;state.page=0;draw();};form.append(sel);}}
+      if(k==='market')marketFilters(form);
       if(k==='inventory'){
         for(const [key,options] of Object.entries({sort:['name','price ↑','price ↓','rarity','type','favorites'],coverage:['all','priced','missing','favorites']})){
           const sel=el('select');sel.setAttribute('aria-label',t(key));
@@ -244,10 +365,16 @@
         for(const key of ['Minimum price','Maximum price']){const box=el('input');box.type='number';box.min='0';box.placeholder=t(key);box.setAttribute('aria-label',t(key));box.value=state[key]??'';
           box.oninput=()=>{state[key]=box.value;state.page=0;draw();};form.append(box);}
       }
-      aside.append(form);}
+      aside.append(form);syncMarketControls();}
     if(k==='leaderboard'||k.startsWith('ranked')){const modes=el('div');modes.className='tools';for(const [a,b] of Object.entries({leaderboard:'Solo',ranked1V1:'1v1',ranked2V2:'2v2',rankedSAD:'S&D'})){
       const button=btn(t(b),()=>go(a));button.setAttribute('aria-pressed',String(k===a));modes.append(button);
     }aside.append(modes);}
+  }
+  function trendValue(value){
+    if(!Number.isFinite(value))return null;
+    const span=el('span',(value>0?'+':'')+fmt(value)+'%');
+    if(value!==0)span.className=value>0?'trend-up':'trend-down';
+    return span;
   }
   function draw(){
     const k=state.kind,d=state.payload?.data,q=state.filter.trim().toLowerCase(),has=(...vs)=>vs.some(v=>String(v??'').toLowerCase().includes(q));
@@ -293,12 +420,15 @@
         return a.name.localeCompare(b.name);
       });
       main.append(el('small',t('Price estimates in coins')+' · KirkaTrades · '+(state.payload.pricesStale?t('Cached data')+' · ':'')+(state.payload.priceStamp?new Date(state.payload.priceStamp).toLocaleString(language):t('Unavailable'))));
-      page(rows,['name','type','rarity','amount','average'],r=>[btn((fav(r)?'★ ':'')+r.name,()=>go('skin',JSON.stringify([r.name,r.type]))),r.type,r.rarity,r.amount,r.average??t('Unavailable')]);return;}
+      page(rows,['name','type','rarity','amount','average'],r=>[btn((fav(r)?'★ ':'')+r.name,()=>go('skin',JSON.stringify([r.name,r.type]))),itemType(r.type),rarityLabel(r.rarity),r.amount,r.average??t('Unavailable')]);return;}
     if(k==='clan'){
       const {members,name,...detail}=d;main.append(el('h2',name));const levels=members.map(m=>m.level).filter(Number.isFinite);
       stats(main,{...detail,Members:members.length,'Average level':levels.length?levels.reduce((a,b)=>a+b,0)/levels.length:null,
         'Activity observed (24h)':members.filter(m=>Date.parse(m.lastSeen)>=Date.now()-86400000).length});members.forEach(remember);
-      page(members.filter(m=>has(m.name,m.shortId,m.role)).sort((a,b)=>b.monthScores-a.monthScores),['name','level','role','monthScores','allScores','Joined','lastSeen'],m=>[profileButton(m),m.level,m.role,m.monthScores,m.allScores,m.createdAt,m.lastSeen]);return;}
+      const rows=orderRows(members.filter(m=>has(m.name,m.shortId,m.role)));
+      const date=value=>typeof value==='number'&&Number.isFinite(value)?new Date(value).toLocaleString(language):value;
+      page(rows,clanCols,m=>[profileButton(m),m.level,m.role,m.monthScores,m.allScores,date(m.createdAt),date(m.lastSeen)],
+        {sortable:true});return;}
     if(k==='market'||k==='skin'){
       if(k==='skin'){
         const [name,type]=JSON.parse(state.arg);
@@ -307,17 +437,25 @@
           (matches.length===1?matches[0]:null);
         if(r){
           main.append(el('h2',r.name),el('small',t('Price estimates in coins')));
-          stats(main,{...r,average:r.average||null,bros:r.bros||null,bolt:r.bolt||null,fate:r.fate||null});
+          const values=Object.fromEntries(marketCols.slice(1).map(key=>[marketLabels[key],
+            key==='type'?itemType(r.type):key==='rarity'?rarityLabel(r.rarity):key==='trend'?trendValue(r.trend):r[key]]));
+          stats(main,values);
         }else if(matches.length){
           page(matches,['name','type','rarity','average'],row=>[
-            btn(row.name,()=>go('skin',JSON.stringify([row.name,row.type]))),row.type,row.rarity,row.average||null
+            btn(row.name,()=>go('skin',JSON.stringify([row.name,row.type]))),itemType(row.type),
+            rarityLabel(row.rarity),row.average
           ]);
         }else main.append(el('p',t('No results')));
         return;
       }
-      const rows=d.filter(r=>has(r.name,r.type)&&(!state.rarity||state.rarity===r.rarity));
-      rows.sort((a,b)=>state.sort==='name'?a.name.localeCompare(b.name):(b[state.sort]??-Infinity)-(a[state.sort]??-Infinity));
-      page(rows,['name','type','rarity','average','trend'],r=>[btn(r.name,()=>go('skin',JSON.stringify([r.name,r.type]))),r.type,r.rarity,r.average||null,r.trend]);return;}
+      const rows=orderRows(d.filter(r=>has(r.name,r.type,r.origin)&&
+        (state.category==='all'||state.category===r.category)&&
+        (!state.weaponType||state.weaponType===r.type)&&(!state.rarity||state.rarity===r.rarity)));
+      page(rows,marketCols,r=>[btn(r.name,()=>go('skin',JSON.stringify([r.name,r.type]))),r.origin,itemType(r.type),
+        rarityLabel(r.rarity),r.average,r.min,r.max,r.bros,r.bolt,r.fate,trendValue(r.trend),r.inventory],
+        {sortable:true,wide:true,labels:marketLabels});
+      return;
+    }
     if(k==='servers'){
       const regions=d.regions;
       if(d.sample){main.append(el('h2',t('Regional sample')),el('small',new Date(d.sampledAt).toLocaleString(language)));stats(main,{'Total players':d.sample.every(Number.isFinite)?d.sample.reduce((a,b)=>a+b,0):null,...Object.fromEntries(regions.map((r,i)=>[r.region.toUpperCase(),d.sample[i]]))});}
@@ -341,7 +479,7 @@
     try{
       const source=k==='skin'?'market':k==='search'?'leaderboard':k;
       const data=await api.get(source,k==='skin'?'':view.arg);
-      if(version!==generation)return;view.payload=data;
+      if(version!==generation)return;view.payload=data;syncMarketControls();
       status.textContent=data.source+' · '+t(data.stale?'Cached data':'Last successful read')+' · '+new Date(data.stamp).toLocaleString(language);
       const scroll=main.scrollTop,focus=main.contains(root.activeElement)?root.activeElement?.textContent:null;
       const positions=Array.from(main.querySelectorAll('.data-table'),table=>[table.scrollLeft,table.scrollTop]);
@@ -355,7 +493,9 @@
   }
   function enter(view){clearTimeout(timer);generation++;busy=false;state=view;chrome();status.textContent='';draw();main.scrollTop=0;(aside.querySelector('input')||at('header button:last-child')).focus({preventScroll:true});reload();}
   function go(kind,arg='',filter=''){if(state)stack.push(state);if(stack.length>14)stack.shift();
-    enter({kind,arg,filter,page:0,rarity:'',sort:'name',payload:null});}
+    const key=kind==='market'?'average':'monthScores';
+    enter({kind,arg,filter,page:0,rarity:'',sort:'name',category:'all',weaponType:'',
+      order:{key,direction:-1},payload:null});}
   function open(kind='search',arg='',filter=''){
     if(inMatch())return;
     if(host.hidden){previousFocus=document.activeElement;stack=[];state=null;}
@@ -391,13 +531,13 @@
   for(const ev of ['click','keydown'])document.addEventListener(ev,selectRank);
   const skinKey=value=>String(value??'').trim().normalize('NFKC').toLowerCase();
   const skinCards=[
-    ':is(.inventory,.trade-window,.trade) :is(.item-card,.inv-item,.inventory-item,.offer-item,.skin-card,.subject,.item)',
-    ':is(.store,.shop,.market,.marketplace) :is(.skin-card,.item-card,.product-card,.market-card,.listing,[data-skin-name],.subject)',
+    ':is(.inventory,.trade-window,.trade) :is(.item-card,.inv-item,.inventory-item,.offer-item,.skin-card,.spray-card,.spray-item,[data-spray-name],.subject,.item)',
+    ':is(.store,.shop,.market,.marketplace) :is(.skin-card,.item-card,.product-card,.market-card,.listing,.spray-card,.spray-item,[data-spray-name],[data-skin-name],.subject)',
     ':is(.store,.shop,.market,.marketplace) :is(.items,.skins,.product-list,.listings) > .item'
   ].join(',');
-  const skinNames='.oi-name,.ii-name,.name-skin,.skin-name,.item-name,.listing-name,.name,.subj-title,.subject-name,[data-skin-name],[data-item-name]';
+  const skinNames='.oi-name,.ii-name,.name-skin,.skin-name,.spray-name,.item-name,.listing-name,.name,.subj-title,.subject-name,[data-skin-name],[data-item-name],[data-spray-name]';
   const skinSurfaces=/^\/(?:inventory|trades?|store|shop|(?:hub\/)?market)(?:\/|$)/;
-  const routeCards='.item-card,.skin-card,.product-card,.market-card,.listing,.inv-item,.inventory-item,.offer-item,[data-skin-name]';
+  const routeCards='.item-card,.skin-card,.product-card,.market-card,.listing,.inv-item,.inventory-item,.offer-item,.spray-card,.spray-item,[data-spray-name],[data-skin-name]';
   // Anchored buttons sit outside the game's cards, including cards implemented as native buttons.
   const cardActions=el('div');cardActions.id='ks-public-card-actions';
   const shortcuts=el('div');shortcuts.id='ks-public-shortcuts';
@@ -501,9 +641,10 @@
   }
   function skinData(card,selector){
     const label=[...card.querySelectorAll(skinNames)].find(label=>label.closest(selector)===card&&visibleNode(label));
-    const name=card.dataset.skinName||card.dataset.itemName||label?.dataset.skinName||label?.dataset.itemName||label?.textContent;
-    const type=card.dataset.weaponType||card.dataset.skinType||
-      card.querySelector('.weapon-type,.skin-type,.item-type')?.textContent||'';
+    const spray=card.dataset.sprayName||label?.dataset.sprayName;
+    const name=spray||card.dataset.skinName||card.dataset.itemName||label?.dataset.skinName||label?.dataset.itemName||label?.textContent;
+    const type=spray||card.matches('.spray-card,.spray-item')?'Spray':
+      card.dataset.weaponType||card.dataset.skinType||card.querySelector('.weapon-type,.skin-type,.item-type')?.textContent||'';
     return {name:name?.trim(),type:type.trim()};
   }
   function attachCardButton(card,action,args,label,used){
@@ -623,7 +764,7 @@
     if(needed!==observing){
       observing=needed;
       if(needed)watch.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,
-        attributeFilter:['class','hidden','data-player-id','data-short-id','data-skin-name','data-item-name','data-weapon-type','data-skin-type']});
+        attributeFilter:['class','hidden','data-player-id','data-short-id','data-skin-name','data-item-name','data-weapon-type','data-skin-type','data-spray-name']});
       else watch.disconnect();
       for(const event of ['pointerover','focusin','click']){
         if(needed)document.addEventListener(event,offerContext,{passive:true});

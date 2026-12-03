@@ -1,4 +1,4 @@
-param([ValidateSet('resolution','gallery')][string]$Test = 'resolution')
+param([ValidateSet('resolution','gallery','stats')][string]$Test = 'resolution')
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
 $runtime=Join-Path $repo 'runtime/Electron'
@@ -9,10 +9,11 @@ $env:KS_RESOLUTION_RESULT=Join-Path $tempRoot "ks-test-$Test-$([guid]::NewGuid()
 Move-Item $appFolder $original
 try {
     New-Item -ItemType Directory $appFolder | Out-Null
-    if ($Test -eq 'gallery') {
-        '{"name":"ks-gallery-test","version":"1.0.0","main":"tests/gallery-windows.cjs"}' | Set-Content "$appFolder/package.json" -Encoding utf8NoBOM
+    if ($Test -ne 'resolution') {
+        $entry = if ($Test -eq 'stats') { 'kirka-stats-client.cjs' } else { 'gallery-windows.cjs' }
+        @{name="ks-$Test-test";version='1.0.0';main="tests/$entry"} | ConvertTo-Json -Compress | Set-Content "$appFolder/package.json" -Encoding utf8NoBOM
         New-Item -ItemType Directory "$appFolder/tests" | Out-Null
-        Copy-Item "$repo/tests/gallery-windows.cjs" "$appFolder/tests"
+        Copy-Item "$repo/tests/$entry" "$appFolder/tests"
         Copy-Item $original "$appFolder/electron-app" -Recurse
     } else {
         '{"name":"ks-resolution-test","version":"1.0.0","main":"render-resolution.cjs"}' | Set-Content "$appFolder/package.json" -Encoding utf8NoBOM
