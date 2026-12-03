@@ -5,7 +5,6 @@
 package main
 
 import (
- "crypto/rand"
  "crypto/sha256"
  "encoding/hex"
  "encoding/json"
@@ -198,7 +197,11 @@ func validCached(choice updateChoice)bool{
 }
 func downloadUpdate(choice updateChoice,progress func(int64,int64)) (string,error){
  dest:=updateCachePath(choice)
- if validCached(choice){if progress!=nil{progress(choice.asset.Size,choice.asset.Size)};return dest,nil}
+ if validCached(choice){
+  if err:=markUpdateOrigin(dest,choice.asset.URL);err!=nil{return "",err}
+  if progress!=nil{progress(choice.asset.Size,choice.asset.Size)}
+  return dest,nil
+ }
  if e:=os.MkdirAll(filepath.Dir(dest),0700);e!=nil{return "",e}
  client:=updateHTTP();client.Timeout=30*time.Minute
  request,e:=http.NewRequest("GET",choice.asset.URL,nil);if e!=nil{return "",e}
@@ -206,11 +209,10 @@ func downloadUpdate(choice updateChoice,progress func(int64,int64)) (string,erro
  response,e:=client.Do(request);if e!=nil{return "",e};defer response.Body.Close()
  if response.StatusCode!=200{return "",fmt.Errorf("update download HTTP %d",response.StatusCode)}
  if response.ContentLength>updateMaxBytes{return "",errors.New("update exceeds download size limit")}
- temp:=dest+".part"
- os.Remove(temp)
- out,e:=os.OpenFile(temp,os.O_CREATE|os.O_EXCL|os.O_WRONLY,0600);if e!=nil{return "",e}
- success:=false
- defer func(){out.Close();if !success{os.Remove(temp)}}()
+ // Prefetch and a manual install can overlap. Each owns its staging file.
+ out,e:=os.CreateTemp(filepath.Dir(dest),"download-*.part");if e!=nil{return "",e}
+ temp:=out.Name()
+ defer func(){out.Close();os.Remove(temp)}()
  h:=sha256.New()
  total:=int64(0)
  buf:=make([]byte,256*1024)
@@ -233,10 +235,21 @@ func downloadUpdate(choice updateChoice,progress func(int64,int64)) (string,erro
  magic,e:=os.Open(temp);if e!=nil{return "",e}
  first:=make([]byte,2);_,e=io.ReadFull(magic,first);magic.Close()
  if e!=nil||string(first)!="MZ"{return "",errors.New("downloaded installer is not a Windows executable")}
- os.Remove(dest)
- if e=os.Rename(temp,dest);e!=nil{return "",e}
- success=true
+ if e=markUpdateOrigin(temp,choice.asset.URL);e!=nil{return "",e}
+ if e=os.Rename(temp,dest);e!=nil{
+  if !validCached(choice){return "",e}
+  if e=markUpdateOrigin(dest,choice.asset.URL);e!=nil{return "",e}
+ }
  return dest,nil
+}
+
+// Preserve the Internet origin that a browser download would carry on NTFS.
+func markUpdateOrigin(file,source string)error{
+ zone:="[ZoneTransfer]\r\nZoneId=3\r\nHostUrl="+source+"\r\n"
+ if err:=os.WriteFile(file+":Zone.Identifier",[]byte(zone),0600);err!=nil{
+  return fmt.Errorf("could not save the update download's Windows Internet-zone metadata: %w",err)
+ }
+ return nil
 }
 func statusJSON(value map[string]interface{}){
  value["current"]=version
@@ -255,25 +268,24 @@ func checkUpdateCLI(){
   "message":"A newer KS Client release is available.",
  })
 }
-func randomID()string{b:=make([]byte,12);if _,e:=rand.Read(b);e!=nil{return strconv.FormatInt(time.Now().UnixNano(),16)};return hex.EncodeToString(b)}
-func copyUpdaterWorker(source,dest string)error{
- in,e:=os.Open(source);if e!=nil{return e};defer in.Close()
- if e=os.MkdirAll(filepath.Dir(dest),0700);e!=nil{return e}
- out,e:=os.OpenFile(dest,os.O_CREATE|os.O_EXCL|os.O_WRONLY,0700);if e!=nil{return e}
- _,err:=io.Copy(out,in);c:=out.Close();if err!=nil{os.Remove(dest);return err}
- if c!=nil{os.Remove(dest);return c}
- return nil
+func updaterLocation()(string,string,error){
+ own,err:=os.Executable()
+ if err!=nil{return "","",err}
+ target:=filepath.Dir(own)
+ if dataDir()==""{return "","",errors.New("LOCALAPPDATA is missing")}
+ runtime:=filepath.Join(target,"runtime","Electron","KSClientGame.exe")
+ if info,e:=os.Stat(runtime);e!=nil||!info.Mode().IsRegular(){
+  return "","",errors.New("Update requires full KS Client folder")
+ }
+ return own,target,nil
 }
 func startUpdateWorker(mode string,channel string)error{
- own,e:=os.Executable();if e!=nil{return e}
- target:=filepath.Dir(own)
- if _,e=os.Stat(filepath.Join(target,"runtime","Electron","KSClientGame.exe"));e!=nil{return errors.New("Update requires full KS Client folder")}
- worker:=filepath.Join(dataDir(),"Updates","worker-"+randomID()+".exe")
- if e=copyUpdaterWorker(own,worker);e!=nil{return e}
- arguments:=[]string{"--ks-update-worker","--mode="+mode,"--channel="+channel,"--target="+target,"--wait-pid="+strconv.Itoa(os.Getppid())}
- cmd:=exec.Command(worker,arguments...)
- cmd.Dir=filepath.Dir(worker)
- if e=cmd.Start();e!=nil{os.Remove(worker);return e}
+ own,target,err:=updaterLocation()
+ if err!=nil{return err}
+ arguments:=[]string{"--ks-update-worker","--mode="+mode,"--channel="+channel,"--wait-pid="+strconv.Itoa(os.Getppid())}
+ cmd:=exec.Command(own,arguments...)
+ cmd.Dir=target
+ if err:=cmd.Start();err!=nil{return err}
  return cmd.Process.Release()
 }
 func waitForExitedPID(pid int)error{
@@ -316,6 +328,9 @@ func updateWorkerCLI(mode,target string,waitPID int){
    w.Update("PREPARING","Waiting for KS Client to close before installing…",.88)
    err=waitForExitedPID(waitPID)
   }
+  if err==nil && !validCached(choice){
+   err=errors.New("The cached installer changed after download.")
+  }
   if err==nil{
    w.Update("VERIFIED","Opening the offline installer. Your profiles remain on disk.",.95)
    cmd:=exec.Command(setup,"--ks-update-target="+target)
@@ -343,7 +358,7 @@ func showUpdateError(e error){
 // handleUpdateCLI intercepts update commands before the normal engine launcher.
 // There is no token embedded in the client and no URL accepted from game JS.
 func handleUpdateCLI(args []string)bool{
- mode:="";channel:="beta";target:="";waitPID:=0;worker:=false
+ mode:="";channel:="beta";waitPID:=0;worker:=false
  for _,arg:=range args{
   switch{
   case arg=="--ks-update-check":mode="check"
@@ -353,14 +368,17 @@ func handleUpdateCLI(args []string)bool{
   case arg=="--ks-update-worker":worker=true
   case strings.HasPrefix(arg,"--mode="):if worker{mode=strings.TrimPrefix(arg,"--mode=")}
   case strings.HasPrefix(arg,"--channel="):channel=strings.TrimPrefix(arg,"--channel=")
-  case strings.HasPrefix(arg,"--target="):target=strings.TrimPrefix(arg,"--target=")
   case strings.HasPrefix(arg,"--wait-pid="):waitPID,_=strconv.Atoi(strings.TrimPrefix(arg,"--wait-pid="))
   }
  }
  if mode==""&&!worker{return false}
  updateMode=updateChannel(channel)
  if worker {
-  if mode=="install"||mode=="prefetch"{updateWorkerCLI(mode,target,waitPID)}
+  if mode=="install"||mode=="prefetch"{
+   _,target,err:=updaterLocation()
+   if err!=nil{appendLog("Update worker: "+err.Error());return true}
+   updateWorkerCLI(mode,target,waitPID)
+  }
   return true
  }
  if mode=="check"{checkUpdateCLI();return true}

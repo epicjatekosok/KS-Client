@@ -19,15 +19,14 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 )
 
 var installationVersion string // supplied by the embedded tested installer payload
-const uninstallKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\KSClientTwoEngine`
-const oldUninstallKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\KSClient`
+const uninstallKey = "KSClientTwoEngine"
+const oldUninstallKey = "KSClient"
 
-//go:embed KS-Client-beta-1.0.48-Portable.zip
+//go:embed KS-Client-beta-1.0.49-Portable.zip
 var archive []byte
 
 // Read the version actually present in the embedded, smoke-tested offline
@@ -134,7 +133,7 @@ func selectInstallDir() (installSelection, error) {
 	if err != nil {
 		return installSelection{}, err
 	}
-	registered, err := readRegistryString("KSClientTwoEngine", "InstallLocation")
+	registered, err := ksui.ReadInstallValue(uninstallKey, "InstallLocation")
 	if err == nil && safeProgramDir(registered) && hasInstalledExe(registered) {
 		return installSelection{registered, true, false}, nil
 	}
@@ -148,7 +147,7 @@ func selectInstallDir() (installSelection, error) {
 	}
 	// Earlier WebView2 editions used a distinct registration and install folder.
 	// If no new-engine installation exists, upgrade that existing client in place.
-	old, err := readRegistryString("KSClient", "InstallLocation")
+	old, err := ksui.ReadInstallValue(oldUninstallKey, "InstallLocation")
 	if err == nil && safeProgramDir(old) && hasInstalledExe(old) {
 		return installSelection{old, true, true}, nil
 	}
@@ -353,29 +352,6 @@ func installFiles(staging, folder string) error {
 	return nil
 }
 
-// A readable command line for the Windows shell shortcut operation is less
-// likely to resemble an obfuscated script than -EncodedCommand. All paths are
-// passed through psQuote(); no downloaded or user-provided script is executed.
-func psShortcut(source string) error {
-	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", source)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	return cmd.Run()
-}
-func psQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
-func shortcut(target, link string) error {
-	code := fmt.Sprintf("$ErrorActionPreference='Stop'; $w=New-Object -ComObject WScript.Shell; $x=$w.CreateShortcut(%s); $x.TargetPath=%s; $x.WorkingDirectory=%s; $x.IconLocation=%s; $x.Save()",
-		psQuote(link), psQuote(target), psQuote(filepath.Dir(target)), psQuote(target+",0"))
-	return psShortcut(code)
-}
-func regAdd(name, value string) error {
-	cmd := exec.Command("reg.exe", "add", uninstallKey, "/v", name, "/t", "REG_SZ", "/d", value, "/f")
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("registry value %s: %w (%s)", name, err, strings.TrimSpace(string(out)))
-	}
-	return nil
-}
 func registerInstall(folder string) error {
 	exe := filepath.Join(folder, "KS-Client.exe")
 	uninstall := filepath.Join(folder, "Uninstall-KS-Client.exe")
@@ -384,28 +360,14 @@ func registerInstall(folder string) error {
 		{"Publisher", "KS Client"}, {"InstallLocation", folder}, {"DisplayIcon", exe + ",0"},
 		{"UninstallString", "\"" + uninstall + "\""},
 	}
-	for _, f := range fields {
-		if err := regAdd(f[0], f[1]); err != nil {
-			return err
-		}
-	}
-	for _, v := range []string{"NoModify", "NoRepair"} {
-		cmd := exec.Command("reg.exe", "add", uninstallKey, "/v", v, "/t", "REG_DWORD", "/d", "1", "/f")
-		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("registry flag %s: %w (%s)", v, err, string(out))
-		}
-	}
-	return nil
+	return ksui.WriteInstallRegistration(uninstallKey, fields)
 }
 func removeLegacyRegistration(folder string) {
-	old, err := readRegistryString("KSClient", "InstallLocation")
+	old, err := ksui.ReadInstallValue(oldUninstallKey, "InstallLocation")
 	if err != nil || !strings.EqualFold(filepath.Clean(old), filepath.Clean(folder)) {
 		return
 	}
-	cmd := exec.Command("reg.exe", "delete", oldUninstallKey, "/f")
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	_ = cmd.Run()
+	_ = ksui.DeleteInstallRegistration(oldUninstallKey)
 	_ = os.Remove(filepath.Join(folder, "uninstall.exe")) // historical WebView2 uninstaller
 }
 func writeLog(s string) {

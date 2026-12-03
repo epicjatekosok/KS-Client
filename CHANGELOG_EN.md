@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.49
+
+See [Windows installer and updater provenance](RELEASE_BETA_149_EN.md).
+
 ## Beta 1.0.48
 
 See [Sortable Kirka Stats market, clan rosters and sprays](RELEASE_BETA_148_EN.md).

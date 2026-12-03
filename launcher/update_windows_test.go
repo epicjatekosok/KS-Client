@@ -3,6 +3,8 @@ package main
 
 import (
  "fmt"
+ "os"
+ "path/filepath"
  "strings"
  "testing"
 )
@@ -70,4 +72,18 @@ func TestNoUnverifiedDownloads(t *testing.T){
  tag:="v"+version
  a:=makeAsset(tag);a.State="not_uploaded"
  if _,ok:=chooseUpdate([]updateRelease{{Tag:tag,Assets:[]updateAsset{a}}},"beta");ok {t.Fatal("unverified asset offered")}
+}
+
+func TestUpdateOriginSurvivesCacheRename(t *testing.T) {
+  dir:=t.TempDir()
+  staged:=filepath.Join(dir,"download.part")
+  cached:=filepath.Join(dir,"Setup.exe")
+  if err:=os.WriteFile(staged,[]byte("fixture"),0600);err!=nil { t.Fatal(err) }
+  source:=makeAsset("v1.0.49-beta").URL
+  if err:=markUpdateOrigin(staged,source);err!=nil { t.Fatal(err) }
+  if err:=os.Rename(staged,cached);err!=nil { t.Fatal(err) }
+  data,err:=os.ReadFile(cached+":Zone.Identifier")
+  if err!=nil || !strings.Contains(string(data),"ZoneId=3\r\nHostUrl="+source) {
+    t.Fatalf("download origin was lost: %q, %v",data,err)
+  }
 }

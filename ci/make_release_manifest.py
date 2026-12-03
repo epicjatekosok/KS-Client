@@ -7,13 +7,14 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from zipfile import ZipFile
 
 root=Path(__file__).resolve().parents[1]
 files=[
-    "KS-Client-beta-1.0.48-Portable.zip",
-    "KS-Client-beta-1.0.48-Setup.exe",
-    "KS-Client-beta-1.0.48-Source.zip",
-    "KS-Client-beta-1.0.48-Source.sha256.txt",
+    "KS-Client-beta-1.0.49-Portable.zip",
+    "KS-Client-beta-1.0.49-Setup.exe",
+    "KS-Client-beta-1.0.49-Source.zip",
+    "KS-Client-beta-1.0.49-Source.sha256.txt",
     "CI-TEST-RESULT.txt",
     "SIGNING-STATUS.txt",
 ]
@@ -27,8 +28,15 @@ for name in files:
         for block in iter(lambda:stream.read(2*1024*1024),b""):
             digest.update(block)
     records.append({"name":name,"bytes":target.stat().st_size,"sha256":digest.hexdigest()})
+components=[]
+with ZipFile(root/files[0]) as package:
+    for name in ('KS-Client.exe','Uninstall-KS-Client.exe',
+                 'runtime/Electron/KSClientGame.exe','runtime/Electron/KSDriverLimit.exe'):
+        with package.open(name) as stream:
+            digest=hashlib.file_digest(stream,'sha256').hexdigest()
+        components.append({"path":name,"bytes":package.getinfo(name).file_size,"sha256":digest})
 manifest={
-    "product":"KS Client","version":"1.0.48","release":"beta",
+    "product":"KS Client","version":"1.0.49","release":"beta",
     "source_repo":"epicjatekosok/KS-Client",
     "source_commit":os.getenv("GITHUB_SHA","unknown"),
     "github_run":os.getenv("GITHUB_RUN_ID","local"),
@@ -36,6 +44,7 @@ manifest={
     "signing_audit":"SIGNING-STATUS.txt",
     "warning":"SHA256 checks confirm integrity, not absence of malware or Chrome/SmartScreen trust.",
     "files":records,
+    "portable_executables":components,
 }
 (root/"RELEASE-MANIFEST.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf8")
 (root/"SHA256SUMS.txt").write_text("".join(f"{r['sha256']}  {r['name']}\n" for r in records),encoding="utf8")

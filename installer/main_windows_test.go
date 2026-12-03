@@ -6,6 +6,8 @@ import (
  "archive/zip"
  "bytes"
  "encoding/json"
+ "ksclient/ksui"
+ "syscall"
  "strings"
  "os"
  "path/filepath"
@@ -89,5 +91,37 @@ func TestBundledVersionIsNotHardCoded(t *testing.T){
   }
   if _,err:=bundledVersionFromArchive(makeBundle("invalid-version","9.8.7"));err==nil{
     t.Fatal("malformed release version must be rejected")
+  }
+}
+
+func TestWindowsShortcut(t *testing.T) {
+  target,err:=os.Executable()
+  if err!=nil { t.Fatal(err) }
+  link:=filepath.Join(t.TempDir(),"Start Menu", "KS Client – teszt.lnk")
+  if err:=shortcut(target,link);err!=nil { t.Fatal(err) }
+  contents,err:=os.ReadFile(link)
+  if err!=nil { t.Fatal(err) }
+  header:=[]byte{0x4c,0,0,0,0x01,0x14,0x02,0,0,0,0,0,0xc0,0,0,0,0,0,0,0x46}
+  if !bytes.HasPrefix(contents,header) { t.Fatal("file is not a Windows Shell Link") }
+  var utf16Name bytes.Buffer
+  for _,unit:=range syscall.StringToUTF16(filepath.Base(target)) {
+    if unit!=0 { utf16Name.WriteByte(byte(unit)); utf16Name.WriteByte(byte(unit>>8)) }
+  }
+  if !bytes.Contains(contents,utf16Name.Bytes()) { t.Fatal("shortcut target is missing") }
+}
+
+func TestInstalledAppsNativeRegistry(t *testing.T) {
+  key:="KSClientCI-"+filepath.Base(t.TempDir())
+  t.Cleanup(func(){ _=ksui.DeleteInstallRegistration(key) })
+  dir:=t.TempDir()
+  if err:=ksui.WriteInstallRegistration(key,[][2]string{{"InstallLocation",dir},{"DisplayName","KS Client Test"}});err!=nil {
+    t.Fatal(err)
+  }
+  if path,err:=ksui.ReadInstallValue(key,"InstallLocation");err!=nil||path!=dir {
+    t.Fatalf("registry round trip got %q with error %v",path,err)
+  }
+  if err:=ksui.DeleteInstallRegistration(key);err!=nil { t.Fatal(err) }
+  if _,err:=ksui.ReadInstallValue(key,"InstallLocation");err==nil {
+    t.Fatal("registry entry was not removed")
   }
 }

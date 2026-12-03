@@ -58,7 +58,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23.x'
-      - name: Cross-compile 1.0.48 Windows launcher and updater
+      - name: Cross-compile 1.0.49 Windows launcher and updater
         shell: bash
         run: |
           cd launcher
@@ -227,6 +227,9 @@ jobs:
         run: ./ci/Sign-Release.ps1 -Stage setup
       - name: Validate final offline package and setup
         run: python ci/verify_offline.py
+      - name: Scan Windows release artifacts with Microsoft Defender when available
+        shell: pwsh
+        run: ./ci/Test-ReleaseAntivirus.ps1
       - name: Audit authentic publisher signatures
         shell: pwsh
         env:
@@ -244,7 +247,7 @@ jobs:
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') ||
           (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.48'))
+          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.49'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
