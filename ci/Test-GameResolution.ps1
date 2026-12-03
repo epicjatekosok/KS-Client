@@ -1,4 +1,4 @@
-param([ValidateSet('resolution','gallery','stats')][string]$Test = 'resolution')
+param([ValidateSet('resolution','gallery','stats','discord')][string]$Test = 'resolution')
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
 $runtime=Join-Path $repo 'runtime/Electron'
@@ -10,7 +10,11 @@ Move-Item $appFolder $original
 try {
     New-Item -ItemType Directory $appFolder | Out-Null
     if ($Test -ne 'resolution') {
-        $entry = if ($Test -eq 'stats') { 'kirka-stats-client.cjs' } else { 'gallery-windows.cjs' }
+        $entry = switch ($Test) {
+            'stats' { 'kirka-stats-client.cjs' }
+            'discord' { 'discord-presence-client.cjs' }
+            default { 'gallery-windows.cjs' }
+        }
         @{name="ks-$Test-test";version='1.0.0';main="tests/$entry"} | ConvertTo-Json -Compress | Set-Content "$appFolder/package.json" -Encoding utf8NoBOM
         New-Item -ItemType Directory "$appFolder/tests" | Out-Null
         Copy-Item "$repo/tests/$entry" "$appFolder/tests"

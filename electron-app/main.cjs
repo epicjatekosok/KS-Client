@@ -1,5 +1,5 @@
 'use strict';
-// KS Client Beta 1.0.49: real Electron host. No WebView2 dependency.
+// KS Client Beta 1.0.50: real Electron host. No WebView2 dependency.
 const { app, BrowserWindow, ipcMain, screen, dialog, session, shell } = require('electron');
 const {execFile,spawn}=require('node:child_process');
 const fs = require('node:fs');
@@ -12,7 +12,7 @@ if (probeArg) {
   graphicsHost.runProbe(app,BrowserWindow,probeArg.slice('--ks-probe-angle='.length));
   return;
 }
-const APP_VERSION = 'Beta 1.0.49';
+const APP_VERSION = 'Beta 1.0.50';
 const GAME = 'https://kirka.io/';
 const STATS = 'https://kirka-stats.lovable.app/';
 const CLANS = 'https://kirka-clan-tracker-notpro9.lovable.app/';
@@ -22,7 +22,7 @@ const ROOT = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppDa
 const PROFILE = path.join(ROOT,'ElectronProfile');
 const PREFS_FILE = path.join(ROOT, 'browser-settings.json');
 const UPDATE_PREFS_FILE = path.join(ROOT, 'updater-preferences.json');
-const LOG_FILE = path.join(ROOT, 'electron-1.0.49.log');
+const LOG_FILE = path.join(ROOT, 'electron-1.0.50.log');
 fs.mkdirSync(ROOT,{recursive:true});
 fs.mkdirSync(PROFILE,{recursive:true});
 app.setPath('userData', PROFILE);
@@ -139,7 +139,7 @@ function updateSplashStatus(status){
 function emitUpdateStatus(payload){
   if(!payload || typeof payload!=='object'||Array.isArray(payload))return;
   const safe={state:String(payload.state||'error').slice(0,40),
-      current:String(payload.current||'1.0.49').slice(0,40),
+      current:String(payload.current||'1.0.50').slice(0,40),
       version:String(payload.version||'').slice(0,40),
       channel:String(payload.channel||nativeUpdatePreferences.channel).slice(0,12),
       message:String(payload.message||'').slice(0,380),
@@ -283,42 +283,67 @@ app.on('child-process-gone',(_event,details)=>{
   if(++gpuFailures>=2) startup.fail();
 });
 let win=null;
-const {createPresence,publicId}=require('./discord-presence.cjs');
-const registeredDiscordId=publicId(process.env.KS_DISCORD_APPLICATION_ID,require('./discord-application.json').applicationId);
-const presenceFile=path.join(ROOT,'discord-presence.json');
-let activityPreferences={enabled:true,applicationId:''};
+const {createPresence,ownershipPipe}=require('./discord-presence.cjs');
+const presenceFilename='discord-presence.json';
+const presenceFile=path.join(ROOT,presenceFilename);
+let activityPreferences={enabled:true};
+function readActivityPreference(){
+  return JSON.parse(fs.readFileSync(presenceFile,'utf8')).enabled!==false;
+}
 try{
-  const saved=JSON.parse(fs.readFileSync(presenceFile,'utf8'));
-  activityPreferences={enabled:saved.enabled!==false,applicationId:publicId(saved.applicationId)};
+  activityPreferences={enabled:readActivityPreference()};
 }catch{}
-const presence=createPresence({report:()=>sendActivityStatus()});
+const presence=createPresence({
+  config:require('./discord-application.json'),
+  ownerPath:ownershipPipe(path.resolve(PROFILE)),
+  report:sendActivityStatus
+});
 function sendActivityStatus(){
   if(win&&!win.isDestroyed())jsCall('setDiscordActivity',{
-    status:presence.getStatus(),enabled:activityPreferences.enabled,applicationId:activityPreferences.applicationId,
-    bundled:!!registeredDiscordId
+    status:presence.getStatus(),enabled:activityPreferences.enabled
   });
 }
 function applyActivity(){
-  if(activityPreferences.enabled)presence.start(publicId(activityPreferences.applicationId,registeredDiscordId));
-  else presence.stop();
+  if(activityPreferences.enabled)presence.start();
+  else void presence.stop();
+}
+let presenceWatcher=null;
+function watchActivityPreference(){
+  try{
+    presenceWatcher=fs.watch(ROOT,{persistent:false},(_event,file)=>{
+      if(file&&file!==presenceFilename)return;
+      try{
+        const enabled=readActivityPreference();
+        if(enabled!==activityPreferences.enabled){
+          activityPreferences={enabled};
+          applyActivity();
+          sendActivityStatus();
+        }
+      }catch{}
+    });
+    presenceWatcher.on('error',error=>log('Discord preference watch: '+String(error.message).slice(0,160)));
+  }catch(error){log('Discord preference watch: '+String(error.message).slice(0,160));}
 }
 let activityDialog=false;
 async function saveActivity(raw){
-  if(activityDialog||typeof raw.enabled!=='boolean'||typeof raw.applicationId!=='string')return;
-  const applicationId=raw.applicationId.trim();
-  if(applicationId&&!publicId(applicationId))return;
+  if(activityDialog||typeof raw.enabled!=='boolean')return;
+  if(raw.enabled===activityPreferences.enabled){sendActivityStatus();return;}
   activityDialog=true;
   try{
-    const decision=await dialog.showMessageBox(win,{type:'question',message:'Update Discord activity sharing?',
-      detail:raw.enabled?'Share Playing Kirka.io · KS Client with your Discord desktop app.':'Stop sharing KS Client activity with Discord.',
-      buttons:['Cancel','Apply'],defaultId:0,cancelId:0});
-    if(decision.response!==1){sendActivityStatus();return;}
-    const next={enabled:raw.enabled,applicationId};
+    // The Settings overlay runs on the game origin. Only a native confirmation
+    // can re-enable sharing after the user has explicitly turned it off.
+    if(raw.enabled){
+      const decision=await dialog.showMessageBox(win,{type:'question',message:'Turn on Discord Rich Presence?',
+        detail:'Show KS Client and the elapsed session time in Discord.',
+        buttons:['Cancel','Turn on'],defaultId:0,cancelId:0});
+      if(decision.response!==1)return;
+    }
+    const next={enabled:raw.enabled};
     const temp=presenceFile+'.'+process.pid+'.tmp';
     fs.writeFileSync(temp,JSON.stringify(next),'utf8');fs.renameSync(temp,presenceFile);
-    activityPreferences=next;applyActivity();sendActivityStatus();
+    activityPreferences=next;applyActivity();
   }catch(e){log('Discord preference: '+String(e.message).slice(0,160));}
-  finally{activityDialog=false;}
+  finally{activityDialog=false;sendActivityStatus();}
 }
 
 let splash=null;
@@ -409,6 +434,9 @@ function createWindow(){
   win.once('closed',()=>{
     clearTimeout(displayTimer);
     for(const event of ['display-added','display-removed','display-metrics-changed'])screen.off(event,displayChanged);
+    presenceWatcher?.close();
+    presenceWatcher=null;
+    void presence.stop();
   });
   win.on('unresponsive',()=>{graphicsFault='Game window unresponsive';startup.fail();log(graphicsFault);});
 
@@ -424,7 +452,7 @@ function createWindow(){
     if(switchProbe)return;
     if(!validURL(win.webContents.getURL()))return;
     // Frame pacer is also installed at document start by preload where possible.
-    // The overlay runs after the page DOM exists, retaining its 1.0.49 settings UI.
+    // The overlay runs after the page DOM exists, retaining its 1.0.50 settings UI.
     try{
       // Let Kirka's original email/password and OAuth buttons handle their
       // own events without any injected KS listeners or render hooks.
@@ -677,7 +705,10 @@ function receiveMessage(event, raw){
       savePrefs(desired);browserConfig('Defaults saved. Restart if needed.');break;
     }
     case 'browser-restart':{
-      if(win){app.relaunch({args:process.argv.slice(1).filter(a=>a!=='--ks-browser-safe-mode')});app.exit(0)}
+      if(win){
+        app.relaunch({args:process.argv.slice(1).filter(a=>a!=='--ks-browser-safe-mode')});
+        void Promise.resolve(presence.stop()).then(()=>app.exit(0));
+      }
       break;
     }
     case 'game-join':{
@@ -848,7 +879,16 @@ app.whenReady().then(()=>{
     gpuVsyncSwitch:app.commandLine.hasSwitch('disable-frame-rate-limit') || app.commandLine.hasSwitch('disable-gpu-vsync')
   }));
   createWindow();
-  if(!switchProbe)applyActivity();
+  if(!switchProbe){
+    watchActivityPreference();
+    applyActivity();
+  }
 }).catch(e=>{log(e.stack||e);dialog.showErrorBox('KS Client Electron',String(e.message||e));app.exit(1)});
-app.on('will-quit',()=>presence.stop());
+app.on('will-quit',event=>{
+  const cleanup=presence.stop();
+  if(cleanup){
+    event.preventDefault();
+    void cleanup.then(()=>app.quit());
+  }
+});
 app.on('window-all-closed',()=>app.quit());

@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.50
+
+See [Automatic Discord Rich Presence](RELEASE_BETA_150_EN.md).
+
 ## Beta 1.0.49
 
 See [Windows installer and updater provenance](RELEASE_BETA_149_EN.md).

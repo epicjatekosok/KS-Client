@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.49 – Electron unified game overlay. */
+/* KS Client Beta 1.0.50 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.49';
+  const CLIENT_VERSION='1.0.50';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -2398,6 +2398,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.50',en:['Automatic Discord Rich Presence shows the KS Client logo and elapsed session time.'],hu:['Az automatikus Discord-aktivitás a KS Client logóját és a kliens indítása óta eltelt időt mutatja.']},
     {v:'Beta 1.0.49',en:['Lighter menus, cleaner Play and Daily Streak buttons, and 16 new reticles.'],hu:['Kisebb menüterhelés, letisztultabb PLAY és Daily Streak gomb, valamint 16 új célkereszt.']},
     {v:'Beta 1.0.45',en:['Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.'],hu:['Témázható natív Kirka-panelek és meccsmenük, egységes KS-beállításgomb és 37 beépített téma.']},
     {v:'Beta 1.0.44',en:['Graphite and orange default theme, quiet optional button clicks, and fullscreen startup.'],hu:['Grafit és narancs alapértelmezett téma, halk és kikapcsolható gombhangok, valamint teljes képernyős indítás.']},
@@ -2566,14 +2567,15 @@
       colors:Object.fromEntries(Object.keys(colorSettings).map(k=>[k,themeColor(doc.colors[k],'')]))};
   }
   const CSS_LIMIT=262144;
-  let styleMessage='',discordActivity={status:'waiting',enabled:true,applicationId:'',bundled:false};
+  let styleMessage='',discordActivity={status:'waiting',enabled:true};
   const discordLabels={active:'Discord confirmed the activity.',waiting:'Waiting for Discord desktop.',off:'Activity sharing is off.',
-    rejected:'Discord rejected the activity. Check the Application ID.', 'missing-id':'A registered Discord Application ID is needed.'};
+    rejected:'Discord rejected the activity.', 'missing-id':'Missing bundled Discord configuration.',
+    'another-instance':'Another KS Client window is sharing activity.'};
   function discordCard(){
-    return '<div class="ks-card"><h3 class="ks-section-heading">Discord Rich Presence</h3>'+
-      '<label class="ks-row"><span>'+esc(L('Share KS Client activity'))+'</span><input id="ks-activity-on" type="checkbox" '+(discordActivity.enabled?'checked':'')+'></label>'+
-      '<div class="ks-row"><label>Discord Application ID <input id="ks-activity-id" class="ks-input" inputmode="numeric" maxlength="20" value="'+esc(discordActivity.applicationId)+'" placeholder="'+(discordActivity.bundled?'Default':'')+'"></label>'+
-      '<button type="button" class="ks-btn" data-action="activity-save">'+esc(L('Apply'))+'</button></div>'+
+    return '<div class="ks-card">'+
+      '<label class="ks-row"><span class="ks-label">'+esc(L('Discord Rich Presence'))+'</span><span class="ks-stack">'+
+      '<span id="ks-activity-choice" aria-hidden="true">'+esc(L(discordActivity.enabled?'On':'Off'))+'</span>'+
+      '<input id="ks-activity-on" type="checkbox" role="switch" '+(discordActivity.enabled?'checked':'')+'></span></label>'+
       '<p class="ks-hint" role="status" id="ks-activity-status">'+esc(L(discordLabels[discordActivity.status]||discordLabels.waiting))+'</p></div>';
   }
   function styleImporter(){
@@ -4465,6 +4467,12 @@
   });
 
   $('ks-body').addEventListener('change', e => {
+    if(e.target.id==='ks-activity-on'){
+      const enabled=e.target.checked;
+      e.target.checked=discordActivity.enabled;
+      if(e.isTrusted)notify('discord-activity-save',{enabled});
+      return;
+    }
     if(e.target.hasAttribute('data-custom-cap')){
       if(e.target.value!=='' && e.target.validity.valid){setSetting('fpsLimit',e.target.valueAsNumber);state.fpsMode='custom';save();renderTab();}
       return;
@@ -4531,11 +4539,6 @@
     if (a === 'test-menu-sound') {void playMenuSound();}
     if (a === 'verify-assets') {verifyAssets();}
     if (a === 'pixel-perfect') {state.menuResolution='native';state.gameResolution='native';save();notify('menu-resolution',{preset:'native'});notify('game-resolution',{preset:'native'});renderTab();apply();}
-    if(a==='activity-save'){
-      const id=$('ks-activity-id').value.trim();
-      if(id&&!/^[1-9]\d{16,19}$/.test(id))$('ks-activity-status').textContent=L('Enter a valid public Discord Application ID.');
-      else notify('discord-activity-save',{enabled:$('ks-activity-on').checked,applicationId:id});
-    }
     if (a === 'pick-style') $('ks-style-file')?.click();
     if (a === 'css-apply') { const editor=$('ks-body').querySelector('textarea[data-setting="customCSS"]'); if(editor) {state.customCSS=editor.value.slice(0,CSS_LIMIT); state.customCSSEnabled=true;save();apply();renderTab();} }
     if (a === 'css-clear') {state.customCSS='';state.customCSSEnabled=false;save();apply();renderTab();}
@@ -4997,6 +5000,8 @@
     setDiscordActivity(info){
       if(!info||!Object.hasOwn(discordLabels,info.status))return;
       discordActivity=info;
+      const toggle=$('ks-activity-on');if(toggle)toggle.checked=info.enabled;
+      const choice=$('ks-activity-choice');if(choice)choice.textContent=L(info.enabled?'On':'Off');
       const status=$('ks-activity-status');if(status)status.textContent=L(discordLabels[info.status]);
     },
     galleryAction(kind,name,author){
