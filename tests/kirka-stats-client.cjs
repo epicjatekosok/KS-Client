@@ -61,7 +61,7 @@ function check(){
       throw Error('KS Client control did not appear');
     };
     const assert=(condition,description)=>{if(!condition)throw Error(description);};
-    assert(window.__KS_RUNTIME__?.clientVersion==='Beta 1.0.49','Bundled preload version');
+    assert(window.__KS_RUNTIME__?.clientVersion==='Beta 1.0.50','Bundled preload version');
     assert(typeof require==='undefined','Renderer must remain sandboxed');
     await waitFor(()=>window.__KS_CLIENT__&&window.__KS_KIRKA_STATS__);
     const dialog=document.getElementById('ks-public-stats').shadowRoot;

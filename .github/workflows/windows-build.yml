@@ -59,7 +59,7 @@ jobs:
         with:
           go-version: '1.27.4'
           cache: false
-      - name: Cross-compile 1.0.49 Windows launcher and updater
+      - name: Cross-compile 1.0.50 Windows launcher and updater
         shell: bash
         run: |
           cd launcher
@@ -178,9 +178,12 @@ jobs:
           python -m pip install --only-binary=:all: --require-hashes -r ci/windows-build-requirements.txt
       - name: Fetch official Electron and verify its SHA256
         shell: pwsh
-        env:
-          KS_DISCORD_APPLICATION_ID: ${{ vars.KS_DISCORD_APPLICATION_ID }}
         run: ./ci/Prepare-Electron.ps1
+      - name: Test Discord Rich Presence over Windows named pipes with bundled Electron
+        shell: pwsh
+        run: |
+          ./ci/Test-DiscordPresence.ps1
+          ./ci/Test-GameResolution.ps1 -Test discord
       - name: Test native Gallery in the sandboxed Windows Electron runtime
         shell: pwsh
         run: ./ci/Test-GameResolution.ps1 -Test gallery
@@ -250,7 +253,7 @@ jobs:
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') ||
           (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.49'))
+          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.50'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

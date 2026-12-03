@@ -1,8 +1,8 @@
-# KS Client Beta 1.0.49
+# KS Client Beta 1.0.50
 
 This release ships Electron only. Older engine selections open Electron automatically. The previous releases below are historical.
 
-[Beta 1.0.49 release notes](RELEASE_BETA_149_EN.md)
+[Beta 1.0.50 release notes](RELEASE_BETA_150_EN.md)
 
 # KS Client Beta 1.0.14 — new FPS limits, CEF fullscreen and Settings languages
 
@@ -154,6 +154,6 @@ The in-client counter identifies page callbacks or browser ticks. For a separate
 
 ### Desktop Discord activity
 
-KS Client connects to the local Discord desktop app at startup when a registered public application ID is available. It reconnects if Discord opens later. Activity privacy is controlled by Discord and the client switch in Advanced → General. A local ID can be supplied there if the distributor has not configured one. The older KS_DISCORD_APPLICATION_ID environment setting remains supported.
+KS Client connects to the Discord desktop app at startup and reconnects if Discord opens later or restarts. It shares the KS Client name, logo and elapsed session time. The Discord Rich Presence switch in Settings → Advanced → General is on by default and remembers your preference. Discord controls who can see your activity.
 
 Use the gold settings control or the violet KS Discord control in the Kirka lobby. The original Kirka gear has an additional KS Client entry. Open Interface → Appearance or CSS Editor to drop a local CSS file or KS palette JSON. Apply keeps the preview and Cancel restores earlier preferences.

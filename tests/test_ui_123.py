@@ -40,7 +40,7 @@ def check(browser,engine):
   assert data['gearHeight']==data['discordHeight']==36,data
   for field in ('border','bg','radius','shadow'):
     assert data[field][0]==data[field][1],(field,data)
-  assert data['staticHover'] and data['version']=='KS · 1.0.49',data
+  assert data['staticHover'] and data['version']=='KS · 1.0.50',data
   page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-gear').click()""")
   anim=page.evaluate("""() => {
     const s=document.querySelector('#ks-client-root').shadowRoot;
@@ -77,9 +77,21 @@ def check(browser,engine):
     s.querySelector('#ks-discord-menu').click();
   }""")
   assert page.evaluate("window.__sent.some(m=>m.type==='discord-community')")
+  page.locator('[data-group="Advanced"]').click()
+  page.locator('[data-tab="General"]').click()
+  activity = page.get_by_role('switch', name='Discord Rich Presence')
+  assert activity.count() == 1 and activity.is_checked()
+  assert page.locator('#ks-activity-id, [data-action="activity-save"]').count() == 0
+  activity.click()
+  assert page.evaluate("window.__sent.filter(m=>m.type==='discord-activity-save').at(-1).enabled") is False
+  page.evaluate("window.__KS_CLIENT__.setDiscordActivity({enabled:false,status:'off'})")
+  assert not activity.is_checked() and page.locator('#ks-activity-choice').inner_text() == 'Off'
+  activity.click()
+  assert page.evaluate("window.__sent.filter(m=>m.type==='discord-activity-save').at(-1).enabled") is True
+  page.evaluate("window.__KS_CLIENT__.setDiscordActivity({enabled:true,status:'active'})")
+  assert activity.is_checked() and page.locator('#ks-activity-choice').inner_text() == 'On'
   page.evaluate("""() => {
     const s=document.querySelector('#ks-client-root').shadowRoot;
-    s.querySelector('[data-group="Advanced"]').click();
     s.querySelector('[data-tab="Updates"]').click();
     window.__KS_CLIENT__.setUpdateStatus({state:'unavailable',message:'Public repository missing: KS-Client-Updates'});
   }""")
@@ -89,7 +101,7 @@ def check(browser,engine):
     document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-body').textContent""")
   assert not errors,errors
   page.close()
-  print('PASS: KS alpha 1.0.49 UI button visual parity, menu animations, reduced motion, Discord and updater',engine)
+  print('PASS: KS alpha 1.0.50 UI button visual parity, menu animations, reduced motion, Discord and updater',engine)
 with sync_playwright() as p:
   browser=p.chromium.launch(headless=True)
   for engine in ('Electron',):check(browser,engine)
