@@ -59,8 +59,8 @@
         lobbySize.observe(background);
         lobbySize.observe(team);
       }
+      fitLobbyFloor();
     }
-    fitLobbyFloor();
   }
   function fitRosters() {
     const app = document.getElementById('app');
@@ -119,13 +119,19 @@
   }
   function layoutKind() {
     const path=location.pathname.toLowerCase();
-    if (path==='/') return 'lobby';
+    if (path==='/') return root.hasAttribute('data-ks-ultra-low')?'':'lobby';
     if (path==='/hub' || /^\/(?:hub\/clans|clans)(?:\/|$)/.test(path)) return 'clans';
     if (/^\/inventory(?:\/|$)/.test(path)) return 'inventory';
   }
   function layout() {
     const kind=layoutKind();
-    if (kind==='lobby'||kind==='clans'||background) findLobbyFloor();
+    if(!root.hasAttribute('data-ks-ultra-low')){
+      if(kind==='lobby'||kind==='clans'||background)findLobbyFloor();
+    }else if(background){
+      lobbySize.disconnect();
+      for(const property of plazaProperties)background.style.removeProperty(property);
+      background=team=null;
+    }
     if (kind==='clans') fitRosters();
     if (kind==='inventory') fitInventory();
   }
@@ -145,12 +151,13 @@
   function refresh() {
     const path=location.pathname.toLowerCase();
     const isMenu=menuRoutes.has(path.split('/')[1]);
-    root.toggleAttribute('data-ks-kirka-menu',isMenu);
+    root.toggleAttribute('data-ks-kirka-menu',isMenu&&!root.hasAttribute('data-ks-ultra-low'));
     const kind=layoutKind();
     const app=kind?document.getElementById('app'):null;
     if(observedApp!==app || observedLayout!==kind) {
       observer.disconnect();
-      if (app) observer.observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
+      if(app)observer.observe(app,kind==='lobby'?{childList:true,subtree:true}:
+        {childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
       observedApp=app;
       observedLayout=kind;
     }
@@ -159,6 +166,7 @@
   refresh();
   window.navigation?.addEventListener('currententrychange', refresh);
   window.addEventListener('popstate', refresh);
+  window.addEventListener('ks-performance-mode',refresh);
   window.addEventListener('resize', layout);
   window.__KS_GAME_RUNTIME__?.on('route', refresh);
 })();

@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.47
+
+See [Lower rendering overhead, Ultra Low and the native match menu](RELEASE_BETA_147_EN.md).
+
 ## Beta 1.0.46
 
 See [Lower menu load and 16 additional reticles](RELEASE_BETA_146_EN.md).

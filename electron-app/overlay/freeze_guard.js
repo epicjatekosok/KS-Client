@@ -11,6 +11,7 @@ const original=window.requestAnimationFrame.bind(window),cancel=window.cancelAni
 const pending=new Map(),jobs=[],channel=enabled?new MessageChannel():null;let held=false,seq=0,lastHop=0,hops=0;
 if(channel)channel.port1.onmessage=()=>{const job=jobs.shift();if(job)job();};
 const release=()=>{held=false;};
+window.addEventListener('ks-performance-mode',release);
 const mouse=e=>{held=(e.buttons&1)!==0;};
 if(enabled){
 window.addEventListener('mousedown',mouse,{capture:true,passive:true});
@@ -19,7 +20,7 @@ document.addEventListener('pointerlockchange',release);
 window.addEventListener('blur',release,{passive:true});
 }
 const request=callback=>{
- if(!enabled||!held||performance.now()-lastHop<8)return original(callback);
+ if(!enabled||!held||document.documentElement.hasAttribute('data-ks-ultra-low')||performance.now()-lastHop<8)return original(callback);
  lastHop=performance.now();
  const id=--seq,record={native:0};pending.set(id,record);
  jobs.push(()=>{if(!pending.has(id))return;
@@ -35,6 +36,7 @@ if(enabled){window.requestAnimationFrame=request;window.cancelAnimationFrame=can
 window.__KS_FREEZE_GUARD__=Object.freeze({getStatus:()=>({enabled,held,hops,pending:pending.size}),
  restore:()=>{if(window.requestAnimationFrame===request)window.requestAnimationFrame=original;
    if(window.cancelAnimationFrame===cancelRequest)window.cancelAnimationFrame=cancel;enabled=false;
+   window.removeEventListener('ks-performance-mode',release);
    window.removeEventListener('mousedown',mouse,true);window.removeEventListener('mouseup',mouse,true);
    document.removeEventListener('pointerlockchange',release);window.removeEventListener('blur',release);}});
 })();

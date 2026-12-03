@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.46 – Electron unified game overlay. */
+/* KS Client Beta 1.0.47 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.46';
+  const CLIENT_VERSION='1.0.47';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -68,7 +68,7 @@
     customCSSEnabled: false,
     customCSS: '',
     menuResolution: 'native',
-    smoothGameEdges: true,
+    smoothGameEdges: false,
     gameResolution: 'native',
     fpsLimit: 0, fpsMode:'fixed', lobbyCap:30, settingsCap:20, backgroundCap:30,
     gpuPreference:'default', qualityProfile:'Native', collectMatchTiming:false,
@@ -103,10 +103,8 @@
   const capOptions=menuCaps.map(value=>({value,label:value+' FPS'}));
   const optionNames=names=>names.map(value=>({value,label:value}));
   const graphicsProfiles = {
-    Low:{gameResolution:'720',smoothGameEdges:false}, Medium:{gameResolution:'1080',smoothGameEdges:true},
-    High:{gameResolution:'1440',smoothGameEdges:true}, Ultra:{gameResolution:'2160',smoothGameEdges:true},
-    Native:{gameResolution:'native',smoothGameEdges:true},
-    Adaptive:{gameResolution:'adaptive',smoothGameEdges:false}
+    'Ultra Low':{}, Low:{smoothGameEdges:false}, Medium:{smoothGameEdges:true},
+    High:{smoothGameEdges:true}, Ultra:{smoothGameEdges:true}, Native:{smoothGameEdges:false}
   };
   const performanceNames=['Automatic','Low-End PC','Balanced','High Performance','Maximum FPS','Stable Competitive','Energy Saving','Custom'];
   const previousSettings=stored();
@@ -132,10 +130,24 @@
       localStorage.setItem('ksclient.shared-appearance','1');
     }
   } catch {}
-  if(!Object.hasOwn(previousSettings,'qualityProfile')){
-    state.qualityProfile=Object.keys(graphicsProfiles).find(k=>Object.entries(graphicsProfiles[k]).every(([key,v])=>state[key]===v))||'Custom';
-    if(Object.hasOwn(previousSettings,'performancePreset'))state.performancePreset='Custom';
-  }
+  // Older quality buttons wrote the matching resolution into the same setting.
+  // Manual resolution changes were saved under Custom and keep their value.
+  const legacyPresetResolutions={Low:'720',Medium:'1080',High:'1440',Ultra:'2160',Adaptive:'adaptive'};
+  try {
+    if(localStorage.getItem('ksclient.independent-quality')!=='1'){
+      const oldProfile=previousSettings.qualityProfile;
+      if(Object.hasOwn(legacyPresetResolutions,oldProfile) && previousSettings.gameResolution===legacyPresetResolutions[oldProfile])
+        state.gameResolution='native';
+      if(oldProfile==='Adaptive')state.qualityProfile='Low';
+      if(oldProfile==='Native')state.smoothGameEdges=false;
+      if(!Object.hasOwn(previousSettings,'qualityProfile') &&
+          (Object.hasOwn(previousSettings,'smoothGameEdges')||Object.hasOwn(previousSettings,'gameResolution')))
+        state.qualityProfile='Custom';
+      localStorage.setItem(KEY,JSON.stringify(state));
+      localStorage.setItem('ksclient.independent-quality','1');
+    }
+  } catch {}
+  const ultraLow=()=>state.qualityProfile==='Ultra Low';
   let lookResult='';
   let importedCapture='', captureGeneration=0, compositorResult='Unavailable';
   let monitorInfo=null,availableBackends=[],lastMatchIntervals=[];
@@ -1470,6 +1482,8 @@
   "Alpha / Beta": "Alfa / béta",
   "Current version": "Jelenlegi verzió",
   "Update status": "Frissítés állapota",
+  "Quality presets keep your game resolution. Native uses Kirka’s own filtering. Medium, High and Ultra add up to 2×, 4× and 8× texture filtering. Reload the game to apply WebGL changes.": "A minőségi profilok megtartják a játék felbontását. A Native a Kirka saját szűrését használja. A Medium, a High és az Ultra legfeljebb 2×-es, 4×-es és 8×-os textúraszűrést ad. A WebGL-módosításokhoz töltsd újra a játékot.",
+  "Ultra Low suspends custom game styles, extra HUDs, cosmetics and background integrations. Choose another quality preset to restore those features.": "Az Ultra Low szünetelteti az egyedi játékfelületet, az extra HUD-elemeket, a kozmetikai módosításokat és a háttérintegrációkat. Másik profil választásával visszakapcsolhatod őket.",
   "Open KS Client settings": "KS Client beállításainak megnyitása",
   "KS Client Settings": "KS Client beállítások",
   "Custom Kirka.io Client · Beta 1.0.7": "Egyedi Kirka.io-kliens · Beta 1.0.7",
@@ -2384,7 +2398,7 @@
 
 
   const releaseHistory = [
-    {v:'Beta 1.0.46',en:['Lighter menus, cleaner Play and Daily Streak buttons, and 16 new reticles.'],hu:['Kisebb menüterhelés, letisztultabb PLAY és Daily Streak gomb, valamint 16 új célkereszt.']},
+    {v:'Beta 1.0.47',en:['Lighter menus, cleaner Play and Daily Streak buttons, and 16 new reticles.'],hu:['Kisebb menüterhelés, letisztultabb PLAY és Daily Streak gomb, valamint 16 új célkereszt.']},
     {v:'Beta 1.0.45',en:['Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.'],hu:['Témázható natív Kirka-panelek és meccsmenük, egységes KS-beállításgomb és 37 beépített téma.']},
     {v:'Beta 1.0.44',en:['Graphite and orange default theme, quiet optional button clicks, and fullscreen startup.'],hu:['Grafit és narancs alapértelmezett téma, halk és kikapcsolható gombhangok, valamint teljes képernyős indítás.']},
     {v:'Beta 1.0.43',en:['A blue night courtyard with two gold floor rings and reflections beneath the lobby character.'],hu:['Kék éjszakai udvar két aranyszínű fénygyűrűvel és padlótükröződéssel a karakter talpa alatt.']},
@@ -2767,7 +2781,8 @@
           selectRow('Performance profile','Controls pacing, menu activity and interface effects.','performancePreset',optionNames(performanceNames))+
           '<div class="ks-graphic-presets"><div class="ks-graphic-presets-label">Graphics quality</div><div class="ks-graphic-preset-grid">'+
           [...Object.keys(graphicsProfiles),'Custom'].map(name=>`<button type="button" class="ks-graphic-preset ${state.qualityProfile===name?'active':''}" data-action="quality-preset" data-preset="${name}" aria-pressed="${state.qualityProfile===name}"><span class="ks-preset-landscape"></span><span class="ks-preset-name">${name}</span><span class="ks-preset-check">✓</span></button>`).join('')+
-          '</div><p class="ks-hint">Low 720p · Medium 1080p · High 1440p · Ultra 2160p · Native monitor resolution. Edge smoothing applies on game reload.</p></div>'+
+          '</div><p class="ks-hint">Quality presets keep your game resolution. Native uses Kirka’s own filtering. Medium, High and Ultra add up to 2×, 4× and 8× texture filtering. Reload the game to apply WebGL changes.</p>'+
+          '<p class="ks-hint">Ultra Low suspends custom game styles, extra HUDs, cosmetics and background integrations. Choose another quality preset to restore those features.</p></div>'+
           '<div class="ks-card">'+
           selectRow('FPS Limiter','In-game limit. Each delivered callback uses a Chromium animation frame. Changes to the Chromium startup policy require a restart.','fpsLimit',[
             {value:0,label:'Native / normal sync'},{value:'unlimited',label:'Unlimited FPS'},{value:'monitor',label:'Monitor Refresh Rate'},
@@ -3726,7 +3741,7 @@
   }
   function syncCrosshair(){
     const cross=$('ks-crosshair');
-    const visible=isGamePage && !open && !document.hidden && state.showHUD &&
+    const visible=isGamePage && !ultraLow() && !open && !document.hidden && state.showHUD &&
       state.crosshairEnabled && window.__KS_GAME_RUNTIME__?.scene==='match';
     const canvas=visible?document.querySelector('canvas#game'):null;
     if(canvas!==watchedGameCanvas){
@@ -3751,14 +3766,20 @@
   document.addEventListener('visibilitychange',syncCrosshair);
   let crosshairSignature;
   function apply() {
+    const low=ultraLow();
+    const html=document.documentElement;
+    const modeChanged=html.hasAttribute('data-ks-ultra-low')!==low;
+    html.toggleAttribute('data-ks-ultra-low',low);
     window.__KS_RENDER_OBSERVER__?.setLookMode?.(state.lookInputMode);
+    window.__KS_RENDER_OBSERVER__?.setQuality?.(state.qualityProfile,state.smoothGameEdges);
+    if(modeChanged)window.dispatchEvent(new Event('ks-performance-mode'));
     syncMeasurement();
     $('ks-dimmer').classList.toggle('visible', open);
     // Avoid a full-screen blur of the running WebGL surface: reduces GPU compositing.
     $('ks-dimmer').style.backdropFilter='none';
     $('ks-dimmer').style.webkitBackdropFilter='none';
     $('ks-dimmer').style.background=state.limitSettingsFPS?'#08090b':'rgba(0,0,0,.92)';
-    $('ks-screen').classList.toggle('no-motion', !state.uiAnimations || state.lowLatency || state.reduceMotion || state.comfortStillMenus);
+    $('ks-screen').classList.toggle('no-motion', low || !state.uiAnimations || state.lowLatency || state.reduceMotion || state.comfortStillMenus);
     $('ks-screen').classList.toggle('comfort-reading',state.comfortReading);
     const scale = Math.max(1, Math.min(1.6, Number(state.uiScale)/100 || 1));
     $('ks-panel').style.setProperty('--ks-ui-scale', String(scale));
@@ -3770,10 +3791,10 @@
     const fontScale=Math.max(.9,Math.min(1.5,Number(state.fontSize)/100||1.1));
     const radius=Math.max(6,Math.min(24,Number(state.themeRadius)||12));
     const glow=Math.max(0,Math.min(100,Number(state.themeGlow)||0))/100;
-    const surface=state.themeSurface;
-    const pattern=state.themePattern;
+    const surface=low?'Solid':state.themeSurface;
+    const pattern=low?'None':state.themePattern;
     const rowPad=state.themeDensity==='Compact'?7:state.themeDensity==='Spacious'?16:11;
-    const glowBlur=Math.round(glow*36);
+    const glowBlur=low?0:Math.round(glow*36);
     const patternAccent='color-mix(in srgb,var(--ks-visual-accent) 13%,transparent)';
     const patterns={
       Grid:[`repeating-linear-gradient(90deg,${patternAccent} 0 1px,transparent 1px 24px),repeating-linear-gradient(0deg,${patternAccent} 0 1px,transparent 1px 24px)`,'auto'],
@@ -3781,7 +3802,6 @@
       Stripes:[`repeating-linear-gradient(137deg,${patternAccent} 0 1px,transparent 1px 9px)`,'auto']
     };
     const [patternImage,patternSize]=Object.hasOwn(patterns,pattern)?patterns[pattern]:['none','auto'];
-    const html=document.documentElement;
     const visualProps={...palette,font:fontFamily,scale:String(fontScale),radius:radius+'px',
       'row-padding':rowPad+'px',glow:glowBlur+'px',pattern:patternImage,'pattern-size':patternSize,
       'surface-light':surface==='Frosted'?'9%':surface==='Neon'?'6%':'3%',
@@ -3789,8 +3809,8 @@
       'accent-bottom':state.themePreset==='Amber'?'#ff8200':blendColors(palette.accent,palette.bg,.26),
       'lobby-primary-text':state.themePreset==='Amber'?palette.text:palette['accent-contrast'],
       'frame-border':state.themePreset==='Amber'?blendColors(palette.border,palette.accent,.42):palette.border};
-    html.toggleAttribute('data-ks-game-font',isGamePage && state.gameFontEnabled);
-    html.toggleAttribute('data-ks-game-theme',isGamePage && state.gameThemeEnabled);
+    html.toggleAttribute('data-ks-game-font',isGamePage && !low && state.gameFontEnabled);
+    html.toggleAttribute('data-ks-game-theme',isGamePage && !low && state.gameThemeEnabled);
     html.toggleAttribute('data-ks-lobby-tint',state.themePreset!=='Amber');
     if(html.hasAttribute('data-ks-settings-open')!==open){
       html.toggleAttribute('data-ks-settings-open',open);
@@ -3940,26 +3960,26 @@
     `;
     if(!visualExtras.isConnected)shadow.appendChild(visualExtras);
     const panel = $('ks-panel');
-    panel.style.background = state.menuImageEnabled && assetURLs.menuBackground
+    panel.style.background = !low && state.menuImageEnabled && assetURLs.menuBackground
       ? `linear-gradient(color-mix(in srgb,var(--ks-bg) 74%,transparent),color-mix(in srgb,var(--ks-bg) 90%,transparent)), url("${assetURLs.menuBackground}") center/cover no-repeat`
       : 'var(--ks-bg)';
     const logo = $('ks-brand-icon');
     const activeLogo = assetURLs.uiImage || DEFAULT_LOGO_DATA;
     logo.style.display = activeLogo ? 'block' : 'none';
     if (activeLogo && logo.getAttribute('src')!==activeLogo) logo.src = activeLogo;
-    $('ks-frame-hud').hidden=!isGamePage||open||!state.frametimeHUD||!state.showHUD||state.minimalHUD;
+    $('ks-frame-hud').hidden=low||!isGamePage||open||!state.frametimeHUD||!state.showHUD||state.minimalHUD;
     const fpsNode = $('ks-fps');
-    fpsNode.style.display = isGamePage && state.showHUD && state.showFPS && state.fpsSource !== 'kirka' && !state.minimalHUD ? 'block' : 'none';
+    fpsNode.style.display = isGamePage && !low && state.showHUD && state.showFPS && state.fpsSource !== 'kirka' && !state.minimalHUD ? 'block' : 'none';
     fpsNode.style.left = state.fpsPosition === 'top-left' ? '18px' : 'auto';
     fpsNode.style.right = state.fpsPosition === 'top-left' ? 'auto' : '18px';
     fpsNode.style.top = state.fpsPosition === 'bottom-right' ? 'auto' : (state.fpsPosition === 'top-left' ? '68px' : '18px');
     fpsNode.style.bottom = state.fpsPosition === 'bottom-right' ? '18px' : 'auto';
 
-    $('ks-badge').style.display = state.showHUD && state.showBadge && !state.minimalHUD ? 'block' : 'none';
+    $('ks-badge').style.display = !low && state.showHUD && state.showBadge && !state.minimalHUD ? 'block' : 'none';
     // Keep Settings visible on every Kirka.io route, including weapon selection
     // and active pointer lock. Only the small gear can receive mouse events.
     $('ks-quick').style.display = 'flex';
-    $('ks-discord-quick').style.display=isGamePage && !open && !/\/(games\/|hub\/ranked)/.test(location.pathname) && !document.pointerLockElement?'inline-flex':'none';
+    $('ks-discord-quick').style.display=isGamePage && !low && !open && !/\/(games\/|hub\/ranked)/.test(location.pathname) && !document.pointerLockElement?'inline-flex':'none';
 
     syncCrosshair();
     let custom = document.getElementById('ks-client-user-css');
@@ -3968,17 +3988,17 @@
       custom.id = 'ks-client-user-css';
       (document.head || document.body).appendChild(custom);
     }
-    const pageCSS=buildPageStyles();
+    const pageCSS=low?'':buildPageStyles();
     if(custom.textContent!==pageCSS)custom.textContent=pageCSS;
     // Applies to the game's visible canvas only, never the KS overlay.
     // This is a postprocessing color/softness effect, NOT WebGL anti-aliasing.
     let eyeStyle=document.getElementById('ks-client-eye-filter');
     if(!eyeStyle) {eyeStyle=document.createElement('style');eyeStyle.id='ks-client-eye-filter';(document.head||document.body).appendChild(eyeStyle);}
-    const filters=isGamePage && state.eyeEnabled ? `canvas#game{filter:${comfortFilterCSS()} !important;}` : '';
-    html.toggleAttribute('data-ks-still-menus',isGamePage && (state.comfortStillMenus||state.gameThemeEnabled&&!state.uiAnimations));
-    const motion=isGamePage && state.comfortStillMenus
+    const filters=isGamePage && !low && state.eyeEnabled ? `canvas#game{filter:${comfortFilterCSS()} !important;}` : '';
+    html.toggleAttribute('data-ks-still-menus',isGamePage && !low && (state.comfortStillMenus||state.gameThemeEnabled&&!state.uiAnimations));
+    const motion=isGamePage && !low && state.comfortStillMenus
       ? ':is(.interface,.servers,.friends,.inventory,.market) :is(button,.btn,.button,.item-card){animation:none!important;transition:none!important;scroll-behavior:auto!important}' : '';
-    const smoothing=isGamePage && state.smoothGameEdges ? 'canvas#game{image-rendering:auto!important}' : '';
+    const smoothing=isGamePage && !low && state.qualityProfile!=='Native' && state.smoothGameEdges ? 'canvas#game{image-rendering:auto!important}' : '';
     const comfortCSS=filters+motion+smoothing;
     if(eyeStyle.textContent!==comfortCSS)eyeStyle.textContent=comfortCSS;
     updateComfortPreview();
@@ -4049,7 +4069,7 @@
           }
           notify('client-error',{message:'Settings render: '+String(error?.message||error).slice(0,160)});
         }
-        if(state.menuSoundEnabled && assetURLs.menuSound)void playMenuSound();
+        if(!ultraLow() && state.menuSoundEnabled && assetURLs.menuSound)void playMenuSound();
         if(selectedTab==='Diagnostics'){notify('diagnostics-poll');notify('crash-status');}
       }
     } finally {
@@ -4077,11 +4097,11 @@
     if(k==='qualityProfile'){
       if(!Object.hasOwn(graphicsProfiles,value)&&value!=='Custom')return;
       Object.assign(state,graphicsProfiles[value]||{},{qualityProfile:value});save();
-      applySelectedResolution();apply();renderTab();return;
+      apply();renderTab();return;
     }
     if(['settingsCap','lobbyCap','backgroundCap'].includes(k)&&!menuCaps.includes(value))return;
     if(k==='gpuPreference'&&!['default','high-performance','low-power'].includes(value))return;
-    if(['gameResolution','smoothGameEdges'].includes(k))state.qualityProfile='Custom';
+    if(k==='smoothGameEdges' && !ultraLow())state.qualityProfile='Custom';
     if(['fpsLimit','smoothPreset','settingsCap','lobbyCap','backgroundCap','limitSettingsFPS','limitLobbyFPS','limitUnfocusedFPS','lowLatency','uiAnimations'].includes(k))state.performancePreset='Custom';
     if (k === 'performancePreset') { applyPerformancePreset(value); return; }
     if (k === 'smoothPreset') { applySmoothPreset(String(value));return; }
@@ -4780,12 +4800,12 @@
   function queueMeasurement(){measurementHandle=setTimeout(sampleMeasurement,1000);}
   function measuringTab(){return open && ['Performance','Frame Stability'].includes(selectedTab);}
   function measureFrames(){
-    return !document.hidden && (measuringTab() || (!open && isGamePage && state.showHUD && (state.showFPS||state.frametimeHUD) && !state.minimalHUD && state.fpsSource!=='kirka'));
+    return !ultraLow() && !document.hidden && (measuringTab() || (!open && isGamePage && state.showHUD && (state.showFPS||state.frametimeHUD) && !state.minimalHUD && state.fpsSource!=='kirka'));
   }
   let diagnosticTimer=null, diagnosticTopic='';
   function syncDiagnosticsPoll(){
     let topic='';
-    if(open && !document.hidden){
+    if(!ultraLow() && open && !document.hidden){
       if(selectedTab==='Diagnostics')topic='diagnostics-poll';
       if(measuringTab())topic='fps-diagnostics';
     }
@@ -4857,27 +4877,30 @@
     const scene=window.__KS_GAME_RUNTIME__?.scene;
     // A generic app root can also contain account or loading UI.
     const menuScene=['lobby','servers','friends','profile','market','inventory','room-creation','results'].includes(scene);
+    const matchRoute=/^\/games(?:\/|$)/.test(location.pathname);
     const verifiedMenu=scene!=='lobby'||document.querySelector('.interface')?.getClientRects().length;
-    const lobby=(state.limitLobbyFPS||(state.protectUnlockedMenus&&browserActive.uncapFps)) &&
-      ((menuScene && verifiedMenu)||window.__KS_KIRKA_STATS__?.isOpen?.()) && !document.pointerLockElement;
+    const lobby=(ultraLow()||state.limitLobbyFPS||(state.protectUnlockedMenus&&browserActive.uncapFps)) &&
+      ((menuScene && verifiedMenu)||window.__KS_KIRKA_STATS__?.isOpen?.()) &&
+      (!matchRoute||scene==='results') && !document.pointerLockElement;
     const unfocused=state.limitUnfocusedFPS && (document.hidden || !document.hasFocus());
-    window.__KS_FRAME_PACER__?.setActivityLimit?.(unfocused?state.backgroundCap:lobby&&!open?state.lobbyCap:0);
+    window.__KS_FRAME_PACER__?.setActivityLimit?.(unfocused?state.backgroundCap:lobby&&!open?
+      (ultraLow()?Math.min(state.lobbyCap,30):state.lobbyCap):0);
   }
   let collectingMatch=false;
   function syncTimingCapture(){
-    const match=!!state.collectMatchTiming&&!open&&!document.hidden&&window.__KS_GAME_RUNTIME__?.scene==='match';
+    const match=!ultraLow()&&!!state.collectMatchTiming&&!open&&!document.hidden&&window.__KS_GAME_RUNTIME__?.scene==='match';
     const pacer=window.__KS_FRAME_PACER__;
     if(collectingMatch&&!match)lastMatchIntervals=pacer?.getIntervals?.()||[];
     if(match!==collectingMatch)pacer?.setSampling?.(false);
-    collectingMatch=match;pacer?.setSampling?.(match||(!document.hidden&&open&&selectedTab==='Frame Stability'));
+    collectingMatch=match;pacer?.setSampling?.(match||(!ultraLow()&&!document.hidden&&open&&selectedTab==='Frame Stability'));
   }
   function syncMeasurement(){
     if(document.hidden || !open || selectedTab!=='Friends & Profiles')window.__KS_WORKSHOP__?.cancelWatch?.();
     syncTimingCapture();
     syncDiagnosticsPoll();
     syncActivityLimit();
-    window.__KS_FRAME_PACER__?.setMenuLimited?.(open && state.limitSettingsFPS!==false,state.settingsCap);
-    window.__KS_RENDER_TELEMETRY__?.setActive?.(!document.hidden && open && selectedTab==='Diagnostics');
+    window.__KS_FRAME_PACER__?.setMenuLimited?.(open && (ultraLow() || state.limitSettingsFPS!==false),ultraLow()?Math.min(state.settingsCap,20):state.settingsCap);
+    window.__KS_RENDER_TELEMETRY__?.setActive?.(!ultraLow() && !document.hidden && open && selectedTab==='Diagnostics');
     if(measureFrames()){
       if(measurementHandle===null)queueMeasurement();
     }else{
@@ -4897,10 +4920,13 @@
   }
   document.addEventListener('visibilitychange',syncMeasurement);
   window.addEventListener('ks-stats-visibility',syncActivityLimit);
+  window.navigation?.addEventListener('currententrychange',syncActivityLimit);
+  window.addEventListener('popstate',syncActivityLimit);
   window.addEventListener('focus',syncActivityLimit);
   window.addEventListener('blur',syncActivityLimit);
   document.addEventListener('pointerlockchange',syncActivityLimit);
   window.__KS_GAME_RUNTIME__?.on('scene',()=>{syncTimingCapture();syncActivityLimit();});
+  window.__KS_GAME_RUNTIME__?.on('route',syncActivityLimit);
   window.__KS_GAME_RUNTIME__?.on('refresh',()=>{syncCrosshair();sampleAdaptiveResolution();});
   function showAccountHelpDialog() {
     // Google OAuth is restricted in embedded browsers. Offer a direct,

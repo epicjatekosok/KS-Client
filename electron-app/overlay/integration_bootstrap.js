@@ -8,9 +8,18 @@
 
   const proto = HTMLCanvasElement.prototype;
   const original = proto.getContext;
-  let lookMode='game';
-  let smoothEdges=true, performanceAA=false, powerPreference=null;
-  try{const saved=JSON.parse(localStorage.getItem('ksclient.settings.alpha')||'{}');lookMode=saved.lookInputMode||'game';smoothEdges=saved.smoothGameEdges!==false;performanceAA=!smoothEdges&&(saved.qualityProfile==='Low'||(!saved.qualityProfile&&saved.performancePreset==='Low'));powerPreference=['high-performance','low-power'].includes(saved.gpuPreference)?saved.gpuPreference:null;}catch(_){}
+  let saved={};
+  try{saved=JSON.parse(localStorage.getItem('ksclient.settings.alpha')||'{}')||{};}catch(_){}
+  let lookMode=saved.lookInputMode||'game';
+  const powerPreference=['high-performance','low-power'].includes(saved.gpuPreference)?saved.gpuPreference:null;
+  const filterLevels={Medium:2,High:4,Ultra:8};
+  function qualityLevel(profile,smooth){
+    if(['Native','Ultra Low','Low'].includes(profile)||smooth!==true)return 0;
+    return Object.hasOwn(filterLevels,profile)?filterLevels[profile]:8;
+  }
+  let filterLevel=qualityLevel(saved.qualityProfile,saved.smoothGameEdges);
+  let forceNoAA=['Ultra Low','Low'].includes(saved.qualityProfile)||
+    (!saved.qualityProfile&&saved.smoothGameEdges===false&&saved.performancePreset==='Low');
   const lockPrototype = window.Element?.prototype;
   const originalLock = lockPrototype?.requestPointerLock;
   function gameLock(options) {
@@ -48,11 +57,11 @@
   }
   const mipmapHooks=new WeakMap();
   function improveTextureSampling(gl){
-    if(!smoothEdges || mipmapHooks.has(gl) || typeof gl.generateMipmap!=='function')return;
+    if(!filterLevel || mipmapHooks.has(gl) || typeof gl.generateMipmap!=='function')return;
     const originalMipmap=gl.generateMipmap;
     function generateMipmap(target){
       const result=Reflect.apply(originalMipmap,this,arguments);
-      if(this!==gl || target!==gl.TEXTURE_2D || gl.isContextLost())return result;
+      if(!filterLevel || this!==gl || target!==gl.TEXTURE_2D || gl.isContextLost())return result;
       // Sample only on mipmap creation. Leave nearest-neighbour pixel art,
       // explicit stronger settings and textures rendered without mipmaps alone.
       if(gl.getParameter(gl.TEXTURE_BINDING_2D)){
@@ -64,7 +73,7 @@
           // when a camera turn moves a surface across a mip boundary.
           if(filter===gl.LINEAR_MIPMAP_NEAREST)gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
           if(!extension)return result;
-          const level=Math.min(8,gl.getParameter(extension.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
+          const level=Math.min(filterLevel,gl.getParameter(extension.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
           const anisotropy=extension.TEXTURE_MAX_ANISOTROPY_EXT;
           if(gl.getTexParameter(target,anisotropy)<level)gl.texParameterf(target,anisotropy,level);
         }
@@ -73,6 +82,23 @@
     }
     gl.generateMipmap=generateMipmap;
     mipmapHooks.set(gl,{originalMipmap,generateMipmap});
+  }
+  function setQuality(profile,smooth){
+    const next=qualityLevel(profile,smooth);
+    forceNoAA=profile==='Ultra Low'||profile==='Low';
+    if(next===filterLevel)return;
+    filterLevel=next;
+    for(const [gl,{canvas}] of liveContexts()){
+      if(canvas.id!=='game')continue;
+      if(next){try{improveTextureSampling(gl);}catch(_){}}
+      else{
+        const hook=mipmapHooks.get(gl);
+        if(hook&&gl.generateMipmap===hook.generateMipmap){
+          gl.generateMipmap=hook.originalMipmap;
+          mipmapHooks.delete(gl);
+        }
+      }
+    }
   }
   const subscribers = new Set();
   let selected = null;
@@ -119,9 +145,9 @@
   }
   function wrappedGetContext(kind, ...args) {
     const gameGL=this.id==='game' && ['webgl','webgl2','experimental-webgl'].includes(kind);
-    const requestAA=gameGL && smoothEdges && args[0]?.antialias===false;
+    const requestAA=gameGL && filterLevel>0 && args[0]?.antialias===false;
     let options=args;
-    if(gameGL && performanceAA)options=[{...(args[0] || {}),antialias:false},...args.slice(1)];
+    if(gameGL && forceNoAA)options=[{...(args[0] || {}),antialias:false},...args.slice(1)];
     if(requestAA)options=[Object.create(args[0],{antialias:{value:true,enumerable:true}}),...args.slice(1)];
     if(gameGL && powerPreference)options=[Object.create(options[0]||null,{powerPreference:{value:powerPreference,enumerable:true}}),...options.slice(1)];
     let gl=Reflect.apply(original,this,[kind,...options]);
@@ -144,7 +170,7 @@
   document.addEventListener('webglcontextlost', e => { seen.contextLost++; if(e.target.id==='game')window.__KS_NATIVE__?.post?.({type:'game-context-lost'}); }, true);
   document.addEventListener('webglcontextrestored', e => { seen.restored++; if(e.target.id==='game')window.__KS_NATIVE__?.post?.({type:'game-context-restored'}); }, true);
   window.__KS_RENDER_OBSERVER__ = Object.freeze({
-    setLookMode,
+    setLookMode,setQuality,
     onContext: callback => {
       if (typeof callback !== 'function') return () => {};
       subscribers.add(callback);

@@ -27,7 +27,7 @@
     modules.set(name,{detect,start,findAnchor,dispose:null,active:false});
   }
   function scene(){
-    const shared=window.__KS_GAME_RUNTIME__?.getStatus?.()?.scene;
+    const shared=window.__KS_GAME_RUNTIME__?.scene;
     if(shared && shared!=='unknown')return shared;
     if(isMatch() || document.querySelector('.desktop-game-interface,.game-interface canvas#game'))return 'match';
     if(document.querySelector('.create-modal,.create-room,.create-game'))return 'room-creation';
@@ -62,7 +62,9 @@
     settings=read();status.checks++;
     const next=scene();
     if(status.scene!==next){const before=status.scene;status.scene=next;status.lastChange=Date.now();emit('scene-change',{before,scene:next});}
+    const low=document.documentElement.hasAttribute('data-ks-ultra-low');
     for(const [name,m] of modules){
+      if(low && name!=='pointer-lock-diagnostics'){detach(name,m);continue;}
       if(m.active && m.anchor && m.anchor!==(m.findAnchor?m.findAnchor():document.querySelector(m.selector)))detach(name,m);
       let wanted=false;
       try{wanted=Boolean(m.detect(next))}catch(e){status.errors[name]=String(e?.message||e).slice(0,180)}
@@ -297,6 +299,7 @@
     // Only watch top-level page children. A deep body observer fires on
     // nearly every gameplay HUD update and can harm FPS.
     observer.observe(document.body,{subtree:false,childList:true});
+    window.addEventListener('ks-performance-mode',refresh);
     window.addEventListener('popstate',schedule);
     window.addEventListener('hashchange',schedule);
     unsubscribeRuntime=window.__KS_GAME_RUNTIME__?.on?.('refresh',schedule)||null;
@@ -305,6 +308,7 @@
   }
   function stop(){
     observer?.disconnect();clearInterval(timer);unsubscribeRuntime?.();unsubscribeRuntime=null;
+    window.removeEventListener('ks-performance-mode',refresh);
     window.removeEventListener('popstate',schedule);
     window.removeEventListener('hashchange',schedule);
     for(const [name,m] of modules)detach(name,m);

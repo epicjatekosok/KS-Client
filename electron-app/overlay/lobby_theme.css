@@ -37,7 +37,7 @@ html[data-ks-game-theme] {
 }
 
 /* Use Kirka's existing menu controls, layout and player canvas. */
-@scope (#app > .interface:has(> #left-icons):has(> #lobby-group):has(> #play)) {
+@scope (html:not([data-ks-ultra-low]) #app > .interface:has(> #left-icons):has(> #lobby-group):has(> #play)) {
   :scope {
     --ks-lobby-feet: 84%;
     --ks-lobby-player-offset: 110px;
@@ -60,14 +60,6 @@ html[data-ks-game-theme] {
     background:
       var(--ks-game-pattern,none) 0 0 / var(--ks-game-pattern-size,auto),
       linear-gradient(0deg,var(--ks-lobby-tint,transparent),transparent 76%),
-      radial-gradient(ellipse calc(var(--ks-plaza-light-radius,0px) * .19) 8%
-        at calc(var(--ks-plaza-light-x,50%) - var(--ks-plaza-light-radius,0px) * .75)
-           calc(var(--ks-plaza-light-y,100%) + 3.5%),
-        color-mix(in srgb,var(--ks-lobby-stage-light) 48%,transparent),transparent),
-      radial-gradient(ellipse calc(var(--ks-plaza-light-radius,0px) * .19) 8%
-        at calc(var(--ks-plaza-light-x,50%) + var(--ks-plaza-light-radius,0px) * .75)
-           calc(var(--ks-plaza-light-y,100%) + 3.5%),
-        color-mix(in srgb,var(--ks-lobby-stage-light) 48%,transparent),transparent),
       radial-gradient(ellipse var(--ks-plaza-light-radius,0px) 7%
         at var(--ks-plaza-light-x,50%) calc(var(--ks-plaza-light-y,100%) + 2.5%),
         color-mix(in srgb,var(--ks-lobby-stage-light) 24%,transparent),transparent),
@@ -316,12 +308,12 @@ html[data-ks-game-theme] {
 }
 
 /* The original Kirka gear opens Settings, where the KS Client tab is available. */
-body:has(#app > .interface > #lobby-group) #ks-client-root {
+html:not([data-ks-ultra-low]) body:has(#app > .interface > #lobby-group) #ks-client-root {
   --ks-lobby-quick-display: none;
 }
 
 /* Repaint the native backdrop elements as well as exposed body and app areas. */
-html[data-ks-kirka-menu]:not(:has(.desktop-game-interface,.game-interface canvas#game)) {
+html[data-ks-kirka-menu]:not([data-ks-ultra-low]):not(:has(.desktop-game-interface,.game-interface canvas#game)) {
   --ks-menu-backdrop: var(--ks-game-pattern,none) 0 0 / var(--ks-game-pattern-size,auto),
     radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--ks-game-accent,#8d4a20) 18%,transparent),transparent 55%),
     repeating-linear-gradient(137deg,#ffffff06 0 1px,transparent 1px 5px),
@@ -441,15 +433,45 @@ html[data-ks-game-theme] .game-interface .weapons-container .weapon-cont:is(.act
   border-color:var(--ks-game-accent);
 }
 
+/* The live Kirka pause interface is a sibling of the match HUD. */
+@scope (html[data-ks-game-theme] .game-interface > .esc-interface) {
+  :scope {
+    background:var(--ks-native-dim) !important;
+    color:var(--ks-game-text);
+  }
+  :scope > :is(.right-container,.settings-cont),
+  :scope :is(.settings-cont,.ad-bottom) {
+    background:var(--ks-native-content) !important;
+    border-color:var(--ks-game-border) !important;
+    color:var(--ks-game-text);
+  }
+  :scope :is(.player-cont,.gun,.nade-card,.map-rate-btn,.btn-invite,.btn-report,
+    .right-btn:not(.exit-btn),.change-container .button) {
+    background:var(--ks-native-toolbar) !important;
+    border-color:var(--ks-game-border) !important;
+    color:var(--ks-game-text) !important;
+  }
+  :scope :is(.gun,.nade-card,.map-rate-btn,.btn-invite,.btn-report,.right-btn:not(.exit-btn)):hover,
+  :scope :is(.gun,.nade-card,.map-rate-btn):is(.active,.selected,.on) {
+    background:var(--ks-game-selected) !important;
+    border-color:var(--ks-game-accent) !important;
+  }
+  :scope :is(.continue,#continue) {
+    background:linear-gradient(155deg,var(--ks-game-accent-top),var(--ks-game-accent-bottom)) !important;
+    border-color:var(--ks-game-accent) !important;
+    color:var(--ks-game-accent-contrast) !important;
+  }
+}
+
 /* These dialogs can be mounted on their own or teleported outside the lobby. */
 html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
 
-@scope (:is(html[data-ks-kirka-menu] #app:not(:has(.desktop-game-interface,.game-interface canvas#game)),
-  #app > .interface:has(> #lobby-group):has(> #play) > :is(#lobby-group,#play),
+@scope (:is(html[data-ks-kirka-menu]:not([data-ks-ultra-low]) #app:not(:has(.desktop-game-interface,.game-interface canvas#game)),
+  html:not([data-ks-ultra-low]) #app > .interface:has(> #lobby-group):has(> #play) > :is(#lobby-group,#play),
   html[data-ks-game-theme] :is(#app > #view,.vm--modal,.game-interface :is(.pause-menu,.esc-menu,.game-menu,.weapon-select,.weapon-selection,.select-weapon,.select-weapons,.choose-weapon,.loadout-selection,.weapons-container)),
-  .settings-holder,#join-modal-modal,.create-modal,.create-room,.create-game,
-  .invite-modal,.party-modal,.play-settings-modal,.user-experiments-modal,.custom-modes-modal,
-  #app > .interface:has(> #lobby-group) :is(.modal,dialog,[role="dialog"]))) {
+  html:not([data-ks-ultra-low]) :is(.settings-holder,#join-modal-modal,.create-modal,.create-room,.create-game,
+    .invite-modal,.party-modal,.play-settings-modal,.user-experiments-modal,.custom-modes-modal,
+    #app > .interface:has(> #lobby-group) :is(.modal,dialog,[role="dialog"])))) {
   :scope {
     color-scheme: dark;
     color: var(--ks-game-text,#f3f4f8);

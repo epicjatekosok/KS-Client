@@ -65,6 +65,11 @@ with sync_playwright() as pw:
     assert picker.locator('.ks-select-value').text_content()=='Tactical double ring'
     page.evaluate("""() => {
       window.__KS_CLIENT__.close();
+      // Vue may leave lobby markup visible for its outgoing transition.
+      history.pushState({},'', '/games/test');
+    }""")
+    assert page.evaluate('window.__KS_FRAME_PACER__.getStats().effectiveLimit') == 180
+    page.evaluate("""() => {
       document.querySelector('.interface').className='desktop-game-interface';
       window.__KS_GAME_RUNTIME__.refresh();
     }""")
@@ -83,7 +88,7 @@ with sync_playwright() as pw:
     centered()
     page.evaluate("window.__KS_OUTPUT_PIXEL_RATIO__=.72;document.querySelector('canvas').style.width='406px'")
     centered()
-    page.evaluate("document.querySelector('.desktop-game-interface').className='interface';window.__KS_GAME_RUNTIME__.refresh()")
+    page.evaluate("history.pushState({},'', '/');document.querySelector('.desktop-game-interface').className='interface';window.__KS_GAME_RUNTIME__.refresh()")
     assert not cross.is_visible()
     assert page.locator(".crosshair-dot").is_visible()
     print('PASS: WebGL menu draw limits, match restoration and centered reticle previews')

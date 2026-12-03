@@ -338,8 +338,13 @@ with sync_playwright() as pw:
       history.pushState({}, '', '/hub/ranked/match');
       document.querySelector('#app').innerHTML =
         '<div class="game-interface"><div class="desktop-game-interface"><button class="button">Match control</button></div>' +
-        '<div class="pause-menu"><div class="weapons-container"><div class="weapon-cont" style="background:#263a77">Weapon</div></div>' +
-        '<button class="button">Resume</button></div></div>';
+        '<div class="esc-interface" style="background:#272f47"><div class="left-container"><div class="player-list">' +
+        '<div class="player-cont" style="background:#2f3957">Player</div></div></div>' +
+        '<div class="right-container" style="background:#2f3957"><div class="head"><div class="head-right">' +
+        '<button class="button right-btn invite2 rectangle">Invite</button></div></div>' +
+        '<div id="change-container" class="change-container"><div class="gun" style="background:#303957">Weapon</div>' +
+        '<div class="nade-card selected" style="background:#303957">Grenade</div></div>' +
+        '<div id="cont-continue"><button id="continue" class="button continue">Resume</button></div></div></div></div>';
       document.body.insertAdjacentHTML('beforeend',
         '<div class="vm--container"><div class="vm--overlay"></div><div class="vm--modal"><div id="settings-modal" class="wrapper-modal">' +
         '<div class="container-card"><div class="settings-holder"><button class="button">Graphics slider</button>' +
@@ -348,8 +353,18 @@ with sync_playwright() as pw:
     }""")
     assert page.evaluate(check_style, '.desktop-game-interface .button') == 'none'
     assert 'gradient(' in page.evaluate(check_style, '.settings-holder .button')
-    assert 'gradient(' in page.evaluate(check_style, '.pause-menu')
-    assert 'gradient(' in page.evaluate(check_style, '.pause-menu .weapon-cont')
+    for selector in ('.esc-interface .right-container','.esc-interface .player-cont',
+                     '.esc-interface .gun','.esc-interface .invite2','#continue'):
+        assert 'gradient(' in page.evaluate(check_style, selector), selector
+    expect(page.locator('.esc-interface .nade-card')).to_have_css('background-color','rgb(88, 58, 29)')
+    page.evaluate('__KS_CLIENT__.open()')
+    page.locator('[data-group="Graphics"]').click()
+    page.locator('[data-preset="Ultra Low"]').click()
+    expect(page.locator('.esc-interface .gun')).to_have_css('background-color','rgb(48, 57, 87)')
+    assert page.evaluate(check_style, '#settings-modal > .container-card') == 'none'
+    page.locator('[data-preset="Native"]').click()
+    assert 'gradient(' in page.evaluate(check_style, '.esc-interface .gun')
+    page.locator('#ks-close').click()
     assert 'gradient(' in page.evaluate(check_style, '#settings-modal > .container-card')
     settings_entry=page.locator('#settings-modal .ks-settings-entry')
     expect(settings_entry).to_be_visible()

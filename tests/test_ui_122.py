@@ -35,10 +35,13 @@ with sync_playwright() as p:
   assert info['title']=='Settings' and info['groups']==7 and info['selected']=='Graphics',info
   assert info['icons']==7 and info['presets']==7 and info['width']>1100,info
   assert info['bg']=='rgb(9, 10, 15)',info
-  for preset,height,smooth in [('Adaptive','adaptive',False),('Low','720',False),('Medium','1080',True),('High','1440',True),('Ultra','2160',True)]:
+  for preset,smooth in [('Ultra Low',False),('Low',False),('Medium',True),('High',True),('Ultra',True),('Native',False)]:
+   page.evaluate('window.__out.length=0')
    page.locator(f'[data-preset="{preset}"]').click()
    saved=page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha'))")
-   assert (saved['gameResolution'],saved['smoothGameEdges'],saved['fpsLimit'])==(height,smooth,0),saved
+   assert (saved['gameResolution'],saved['smoothGameEdges'],saved['fpsLimit'])==('native',smooth,0),saved
+   assert not page.evaluate("__out.some(m=>m.type==='game-resolution')")
+   assert page.locator("html").evaluate("el=>el.hasAttribute('data-ks-ultra-low')")==(preset=='Ultra Low')
   page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('[data-preset="Low"]').click()""")
   assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).qualityProfile")=='Low'
   page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-cancel').click()""")
@@ -48,6 +51,13 @@ with sync_playwright() as p:
   page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('[data-preset="High"]').click()""")
   page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-apply').click()""")
   assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).qualityProfile")=='High'
+  page.evaluate('window.__KS_CLIENT__.open()')
+  page.locator('[data-group="Display"]').click()
+  page.locator('select[data-setting="gameResolution"]').evaluate('el => {el.value="1440"; el.dispatchEvent(new Event("change",{bubbles:true}));}')
+  page.locator('[data-group="Graphics"]').click()
+  page.locator('[data-preset="Ultra Low"]').click()
+  assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).gameResolution")=='1440'
+  page.locator('#ks-cancel').click()
   page.evaluate('window.__KS_CLIENT__.open()')
   categories={}
   for name in ('Graphics','Display','Gameplay','Workshop','Controls','Interface','Advanced'):
@@ -113,7 +123,7 @@ with sync_playwright() as p:
  page.set_content('<canvas id="game"></canvas>')
  page.evaluate("""() => {
    window.__KS_TEST_LOCATION__={hostname:'kirka.io',protocol:'https:',pathname:'/games/test',href:'https://kirka.io/games/test'};
-   const saved={gameResolution:'adaptive',qualityProfile:'Adaptive',fpsLimit:180};
+   const saved={gameResolution:'adaptive',qualityProfile:'Custom',fpsLimit:180};
    const storage=new Map([['ksclient.settings.alpha',JSON.stringify(saved)]]);
    Object.defineProperty(window,'localStorage',{value:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
    window.targets=[];window.__KS_NATIVE__={post:m=>{if(m.type==='game-resolution')targets.push(m.preset)}};
