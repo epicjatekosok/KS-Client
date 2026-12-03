@@ -10,7 +10,7 @@ with sync_playwright() as pw:
         content_type='text/html', body='<div class="interface">Lobby</div><div class="crosshair-cont"><i class="crosshair-dot">+</i></div><canvas id="game" width="32" height="32"></canvas>'))
     page.goto('https://kirka.io/')
     page.evaluate("""() => {
-      localStorage.setItem('ksclient.settings.alpha',JSON.stringify({fpsLimit:180,showFPS:true,crosshairEnabled:true}));
+      localStorage.setItem('ksclient.settings.alpha',JSON.stringify({fpsLimit:180,showFPS:true,crosshairEnabled:true,lobbyCap:60,limitLobbyFPS:false,settingsCap:30,performancePreset:'Automatic',buttonSounds:true}));
       window.__KS_NATIVE__={post:()=>{}};
     }""")
     for filename in ['frame_pacer.js', 'game_runtime.js', 'overlay.js']:
@@ -35,33 +35,34 @@ with sync_playwright() as pw:
     cross=page.locator('#ks-crosshair')
     assert not cross.is_visible()
     assert page.locator(".crosshair-dot").is_visible()
-    fixed = sample()
-    assert 0 < fixed <= 185, fixed
+    assert page.evaluate('window.__KS_FRAME_PACER__.getStats().effectiveLimit') == 30
+    assert page.evaluate("!Object.hasOwn(JSON.parse(localStorage.getItem('ksclient.settings.alpha')), 'buttonSounds')")
+    lobby = sample()
+    assert 0 < lobby <= 32, lobby
     page.evaluate("""() => {
       const prefs={gpu:'enabled',angle:'default',uncapFps:true};
       window.__KS_CLIENT__.setBrowserConfig(prefs,prefs,true,'');
     }""")
-    assert page.evaluate('window.__KS_FRAME_PACER__.getStats().effectiveLimit') == 60
-    page.evaluate("window.dispatchEvent(new Event('ks-native-menu-navigation'))")
-    assert page.evaluate('window.__KS_FRAME_PACER__.getStats().effectiveLimit') == 120
-    page.wait_for_function('window.__KS_FRAME_PACER__.getStats().effectiveLimit === 60')
+    assert page.evaluate('window.__KS_FRAME_PACER__.getStats().effectiveLimit') == 30
+    page.locator('.interface').click()
+    assert page.evaluate('window.__KS_FRAME_PACER__.getStats().effectiveLimit') == 30
     page.evaluate('window.__KS_CLIENT__.open()')
     page.locator('.ks-subtab[data-tab="Frame Stability"]').click()
-    assert page.evaluate('window.__KS_FRAME_PACER__.getStats().effectiveLimit') == 30
+    assert page.evaluate('window.__KS_FRAME_PACER__.getStats().effectiveLimit') == 20
     menu = sample()
-    assert 0 < menu <= 32, menu
+    assert 0 < menu <= 22, menu
     page.locator('.ks-tab[data-group="Display"]').click()
     page.locator('.ks-subtab[data-tab="Crosshair"]').click()
     picker=page.locator('.ks-select-shell:has(select[data-setting="shape"]) .ks-select-trigger')
     assert picker.locator('svg.ks-reticle-thumbnail').count()==1
     picker.click()
     options=page.locator('.ks-select-popup [role=option]')
-    assert options.count()==19
+    assert options.count()==35
     thumbnails=options.locator('svg.ks-reticle-thumbnail')
-    assert thumbnails.count()==19
-    assert len(set(thumbnails.evaluate_all('els => els.map(el => el.innerHTML)')))==19
-    options.filter(has_text='Double chevron').click()
-    assert picker.locator('.ks-select-value').text_content()=='Double chevron'
+    assert thumbnails.count()==35
+    assert len(set(thumbnails.evaluate_all('els => els.map(el => el.innerHTML)')))==35
+    options.filter(has_text='Tactical double ring').click()
+    assert picker.locator('.ks-select-value').text_content()=='Tactical double ring'
     page.evaluate("""() => {
       window.__KS_CLIENT__.close();
       document.querySelector('.interface').className='desktop-game-interface';
@@ -71,7 +72,7 @@ with sync_playwright() as pw:
     assert page.evaluate('window.__KS_FRAME_PACER__.getStats().nativeWakes') > 0
     assert cross.is_visible()
     assert not page.locator(".crosshair-dot").is_visible()
-    assert cross.locator('svg path').count()==1
+    assert cross.locator('svg path').count()==7
     page.evaluate("document.querySelector('canvas').style.cssText='position:fixed;left:43.5px;top:19px;width:407px;height:221px'")
     def centered():
         page.wait_for_function('''() => {
@@ -85,5 +86,5 @@ with sync_playwright() as pw:
     page.evaluate("document.querySelector('.desktop-game-interface').className='interface';window.__KS_GAME_RUNTIME__.refresh()")
     assert not cross.is_visible()
     assert page.locator(".crosshair-dot").is_visible()
-    print(f'Chromium WebGL clears/s on fixture: fixed {fixed:.1f}, Settings {menu:.1f}')
+    print('PASS: WebGL menu draw limits, match restoration and centered reticle previews')
     browser.close()

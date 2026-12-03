@@ -13,16 +13,6 @@
   const rosterLists = '.items,.list,.clan-list,.clan-members,.member-list,.members-list,.members,[role="list"],ul';
   const skinLists = '.items,.item-list,.skins,.skin-list,.skin-grid,.inventory-grid,.inventory-list,.inventory-items,.inv-list';
   const gearGroups = '.equipped-weapons,.equipped-items,.weapon-slots,.selected-weapons,.loadout,.equipment,.inventory-equipment,.equipped,.weapons';
-  const navigationControls='#left-icons .icon-btn,#play :is(.button,.select-mod,.select-region),'+
-    '#lobby-group .invite-btn,#settings-and-socicons .settings,'+
-    '#app :is(a[href],.tab,[role="tab"],.menu-item,.nav-item)';
-  function menuNavigation() {
-    window.dispatchEvent(new Event('ks-native-menu-navigation'));
-  }
-  document.addEventListener('click',event=>{
-    if(!document.pointerLockElement && !/^\/games(?:\/|$)/.test(location.pathname) &&
-      event.target.closest?.(navigationControls)) menuNavigation();
-  },{capture:true,passive:true});
   function write(el,key,value) {
     if (el.style.getPropertyValue(key) !== value) el.style.setProperty(key,value);
   }
@@ -140,25 +130,29 @@
     if (kind==='inventory') fitInventory();
   }
   let layoutFrame;
-  const observer = new MutationObserver(()=>{
-    if (layoutFrame) return;
+  const lobbyNodes='.interface,.background,#lobby-group,#team-section,#players-lobby';
+  const observer = new MutationObserver(records=>{
+    if(layoutFrame)return;
+    if(observedLayout==='lobby' && !records.some(({target,addedNodes,removedNodes})=>
+      target.matches?.(lobbyNodes) || [...addedNodes,...removedNodes].some(node=>
+        node.nodeType===1 && (node.matches(lobbyNodes)||node.querySelector(lobbyNodes)))))return;
     layoutFrame=requestAnimationFrame(()=>{
       layoutFrame=0;
       layout();
     });
   });
-  let observedApp, previousPath;
+  let observedApp, observedLayout;
   function refresh() {
     const path=location.pathname.toLowerCase();
     const isMenu=menuRoutes.has(path.split('/')[1]);
     root.toggleAttribute('data-ks-kirka-menu',isMenu);
-    if(previousPath!==undefined && path!==previousPath && (isMenu||path==='/')) menuNavigation();
-    previousPath=path;
-    const app = layoutKind() ? document.getElementById('app') : null;
-    if (observedApp!==app) {
+    const kind=layoutKind();
+    const app=kind?document.getElementById('app'):null;
+    if(observedApp!==app || observedLayout!==kind) {
       observer.disconnect();
       if (app) observer.observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
       observedApp=app;
+      observedLayout=kind;
     }
     layout();
   }

@@ -430,7 +430,7 @@
     }
   });
   shortcuts.append(actions);document.body.append(shortcuts,cardActions);
-  const controlsVisible=()=>!document.hidden&&!inMatch();
+  const controlsVisible=()=>!document.hidden&&!inMatch()&&!document.documentElement.hasAttribute('data-ks-settings-open');
   function visibleNode(node){
     return !!node?.getClientRects().length&&getComputedStyle(node).visibility==='visible';
   }
@@ -444,7 +444,8 @@
   function setActionsVisibility(){
     shortcuts.hidden=cardActions.hidden=!host.hidden||!controlsVisible();
   }
-  window.addEventListener('ks-stats-visibility',setActionsVisibility);
+  window.addEventListener('ks-stats-visibility',nativeLinks);
+  window.addEventListener('ks-settings-visibility',nativeLinks);
   function routeChanged(){
     pickedDetail=null;
     setActionsVisibility();
@@ -554,7 +555,7 @@
   }
   function nativeLinks(){
     setActionsVisibility();
-    if(!controlsVisible())return;
+    if(!host.hidden||!controlsVisible())return;
     const available=new Map();
     const add=(key,kind,label,arg='',filter='')=>available.set(key,{kind,label,arg,filter});
     const route=location.pathname.toLowerCase();
@@ -592,12 +593,15 @@
     const clan=n.closest(clanNames);
     const name=clan?.textContent.trim();
     if(name&&name!=='~'){
-      if(pickedDetail?.node!==clan)pickedDetail={node:clan,key:'clan',kind:'clan',arg:name,label:t('Clan details')};
-      schedule();return;
+      if(pickedDetail?.node!==clan||pickedDetail.arg!==name){
+        pickedDetail={node:clan,key:'clan',kind:'clan',arg:name,label:t('Clan details')};
+        schedule();
+      }
+      return;
     }
     const friend=n.closest(profileIds);
     const id=friend&&readPublicId(friend.dataset.friendId||friend.textContent);
-    if(id){pickedDetail={node:friend,key:'friend-profile',kind:'player',arg:id,label:t('Profile')};schedule();}
+    if(id&&(pickedDetail?.node!==friend||pickedDetail.arg!==id)){pickedDetail={node:friend,key:'friend-profile',kind:'player',arg:id,label:t('Profile')};schedule();}
   }
   for(const event of ['pointerover','focusin','click'])document.addEventListener(event,offerContext,{passive:true});
   let scheduled=false;
@@ -606,7 +610,7 @@
     scheduled=true;setTimeout(()=>{scheduled=false;nativeLinks();},100);
   }
   const watch=new MutationObserver(changes=>{
-    if(!controlsVisible())return;
+    if(!host.hidden||!controlsVisible())return;
     if(changes.some(c=>!shortcuts.contains(c.target)&&!cardActions.contains(c.target)))schedule();
   });
   watch.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,

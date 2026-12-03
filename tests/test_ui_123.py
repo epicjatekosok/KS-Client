@@ -32,7 +32,7 @@ def check(browser,engine):
       radius:[g.borderRadius,d.borderRadius],
       shadow:[g.boxShadow,d.boxShadow],
       visible:d.display,version:s.querySelector('#ks-badge').textContent,
-      interactive:parseFloat(g.transitionDuration)>0
+      staticHover:g.transitionDuration==='0s'
     };
   }""")
   assert data['sameParent'] and data['parentId']=='ks-quick',data
@@ -40,7 +40,7 @@ def check(browser,engine):
   assert data['gearHeight']==data['discordHeight']==36,data
   for field in ('border','bg','radius','shadow'):
     assert data[field][0]==data[field][1],(field,data)
-  assert data['interactive'] and data['version']=='KS · 1.0.45',data
+  assert data['staticHover'] and data['version']=='KS · 1.0.46',data
   page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-gear').click()""")
   anim=page.evaluate("""() => {
     const s=document.querySelector('#ks-client-root').shadowRoot;
@@ -50,7 +50,13 @@ def check(browser,engine):
       reduced:s.querySelector('#ks-screen').classList.contains('no-motion')};
   }""")
   assert 'ks123-panel-in' in anim['panel'] and 'ks123-content-in' in anim['content'],anim
-  assert float(anim['category'].split(',')[0].strip().replace('s',''))>0 and not anim['reduced'],anim
+  assert anim['category']=='0s' and not anim['reduced'],anim
+  tab=page.locator('.ks-tab[data-group="Display"]')
+  tab.evaluate('el => Promise.all(el.closest("#ks-panel").getAnimations().map(anim => anim.finished))')
+  bounds=tab.bounding_box()
+  tab.hover()
+  assert tab.bounding_box()==bounds
+  assert tab.evaluate('el => getComputedStyle(el).transitionDuration')=='0s'
   page.evaluate("""() => {
     const s=document.querySelector('#ks-client-root').shadowRoot;
     const cb=s.querySelector('[data-setting="uiAnimations"]');
@@ -83,7 +89,7 @@ def check(browser,engine):
     document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-body').textContent""")
   assert not errors,errors
   page.close()
-  print('PASS: KS alpha 1.0.45 UI button visual parity, menu animations, reduced motion, Discord and updater',engine)
+  print('PASS: KS alpha 1.0.46 UI button visual parity, menu animations, reduced motion, Discord and updater',engine)
 with sync_playwright() as p:
   browser=p.chromium.launch(headless=True)
   for engine in ('Electron',):check(browser,engine)
