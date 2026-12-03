@@ -41,6 +41,7 @@ hub = f"""
       <span class="exp-values">490 / 500</span></div><div class="progress-line"><div style="width:98%"></div></div></div>
     </div></div>
     <div class="moneys"><div class="money coins">76100</div><div class="money diamonds">19</div></div>
+    <button class="button daily-rewards-btn rectangle pulse" data-action="daily-streak"><div class="text">Daily streak</div></button>
     <button class="special-message-home" data-action="update"><span class="special-message-content">
       <strong class="special-message-title">Ongoing Update</strong><br>
       <span class="special-message-home-text">See what’s changing</span>
@@ -60,7 +61,7 @@ hub = f"""
         <span class="custom-modes-new">New</span>
       </div>
       <div class="select-mod" data-action="play-settings">Play settings</div>
-      <div class="play-row"><button id="play-btn" class="button play-btn" data-action="play">Play</button></div>
+      <div class="play-row"><button id="play-btn" class="button play-btn shiny" data-action="play"><div class="text">Play</div></button></div>
     </div>
   </div>
   <div id="lobby-group" class="lobby-group">
@@ -95,7 +96,12 @@ native_css = """
 #left-interface,#left-icons,#play,#lobby-group,#right-interface { display:inline-block; vertical-align:top; width:17%; }
 #logo { width:48px; vertical-align:top; }
 .icon-btn,.button,.tab,.settings,.quest { background:#3b4975; border:2px solid #26335b; }
-.play-btn { background:#6a8b25; }
+#play-btn { display:block; width:100%; height:96px; background:#6a8b25; }
+#play-btn > .text { font:italic 600 42px serif; text-shadow:1px 1px black; -webkit-text-stroke:1px; }
+.daily-rewards-btn { animation:fixture-pulse 2s infinite; border-block-color:#286cd4; }
+.daily-rewards-btn::after { content:""; position:absolute; border-block:2px solid #286cd4; }
+.shiny::before { content:""; position:absolute; animation:fixture-pulse 3s infinite; }
+@keyframes fixture-pulse { from {opacity:.85} to {opacity:1} }
 .progress-line { display:flex; background:#52659d; }
 #team-section { position:relative; margin-top:42vh; }
 #players-lobby { width:100%; }
@@ -105,7 +111,7 @@ native_css = """
 .settings-holder { position:fixed; top:20%; left:25%; z-index:20; }
 """
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
+    browser = pw.chromium.launch()
     page = browser.new_page(viewport={'width': 1672, 'height': 941})
     page.route('https://kirka.io/**', lambda route: route.fulfill(
         body='<!doctype html><style>' + native_css + '</style><div id="app">' + hub + '</div>',
@@ -131,7 +137,7 @@ with sync_playwright() as pw:
       });
       window.originalMarkup = document.querySelector('#app').outerHTML;
       window.originalNodes = [...document.querySelectorAll('#app *')];
-      window.boxes = () => originalNodes.map(el => {
+      window.boxes = () => originalNodes.filter(el=>!el.matches("#play-btn > .text")).map(el => {
         const {x,y,width,height} = el.getBoundingClientRect();
         return [x,y,width,height];
       });
@@ -155,6 +161,14 @@ with sync_playwright() as pw:
     for target in ('#play-btn', '#left-icons .HUB', '#left-icons .STORE', '#right-interface .quest',
                    '#right-interface .daily', '#lobby-group .invite-btn', '#left-interface .money'):
         assert 'gradient(' in page.evaluate(check_style, target), target
+    daily=page.locator('.daily-rewards-btn')
+    expect(daily).to_have_css('animation-name','none')
+    expect(daily).to_have_css('border-top-color','rgba(0, 0, 0, 0)')
+    assert daily.evaluate('el => getComputedStyle(el,"::after").borderBottomWidth')=='0px'
+    play=page.locator('#play-btn')
+    expect(play.locator('.text')).to_have_css('font-style','normal')
+    expect(play.locator('.text')).to_have_css('text-shadow','none')
+    assert play.evaluate('el => getComputedStyle(el,"::before").animationName')=='none'
     expect(page.locator('#ks-gear')).to_be_hidden()
 
     stage = page.locator('#team-section')
@@ -251,48 +265,12 @@ with sync_playwright() as pw:
     expect(page.locator('#settings-and-socicons > :visible')).to_have_count(3)
     expect(page.locator('#settings-and-socicons .ks-lobby-control')).to_have_count(2)
 
-    page.evaluate("""() => {
-      window.menuSounds=0;
-      const start=AudioBufferSourceNode.prototype.start;
-      AudioBufferSourceNode.prototype.start=function(...args){
-        if(this.buffer?.duration>0){
-          menuSounds++;
-          const signal=this.buffer.getChannelData(0);
-          window.buttonClick={duration:this.buffer.duration,peak:Math.max(...signal.map(Math.abs))};
-        }
-        return start.apply(this,args);
-      };
-    }""")
-    page.add_script_tag(path=str(overlay / 'menu_hover.js'))
-    page.locator('#join-btn').hover()
-    page.wait_for_function('menuSounds === 1')
-    cue=page.evaluate('buttonClick')
-    assert .010 < cue['duration'] < .025 and .001 < cue['peak'] <= .07, cue
-    page.locator('.ks-settings-control svg').hover()
-    page.wait_for_function('menuSounds === 2')
-    page.locator('.ks-settings-control small').hover()
-    assert page.evaluate('menuSounds') == 2  # Children of one button don't replay it.
     page.locator('.ks-settings-control').click()
-    page.locator('#ks-close').hover()
-    page.wait_for_function('menuSounds >= 3')
-    previous=page.evaluate('menuSounds')
-    page.locator('.ks-tab[data-group="Display"]').hover()
-    page.wait_for_function('menuSounds > '+str(previous))
     page.locator('.ks-tab[data-group="Interface"]').click()
     page.locator('.ks-subtab[data-tab="Interface"]').click()
-    sounds=page.locator('[data-setting="buttonSounds"]')
-    expect(sounds).to_be_checked()
-    sounds.uncheck()
-    page.locator('#ks-apply').click()
-    previous=page.evaluate('menuSounds')
-    page.locator('#join-btn').hover()
-    assert page.evaluate('menuSounds') == previous
-    assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).buttonSounds") is False
-    page.locator('.ks-settings-control').click()
-    sounds.check()
-    page.locator('#ks-apply').click()
-    page.locator('#join-btn').hover()
-    page.wait_for_function('menuSounds > '+str(previous))
+    assert page.locator('[data-setting="buttonSounds"]').count()==0
+    assert not (overlay/'menu_hover.js').exists()
+    page.locator('#ks-close').click()
 
     for action, modal in [
         ('private','<div class="create-modal">'),

@@ -13,7 +13,7 @@ def add(path,content=b'test'):
  path.write_bytes(content)
 def mark(folder,engine,filename):
  blob=(folder/filename).read_bytes()
- value={'version':'1.0.45','engine':engine,'exeName':filename,
+ value={'version':'1.0.46','engine':engine,'exeName':filename,
         'exeSha256':sha256(blob).hexdigest(),'runner':'windows','result':'PASS'}
  add(folder/'ks-smoke-pass.json',json.dumps(value).encode('utf8'))
 with TemporaryDirectory() as temp:
@@ -25,7 +25,6 @@ with TemporaryDirectory() as temp:
              'runtime/Electron/resources/app/assets/loading.html',
              'runtime/Electron/resources/app/assets/ks-logo.png',
              'runtime/Electron/resources/app/overlay/lobby_controls.js',
-             'runtime/Electron/resources/app/overlay/menu_hover.js',
              'runtime/Electron/resources/app/overlay/lobby_theme.css',
              'runtime/Electron/resources/app/overlay/kirka_menu_scope.js',
              'runtime/Electron/resources/app/assets/lobby-plaza.webp',
@@ -52,5 +51,5 @@ with TemporaryDirectory() as temp:
  mark(root/'runtime/Electron','Electron','KSClientGame.exe')
  ok=run()
  assert ok.returncode==0,(ok.stdout,ok.stderr)
- assert (root/'KS-Client-beta-1.0.45-Portable.zip').is_file()
+ assert (root/'KS-Client-beta-1.0.46-Portable.zip').is_file()
  print('PASS: release requires a matching Electron Windows smoke marker')

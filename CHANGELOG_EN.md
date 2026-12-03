@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.46
+
+See [Lower menu load and 16 additional reticles](RELEASE_BETA_146_EN.md).
+
 ## Beta 1.0.45
 
 See [Native Kirka menus and 37 themes](RELEASE_BETA_145_EN.md).

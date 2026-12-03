@@ -121,6 +121,26 @@ html[data-ks-game-theme] {
     color: var(--ks-lobby-text);
   }
 
+  #left-interface .daily-rewards-btn {
+    --top: var(--ks-game-control,#2a2a30) !important;
+    --bottom: var(--ks-game-panel,#181920) !important;
+    animation: none !important;
+    border-block-color: transparent !important;
+    box-shadow: inset 0 0 0 1px var(--ks-lobby-rim) !important;
+  }
+  #left-interface .daily-rewards-btn:is(:hover,:focus-visible) {
+    background: var(--ks-game-hover,#3b3532) !important;
+  }
+  #left-interface .daily-rewards-btn::before,
+  #left-interface .daily-rewards-btn::after {
+    content: none !important;
+    border-block: 0 !important;
+    box-shadow: none !important;
+    animation: none !important;
+  }
+  #left-interface .daily-rewards-btn > .triangle { display: none; }
+  :scope :is(.guest-login-btn,#play-btn).shiny::before { animation: none !important; content: none !important; }
+
   #left-interface .special-message-home {
     background: linear-gradient(150deg,var(--ks-game-selected,#673914),var(--ks-game-control,#27201d) 48%,var(--ks-game-panel,#2e2018)) !important;
     border-color: var(--ks-game-accent,#ec901f) !important;
@@ -258,8 +278,22 @@ html[data-ks-game-theme] {
     --top: var(--ks-game-accent,#ffbf4a) !important;
     --bottom: var(--ks-game-selected,#b55a10) !important;
     --hover-color: var(--ks-game-hover,#ed850d) !important;
-    color: var(--ks-game-lobby-primary-text,#fff);
+    color: var(--ks-game-accent-contrast,#100d08);
     box-shadow: var(--ks-lobby-glow) !important;
+    font-family: var(--ks-visual-font,"Segoe UI",sans-serif) !important;
+    font-size: clamp(30px,2.55vw,48px) !important;
+    font-weight: 850 !important;
+    font-style: normal !important;
+    line-height: 1;
+    letter-spacing: .075em;
+    text-shadow: none !important;
+    -webkit-text-stroke: 0 !important;
+  }
+  #play .play-btn > .text {
+    font: inherit !important;
+    letter-spacing: inherit;
+    text-shadow: none !important;
+    -webkit-text-stroke: 0 !important;
   }
 
   :is(#play,#lobby-group) .button:disabled {

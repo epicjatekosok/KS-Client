@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.45 – Electron unified game overlay. */
+/* KS Client Beta 1.0.46 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.45';
+  const CLIENT_VERSION='1.0.46';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -70,12 +70,12 @@
     menuResolution: 'native',
     smoothGameEdges: true,
     gameResolution: 'native',
-    fpsLimit: 0, fpsMode:'fixed', lobbyCap:60, settingsCap:30, backgroundCap:30,
+    fpsLimit: 0, fpsMode:'fixed', lobbyCap:30, settingsCap:20, backgroundCap:30,
     gpuPreference:'default', qualityProfile:'Native', collectMatchTiming:false,
     smoothPreset: 'Native',
     showGraph: true, frametimeHUD:false,
     limitSettingsFPS: true,
-    limitLobbyFPS: false,
+    limitLobbyFPS: true,
     protectUnlockedMenus: true,
     limitUnfocusedFPS: false,
     eyeEnabled: false, eyePreset: 'Normal', eyeBrightness: 100, eyeContrast: 100, eyeSaturation: 100, eyeWarmth: 0, eyeSoftness: 0,
@@ -89,7 +89,6 @@
     themeSurface:'Solid',themeGlow:0,themeRadius:12,themePattern:'None',themeDensity:'Comfortable',
     fontFamily: 'Segoe UI', fontSize: 110, gameFontEnabled: true,
     menuImageEnabled: true, menuSelector: '', uiImageSelector: '', menuSoundEnabled: false,
-    buttonSounds: true,
     minimalHUD: false, minimalSelectors: '', customCrosshairPresets: [],
     language: 'en', shortcuts: {}, communityThemes: [],
     gameKeystrokes: false, gameStats: true, gameListFilters: true, gameScreenshotKey: false,
@@ -100,7 +99,8 @@
 
   function stored() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) { return {}; } }
   const fpsOptions=[30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,1000,2000];
-  const capOptions=fpsOptions.map(value=>({value,label:value+' FPS'}));
+  const menuCaps=[20,...fpsOptions];
+  const capOptions=menuCaps.map(value=>({value,label:value+' FPS'}));
   const optionNames=names=>names.map(value=>({value,label:value}));
   const graphicsProfiles = {
     Low:{gameResolution:'720',smoothGameEdges:false}, Medium:{gameResolution:'1080',smoothGameEdges:true},
@@ -111,6 +111,19 @@
   const performanceNames=['Automatic','Low-End PC','Balanced','High Performance','Maximum FPS','Stable Competitive','Energy Saving','Custom'];
   const previousSettings=stored();
   let state={...defaults,...previousSettings};
+  try {
+    if(localStorage.getItem('ksclient.menu-pacing-1046')!=='1'){
+      // Upgrade the old automatic lobby defaults; retain explicit performance profiles.
+      if(previousSettings.limitLobbyFPS===false && previousSettings.lobbyCap===60 &&
+          previousSettings.performancePreset==='Automatic'){
+        state.lobbyCap=defaults.lobbyCap;
+        state.limitLobbyFPS=defaults.limitLobbyFPS;
+        if(previousSettings.limitSettingsFPS!==false && previousSettings.settingsCap===30)state.settingsCap=defaults.settingsCap;
+        localStorage.setItem(KEY,JSON.stringify(state));
+      }
+      localStorage.setItem('ksclient.menu-pacing-1046','1');
+    }
+  } catch {}
   // Earlier versions stored disabled values for the limited button-only overrides.
   try {
     if(localStorage.getItem('ksclient.shared-appearance')!=='1'){
@@ -150,7 +163,7 @@
     }
   } catch (_) { /* Storage may be disabled: use in-memory defaults. */ }
   // Clear settings belonging to removed features from existing profiles.
-  const removedSettings = ['discordEnabled','discordAppId','hitmarkerEnabled','hitmarkerShape','hitmarkerColor','hitmarkerSize','hitmarkerDuration','updateFeed','autoCheck','gameHitmarker','gameHitmarkerColor','gameHitmarkerSize','gameHitmarkerImage','gameKillfeedColors'];
+  const removedSettings = ['buttonSounds','discordEnabled','discordAppId','hitmarkerEnabled','hitmarkerShape','hitmarkerColor','hitmarkerSize','hitmarkerDuration','updateFeed','autoCheck','gameHitmarker','gameHitmarkerColor','gameHitmarkerSize','gameHitmarkerImage','gameKillfeedColors'];
   if (removedSettings.some(k => Object.prototype.hasOwnProperty.call(state,k))) {
     for (const key of removedSettings) delete state[key];
     try { localStorage.setItem(KEY,JSON.stringify(state)); } catch (_) {}
@@ -233,7 +246,14 @@
     circle:'Circle', square:'Square', diamond:'Diamond', triangle:'Triangle', bullseye:'Bullseye',
     'four-dots':'Four dots', dot:'Single dot', 'halo-dot':'Halo and dot', 'ring-cross':'Ring and cross',
     'split-diamond':'Split diamond', brackets:'Square brackets', 'arc-sight':'Four arcs',
-    'double-chevron':'Double chevron', 'three-spoke':'Three spokes'
+    'double-chevron':'Double chevron', 'three-spoke':'Three spokes',
+    'tapered-cross':'Tapered cross', 'ring-ticks':'Ring with ticks', 'corner-sight':'Four corners',
+    'dotted-ring-cross':'Dotted ring and cross', 'segmented-halo':'Segmented halo',
+    'concentric-sight':'Concentric segments', 'framed-cross':'Framed cross',
+    'dotted-cross':'Dotted cross', 'halo-arms':'Circle with long arms', 'inward-arrows':'Inward arrows',
+    'graduated-cross':'Graduated cross', 'segmented-plus':'Segmented ring with plus',
+    'calibration-cross':'Cross with side ticks', 'boxed-cross':'Box and cross',
+    'bracket-plus':'Corner brackets and plus', 'tactical-double-ring':'Tactical double ring'
   };
   const crosshairShapes = Object.keys(crosshairLabels);
 
@@ -246,7 +266,7 @@
     'Eye Comfort': ['eyeEnabled','eyePreset','eyeBrightness','eyeContrast','eyeSaturation','eyeWarmth','eyeSoftness','comfortStillMenus','comfortReading','breakReminderMinutes'],
     Crosshair: [...crosshairFields,'previewBackground','customCrosshairPresets'],
     Appearance: ['themePreset',...Object.keys(colorSettings),'themeSurface','themeGlow','themeRadius','themePattern','themeDensity','fontFamily','fontSize','uiAnimations','gameThemeEnabled','gameFontEnabled'],
-    Interface: ['showHUD','showBadge','reduceMotion','minimalHUD','buttonSounds'],
+    Interface: ['showHUD','showBadge','reduceMotion','minimalHUD'],
     Resources: ['menuImageEnabled','menuSelector','uiImageSelector','menuSoundEnabled'],
     'CSS Editor': ['menuSelector','uiImageSelector','minimalSelectors','customCSSEnabled','customCSS'],
     Diagnostics: []
@@ -390,7 +410,7 @@
       font-weight: 700; box-shadow: 0 10px 26px rgba(0,0,0,.35);
       transition: background .12s ease, color .12s ease, border-color .12s ease, transform .12s ease;
     }
-    .ks-quick-btn:hover { background: var(--ks-accent, #f0aa35); color: #090909; border-color: #f6ba49; transform: translateY(-1px); }
+    .ks-quick-btn:hover { background: var(--ks-accent, #f0aa35); color: #090909; border-color: #f6ba49; }
     #ks-gear { width: 38px; min-width: 38px; height: 38px; min-height: 38px; padding: 0; }
     .ks-gear-icon { font-size: 20px; line-height: 1; }
     #ks-dimmer {
@@ -1012,7 +1032,7 @@
     #ks-body .ks-graphic-preset.active {
       border-color:var(--ks-accent);box-shadow:0 0 0 1px color-mix(in srgb,var(--ks-accent) 50%,transparent),0 0 23px color-mix(in srgb,var(--ks-accent) 46%,transparent);
     }
-    #ks-body .ks-graphic-preset:hover {border-color:var(--ks-accent);transform:translateY(-1px);}
+    #ks-body .ks-graphic-preset:hover {border-color:var(--ks-accent);}
     #ks-body .ks-preset-check {
       display:none;position:absolute;right:7px;top:7px;
       width:29px;height:29px;border-radius:50%;background:var(--ks-accent);
@@ -1135,19 +1155,18 @@
       box-shadow:0 6px 25px rgba(0,0,0,.38);
       cursor:pointer;pointer-events:auto;
       align-items:center;justify-content:center;
-      transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease;
+      transition:none;
     }
     #ks-quick #ks-gear {width:36px;min-width:36px;padding:0;}
     #ks-quick #ks-gear .ks-gear-icon {font-size:18px;line-height:1;color:inherit;}
     #ks-quick #ks-discord-quick {min-width:91px;width:auto;padding:0 13px;}
     #ks-quick #ks-gear:hover,#ks-quick #ks-discord-quick:hover {
       background:linear-gradient(105deg,var(--ks-accent),var(--ks-accent));border-color:var(--ks-accent);
-      color:#17100a;transform:translateY(-1px);box-shadow:0 9px 26px color-mix(in srgb,var(--ks-accent) 19%,transparent);
+      color:#17100a;
     }
-    #ks-quick :is(#ks-gear,#ks-discord-quick):active {transform:scale(.96);}
     #ks-quick :is(#ks-gear,#ks-discord-quick):focus-visible {outline:2px solid var(--ks-accent);outline-offset:3px;}
 
-    /* Animated Settings interactions: no layout jumps, only opacity/transform. */
+    /* Animate opening and tab entry without animating pointer feedback. */
     @keyframes ks123-panel-in {
       from {opacity:0;transform:translateY(13px) scale(.982);}
       to {opacity:1;transform:translateY(0) scale(1);}
@@ -1160,37 +1179,12 @@
       from {opacity:0;transform:translateY(-5px) scale(.985);}
       to {opacity:1;transform:translateY(0) scale(1);}
     }
-    @keyframes ks123-glow-in {
-      from {box-shadow:0 0 0 rgba(255,145,0,0);}
-      to {box-shadow:0 0 0 1px color-mix(in srgb,var(--ks-accent) 22%,transparent),0 0 14px color-mix(in srgb,var(--ks-accent) 20%,transparent);}
-    }
     #ks-dimmer.visible #ks-panel {animation:ks123-panel-in .24s cubic-bezier(.2,.72,.25,1) both;}
     #ks-body .ks-title,#ks-body .ks-subtabs {animation:ks123-content-in .20s cubic-bezier(.22,.78,.34,1) both;}
-    #ks-body .ks-card,#ks-body .ks-graphic-presets,#ks-body .ks-settings-columns {
-      animation:ks123-content-in .25s cubic-bezier(.22,.78,.34,1) both;
-    }
-    #ks-body .ks-graphic-presets {animation-delay:30ms;}
-    #ks-panel .ks-tab,#ks-panel .ks-subtab {
-      transition:background .19s ease,border-color .19s ease,box-shadow .19s ease,color .19s ease,transform .19s ease;
-    }
-    #ks-panel .ks-subtab.active {animation:ks123-glow-in .24s ease-out both;}
-    #ks-panel :is(.ks-btn,.ks-top-discord,#ks-close),#ks-body .ks-graphic-preset,#ks-body .ks-select-trigger {
-      transition:background .18s ease,background-color .18s ease,box-shadow .2s ease,border-color .18s ease,color .18s ease,transform .18s ease;
-    }
-    #ks-panel :is(.ks-btn,.ks-top-discord,#ks-close):hover,#ks-body .ks-select-trigger:hover {
-      transform:translateY(-1px);
-    }
-    #ks-panel :is(.ks-btn,.ks-top-discord,#ks-close):active,#ks-body .ks-graphic-preset:active {
-      transform:translateY(0) scale(.975);
-    }
-    #ks-body input[type="checkbox"],#ks-body input[type="checkbox"]::before {
-      transition:background .20s ease,box-shadow .20s ease,transform .20s cubic-bezier(.2,.8,.3,1);
-    }
-    #ks-body input[type="checkbox"]:hover {box-shadow:0 0 0 3px color-mix(in srgb,var(--ks-accent) 10%,transparent);}
-    #ks-body input[type="range"] {transition:filter .17s ease;}
-    #ks-body input[type="range"]:hover {filter:brightness(1.22);}
     #ks-screen .ks-select-popup {animation:ks123-pop-in .16s ease-out both;}
-    #ks-panel .ks-graphic-preset.active {animation:ks123-glow-in .24s ease-out both;}
+    #ks-panel :is(button,input,select,textarea,summary,label.ks-btn,[role="button"],.ks-tab,.ks-subtab) {
+      transition:none !important;
+    }
 
     /* Honor both in-app controls (Low Latency / UI Animations / Reduced Motion)
        and the operating system's reduced-motion preference. */
@@ -1234,14 +1228,11 @@
       border-radius:10px!important;background:rgba(14,13,13,.92)!important;color:#fff!important;
       font:760 20px/1 'Segoe UI',Arial,sans-serif!important;
       box-shadow:0 6px 25px rgba(0,0,0,.38)!important;
-      transition:background .18s,color .18s,border-color .18s,transform .18s,box-shadow .18s;
     }
     #ks-panel #ks-close:hover {
       background:linear-gradient(105deg,#ff7900,#ffad00)!important;
       color:#17100a!important;border-color:#ffc146!important;
-      transform:translateY(-1px);box-shadow:0 9px 26px rgba(255,132,0,.19)!important;
     }
-    #ks-panel #ks-close:active {transform:scale(.96);}
     #ks-panel #ks-close:focus-visible {outline:2px solid #ffb838;outline-offset:3px;}
     #ks-panel .ks-tab[data-group="Workshop"] {gap:9px;flex-wrap:wrap;}
     #ks-panel .ks-tab[data-group="Workshop"]>span:nth-child(2) {margin-right:auto;}
@@ -1270,8 +1261,8 @@
     #ks-panel .ks-palette-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));gap:9px;margin:12px 0 16px;}
     #ks-panel .ks-palette-tile{display:flex;flex-direction:column;gap:5px;align-items:stretch;cursor:pointer;
       padding:7px;border:1px solid rgba(180,193,210,.19);background:rgba(0,0,0,.15);color:var(--ks-text);
-      font:600 11px 'Segoe UI',sans-serif;transition:border-color .18s,transform .18s;}
-    #ks-panel .ks-palette-tile:hover{transform:translateY(-2px);border-color:var(--ks-accent);}
+      font:600 11px 'Segoe UI',sans-serif;}
+    #ks-panel .ks-palette-tile:hover{border-color:var(--ks-accent);}
     #ks-panel .ks-palette-tile:focus-visible{outline:2px solid var(--ks-accent);outline-offset:2px;}
     #ks-panel .ks-palette-preview{height:29px;display:flex;align-items:center;gap:5px;padding:5px;
       border:1px solid;border-radius:5px;}
@@ -1443,6 +1434,12 @@
     "Pattern inside KS Settings only":"Csak a KS Beállításokon belüli minta",
     "Classic themes":"Klasszikus témák","Minimal themes":"Letisztult témák","Soft themes":"Visszafogott témák",
     "Neon themes":"Neon témák","Bold themes":"Karakteres témák","Diagonal Stripes":"Átlós csíkok",
+    "Tapered cross":"Hegyes kereszt","Ring with ticks":"Gyűrű jelölővonásokkal","Four corners":"Négy sarok",
+    "Dotted ring and cross":"Pontozott gyűrű kereszttel","Segmented halo":"Szakaszos gyűrű",
+    "Concentric segments":"Koncentrikus ívek","Framed cross":"Keretbe foglalt kereszt","Dotted cross":"Pontozott kereszt",
+    "Circle with long arms":"Kör hosszú karokkal","Inward arrows":"Befelé mutató nyilak","Graduated cross":"Beosztásos kereszt",
+    "Segmented ring with plus":"Szakaszos gyűrű pluszjellel","Cross with side ticks":"Kereszt oldaljelölésekkel",
+    "Box and cross":"Négyzet és kereszt","Corner brackets and plus":"Sarkok és pluszjel","Tactical double ring":"Taktikai dupla gyűrű",
     "None":"Nincs","Fine Grid":"Finom rács","Soft Dots":"Finom pontminta",
     "Spacing density":"Menü elrendezésének sűrűsége",
     "Only adjusts menu row spacing":"Csak a menü sorainak távolságát módosítja",
@@ -2387,6 +2384,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.46',en:['Lighter menus, cleaner Play and Daily Streak buttons, and 16 new reticles.'],hu:['Kisebb menüterhelés, letisztultabb PLAY és Daily Streak gomb, valamint 16 új célkereszt.']},
     {v:'Beta 1.0.45',en:['Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.'],hu:['Témázható natív Kirka-panelek és meccsmenük, egységes KS-beállításgomb és 37 beépített téma.']},
     {v:'Beta 1.0.44',en:['Graphite and orange default theme, quiet optional button clicks, and fullscreen startup.'],hu:['Grafit és narancs alapértelmezett téma, halk és kikapcsolható gombhangok, valamint teljes képernyős indítás.']},
     {v:'Beta 1.0.43',en:['A blue night courtyard with two gold floor rings and reflections beneath the lobby character.'],hu:['Kék éjszakai udvar két aranyszínű fénygyűrűvel és padlótükröződéssel a karakter talpa alatt.']},
@@ -2971,7 +2969,6 @@
           toggleRow('Show KS Client badge', 'Small KS Client label in the lower-left corner', 'showBadge') +
           toggleRow('Reduce client animations', 'Disable blur and decorative transitions in the KS interface', 'reduceMotion') +
           toggleRow('Minimal HUD', 'Hide nonessential KS overlays while keeping Settings accessible.', 'minimalHUD') +
-          toggleRow('Button sounds','Play a quiet click when pointing at a menu control.','buttonSounds') +
           `<div class="ks-row"><div class="ks-label">Quick hide / show</div><button class="ks-btn" data-action="hud">Toggle client HUD · F10</button></div>` +
           `</div>` +
           `<p class="ks-hint">The KS menu theme now follows your black / orange KirkaStats and clan tracker style, including the darker panel cards and outlined action buttons.</p>`;
@@ -3032,16 +3029,103 @@
     const outline=!!reticle.outlineEnabled;
     const oc=hex(reticle.outlineColor), ot=clamp(reticle.outlineThickness,1,6);
     let parts=[];
-    function strokeShape(tag, attrs) {
-      if(outline) parts.push(`<${tag} ${attrs} fill="none" stroke="${oc}" stroke-width="${t+2*ot}" stroke-linecap="round" stroke-linejoin="round"/>`);
-      parts.push(`<${tag} ${attrs} fill="none" stroke="${c}" stroke-width="${t}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    function strokeShape(tag, attrs, width=t) {
+      if(outline) parts.push(`<${tag} ${attrs} fill="none" stroke="${oc}" stroke-width="${width+2*ot}" stroke-linecap="round" stroke-linejoin="round"/>`);
+      parts.push(`<${tag} ${attrs} fill="none" stroke="${c}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`);
     }
     function fillShape(tag,attrs) {
       if(outline) parts.push(`<${tag} ${attrs} fill="${c}" stroke="${oc}" stroke-width="${ot*2}" stroke-linejoin="round" paint-order="stroke"/>`);
       else parts.push(`<${tag} ${attrs} fill="${c}"/>`);
     }
+    const reach=s+g, thin=Math.max(.85,t*.55);
+    const directions=[0,90,180,270];
+    const rotate=angle=>`transform="rotate(${angle} ${mid} ${mid})"`;
+    function arms(inner,outer,width=t){
+      strokeShape('path',`d="M ${mid} ${mid-outer} V ${mid-inner} M ${mid} ${mid+inner} V ${mid+outer}
+        M ${mid-outer} ${mid} H ${mid-inner} M ${mid+inner} ${mid} H ${mid+outer}"`,width);
+    }
+    function ring(radius,width=t){
+      strokeShape('circle',`cx="${mid}" cy="${mid}" r="${radius}"`,width);
+    }
+    function dot(x,y,radius){
+      fillShape('circle',`cx="${x}" cy="${y}" r="${radius}"`);
+    }
+    function segments(radius,count,fraction,width=t,offset=0){
+      const step=2*Math.PI/count, trim=step*(1-fraction)/2;
+      const pos=angle=>`${mid+Math.cos(angle)*radius} ${mid+Math.sin(angle)*radius}`;
+      const path=Array.from({length:count},(_,i)=>
+        `M ${pos(offset+i*step+trim)} A ${radius} ${radius} 0 0 1 ${pos(offset+(i+1)*step-trim)}`).join(' ');
+      strokeShape('path',`d="${path}"`,width);
+    }
+    function corners(radius,leg,width=t){
+      for(const angle of directions)strokeShape('path',`${rotate(angle)}
+        d="M ${mid-radius} ${mid-radius+leg} V ${mid-radius} H ${mid-radius+leg}"`,width);
+    }
+    function ticks(at,span,width=thin){
+      const radius=mid-at;
+      for(const angle of directions)strokeShape('path',`${rotate(angle)} d="M ${mid-span} ${radius} H ${mid+span}"`,width);
+    }
+    function tapers(start,end,width){
+      for(const angle of directions)fillShape('path',`${rotate(angle)} d="M ${mid-width} ${mid-start}
+        H ${mid+width} L ${mid+width*.24} ${mid-end} H ${mid-width*.24} Z"`);
+    }
     const d4=`M ${mid} ${mid-g-s} V ${mid-g} M ${mid} ${mid+g} V ${mid+g+s} M ${mid-g-s} ${mid} H ${mid-g} M ${mid+g} ${mid} H ${mid+g+s}`;
     switch(reticle.shape) {
+      case 'tapered-cross':
+        tapers(Math.max(1,g),reach,Math.max(1,t*.74));break;
+      case 'ring-ticks':
+        ring(reach*.86,thin);arms(reach*.71,reach);break;
+      case 'corner-sight':
+        corners(reach*.82,reach*.32);break;
+      case 'dotted-ring-cross':
+        for(let i=0;i<24;i++){
+          const a=i*Math.PI/12,r=reach*.87;
+          dot(mid+Math.cos(a)*r,mid+Math.sin(a)*r,Math.min(t*.55,reach*.105));
+        }
+        arms(reach*.22,reach*.58,thin);break;
+      case 'segmented-halo':
+        segments(reach*.9,4,.83);arms(reach*.59,reach*.77,thin);break;
+      case 'concentric-sight':
+        segments(reach*.96,4,.88,thin,Math.PI/4);
+        segments(reach*.76,4,.69,t,Math.PI/4);
+        segments(reach*.57,4,.87,thin);
+        break;
+      case 'framed-cross':
+        corners(reach*.87,reach*.25,thin);arms(Math.min(reach*.56,Math.max(g,reach*.13)),reach*.78,thin);break;
+      case 'dotted-cross':
+        for(const [x,y] of [[0,-1],[1,0],[0,1],[-1,0]])for(let i=0;i<6;i++){
+          const r=g+(i+1)*s/6;
+          dot(mid+x*r,mid+y*r,Math.min(t*.64,s/10));
+        }
+        break;
+      case 'halo-arms':
+        ring(reach*.24);arms(reach*.27,reach,thin);break;
+      case 'inward-arrows':
+        ring(reach*.87,thin);
+        for(const angle of directions)fillShape('path',`${rotate(angle)} d="M ${mid-reach*.12} ${mid-reach*.86}
+          H ${mid+reach*.12} L ${mid} ${mid-reach*.61} Z"`);
+        break;
+      case 'graduated-cross':
+        arms(Math.max(g,reach*.18),reach,thin);
+        for(const at of [.4,.54,.68,.82])ticks(reach*at,reach*(at===.68?.19:.115));
+        break;
+      case 'segmented-plus':
+        segments(reach*.87,8,.72,t*1.35);arms(0,reach*.27,thin);break;
+      case 'calibration-cross':
+        arms(Math.max(g,reach*.17),reach);ticks(reach*.48,reach*.21);break;
+      case 'boxed-cross': {
+        const half=reach*.22;
+        strokeShape('rect',`x="${mid-half}" y="${mid-half}" width="${2*half}" height="${2*half}"`,thin);
+        arms(half,reach,thin);break;
+      }
+      case 'bracket-plus':
+        corners(reach*.89,reach*.30);arms(0,reach*.32,thin);break;
+      case 'tactical-double-ring':
+        segments(reach*.76,4,.82,t*1.25);
+        segments(reach*.49,4,.71,thin);
+        tapers(reach*.56,reach,t*.7);
+        arms(reach*.30,reach*.42,thin);
+        break;
       case 'halo-dot':
         strokeShape('circle',`cx="${mid}" cy="${mid}" r="${s+g/2}"`);
         fillShape('circle',`cx="${mid}" cy="${mid}" r="${Math.max(1.5,t/2)}"`);break;
@@ -3690,7 +3774,6 @@
     const pattern=state.themePattern;
     const rowPad=state.themeDensity==='Compact'?7:state.themeDensity==='Spacious'?16:11;
     const glowBlur=Math.round(glow*36);
-    const frost=surface==='Frosted' && !(open&&state.limitSettingsFPS);
     const patternAccent='color-mix(in srgb,var(--ks-visual-accent) 13%,transparent)';
     const patterns={
       Grid:[`repeating-linear-gradient(90deg,${patternAccent} 0 1px,transparent 1px 24px),repeating-linear-gradient(0deg,${patternAccent} 0 1px,transparent 1px 24px)`,'auto'],
@@ -3709,7 +3792,10 @@
     html.toggleAttribute('data-ks-game-font',isGamePage && state.gameFontEnabled);
     html.toggleAttribute('data-ks-game-theme',isGamePage && state.gameThemeEnabled);
     html.toggleAttribute('data-ks-lobby-tint',state.themePreset!=='Amber');
-    html.toggleAttribute('data-ks-button-sounds-off',!state.buttonSounds);
+    if(html.hasAttribute('data-ks-settings-open')!==open){
+      html.toggleAttribute('data-ks-settings-open',open);
+      window.dispatchEvent(new Event('ks-settings-visibility'));
+    }
     for(const [role,value] of Object.entries(visualProps)){
       const key='--ks-visual-'+role;
       if(html.style.getPropertyValue(key)!==value)html.style.setProperty(key,value);
@@ -3825,7 +3911,7 @@
       #ks-screen #ks-panel {
         border-radius:${radius+6}px!important;
         box-shadow:0 22px 76px rgba(0,0,0,.50),0 0 ${glowBlur}px rgba(0,0,0,.16)!important;
-        backdrop-filter:${frost?'blur(18px)':'none'};
+        backdrop-filter:none;
       }
       #ks-screen #ks-panel #ks-body {
         background-image:${patternImage}!important;
@@ -3836,7 +3922,6 @@
         border-color:var(--ks-visual-border)!important;
         box-shadow:inset 0 1px 0 #ffffff08,
           0 0 ${glowBlur}px color-mix(in srgb,var(--ks-accent) ${Math.round(glow*22)}%,transparent)!important;
-        ${frost?'backdrop-filter:blur(12px)!important;':''}
       }
       #ks-screen #ks-panel :is(.ks-input,.ks-select-trigger,.ks-btn,.ks-palette-tile) {
         border-radius:${Math.max(5,radius-3)}px!important;
@@ -3994,7 +4079,7 @@
       Object.assign(state,graphicsProfiles[value]||{},{qualityProfile:value});save();
       applySelectedResolution();apply();renderTab();return;
     }
-    if(['settingsCap','lobbyCap','backgroundCap'].includes(k)&&!fpsOptions.includes(value))return;
+    if(['settingsCap','lobbyCap','backgroundCap'].includes(k)&&!menuCaps.includes(value))return;
     if(k==='gpuPreference'&&!['default','high-performance','low-power'].includes(value))return;
     if(['gameResolution','smoothGameEdges'].includes(k))state.qualityProfile='Custom';
     if(['fpsLimit','smoothPreset','settingsCap','lobbyCap','backgroundCap','limitSettingsFPS','limitLobbyFPS','limitUnfocusedFPS','lowLatency','uiAnimations'].includes(k))state.performancePreset='Custom';
@@ -4202,7 +4287,7 @@
     if(key==='qualityProfile'&&!(Object.hasOwn(graphicsProfiles,value)||value==='Custom'))return undefined;
     if(key==='fpsMode'&&!['fixed','custom','monitor'].includes(value))return undefined;
     if(key==='gpuPreference'&&!['default','low-power','high-performance'].includes(value))return undefined;
-    if(['lobbyCap','settingsCap','backgroundCap'].includes(key)&&!fpsOptions.includes(value))return undefined;
+    if(['lobbyCap','settingsCap','backgroundCap'].includes(key)&&!menuCaps.includes(value))return undefined;
     if(key==='shape' && !crosshairShapes.includes(value))return undefined;
     if(key==='centerDotShape' && !['circle','square','diamond'].includes(value))return undefined;
     return value;
@@ -4768,20 +4853,15 @@
     notify('game-resolution',{preset:adaptiveHeight});
     nextAdaptiveSample=now+4000;
   }
-  let nativeMenuOpening=null;
   function syncActivityLimit(){
-    const runtime=window.__KS_GAME_RUNTIME__;
-    const scene=runtime?.scene;
+    const scene=window.__KS_GAME_RUNTIME__?.scene;
     // A generic app root can also contain account or loading UI.
     const menuScene=['lobby','servers','friends','profile','market','inventory','room-creation','results'].includes(scene);
     const verifiedMenu=scene!=='lobby'||document.querySelector('.interface')?.getClientRects().length;
     const lobby=(state.limitLobbyFPS||(state.protectUnlockedMenus&&browserActive.uncapFps)) &&
       ((menuScene && verifiedMenu)||window.__KS_KIRKA_STATS__?.isOpen?.()) && !document.pointerLockElement;
     const unfocused=state.limitUnfocusedFPS && (document.hidden || !document.hasFocus());
-    // Let navigation animate at the display cadence during automatic menu protection.
-    // A user-selected lobby cap and the main FPS limit still apply.
-    const menuCap=nativeMenuOpening!==null&&!state.limitLobbyFPS?Math.max(state.lobbyCap,currentHz()||120):state.lobbyCap;
-    window.__KS_FRAME_PACER__?.setActivityLimit?.(unfocused?state.backgroundCap:lobby&&!open?menuCap:0);
+    window.__KS_FRAME_PACER__?.setActivityLimit?.(unfocused?state.backgroundCap:lobby&&!open?state.lobbyCap:0);
   }
   let collectingMatch=false;
   function syncTimingCapture(){
@@ -4817,14 +4897,9 @@
   }
   document.addEventListener('visibilitychange',syncMeasurement);
   window.addEventListener('ks-stats-visibility',syncActivityLimit);
-  window.addEventListener('ks-native-menu-navigation',()=>{
-    if(document.documentElement.hasAttribute('data-ks-still-menus'))return;
-    clearTimeout(nativeMenuOpening);
-    nativeMenuOpening=setTimeout(()=>{nativeMenuOpening=null;syncActivityLimit();},220);
-    syncActivityLimit();
-  });
   window.addEventListener('focus',syncActivityLimit);
   window.addEventListener('blur',syncActivityLimit);
+  document.addEventListener('pointerlockchange',syncActivityLimit);
   window.__KS_GAME_RUNTIME__?.on('scene',()=>{syncTimingCapture();syncActivityLimit();});
   window.__KS_GAME_RUNTIME__?.on('refresh',()=>{syncCrosshair();sampleAdaptiveResolution();});
   function showAccountHelpDialog() {
