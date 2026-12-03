@@ -6,6 +6,10 @@
 if(location.protocol!=='https:'||!['kirka.io','www.kirka.io'].includes(location.hostname)||window.__KS_WEBGL_COSMETICS__)return;
 const KEY='ksclient.webgl.v114', hooked=new WeakSet(), records=new Set();
 const defaults={enabled:false,assetURL:'',skinURL:'',hue:0,saturation:100,brightness:100,scale:100,offsetX:0,offsetY:0,offsetZ:0,matrixSignature:''};
+function lowMode(){
+ try{return JSON.parse(localStorage.getItem('ksclient.settings.alpha')||'{}')?.qualityProfile==='Ultra Low';}
+ catch(_){return false;}
+}
 let cfg={...defaults}, diagnostic='', draws=0, textures=0, transforms=0, contexts=0, missed=0, scanCount=0, candidates=new Map();
 const clamp=(v,lo,hi,base)=>Number.isFinite(Number(v))?Math.min(hi,Math.max(lo,Number(v))):base;
 const safeURL=s=>{
@@ -88,6 +92,7 @@ function syncTexture(r){
 function updateTextureHooks(){for(const r of records)syncTexture(r);}
 
 function matchVisiblePreview(){
+ if(lowMode())return 'Ultra Low is active.';
  const url=previewURL();
  clearTimeout(probeTimeout);
  if(!url){previewProbe=null;updateTextureHooks();return 'Open a single visible weapon preview to identify its image.';}
@@ -223,7 +228,17 @@ function syncMatrix(record){
  if(cfg.enabled && gl.uniformMatrix4fv===origMatrix)gl.uniformMatrix4fv=matrix;
  if(!cfg.enabled && gl.uniformMatrix4fv===matrix)gl.uniformMatrix4fv=origMatrix;
 }
-function reload(){read();if(hasBoundPoses)refreshSelection();else{selectionObserver?.disconnect();selectionRoot=null;selectedName='';}loadImage();for(const record of records){syncMatrix(record);syncTexture(record);}}
+function reload(){
+ read();
+ if(lowMode()){
+   cfg.enabled=false;discovery=false;hasBoundPoses=false;
+   clearTimeout(probeTimeout);previewProbe=null;
+ }
+ if(cfg.enabled&&hasBoundPoses)refreshSelection();
+ else{selectionObserver?.disconnect();selectionRoot=null;selectedName='';}
+ loadImage();
+ for(const record of records){syncMatrix(record);syncTexture(record);}
+}
 reload();
 let fallbackOriginal=null, fallbackWrapped=null, unsubscribe=null, hookup='not-installed';
 function install(gl,canvas){
@@ -320,9 +335,10 @@ function installFallback(){
 }
 connect();
 if(hookup!=='shared')installFallback();
-const refreshOff=window.__KS_GAME_RUNTIME__?.on?.('refresh',()=>{if(hasBoundPoses&&(!selectionRoot||!selectionRoot.isConnected))refreshSelection();});
+const refreshOff=window.__KS_GAME_RUNTIME__?.on?.('refresh',()=>{if(cfg.enabled&&hasBoundPoses&&(!selectionRoot||!selectionRoot.isConnected))refreshSelection();});
 window.addEventListener('ks-render-observer-ready',connect);
 window.addEventListener('ks-webgl-settings',reload);
+window.addEventListener('ks-performance-mode',reload);
 window.__KS_WEBGL_COSMETICS__=Object.freeze({
  selectedWeapon:()=>selectedWeapon()?.name||'',
  verifiedPreview,
@@ -336,6 +352,6 @@ window.__KS_WEBGL_COSMETICS__=Object.freeze({
  matchVisiblePreview,
  matchedPreview:verifiedPreview,
  refresh:reload,
- restore:()=>{refreshOff?.();selectionObserver?.disconnect();clearTimeout(probeTimeout);unsubscribe?.();window.removeEventListener('ks-render-observer-ready',connect);window.removeEventListener('ks-webgl-settings',reload);for(const r of records){r.pass.setEnabled(false);if(r.gl.texImage2D===r.tex)r.gl.texImage2D=r.origTex;if(r.gl.uniformMatrix4fv===r.matrix)r.gl.uniformMatrix4fv=r.origMatrix;}if(fallbackWrapped&&HTMLCanvasElement.prototype.getContext===fallbackWrapped)HTMLCanvasElement.prototype.getContext=fallbackOriginal;}
+ restore:()=>{refreshOff?.();selectionObserver?.disconnect();clearTimeout(probeTimeout);unsubscribe?.();window.removeEventListener('ks-render-observer-ready',connect);window.removeEventListener('ks-webgl-settings',reload);window.removeEventListener('ks-performance-mode',reload);for(const r of records){r.pass.setEnabled(false);if(r.gl.texImage2D===r.tex)r.gl.texImage2D=r.origTex;if(r.gl.uniformMatrix4fv===r.matrix)r.gl.uniformMatrix4fv=r.origMatrix;}if(fallbackWrapped&&HTMLCanvasElement.prototype.getContext===fallbackWrapped)HTMLCanvasElement.prototype.getContext=fallbackOriginal;}
 });
 })();

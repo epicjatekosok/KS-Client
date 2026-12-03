@@ -730,6 +730,7 @@
    pluginCSS?.remove();pluginCSS=null;
  }
  function runPlugin(plugin,ui){
+   if(lowMode())return;
    if(plugin.enabled===false)return;
    if(plugin.kind==='css'){
      stopPlugin();const css=scopedCSS(plugin.code);if(!css||!plugin.permissions.includes('scoped-colors'))return;
@@ -778,8 +779,10 @@
  }
  let style=null,lastUpdate=0;
  const decorated=new Map();
+ const lowMode=()=>document.documentElement.hasAttribute('data-ks-ultra-low');
  function refresh(){
    if(!document.body)return;
+   const low=lowMode();
    if(!style){style=document.createElement('style');style.id='ks-workshop-cosmetics';document.head.appendChild(style);}
    const panel=document.getElementById('ks-client-root')?.shadowRoot;
    const market=panel?.getElementById('ks-live-market');
@@ -802,14 +805,14 @@
    }
    const w=cfg.weapon;
    const filter='hue-rotate('+w.hue+'deg) saturate('+(w.saturation/100)+') brightness('+(w.brightness/100)+')';
-   const css=appearanceCSS(cfg.appearance)+(w.enabled?'.inventory img,.weapons img,.weapon-icon img,.weapon-preview img,.item-card img{filter:'+filter+'!important;}':'')+
+   const css=low?'':appearanceCSS(cfg.appearance)+(w.enabled?'.inventory img,.weapons img,.weapon-icon img,.weapon-preview img,.item-card img{filter:'+filter+'!important;}':'')+
     (cfg.markerId?'#'+cfg.markerId+'{color:'+cfg.markerColor+'!important;border-color:'+cfg.markerColor+'!important}':'')+
     (cfg.killfeedColors?'.kill-bar-cont .kill-bar-item.blue{color:#73ccff}.kill-bar-cont .kill-bar-item.red{color:#ff7777}':'')+
     (cfg.gameHudTheme==='compact'?'.script-ui .ui-row{transform:scale(.92);transform-origin:top right}':'')+
     (cfg.gameHudTheme==='amber'?'.script-ui .ui-cell{filter:sepia(.35)}':'')+
     (cfg.gameHudTheme==='ice'?'.script-ui .ui-cell{filter:hue-rotate(120deg)}':'');
    if(style.textContent!==css)style.textContent=css;
-   if(w.enabled && w.skinURL) {
+   if(!low && w.enabled && w.skinURL) {
      for(const img of document.querySelectorAll('.weapon-preview img,.inventory .weapon-icon img,.weapon-card img')){
        if(img.dataset.ksWorkshopSkin===w.skinURL)continue;
        if(!img.dataset.ksWorkshopOriginal)img.dataset.ksWorkshopOriginal=img.src;
@@ -820,12 +823,12 @@
    }
    const next=new Map();
    const friends=new Map(cfg.friends.map(item=>[item.nick.toLowerCase(),item]));
-   if(friends.size)for(const el of document.querySelectorAll('.friend .nickname,.profile .nickname,.player-cont .nickname')){
+   if(!low&&friends.size)for(const el of document.querySelectorAll('.friend .nickname,.profile .nickname,.player-cont .nickname')){
      const item=friends.get(trim(el.textContent,55).toLowerCase());
      if(item)next.set(el,{textShadow:'0 0 5px '+item.color,...(item.note?{title:'KS note: '+item.note}:{})});
    }
    const favorites=new Set(cfg.inventory.filter(x=>x.favorite).map(x=>x.item.toLowerCase()));
-   if(favorites.size)for(const el of document.querySelectorAll('.inventory .item-card,.inventory .item,.inventory-item')){
+   if(!low&&favorites.size)for(const el of document.querySelectorAll('.inventory .item-card,.inventory .item,.inventory-item')){
      const title=trim(el.getAttribute('title')||el.querySelector('img')?.alt||el.querySelector('.name')?.textContent,80);
      if(favorites.has(title.toLowerCase()))next.set(el,{outline:'2px solid #f0aa35'});
    }
@@ -858,13 +861,17 @@
  function syncWork(tab){
    if(tab==='Resource Swapper'&&activeTab!==tab)window.__KS_NATIVE__?.post?.({type:'resource-packs',command:'list'});
    activeTab=tab;
-   const needed=!document.hidden&&(tab==='Inventory & Market'||tab==='Friends & Profiles'||cfg.weapon.enabled||
+   const needed=!lowMode()&&!document.hidden&&(tab==='Inventory & Market'||tab==='Friends & Profiles'||cfg.weapon.enabled||
      cfg.friends.length||cfg.inventory.some(x=>x.favorite));
    if(needed&&!offRefresh&&!fallbackTimer){
      if(window.__KS_GAME_RUNTIME__?.on)offRefresh=window.__KS_GAME_RUNTIME__.on('refresh',refresh);
      else fallbackTimer=setInterval(refresh,1200);
    }else if(!needed){offRefresh?.();offRefresh=null;clearInterval(fallbackTimer);fallbackTimer=null;}
  }
+ window.addEventListener('ks-performance-mode',()=>{
+   if(lowMode()){stopPlugin();watchFriend=null;}
+   refresh();syncWork(activeTab);
+ });
  document.addEventListener('visibilitychange',()=>syncWork(activeTab));
  window.__KS_WORKSHOP__=Object.freeze({
   styles:()=>cfg.plugins.filter(p=>p.kind==='css').map(p=>({name:p.name,kind:'css',author:p.author,version:p.version,enabled:p.enabled,active:activePlugin===p.name})),

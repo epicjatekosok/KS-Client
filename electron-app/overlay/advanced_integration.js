@@ -16,7 +16,7 @@ const nativePost=message=>{try{
  if(window.__KS_NATIVE__?.post){window.__KS_NATIVE__.post(message);return true;}
  }catch(_){}return false;};
 let lastError='',lastJoin='',joinMode='none',matchId='',stats={kills:null,deaths:null,assists:null,headshotPercent:null},seenKills=0,seenAssists=0,seenHS=0,viewState='';
-function scene(){return window.__KS_GAME_RUNTIME__?.getStatus?.()?.scene||window.__KS_INTEGRATION__?.getStatus()?.scene||'unknown';}
+function scene(){return window.__KS_GAME_RUNTIME__?.scene||window.__KS_INTEGRATION__?.getStatus()?.scene||'unknown';}
 function number(sel){const el=document.querySelector(sel);if(!el)return null;const n=Number(trim(el.textContent,16).replace('%',''));return Number.isFinite(n)&&n>=0?n:null}
 function readStats(){
  if(window.__KS_GAME_RUNTIME__){stats={...window.__KS_GAME_RUNTIME__.getSnapshot().stats};return;}
@@ -305,6 +305,9 @@ function addInventoryCount(){
 }
 let timer=null;
 function refresh(){
+ if(document.documentElement.hasAttribute('data-ks-ultra-low')){
+   detachFeeds();if(inventoryCountNote)inventoryCountNote.hidden=true;return;
+ }
  const current=scene();
  if(matchId!==location.pathname){matchId=location.pathname;seenAssists=0;seenHS=0;seenKills=0;stats={kills:null,deaths:null,assists:null,headshotPercent:null};}
  if(current!==viewState){if(viewState==='match'){detachFeeds();seenAssists=seenKills=seenHS=0;stats={kills:null,deaths:null,assists:null,headshotPercent:null};}emit('scene',{from:viewState,to:current});viewState=current;}

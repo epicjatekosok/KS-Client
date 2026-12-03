@@ -6,7 +6,8 @@
   const style = document.createElement('style');
   style.id = 'ks-lobby-controls-style';
   style.textContent = `
-    .settings-and-socicons [data-ks-native-slot] {display:none!important}
+    html:not([data-ks-ultra-low]) .settings-and-socicons [data-ks-native-slot] {display:none!important}
+    html[data-ks-ultra-low] .ks-lobby-control {display:none!important}
     .settings-and-socicons .ks-lobby-control {
       font:760 calc(16px * var(--ks-visual-scale,1))/1.1 var(--ks-visual-font,'Segoe UI',Arial,sans-serif);cursor:pointer;color:var(--ks-visual-text,#f8f8fb);
       background:var(--ks-visual-control,#26272d);border:1px solid var(--ks-visual-border,#ff9a3266);border-radius:var(--ks-visual-radius,11px);display:inline-flex;
@@ -84,19 +85,20 @@
       header.append(tab);
     }
   }
-  const settingsObserver=new MutationObserver(records=>{
-    if(document.pointerLockElement)return;
-    for(const record of records)for(const node of record.addedNodes){
-      if(node instanceof Element && !node.classList.contains('ks-settings-entry') &&
-          (node.matches(settingsRoot) || (node.childElementCount && node.querySelector(settingsRoot)) ||
-            record.target.closest?.(settingsRoot))){
-        refreshSettings();
-        return;
-      }
-    }
-  });
-  settingsObserver.observe(document.body,{childList:true,subtree:true});
-  document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)refreshSettings();});
+  // The ESC panel and teleported modal roots mount immediately below a few
+  // stable containers. Avoid observing live HUD text or level updates.
+  const settingsObserver=new MutationObserver(observeSettingsRoots);
+  const settingsContainers='#app,.game-interface,.esc-interface,.esc-interface .right-container,.esc-interface .settings-cont,.vm--container';
+  function observeSettingsRoots(){
+    settingsObserver.disconnect();
+    settingsObserver.observe(document.body,{childList:true});
+    for(const root of document.querySelectorAll(settingsContainers))
+      settingsObserver.observe(root,{childList:true,subtree:root.matches('.vm--container,.settings-cont')});
+    refreshSettings();
+  }
+  window.navigation?.addEventListener('currententrychange',observeSettingsRoots);
+  document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)observeSettingsRoots();});
+  observeSettingsRoots();
   function bindSlot(bar, source, kind) {
     let b=bar.querySelector('[data-ks-entry="'+kind+'"]');
     if(!b)b=button(kind);
@@ -136,6 +138,7 @@
     }
   }
   refresh();
-  window.__KS_GAME_RUNTIME__?.on('refresh',event=>{if(event.detail?.scene!=='match')refresh();});
+  window.__KS_GAME_RUNTIME__?.on('refresh',event=>{if(event.detail?.scene!=='match'&&!document.documentElement.hasAttribute('data-ks-ultra-low'))refresh();});
   window.addEventListener('ks-language-changed',refresh);
+  window.addEventListener('ks-performance-mode',refresh);
 })();

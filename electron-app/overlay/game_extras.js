@@ -77,6 +77,7 @@
   function inGame(){return match() && window.__KS_CLIENT__?.isSettingsOpen?.()!==true;}
   function refresh(){
     state=settings();
+    if(document.documentElement.hasAttribute('data-ks-ultra-low'))state={...state,gameKeystrokes:false,gameStats:false};
     if(!state.gameKeystrokes && pressed.size){pressed.clear();for(const el of keyElements)el.classList.remove('down');}
     if(!domReady)return;
     if(document.body && root.parentNode!==document.body)document.body.appendChild(root);
@@ -100,6 +101,7 @@
   document.addEventListener('keydown',e=>{if(state.gameKeystrokes && !e.repeat){pressed.add(e.code);updateKeys();}},true);
   document.addEventListener('keyup',e=>{pressed.delete(e.code);updateKeys();},true);
   window.addEventListener('blur',()=>{pressed.clear();updateKeys();},true);
+  window.addEventListener('ks-performance-mode',refresh);
   document.addEventListener('pointerlockchange',refresh,true);
   document.addEventListener('pointerlockerror',()=>{lockErrors++;},true);
 
@@ -107,7 +109,7 @@
   // observe trusted relative movement without consuming, replaying or scaling it.
   let motionPending=false;
   function sampleLook() {
-    if(motionPending || !window.__KS_FRAME_PACER__?.getFrameCount)return Promise.resolve(null);
+    if(motionPending || document.documentElement.hasAttribute('data-ks-ultra-low') || !window.__KS_FRAME_PACER__?.getFrameCount)return Promise.resolve(null);
     motionPending=true;
     return new Promise(resolve=>{
       const pacer=window.__KS_FRAME_PACER__;
@@ -116,6 +118,7 @@
       function finish() {
         clearTimeout(timeout);
         document.removeEventListener('mousemove',move,true);
+        window.removeEventListener('ks-performance-mode',check);
         document.removeEventListener('pointerlockchange',check);
         document.removeEventListener('visibilitychange',check);
         window.removeEventListener('blur',finish);
@@ -137,6 +140,7 @@
         lastTime=now; lastFrame=frame; movingFrames++;
       }
       function check() {
+        if(document.documentElement.hasAttribute('data-ks-ultra-low')){finish();return;}
         const lock=document.pointerLockElement, canvas=document.querySelector('canvas#game');
         if(document.hidden || !document.hasFocus()){finish();return;}
         if(!lock || !canvas || (lock!==canvas&&!lock.contains(canvas))){if(recording)finish();return;}
@@ -145,6 +149,7 @@
         document.addEventListener('mousemove',move,{capture:true,passive:true});
         clearTimeout(timeout);timeout=setTimeout(finish,5000);
       }
+      window.addEventListener('ks-performance-mode',check);
       document.addEventListener('pointerlockchange',check);
       document.addEventListener('visibilitychange',check);
       window.addEventListener('blur',finish);

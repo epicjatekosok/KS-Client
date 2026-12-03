@@ -430,13 +430,14 @@
     }
   });
   shortcuts.append(actions);document.body.append(shortcuts,cardActions);
-  const controlsVisible=()=>!document.hidden&&!inMatch()&&!document.documentElement.hasAttribute('data-ks-settings-open');
+  const lowMode=()=>document.documentElement.hasAttribute('data-ks-ultra-low');
+  const controlsVisible=()=>!document.hidden&&!lowMode()&&!inMatch()&&!document.documentElement.hasAttribute('data-ks-settings-open');
   function visibleNode(node){
     return !!node?.getClientRects().length&&getComputedStyle(node).visibility==='visible';
   }
   function inMatch(){
     if(document.pointerLockElement||/^\/games(?:\/|$)/.test(location.pathname))return true;
-    if(window.__KS_GAME_RUNTIME__?.getStatus?.()?.scene!=='match')return false;
+    if(window.__KS_GAME_RUNTIME__?.scene!=='match')return false;
     // The ranked landing page can keep an inactive game canvas mounted.
     return !/^\/hub\/ranked(?:\/|$)/.test(location.pathname)||
       [...document.querySelectorAll('.desktop-game-interface,.game-interface canvas#game')].some(visibleNode);
@@ -444,12 +445,11 @@
   function setActionsVisibility(){
     shortcuts.hidden=cardActions.hidden=!host.hidden||!controlsVisible();
   }
-  window.addEventListener('ks-stats-visibility',nativeLinks);
-  window.addEventListener('ks-settings-visibility',nativeLinks);
+  window.addEventListener('ks-stats-visibility',syncDiscovery);
+  window.addEventListener('ks-settings-visibility',syncDiscovery);
   function routeChanged(){
     pickedDetail=null;
-    setActionsVisibility();
-    schedule();
+    syncDiscovery();
   }
   window.__KS_GAME_RUNTIME__?.on?.('route',routeChanged);
   window.navigation?.addEventListener('currententrychange',routeChanged);
@@ -457,7 +457,7 @@
   let lobbyButton=null,lobbyRegion='',nextCheck=0;
   async function lobbyLatency(manual=false){
     const rt=window.__KS_GAME_RUNTIME__;
-    const target=rt?.scene==='lobby'&&!document.hidden&&!document.pointerLockElement?document.querySelector('.select-region'):null;
+    const target=rt?.scene==='lobby'&&controlsVisible()?document.querySelector('.select-region'):null;
     let region=target?.getClientRects().length?target.textContent.trim().toLowerCase():'';
     if(region==='oce')region='oceania';
     if(!['eu','na','sa','asia','india','oceania'].includes(region)){lobbyButton?.remove();lobbyButton=null;lobbyRegion='';return;}
@@ -589,7 +589,7 @@
   }
   function offerContext(event){
     const n=event.target;
-    if(!(n instanceof Element)||!host.hidden||!controlsVisible()||shortcuts.contains(n)||cardActions.contains(n))return;
+    if(!(n instanceof Element)||!observing||!host.hidden||shortcuts.contains(n)||cardActions.contains(n))return;
     const clan=n.closest(clanNames);
     const name=clan?.textContent.trim();
     if(name&&name!=='~'){
@@ -603,24 +603,53 @@
     const id=friend&&readPublicId(friend.dataset.friendId||friend.textContent);
     if(id&&(pickedDetail?.node!==friend||pickedDetail.arg!==id)){pickedDetail={node:friend,key:'friend-profile',kind:'player',arg:id,label:t('Profile')};schedule();}
   }
-  for(const event of ['pointerover','focusin','click'])document.addEventListener(event,offerContext,{passive:true});
   let scheduled=false;
   function schedule(){
     if(scheduled||document.hidden||document.pointerLockElement)return;
     scheduled=true;setTimeout(()=>{scheduled=false;nativeLinks();},100);
   }
   const watch=new MutationObserver(changes=>{
-    if(!host.hidden||!controlsVisible())return;
-    if(changes.some(c=>!shortcuts.contains(c.target)&&!cardActions.contains(c.target)))schedule();
+    if(scheduled)return;
+    if(changes.some(({target})=>{
+      const element=target.nodeType===1?target:target.parentElement;
+      return element&&!element.closest('#right-interface,#lobby-group')&&
+        !shortcuts.contains(element)&&!cardActions.contains(element);
+    }))schedule();
   });
-  watch.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,
-    attributeFilter:['class','hidden','data-player-id','data-short-id','data-skin-name','data-item-name','data-weapon-type','data-skin-type']});
-  document.addEventListener('visibilitychange',nativeLinks);
-  document.addEventListener('pointerlockchange',nativeLinks);
-  window.__KS_GAME_RUNTIME__?.on?.('scene',nativeLinks);
+  let observing=false;
+  function syncDiscovery(){
+    setActionsVisibility();
+    const needed=host.hidden&&controlsVisible();
+    if(needed!==observing){
+      observing=needed;
+      if(needed)watch.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,
+        attributeFilter:['class','hidden','data-player-id','data-short-id','data-skin-name','data-item-name','data-weapon-type','data-skin-type']});
+      else watch.disconnect();
+      for(const event of ['pointerover','focusin','click']){
+        if(needed)document.addEventListener(event,offerContext,{passive:true});
+        else document.removeEventListener(event,offerContext);
+      }
+    }
+    if(!needed && (lowMode()||inMatch())){
+      cardVisibility.disconnect();
+      for(const [card,record] of attached){
+        record.button.remove();
+        if(record.previous)card.style.setProperty('anchor-name',record.previous);
+        else card.style.removeProperty('anchor-name');
+      }
+      attached.clear();
+      lobbyButton?.remove();lobbyButton=null;
+    }
+    if(needed)schedule();
+  }
+  document.addEventListener('visibilitychange',syncDiscovery);
+  document.addEventListener('pointerlockchange',syncDiscovery);
+  window.addEventListener('ks-performance-mode',syncDiscovery);
+  window.__KS_GAME_RUNTIME__?.on?.('scene',syncDiscovery);
   window.addEventListener('ks-language-changed',()=>{
     language=readLanguage();
     nativeLinks();
   });
+  syncDiscovery();
   nativeLinks();
 })();

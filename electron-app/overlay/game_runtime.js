@@ -38,15 +38,16 @@
     return false;
   }
   function current(){
-    if(/^\/(?:games\/|hub\/ranked)/.test(location.pathname) && resultDialog())return 'results';
+    const matchRoute=/^\/games(?:\/|$)/.test(location.pathname);
+    if((matchRoute||/^\/hub\/ranked(?:\/|$)/.test(location.pathname)) && resultDialog())return 'results';
+    if(document.pointerLockElement?.id==='game')return 'match';
+    if(visible(['.desktop-game-interface','.game-interface']))return 'match';
+    if(matchRoute)return visible(['canvas#game'])?'match':'loading';
     for(const [name,selectors] of [
       ['room-creation',['.create-modal','.create-room','.create-game']],
       ['friends',ui.friends],['profile',ui.profile],['inventory',ui.inventory],
-      ['market',ui.market],['servers',ui.servers],
-      ['match',['.desktop-game-interface','.game-interface canvas#game']]
+      ['market',ui.market],['servers',ui.servers]
     ])if(visible(selectors))return name;
-    if(document.pointerLockElement?.id==='game')return 'match';
-    if(/^\/(?:games\/|hub\/ranked)/.test(location.pathname))return visible(['canvas#game'])?'match':'loading';
     return visible(ui.lobby)?'lobby':'loading';
   }
   const number=el=>{
@@ -62,7 +63,7 @@
     if(!targets.length)return;
     hudObserver??=new MutationObserver(()=>{
       if(hudTimer!==null||document.hidden)return;
-      hudTimer=setTimeout(()=>{hudTimer=null;if(started&&!document.hidden && scene==='match' && location.pathname===path){
+      hudTimer=setTimeout(()=>{hudTimer=null;if(started&&!document.hidden && !document.documentElement.hasAttribute('data-ks-ultra-low') && scene==='match' && location.pathname===path){
         const values=stats(statElements());
         if(Object.keys(statsSelectors).some(key=>values[key]!==snapshot.stats[key])){
           snapshot={...snapshot,stats:values};
@@ -104,12 +105,13 @@
     checks++;
     const previous=snapshot, previousSignature=compatibility.signature;
     scene=current();path=location.pathname;
-    const elements=scene==='match'?statElements():[];
-    const values=scene==='match'?stats(elements):{kills:null,deaths:null,assists:null,headshotPercent:null};
+    const collect=scene==='match'&&!document.documentElement.hasAttribute('data-ks-ultra-low');
+    const elements=collect?statElements():[];
+    const values=collect?stats(elements):{kills:null,deaths:null,assists:null,headshotPercent:null};
     compatibility=capabilities(scene);
     snapshot={scene,stats:values,source:'visible DOM only',route:path};
     observeStats(elements.map(([,el])=>el).filter(Boolean));
-    if(scene==='match')attachFeeds();else detachFeeds();
+    if(collect)attachFeeds();else detachFeeds();
     if(previous.route && path!==previous.route)emit('route',{from:previous.route,to:path});
     if(scene!==previous.scene){
       changes++;emit('scene',{from:previous.scene,to:scene});
@@ -159,6 +161,8 @@
       // top-level only; HUD is observed only at targeted feed roots
       if(!queued){queued=true;queueMicrotask(()=>{queued=false;if(started&&!document.hidden)update()});}
     });
+    window.navigation?.addEventListener('currententrychange',update);
+    window.addEventListener('ks-performance-mode',update);
     window.addEventListener('popstate',update);
     window.addEventListener('hashchange',update);
     window.addEventListener('ks-render-observer-ready',update);
@@ -188,6 +192,8 @@
   function stop(){
     document.removeEventListener('visibilitychange',onVisible);
     clearInterval(timer);timer=null;observer?.disconnect();observer=null;detachFeeds();
+    window.navigation?.removeEventListener('currententrychange',update);
+    window.removeEventListener('ks-performance-mode',update);
     window.removeEventListener('popstate',update);window.removeEventListener('hashchange',update);
     window.removeEventListener('ks-render-observer-ready',update);
     document.removeEventListener('pointerlockchange',inputChange);
