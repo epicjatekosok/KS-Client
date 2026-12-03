@@ -12,7 +12,7 @@ assert "timeout:lookup?48000:20000" in electron, 'Automatic check deadline must 
 assert "lookup=args.includes('--ks-update-check')" in electron
 assert "error.code==='ETIMEDOUT'" in electron
 assert "GitHub update lookup took too long" in electron
-assert "Timeout:18*time.Second" in native
+assert "Timeout:18*time.Second" in ''.join(native.split())
 for overlay in ('electron-app/overlay/overlay.js',):
  assert '},55000);' in (root/overlay).read_text(encoding='utf8'), 'UI must outlive a bounded native retry'
 assert "releases?per_page=20" in native, 'Do not fetch huge release history for one check'

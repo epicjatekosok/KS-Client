@@ -13,7 +13,7 @@ assert "finally {" in a and "$('ks-dimmer')?.classList.toggle('visible',open)" i
 assert "update-open-release" in a and "Update check timed out" in a
 assert "app.getAppMetrics()" in (r/'electron-app/main.cjs').read_text()
 assert "host?.cpu?.percentCPUUsage" in (r/'electron-app/main.cjs').read_text()
-assert "Timeout:18*time.Second" in (r/'launcher/update_windows.go').read_text()
+assert "Timeout:18*time.Second" in ''.join((r/'launcher/update_windows.go').read_text().split())
 assert "KS_PUBLIC_RELEASE_TOKEN" in (r/'ci/Publish-Release.ps1').read_text()
 assert 'v1.0.49-beta' in (r/'ci/Publish-Release.ps1').read_text()
 assert 'RELEASE_BETA_149_EN.md' in (r/'ci/Publish-Release.ps1').read_text()
