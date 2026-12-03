@@ -10,6 +10,7 @@ import (
  "syscall"
  "strings"
  "os"
+ "os/exec"
  "path/filepath"
  "testing"
 )
@@ -26,6 +27,37 @@ func TestOfflinePayloadIncludesOnlyElectron(t *testing.T) {
   }
   for _, f:=range r.File {if strings.HasPrefix(f.Name,"runtime/CEF/"){t.Fatal("legacy runtime packaged")};if _,ok:=expected[f.Name];ok{expected[f.Name]=true}}
   for name,ok:=range expected {if !ok {t.Errorf("offline payload missing %s",name)}}
+}
+
+func TestInstallRejectsExternalJunction(t *testing.T) {
+	local := t.TempDir()
+	t.Setenv("LOCALAPPDATA", local)
+	folder := filepath.Join(local, "Programs", "KS Client")
+	if err := os.MkdirAll(folder, 0755); err != nil {
+		t.Fatal(err)
+	}
+	external := t.TempDir()
+	junction := filepath.Join(folder, "runtime")
+	cmd := exec.Command("cmd.exe", "/c", "mklink", "/J", junction, external)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("create junction: %v: %s", err, output)
+	}
+	t.Cleanup(func() { _ = os.Remove(junction) })
+
+	staging := t.TempDir()
+	stagedRuntime := filepath.Join(staging, "runtime")
+	if err := os.MkdirAll(stagedRuntime, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stagedRuntime, "payload"), []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := installFiles(staging, folder); err == nil {
+		t.Fatal("installer accepted a directory junction outside the installation")
+	}
+	if entries, err := os.ReadDir(external); err != nil || len(entries) != 0 {
+		t.Fatalf("installer touched the external directory: %v, %v", entries, err)
+	}
 }
 
 func TestExtractAndCopyOfflinePayload(t *testing.T) {

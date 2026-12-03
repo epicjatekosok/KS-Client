@@ -122,19 +122,22 @@ func chooseUpdate(releases []updateRelease,channel string)(updateChoice,bool){
 // Keep a bounded HTTP timeout, but do not let the UI's subprocess deadline
 // kill a still-working GitHub lookup. A normal update check makes at most
 // two short requests and never downloads release binaries.
-func updateHTTP() *http.Client{
- return &http.Client{
-  Timeout:18*time.Second,
-  CheckRedirect:func(req *http.Request,via []*http.Request)error{
-   if len(via)>8||req.URL.Scheme!="https"{return errors.New("insecure release redirect")}
-   host:=strings.ToLower(req.URL.Hostname())
-   if host!="github.com"&&host!="api.github.com"&&host!="objects.githubusercontent.com"&&
-     host!="release-assets.githubusercontent.com"&&!strings.HasSuffix(host,".githubusercontent.com"){
-    return errors.New("update redirect outside trusted GitHub hosts")
-   }
-   return nil
-  },
- }
+func updateHTTP() *http.Client {
+	return &http.Client{
+		Timeout: 18 * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) > 8 || req.URL.Scheme != "https" || req.URL.User != nil ||
+				(req.URL.Port() != "" && req.URL.Port() != "443") {
+				return errors.New("insecure release redirect")
+			}
+			switch strings.ToLower(req.URL.Hostname()) {
+			case "github.com", "api.github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com":
+				return nil
+			default:
+				return errors.New("update redirect outside trusted GitHub release hosts")
+			}
+		},
+	}
 }
 func releaseFeed(client *http.Client)([]updateRelease,error){
  // This lists enough recent releases for all supported channels without
@@ -184,16 +187,56 @@ func updateCachePath(choice updateChoice)string{
  dir:=filepath.Join(dataDir(),"Updates","cache",choice.release.Tag)
  return filepath.Join(dir,choice.asset.Name)
 }
-func shaFile(p string)(string,error){
- f,e:=os.Open(p);if e!=nil{return "",e};defer f.Close()
- h:=sha256.New();if _,e=io.Copy(h,f);e!=nil{return "",e}
- return hex.EncodeToString(h.Sum(nil)),nil
+func verifyCachedFile(file *os.File, asset updateAsset) error {
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Size() != asset.Size {
+		return errors.New("cached installer size or file type changed")
+	}
+	hash := sha256.New()
+	if _, err = io.Copy(hash, file); err != nil {
+		return err
+	}
+	if "sha256:"+hex.EncodeToString(hash.Sum(nil)) != strings.ToLower(asset.Digest) {
+		return errors.New("cached installer SHA256 integrity verification failed")
+	}
+	return nil
 }
-func validCached(choice updateChoice)bool{
- p:=updateCachePath(choice)
- info,e:=os.Stat(p);if e!=nil||info.Size()!=choice.asset.Size{return false}
- sum,e:=shaFile(p)
- return e==nil&&strings.EqualFold(sum,strings.TrimPrefix(choice.asset.Digest,"sha256:"))
+func validCached(choice updateChoice) bool {
+	file, err := os.Open(updateCachePath(choice))
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	return verifyCachedFile(file, choice.asset) == nil
+}
+
+// Hold a read-only Windows handle without write or delete sharing until
+// CreateProcess has opened the same file. A digest check on a closed handle
+// leaves a window where the cache entry can be replaced before execution.
+func startVerifiedUpdate(setup, target string, asset updateAsset) (*exec.Cmd, error) {
+	filePath, err := syscall.UTF16PtrFromString(setup)
+	if err != nil {
+		return nil, err
+	}
+	handle, err := syscall.CreateFile(filePath, syscall.GENERIC_READ, syscall.FILE_SHARE_READ,
+		nil, syscall.OPEN_EXISTING, syscall.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	if err != nil {
+		return nil, err
+	}
+	file := os.NewFile(uintptr(handle), setup)
+	defer file.Close()
+	if err = verifyCachedFile(file, asset); err != nil {
+		return nil, err
+	}
+	cmd := exec.Command(setup, "--ks-update-target="+target)
+	cmd.Dir = filepath.Dir(setup)
+	if err = cmd.Start(); err != nil {
+		return nil, err
+	}
+	return cmd, nil
 }
 func downloadUpdate(choice updateChoice,progress func(int64,int64)) (string,error){
  dest:=updateCachePath(choice)
@@ -208,7 +251,9 @@ func downloadUpdate(choice updateChoice,progress func(int64,int64)) (string,erro
  request.Header.Set("User-Agent","KS-Client-Updater/"+releaseTrack+"-"+version)
  response,e:=client.Do(request);if e!=nil{return "",e};defer response.Body.Close()
  if response.StatusCode!=200{return "",fmt.Errorf("update download HTTP %d",response.StatusCode)}
- if response.ContentLength>updateMaxBytes{return "",errors.New("update exceeds download size limit")}
+ if response.ContentLength>=0 && response.ContentLength!=choice.asset.Size{
+  return "",errors.New("update Content-Length differs from the release asset size")
+ }
  // Prefetch and a manual install can overlap. Each owns its staging file.
  out,e:=os.CreateTemp(filepath.Dir(dest),"download-*.part");if e!=nil{return "",e}
  temp:=out.Name()
@@ -220,7 +265,7 @@ func downloadUpdate(choice updateChoice,progress func(int64,int64)) (string,erro
   n,err:=response.Body.Read(buf)
   if n>0{
    total+=int64(n)
-   if total>updateMaxBytes{return "",errors.New("update exceeds download limit")}
+   if total>choice.asset.Size{return "",errors.New("update exceeds release asset size")}
    if _,e=out.Write(buf[:n]);e!=nil{return "",e}
    h.Write(buf[:n])
    if progress!=nil{progress(total,choice.asset.Size)}
@@ -229,7 +274,7 @@ func downloadUpdate(choice updateChoice,progress func(int64,int64)) (string,erro
   if err!=nil{return "",err}
  }
  if total!=choice.asset.Size{return "",fmt.Errorf("downloaded size mismatch: got %d expected %d",total,choice.asset.Size)}
- if !strings.EqualFold(hex.EncodeToString(h.Sum(nil)),strings.TrimPrefix(choice.asset.Digest,"sha256:")){return "",errors.New("update SHA256 integrity verification failed")}
+ if "sha256:"+hex.EncodeToString(h.Sum(nil))!=strings.ToLower(choice.asset.Digest){return "",errors.New("update SHA256 integrity verification failed")}
  if e=out.Sync();e!=nil{return "",e}
  if e=out.Close();e!=nil{return "",e}
  magic,e:=os.Open(temp);if e!=nil{return "",e}
@@ -328,15 +373,11 @@ func updateWorkerCLI(mode,target string,waitPID int){
    w.Update("PREPARING","Waiting for KS Client to close before installing…",.88)
    err=waitForExitedPID(waitPID)
   }
-  if err==nil && !validCached(choice){
-   err=errors.New("The cached installer changed after download.")
-  }
   if err==nil{
-   w.Update("VERIFIED","Opening the offline installer. Your profiles remain on disk.",.95)
-   cmd:=exec.Command(setup,"--ks-update-target="+target)
-   cmd.Dir=filepath.Dir(setup)
-   err=cmd.Start()
-   if err==nil {cmd.Process.Release();w.Close();return}
+   w.Update("VERIFYING","Checking the cached installer before opening it…",.95)
+   var cmd *exec.Cmd
+   cmd,err=startVerifiedUpdate(setup,target,choice.asset)
+   if err==nil {_ = cmd.Process.Release();w.Close();return}
   }
   w.AddLog("Update failed: "+err.Error())
   appendLog("Update failed: "+err.Error())

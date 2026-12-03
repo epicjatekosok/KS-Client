@@ -2,7 +2,9 @@
 package main
 
 import (
+ "crypto/sha256"
  "fmt"
+ "net/http"
  "os"
  "path/filepath"
  "strings"
@@ -72,6 +74,49 @@ func TestNoUnverifiedDownloads(t *testing.T){
  tag:="v"+version
  a:=makeAsset(tag);a.State="not_uploaded"
  if _,ok:=chooseUpdate([]updateRelease{{Tag:tag,Assets:[]updateAsset{a}}},"beta");ok {t.Fatal("unverified asset offered")}
+}
+
+func TestUpdateRedirectsUseReleaseHosts(t *testing.T) {
+	check := updateHTTP().CheckRedirect
+	for _, url := range []string{"https://release-assets.githubusercontent.com/download", "https://objects.githubusercontent.com/download"} {
+		req, err := http.NewRequest(http.MethodGet, url, nil)
+		if err != nil || check(req, nil) != nil {
+			t.Fatalf("GitHub release redirect rejected: %s (%v)", url, err)
+		}
+	}
+	for _, url := range []string{"https://raw.githubusercontent.com/user/repo/file", "http://github.com/download", "https://github.com:444/download"} {
+		req, err := http.NewRequest(http.MethodGet, url, nil)
+		if err != nil || check(req, nil) == nil {
+			t.Fatalf("unexpected release redirect accepted: %s (%v)", url, err)
+		}
+	}
+}
+
+func TestStartVerifiedUpdateChecksAndOpensExecutable(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	content, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	setup := filepath.Join(dir, "Setup.exe")
+	if err := os.WriteFile(setup, content, 0600); err != nil {
+		t.Fatal(err)
+	}
+	asset := updateAsset{Size: int64(len(content)), Digest: "sha256:" + strings.Repeat("0", 64)}
+	if _, err := startVerifiedUpdate(setup, dir, asset); err == nil {
+		t.Fatal("an installer with the wrong digest started")
+	}
+	// This test executable exits when it receives the setup argument.
+	asset.Digest = fmt.Sprintf("sha256:%x", sha256.Sum256(content))
+	cmd, err := startVerifiedUpdate(setup, dir, asset)
+	if err != nil {
+		t.Fatalf("verified installer could not start: %v", err)
+	}
+	_ = cmd.Wait()
 }
 
 func TestUpdateOriginSurvivesCacheRename(t *testing.T) {

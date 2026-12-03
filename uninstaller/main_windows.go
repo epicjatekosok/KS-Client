@@ -101,22 +101,46 @@ func removeProgramFiles(folder string) error {
 	if !isExpectedFolder(folder) {
 		return fmt.Errorf("refusing unexpected installation path %q", folder)
 	}
-	entries, err := os.ReadDir(folder)
+	programs, err := os.OpenRoot(filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs"))
 	if os.IsNotExist(err) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
+	defer programs.Close()
+	rel, err := filepath.Rel(programs.Name(), folder)
+	if err != nil {
+		return err
+	}
+	appDir, err := programs.OpenRoot(rel)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer appDir.Close()
+	directory, err := appDir.Open(".")
+	if err != nil {
+		return err
+	}
+	entries, err := directory.ReadDir(-1)
+	_ = directory.Close()
+	if err != nil {
+		return err
+	}
 	for i, entry := range entries {
 		status("REMOVING PROGRAM FILES", entry.Name(), .04+.83*float64(i)/float64(max(1, len(entries))))
-		file := filepath.Join(folder, entry.Name())
-		if err := os.RemoveAll(file); err != nil {
+		if err := appDir.RemoveAll(entry.Name()); err != nil {
 			return fmt.Errorf("could not remove %s: %w. Close KS Client and Electron before uninstalling", entry.Name(), err)
 		}
 	}
 	status("REMOVING PROGRAM FILES", "Finishing the application directory…", .88)
-	return os.Remove(folder)
+	if err := appDir.Close(); err != nil {
+		return err
+	}
+	return programs.Remove(rel)
 }
 func cleanup(folder string, deleteData bool) error {
 	if err := removeProgramFiles(folder); err != nil {

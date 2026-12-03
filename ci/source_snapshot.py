@@ -27,6 +27,7 @@ REQUIRED = {
     "tools/nvidia_frame_limit.cpp", "ci/Build-DriverLimit.ps1",
     "installer/go.mod", "launcher/go.mod", "uninstaller/go.mod", "ksui/go.mod",
     "ci/Build-Setup.ps1", "ci/Prepare-Electron.ps1", "ci/source_snapshot.py",
+    "ci/ui-test-requirements.txt", "ci/windows-build-requirements.txt",
 }
 # These are the only reviewed binary assets in the source. Replace fingerprints
 # after inspecting new images and their metadata.
@@ -101,6 +102,7 @@ def source_tree(repository, commit):
             len(parts) == 1 and (name in {".gitattributes", "LICENSE"} or name.endswith(".md"))
             or parts[:2] == (".github", "workflows") and len(parts) == 3 and name.endswith((".yml", ".yaml"))
             or parts[0] in SOURCE_DIRS and PurePosixPath(name).suffix in TEXT_SUFFIXES
+            or name in {"ci/ui-test-requirements.txt", "ci/windows-build-requirements.txt"}
         )
         review_hash = REVIEWED_IMAGES.get(parts[-1]) if parent in {"resources", "electron-app/assets"} else None
         if not allowed_text and not review_hash:

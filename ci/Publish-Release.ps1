@@ -69,7 +69,7 @@ try{
         if($assets[0].digest -ne ('sha256:'+$sha) -or $assets[0].size -ne (Get-Item -LiteralPath $required).Length){
             throw "Published asset differs from the verified CI build: $required"
         }
-        if($required -match '(Setup\.exe|-Source\.zip)$'){
+        if($required -match '(Setup\.exe|-(Portable|Source)\.zip)$'){
             $headers=Invoke-WebRequest -Method Head -Uri $assets[0].browser_download_url -TimeoutSec 60
             if($headers.StatusCode -ne 200){throw "Anonymous download check failed: $required"}
         }
