@@ -156,6 +156,19 @@ for (const hz of [60,75,120,144,165,180,200,240,280,300,360,480,540]) {
 }
 console.log('PASS 221 monitor/target combinations on simulated native clocks (60–540 Hz)');
 
+// A game that requests its successor at the start of its drawing work should
+// already have a native repaint pending. Cancelling it must leave no idle wake.
+p.setLimit(0);
+let forwarded=false;
+win.requestAnimationFrame(()=>{
+ const id=win.requestAnimationFrame(()=>assert.fail('cancelled early native request delivered'));
+ forwarded=raf.size===1;
+ win.cancelAnimationFrame(id);
+});
+advance(1,180);
+assert(forwarded);
+assert.equal(raf.size,0);
+
 // A delayed refresh followed by an early one is still two real repaints.
 p.setDisplaySync(true);p.setRefreshRate(180);p.setLimit(180);
 deliveries=0;pending=win.requestAnimationFrame(game);

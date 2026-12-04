@@ -30,10 +30,7 @@
   function invoke(fn, ts) {
     try { fn.call(window, ts); } catch (error) { setTimeout(() => { throw error; }, 0); }
   }
-  function effectiveLimit() {
-    const limit = Math.min(target || Infinity, activityLimit || Infinity, menuLimited && menuCap || Infinity);
-    return Number.isFinite(limit) ? limit : 0;
-  }
+  let effectiveCap=target;
   function cancel() {
     if (paint !== null) nativeCancel(paint);
     if (timer !== null) clearTimeout(timer);
@@ -47,6 +44,8 @@
     callbacks = countSinceAnchor = count = cursor = current = frameMs = 0;
   }
   function reset() {
+    const cap=Math.min(target||Infinity,activityLimit||Infinity,menuLimited&&menuCap||Infinity);
+    effectiveCap=Number.isFinite(cap)?cap:0;
     nativeLatency = 1;
     precisionRecovery = false; lateWakes = 0; lastLateWake = -Infinity; delayedPaint = false;
     skippedHighFrameAt = null;
@@ -81,7 +80,7 @@
   }
   function schedule() {
     if (delivering || !hasRequests() || paint !== null || timer !== null || taskPending) return;
-    const cap = effectiveLimit();
+    const cap = effectiveCap;
     // In unlocked Chromium an empty native frame can put the compositor back
     // on its idle cadence. Request one productive native frame near its deadline.
     // At 1000 FPS and above the entire frame budget is at most one millisecond.
@@ -124,7 +123,7 @@
     nativeWakes++;
     if (!hasRequests()) return;
     if (last !== null && ts - last > 1500) { clearSamples(); deadline = null; }
-    const cap = effectiveLimit();
+    const cap = effectiveCap;
     observeLateFrame(cap,ts);
     delayedPaint=false;
     // For a synchronized target at the display rate every native repaint
@@ -199,15 +198,20 @@
       invoke(fn, ts);
     }
     delivering = false;
-    if (!hasRequests()) deadline = null;
-    schedule();
+    if (!hasRequests()) {
+      deadline = null;
+      if (paint !== null) cancel();
+    } else schedule();
   }
   window.requestAnimationFrame = function(callback) {
     if (typeof callback !== 'function') throw new TypeError('Expected an animation callback');
     const id = nextId++;
     if (!hasRequests()) { firstId = id; firstCallback = callback; }
     else queue.set(id, callback);
-    schedule();
+    // Games often request their next frame before rendering the current one.
+    // Forward that request immediately on Unlimited, just as native rAF does.
+    if (!effectiveCap && paint === null) paint=nativeRAF(onPaint);
+    else schedule();
     return id;
   };
   window.cancelAnimationFrame = function(id) {
@@ -231,7 +235,7 @@
     getIntervals: () => Array.from({length: count}, (_, i) => intervals[(cursor - count + i + intervals.length) % intervals.length]),
     getStats() {
       const recent = last !== null && performance.now() - last < 1500;
-      return { target, precisionRecovery, effectiveLimit: effectiveLimit(), menuLimited, activityLimit, nativeWakes, timerWakes, epoch,
+      return { target, precisionRecovery, effectiveLimit: effectiveCap, menuLimited, activityLimit, nativeWakes, timerWakes, epoch,
         completedFrames, requestCount: queue.size + Number(firstCallback !== null), averageCallbackFPS: recent && last - first >= 1000 ? Math.round(callbacks * 1000 / (last - first)) : 0,
         estimatedCallbackFPS: recent ? current : 0, estimatedCallbackFrameMs: recent ? frameMs : 0,
         note: 'Page rAF batch rate, measured at native Chromium animation callbacks' };
