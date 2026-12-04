@@ -75,12 +75,13 @@
     // At 1000 FPS and above the entire frame budget is at most one millisecond.
     if (!cap) { paint = nativeRAF(onPaint); return; }
     if ((!synced && cap >= 1000 && !prioritizeInput) || useFrameClock(cap)) { requestPaint(); return; }
-    const lead = synced ? (refresh ? 1000 / refresh : 16.7) : Math.min(950 / cap, nativeLatency + wakeDelay);
+    const lead = synced ? (refresh ? 1000 / refresh : 16.7) : Math.min(1000 / cap, nativeLatency + wakeDelay);
     const remaining = cap && deadline !== null ? deadline - performance.now() - lead : 0;
     // Sub-millisecond targets can share a millisecond of timer resolution.
     // Carry fractional deadlines forward instead of blocking inside a repaint.
     const shortPeriod = !synced && prioritizeInput && cap >= 1000;
-    const sleep = synced || shortPeriod ? Math.floor(remaining) : Math.ceil(remaining);
+    const sleep = synced || shortPeriod ? Math.floor(remaining) :
+      remaining > 0.35 ? Math.ceil(remaining) : 0;
     if (sleep >= (synced ? 2 : 1)) {
       const due = performance.now() + sleep;
       const wake = () => {
@@ -128,7 +129,7 @@
       const period = 1000 / cap;
       const tolerance = synced && refresh ? Math.min(period * 0.45, 450 / refresh) : 0.15;
       if (!synced) {
-        const latency = Math.max(0, Math.min(period, clock - requestedAt));
+        const latency = Math.max(0, Math.min(4 * period, clock - requestedAt));
         nativeLatency += (latency - nativeLatency) * 0.25;
       }
       // Some unlocked compositors fall back to desktop cadence after a skipped

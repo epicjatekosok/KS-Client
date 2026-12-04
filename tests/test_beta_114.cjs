@@ -180,6 +180,14 @@ for(const cap of [120,144,180,240,360,1000,2000]){
  assert(Math.abs(rate-cap)<2,JSON.stringify({cap,rate}));
 }
 assert.equal(waits,0,'input priority must never wait synchronously inside a frame');
+// When the GPU grants roughly 95 frames/s, a 360 target must not add
+// a late 1 ms timer to frames that are already over budget.
+p.setLimit(360);pending=win.requestAnimationFrame(game);
+advance(280,95);const busy=p.getStats();
+advance(950,95);const settled=p.getStats();
+assert.equal(settled.completedFrames-busy.completedFrames,950);
+assert.equal(settled.timerWakes-busy.timerWakes,0);
+win.cancelAnimationFrame(pending);
 p.setInputPriority(false);
 p.setLimit(180);pending=win.requestAnimationFrame(game);advance(500,2500);win.cancelAnimationFrame(pending);
 assert(waits>0,'the previous pacing mode remains available');
