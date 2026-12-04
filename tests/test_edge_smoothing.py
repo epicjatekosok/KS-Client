@@ -44,6 +44,13 @@ with sync_playwright() as playwright:
           const gl=document.querySelector('#game').getContext('webgl');
           const ext=gl.getExtension('EXT_texture_filter_anisotropic');
           if(!ext)return null;
+          const nativeGet=gl.getParameter.bind(gl);
+          const supported=Math.min(8,nativeGet(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
+          let limitsRead=0;
+          gl.getParameter=id=>{
+            if(id===ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)limitsRead++;
+            return nativeGet(id);
+          };
           function sample(filter){
             const tex=gl.createTexture();
             gl.bindTexture(gl.TEXTURE_2D,tex);
@@ -55,11 +62,15 @@ with sync_playwright() as playwright:
             gl.deleteTexture(tex);
             return [value,minFilter];
           }
-          return [sample(gl.LINEAR_MIPMAP_LINEAR),sample(gl.NEAREST_MIPMAP_NEAREST),sample(gl.LINEAR_MIPMAP_NEAREST),
-            Math.min(8,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),gl.getError()];
+          const textures=[sample(gl.LINEAR_MIPMAP_LINEAR),sample(gl.NEAREST_MIPMAP_NEAREST),sample(gl.LINEAR_MIPMAP_NEAREST)];
+          const beforeRestore=limitsRead;
+          gl.canvas.dispatchEvent(new Event('webglcontextrestored'));
+          sample(gl.LINEAR_MIPMAP_LINEAR);
+          return [...textures,supported,gl.getError(),beforeRestore,limitsRead];
         }""")
         if sampling:
-            linear,nearest,stepped,supported,error=sampling
+            linear,nearest,stepped,supported,error,initial_queries,total_queries=sampling
+            assert (initial_queries,total_queries)==((1,2) if enabled else (0,0))
             assert linear==[supported if enabled else 1,9987] and nearest==[1,9984] and error==0
             assert stepped==([supported,9987] if enabled else [1,9985])
             print(f'WebGL smoothing={enabled}: antialias={values[0]["antialias"]}, linear={linear}x, nearest={nearest}x')

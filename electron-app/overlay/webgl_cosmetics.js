@@ -4,7 +4,15 @@
 (() => {
 'use strict';
 if(location.protocol!=='https:'||!['kirka.io','www.kirka.io'].includes(location.hostname)||window.__KS_WEBGL_COSMETICS__)return;
-const KEY='ksclient.webgl.v114', hooked=new WeakSet(), records=new Set();
+const KEY='ksclient.webgl.v114', hooked=new WeakMap(), records=new Set();
+// A map or canvas replacement must release its textures, render buffers and hooks.
+// The context owns its record. The iterable index does not keep a context alive.
+function* liveRecords(){
+ for(const ref of records){
+   const record=ref.deref();
+   if(record)yield record;else records.delete(ref);
+ }
+}
 const defaults={enabled:false,assetURL:'',skinURL:'',hue:0,saturation:100,brightness:100,scale:100,offsetX:0,offsetY:0,offsetZ:0,matrixSignature:''};
 function lowMode(){
  try{return JSON.parse(localStorage.getItem('ksclient.settings.alpha')||'{}')?.qualityProfile==='Ultra Low';}
@@ -89,7 +97,7 @@ function syncTexture(r){
  if(needed&&r.gl.texImage2D===r.origTex)r.gl.texImage2D=r.tex;
  if(!needed&&r.gl.texImage2D===r.tex)r.gl.texImage2D=r.origTex;
 }
-function updateTextureHooks(){for(const r of records)syncTexture(r);}
+function updateTextureHooks(){for(const r of liveRecords())syncTexture(r);}
 
 function matchVisiblePreview(){
  if(lowMode())return 'Ultra Low is active.';
@@ -237,13 +245,13 @@ function reload(){
  if(cfg.enabled&&hasBoundPoses)refreshSelection();
  else{selectionObserver?.disconnect();selectionRoot=null;selectedName='';}
  loadImage();
- for(const record of records){syncMatrix(record);syncTexture(record);}
+ for(const record of liveRecords()){syncMatrix(record);syncTexture(record);}
 }
 reload();
 let fallbackOriginal=null, fallbackWrapped=null, unsubscribe=null, hookup='not-installed';
 function install(gl,canvas){
  if(!gl||hooked.has(gl))return;
- hooked.add(gl);contexts++;
+ contexts++;
  const rawTex=gl.texImage2D, rawMatrix=gl.uniformMatrix4fv;
  const pass=foregroundPose(gl,canvas,rawMatrix);
  const origTex=(...args)=>Reflect.apply(rawTex,gl,args);
@@ -302,7 +310,7 @@ function install(gl,canvas){
  }
  try{
   const record={gl,origTex:rawTex,origMatrix:rawMatrix,tex,matrix,pass};
-  records.add(record);syncMatrix(record);syncTexture(record);
+  hooked.set(gl,record);records.add(new WeakRef(record));syncMatrix(record);syncTexture(record);
  }catch(e){diagnostic='Read-only WebGL context; hook refused: '+String(e.message).slice(0,100)}
  canvas.addEventListener('webglcontextlost',()=>{pass.reset();imageGeneration++;images.clear();diagnostic='Context lost, awaiting recovery'},{passive:true});
  canvas.addEventListener('webglcontextrestored',()=>reload(),{passive:true});
@@ -352,6 +360,6 @@ window.__KS_WEBGL_COSMETICS__=Object.freeze({
  matchVisiblePreview,
  matchedPreview:verifiedPreview,
  refresh:reload,
- restore:()=>{refreshOff?.();selectionObserver?.disconnect();clearTimeout(probeTimeout);unsubscribe?.();window.removeEventListener('ks-render-observer-ready',connect);window.removeEventListener('ks-webgl-settings',reload);window.removeEventListener('ks-performance-mode',reload);for(const r of records){r.pass.setEnabled(false);if(r.gl.texImage2D===r.tex)r.gl.texImage2D=r.origTex;if(r.gl.uniformMatrix4fv===r.matrix)r.gl.uniformMatrix4fv=r.origMatrix;}if(fallbackWrapped&&HTMLCanvasElement.prototype.getContext===fallbackWrapped)HTMLCanvasElement.prototype.getContext=fallbackOriginal;}
+ restore:()=>{refreshOff?.();selectionObserver?.disconnect();clearTimeout(probeTimeout);unsubscribe?.();window.removeEventListener('ks-render-observer-ready',connect);window.removeEventListener('ks-webgl-settings',reload);window.removeEventListener('ks-performance-mode',reload);for(const r of liveRecords()){r.pass.setEnabled(false);if(r.gl.texImage2D===r.tex)r.gl.texImage2D=r.origTex;if(r.gl.uniformMatrix4fv===r.matrix)r.gl.uniformMatrix4fv=r.origMatrix;}if(fallbackWrapped&&HTMLCanvasElement.prototype.getContext===fallbackWrapped)HTMLCanvasElement.prototype.getContext=fallbackOriginal;}
 });
 })();

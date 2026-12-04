@@ -1,4 +1,4 @@
-"""Engine-independent KS Client 1.0.50 UI smoke test in local Chromium.
+"""Engine-independent KS Client 1.0.51 UI smoke test in local Chromium.
 Not a live test of Windows Electron, CEF, or FPS unlock.
 """
 from pathlib import Path
@@ -48,6 +48,12 @@ with sync_playwright() as play:
     {gpu:'enabled',angle:'default',devTools:false,contextMenu:false,uncapFps:false},false,'')""")
   page.locator('.ks-tab[data-group="Graphics"]').click()
   page.locator('.ks-subtab[data-tab="Performance"]').click()
+  priority=page.locator('[data-setting="prioritizeMatchInput"]')
+  assert priority.is_checked()
+  priority.uncheck()
+  assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).prioritizeMatchInput===false")
+  assert page.evaluate("window.__out.filter(m=>m.type==='update-config').at(-1).prioritizeMatchInput===false")
+  priority.check()
   page.evaluate("""() => {
     const select=document.querySelector('#ks-client-root').shadowRoot.querySelector('[data-setting="fpsLimit"]');
     select.value='0'; select.dispatchEvent(new Event('change',{bubbles:true}));
@@ -130,8 +136,8 @@ with sync_playwright() as play:
   assert page.locator('[data-setting="crosshairEnabled"]').count()==1
   page.locator('.ks-tab[data-group="Advanced"]').click()
   page.locator('.ks-subtab[data-tab="General"]').click()
-  assert page.locator('.ks-release').first.inner_text().startswith('KS Client Beta 1.0.50')
+  assert page.locator('.ks-release').first.inner_text().startswith('KS Client Beta 1.0.51')
   assert not errors,(width,errors)
-  print('PASS 1.0.50 engine UI',width,height)
+  print('PASS 1.0.51 engine UI',width,height)
   page.close()
  browser.close()

@@ -9,7 +9,14 @@
   const KEY='ksclient.settings.alpha';
   const modules=new Map(), events=new Map(), status={started:false,scene:'unknown',healthy:[],errors:{},checks:0,lastChange:0};
   let settings={};
-  const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(_){return {}}};
+  let previousSettingsText;
+  function read(){
+    try{
+      const text=localStorage.getItem(KEY);
+      if(text!==previousSettingsText){settings=JSON.parse(text||'{}')||{};previousSettingsText=text;}
+    }catch{settings={};previousSettingsText=undefined;}
+    return settings;
+  }
   const isMatch=()=>/^\/(games\/|hub\/ranked)/.test(location.pathname);
   const safeRoom=value=>{
     try{const u=new URL(String(value).trim());return u.protocol==='https:'&&

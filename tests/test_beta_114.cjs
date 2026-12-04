@@ -1,5 +1,5 @@
 'use strict';
-// KS Beta 1.0.50 regression: independent FPS controls, external status
+// KS Beta 1.0.51 regression: independent FPS controls, external status
 // always clears, CEF fullscreen native command exists and Settings translations.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -10,7 +10,7 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const ui=read('electron-app/overlay/overlay.js');
 const pacer=read('electron-app/overlay/frame_pacer.js');
 const workflow=read('.github/workflows/windows-build.yml');
-assert(ui.includes("const CLIENT_VERSION='1.0.50'"));
+assert(ui.includes("const CLIENT_VERSION='1.0.51'"));
 for(const cap of [30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,1000,2000])
   assert(ui.match(/const fpsOptions=\[([^\]]+)/)[1].split(',').map(Number).includes(cap));
 assert(ui.includes('canvas.width!==Math.round(width*dpr)'));
@@ -34,7 +34,7 @@ assert(ui.includes('Object.entries(languageNames).map'));
 assert(!read('installer/main_windows.go').includes('extraLocales'));
 assert(!read('uninstaller/main_windows.go').includes('extraLocales'));
 assert(workflow.includes('node tests/test_beta_114.cjs'));
-console.log('PASS Beta 1.0.50: fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
+console.log('PASS Beta 1.0.51: fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
 
 // Simulate a 180 Hz browser clock, including timeout wakeups, cancellation and menu transitions.
 let now=0,next=0,clockReadCost=0;
@@ -156,6 +156,19 @@ for (const hz of [60,75,120,144,165,180,200,240,280,300,360,480,540]) {
 }
 console.log('PASS 221 monitor/target combinations on simulated native clocks (60–540 Hz)');
 
+// A game that requests its successor at the start of its drawing work should
+// already have a native repaint pending. Cancelling it must leave no idle wake.
+p.setLimit(0);
+let forwarded=false;
+win.requestAnimationFrame(()=>{
+ const id=win.requestAnimationFrame(()=>assert.fail('cancelled early native request delivered'));
+ forwarded=raf.size===1;
+ win.cancelAnimationFrame(id);
+});
+advance(1,180);
+assert(forwarded);
+assert.equal(raf.size,0);
+
 // A delayed refresh followed by an early one is still two real repaints.
 p.setDisplaySync(true);p.setRefreshRate(180);p.setLimit(180);
 deliveries=0;pending=win.requestAnimationFrame(game);
@@ -179,7 +192,18 @@ for(const cap of [120,144,180,240,360,1000,2000]){
  const rate=deliveries*1000/(now-start);
  assert(Math.abs(rate-cap)<2,JSON.stringify({cap,rate}));
 }
-assert(waits>0);
+assert.equal(waits,0,'input priority must never wait synchronously inside a frame');
+// When the GPU grants roughly 95 frames/s, a 360 target must not add
+// a late 1 ms timer to frames that are already over budget.
+p.setLimit(360);pending=win.requestAnimationFrame(game);
+advance(280,95);const busy=p.getStats();
+advance(950,95);const settled=p.getStats();
+assert.equal(settled.completedFrames-busy.completedFrames,950);
+assert.equal(settled.timerWakes-busy.timerWakes,0);
+win.cancelAnimationFrame(pending);
+p.setInputPriority(false);
+p.setLimit(180);pending=win.requestAnimationFrame(game);advance(500,2500);win.cancelAnimationFrame(pending);
+assert(waits>0,'the previous pacing mode remains available');
 
 // An idle compositor returns the next grant at desktop cadence after a skip.
 clockReadCost=.002;

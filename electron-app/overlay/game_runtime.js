@@ -58,20 +58,23 @@
   const stats=elements=>Object.fromEntries(elements.map(([key,el])=>[key,number(el)]));
   let hudTargets=[],hudObserver=null,hudTimer=null;
   function observeStats(targets){
-    if(targets.length===hudTargets.length && targets.every((el,i)=>el===hudTargets[i]))return;
+    if(targets.length===hudTargets.length && targets.every((entry,i)=>entry[1]===hudTargets[i][1]))return;
     hudObserver?.disconnect();hudTargets=targets;
     if(!targets.length)return;
     hudObserver??=new MutationObserver(()=>{
       if(hudTimer!==null||document.hidden)return;
       hudTimer=setTimeout(()=>{hudTimer=null;if(started&&!document.hidden && !document.documentElement.hasAttribute('data-ks-ultra-low') && scene==='match' && location.pathname===path){
-        const values=stats(statElements());
+        // The periodic scan rebinds replaced HUD fields. Score mutations only
+        // read the nodes already selected for this match.
+        const values=Object.fromEntries(hudTargets.map(([key,el])=>[key,
+          el?.isConnected && el.getClientRects().length && getComputedStyle(el).visibility==='visible' ? number(el) : null]));
         if(Object.keys(statsSelectors).some(key=>values[key]!==snapshot.stats[key])){
           snapshot={...snapshot,stats:values};
           emit('stats',{...values,source:'visible Kirka HUD'});
         }
       }},50);
     });
-    for(const target of targets)hudObserver.observe(target,{subtree:true,childList:true,characterData:true});
+    for(const [,target] of targets)if(target)hudObserver.observe(target,{subtree:true,childList:true,characterData:true});
   }
   const emit=(name,detail)=>{
     const event=Object.freeze({type:name,at:Date.now(),detail});
@@ -110,7 +113,7 @@
     const values=collect?stats(elements):{kills:null,deaths:null,assists:null,headshotPercent:null};
     compatibility=capabilities(scene);
     snapshot={scene,stats:values,source:'visible DOM only',route:path};
-    observeStats(elements.map(([,el])=>el).filter(Boolean));
+    observeStats(elements);
     if(collect)attachFeeds();else detachFeeds();
     if(previous.route && path!==previous.route)emit('route',{from:previous.route,to:path});
     if(scene!==previous.scene){
@@ -158,8 +161,10 @@
   function start(){
     if(started||!document.body)return;started=true;
     observer=new MutationObserver(()=>{
-      // top-level only; HUD is observed only at targeted feed roots
-      if(!queued){queued=true;queueMicrotask(()=>{queued=false;if(started&&!document.hidden)update()});}
+      // Body-level particles and transient notifications can change every frame.
+      // Route events and scoped HUD observers still deliver independently.
+      if(queued!==null)return;
+      queued=setTimeout(()=>{queued=null;if(started&&!document.hidden)update();},scene==='match'?120:0);
     });
     window.navigation?.addEventListener('currententrychange',update);
     window.addEventListener('ks-performance-mode',update);
@@ -170,9 +175,9 @@
     document.addEventListener('pointerlockerror',inputError);
     document.addEventListener('visibilitychange',onVisible);onVisible();
   }
-  let queued=false;
+  let queued=null;
   function onVisible(){
-    clearInterval(timer);
+    clearInterval(timer);clearTimeout(queued);queued=null;
     timer=null;
     if(document.hidden){
       detachFeeds();
@@ -191,7 +196,7 @@
   function inputError(){emit('input-error',{locked:false,source:'native DOM pointerlockerror'});}
   function stop(){
     document.removeEventListener('visibilitychange',onVisible);
-    clearInterval(timer);timer=null;observer?.disconnect();observer=null;detachFeeds();
+    clearInterval(timer);clearTimeout(queued);queued=null;timer=null;observer?.disconnect();observer=null;detachFeeds();
     window.navigation?.removeEventListener('currententrychange',update);
     window.removeEventListener('ks-performance-mode',update);
     window.removeEventListener('popstate',update);window.removeEventListener('hashchange',update);

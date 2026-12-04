@@ -59,7 +59,7 @@ jobs:
         with:
           go-version: '1.27.4'
           cache: false
-      - name: Cross-compile 1.0.50 Windows launcher and updater
+      - name: Cross-compile 1.0.51 Windows launcher and updater
         shell: bash
         run: |
           cd launcher
@@ -83,6 +83,7 @@ jobs:
           node --check electron-app/overlay/advanced_integration.js
           node --check electron-app/overlay/freeze_guard.js
           node --check electron-app/swapper.cjs
+          node tests/test_update_prefetch.cjs
           node tests/test_kirka_stats.cjs
           node --check electron-app/overlay/kirka_stats.js
           node tests/test_workshop_128.cjs
@@ -190,6 +191,9 @@ jobs:
       - name: Test Kirka Stats in the Windows KS Client window
         shell: pwsh
         run: ./ci/Test-GameResolution.ps1 -Test stats
+      - name: Compare match frames, input and HUD work with Beta 1.0.50 on Windows
+        shell: pwsh
+        run: ./ci/Test-GameResolution.ps1 -Test match
       - name: Measure actual WebGL output at fixed resolutions
         shell: pwsh
         run: ./ci/Test-GameResolution.ps1
@@ -253,7 +257,7 @@ jobs:
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') ||
           (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.50'))
+          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.51'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

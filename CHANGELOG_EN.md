@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.51
+
+See [Match frame pacing and input priority](RELEASE_BETA_151_EN.md).
+
 ## Beta 1.0.50
 
 See [Automatic Discord Rich Presence](RELEASE_BETA_150_EN.md).
