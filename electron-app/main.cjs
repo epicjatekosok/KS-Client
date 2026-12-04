@@ -1,5 +1,5 @@
 'use strict';
-// KS Client Beta 1.0.50: real Electron host. No WebView2 dependency.
+// KS Client Beta 1.0.51: real Electron host. No WebView2 dependency.
 const { app, BrowserWindow, ipcMain, screen, dialog, session, shell } = require('electron');
 const {execFile,spawn}=require('node:child_process');
 const fs = require('node:fs');
@@ -12,7 +12,7 @@ if (probeArg) {
   graphicsHost.runProbe(app,BrowserWindow,probeArg.slice('--ks-probe-angle='.length));
   return;
 }
-const APP_VERSION = 'Beta 1.0.50';
+const APP_VERSION = 'Beta 1.0.51';
 const GAME = 'https://kirka.io/';
 const STATS = 'https://kirka-stats.lovable.app/';
 const CLANS = 'https://kirka-clan-tracker-notpro9.lovable.app/';
@@ -22,7 +22,7 @@ const ROOT = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppDa
 const PROFILE = path.join(ROOT,'ElectronProfile');
 const PREFS_FILE = path.join(ROOT, 'browser-settings.json');
 const UPDATE_PREFS_FILE = path.join(ROOT, 'updater-preferences.json');
-const LOG_FILE = path.join(ROOT, 'electron-1.0.50.log');
+const LOG_FILE = path.join(ROOT, 'electron-1.0.51.log');
 fs.mkdirSync(ROOT,{recursive:true});
 fs.mkdirSync(PROFILE,{recursive:true});
 app.setPath('userData', PROFILE);
@@ -112,14 +112,17 @@ function readUpdatePreferences(){
   try{
     const raw=JSON.parse(fs.readFileSync(UPDATE_PREFS_FILE,'utf8'));
     if(!raw || typeof raw!=='object')throw Error('Invalid updater preferences');
-    return {automatic:raw.automatic!==false,autoDownload:raw.autoDownload!==false,
+    return {automatic:raw.automatic!==false,autoDownload:raw.autoDownload!==false,prioritizeMatchInput:raw.prioritizeMatchInput!==false,
       channel:['alpha','beta','stable'].includes(raw.channel)?raw.channel:'beta'};
-  }catch(_){return {automatic:true,autoDownload:true,channel:'beta'};}
+  }catch(_){return {automatic:true,autoDownload:true,prioritizeMatchInput:true,channel:'beta'};}
 }
 let nativeUpdatePreferences=readUpdatePreferences();
 function saveUpdatePreferences(raw){
-  nativeUpdatePreferences={automatic:raw.automatic===true,autoDownload:raw.autoDownload===true,
+  const previousChannel=nativeUpdatePreferences.channel;
+  nativeUpdatePreferences={automatic:raw.automatic===true,autoDownload:raw.autoDownload===true,prioritizeMatchInput:raw.prioritizeMatchInput!==false,
     channel:['alpha','beta','stable'].includes(raw.channel)?raw.channel:'beta'};
+  if(!nativeUpdatePreferences.automatic || !nativeUpdatePreferences.autoDownload || previousChannel!==nativeUpdatePreferences.channel)prefetch.clear();
+  prefetch.setBlocked(matchBusy && nativeUpdatePreferences.prioritizeMatchInput);
   try{fs.writeFileSync(UPDATE_PREFS_FILE,JSON.stringify(nativeUpdatePreferences),{encoding:'utf8',mode:0o600});}
   catch(e){log('Updater preference save failed: '+String(e.message||e).slice(0,80))}
 }
@@ -139,7 +142,7 @@ function updateSplashStatus(status){
 function emitUpdateStatus(payload){
   if(!payload || typeof payload!=='object'||Array.isArray(payload))return;
   const safe={state:String(payload.state||'error').slice(0,40),
-      current:String(payload.current||'1.0.50').slice(0,40),
+      current:String(payload.current||'1.0.51').slice(0,40),
       version:String(payload.version||'').slice(0,40),
       channel:String(payload.channel||nativeUpdatePreferences.channel).slice(0,12),
       message:String(payload.message||'').slice(0,380),
@@ -169,6 +172,22 @@ function execUpdater(args,callback){
     catch(e){callback(new Error('Updater returned invalid JSON: '+e.message),null)}
   });
 }
+let matchBusy=false;
+const prefetch=require('./update-prefetch.cjs')((channel,finished)=>{
+  const file=updaterPath();
+  const worker=execFile(file,['--ks-update-prefetch-managed','--channel='+channel],
+    {cwd:path.dirname(file),windowsHide:true,maxBuffer:65536},(error,stdout)=>{
+      let ok=false;
+      try{ok=!error && JSON.parse(stdout).state==='cached';}catch{}
+      finished(ok);
+    });
+  worker.stdin.on('error',()=>{});
+  return ()=>worker.stdin.end();
+});
+function setMatchBusy(playing){
+  matchBusy=playing;
+  prefetch.setBlocked(playing && nativeUpdatePreferences.prioritizeMatchInput);
+}
 function checkKSUpdate(channel,automatic,autoDownload){
   if(updateCheckInProgress){emitUpdateStatus({state:'checking',message:'A GitHub release check is already in progress…'});return;}
   if(automatic && Date.now()-lastAutoUpdateCheck<24*60*60*1000)return;
@@ -179,10 +198,9 @@ function checkKSUpdate(channel,automatic,autoDownload){
     updateCheckInProgress=false;
     if(err){emitUpdateStatus({state:'error',message:err.message});return;}
     emitUpdateStatus(result);
-    if(automatic&&autoDownload&&nativeUpdatePreferences.automatic&&nativeUpdatePreferences.autoDownload&&result.state==='available')
-      execUpdater(['--ks-update-prefetch','--channel='+channel],(ignored,response)=>{
-        if(!ignored&&response?.state==='started')emitUpdateStatus({...result,message:'Update download started in background.'});
-      });
+    if(automatic&&autoDownload&&nativeUpdatePreferences.automatic&&nativeUpdatePreferences.autoDownload&&
+       channel===nativeUpdatePreferences.channel&&result.state==='available'&&!result.cached)
+      prefetch.queue(channel,()=>emitUpdateStatus({...result,cached:true,message:'Verified update downloaded.'}));
   });
 }
 async function installKSUpdate(channel,language){
@@ -441,6 +459,10 @@ function createWindow(){
   win.on('unresponsive',()=>{graphicsFault='Game window unresponsive';startup.fail();log(graphicsFault);});
 
   win.webContents.on('did-start-navigation',(event,_url,inPlace,mainFrame)=>{
+    if(event.isMainFrame ?? mainFrame){
+      const next=event.url ?? _url;
+      if(typeof next==='string')setMatchBusy(validURL(next,true) && /^\/games(?:\/|$)/.test(new URL(next).pathname));
+    }
     if((event.isMainFrame ?? mainFrame) && !(event.isSameDocument ?? inPlace))gameDisplay.leave();
   });
   // No game setWindowOpenHandler, did-create-window OAuth wrapper,
@@ -452,7 +474,7 @@ function createWindow(){
     if(switchProbe)return;
     if(!validURL(win.webContents.getURL()))return;
     // Frame pacer is also installed at document start by preload where possible.
-    // The overlay runs after the page DOM exists, retaining its 1.0.50 settings UI.
+    // The overlay runs after the page DOM exists, retaining its 1.0.51 settings UI.
     try{
       // Let Kirka's original email/password and OAuth buttons handle their
       // own events without any injected KS listeners or render hooks.
@@ -664,6 +686,7 @@ function receiveMessage(event, raw){
     case 'menu-resolution':setWindowSize(String(raw.preset||'native'));break;
     case 'engine-switch':switchEngine(raw.engine);break;
     case 'engine-info':jsCall('setEngineInfo','Electron');break;
+    case 'match-activity':if(typeof raw.playing==='boolean')setMatchBusy(raw.playing || /^\/games(?:\/|$)/.test(new URL(source).pathname));break;
     case 'update-config': {
       saveUpdatePreferences(raw);
       if(lastNativeUpdateStatus)emitUpdateStatus(lastNativeUpdateStatus);
@@ -885,6 +908,7 @@ app.whenReady().then(()=>{
   }
 }).catch(e=>{log(e.stack||e);dialog.showErrorBox('KS Client Electron',String(e.message||e));app.exit(1)});
 app.on('will-quit',event=>{
+  prefetch.clear();
   const cleanup=presence.stop();
   if(cleanup){
     event.preventDefault();

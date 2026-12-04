@@ -5,6 +5,7 @@
 package main
 
 import (
+ "context"
  "crypto/sha256"
  "encoding/hex"
  "encoding/json"
@@ -139,12 +140,12 @@ func updateHTTP() *http.Client {
 		},
 	}
 }
-func releaseFeed(client *http.Client)([]updateRelease,error){
+func releaseFeed(ctx context.Context,client *http.Client)([]updateRelease,error){
  // This lists enough recent releases for all supported channels without
  // fetching the large historical feed. GitHub API responses are untrusted:
  // chooseUpdate/validUpdateAsset still enforce exact names, digests and URLs.
  endpoint:="https://api.github.com/repos/"+updateRepo+"/releases?per_page=20"
- request,e:=http.NewRequest("GET",endpoint,nil);if e!=nil{return nil,e}
+ request,e:=http.NewRequestWithContext(ctx,"GET",endpoint,nil);if e!=nil{return nil,e}
  request.Header.Set("Accept","application/vnd.github+json")
  request.Header.Set("User-Agent","KS-Client-Updater/"+releaseTrack+"-"+version)
  request.Header.Set("X-GitHub-Api-Version","2022-11-28")
@@ -159,16 +160,16 @@ func releaseFeed(client *http.Client)([]updateRelease,error){
  if e=json.NewDecoder(io.LimitReader(response.Body,3*1024*1024)).Decode(&releases);e!=nil{return nil,e}
  return releases,nil
 }
-func getUpdates()(updateChoice,bool,error){
+func getUpdates(ctx context.Context)(updateChoice,bool,error){
  client:=updateHTTP()
- releases,err:=releaseFeed(client)
+ releases,err:=releaseFeed(ctx,client)
  if err!=nil{
   // Retry only transient network errors, not 403/404 or a malformed feed.
   // The entire retry is limited to less than the Electron caller's timeout.
   var networkError interface{Timeout()bool}
   if errors.As(err,&networkError)||errors.Is(err,io.EOF) {
    time.Sleep(350*time.Millisecond)
-   releases,err=releaseFeed(client)
+   releases,err=releaseFeed(ctx,client)
   }
  }
  if err!=nil{
@@ -238,7 +239,7 @@ func startVerifiedUpdate(setup, target string, asset updateAsset) (*exec.Cmd, er
 	}
 	return cmd, nil
 }
-func downloadUpdate(choice updateChoice,progress func(int64,int64)) (string,error){
+func downloadUpdate(ctx context.Context,choice updateChoice,progress func(int64,int64)) (string,error){
  dest:=updateCachePath(choice)
  if validCached(choice){
   if err:=markUpdateOrigin(dest,choice.asset.URL);err!=nil{return "",err}
@@ -247,7 +248,7 @@ func downloadUpdate(choice updateChoice,progress func(int64,int64)) (string,erro
  }
  if e:=os.MkdirAll(filepath.Dir(dest),0700);e!=nil{return "",e}
  client:=updateHTTP();client.Timeout=30*time.Minute
- request,e:=http.NewRequest("GET",choice.asset.URL,nil);if e!=nil{return "",e}
+ request,e:=http.NewRequestWithContext(ctx,"GET",choice.asset.URL,nil);if e!=nil{return "",e}
  request.Header.Set("User-Agent","KS-Client-Updater/"+releaseTrack+"-"+version)
  response,e:=client.Do(request);if e!=nil{return "",e};defer response.Body.Close()
  if response.StatusCode!=200{return "",fmt.Errorf("update download HTTP %d",response.StatusCode)}
@@ -303,8 +304,21 @@ func statusJSON(value map[string]interface{}){
  encoder:=json.NewEncoder(os.Stdout)
  _=encoder.Encode(value)
 }
+// EOF means the owning Electron window entered a match or exited. Cancel the
+// HTTP request so the response, staging file and network connection are closed.
+func managedPrefetchCLI(){
+ ctx,cancel:=context.WithCancel(context.Background())
+ defer cancel()
+ go func(){_,_ = io.Copy(io.Discard,os.Stdin);cancel()}()
+ choice,found,err:=getUpdates(ctx)
+ if err==nil && found{
+  _,err=downloadUpdate(ctx,choice,nil)
+  if err==nil{statusJSON(map[string]interface{}{"state":"cached"});return}
+ }
+ statusJSON(map[string]interface{}{"state":"unavailable"})
+}
 func checkUpdateCLI(){
- choice,found,e:=getUpdates()
+ choice,found,e:=getUpdates(context.Background())
  if e!=nil {statusJSON(map[string]interface{}{"state":"unavailable","message":e.Error()});return}
  if !found{statusJSON(map[string]interface{}{"state":"current","message":"No newer verified release on the selected channel."});return}
  statusJSON(map[string]interface{}{
@@ -349,11 +363,11 @@ func updateWorkerCLI(mode,target string,waitPID int){
   return
  }
  if _,e:=os.Stat(filepath.Join(target,"KS-Client.exe"));e!=nil{return}
- choice,found,e:=getUpdates()
+ choice,found,e:=getUpdates(context.Background())
  if e!=nil{showUpdateError(e);return}
  if !found{showUpdateError(errors.New("No newer release available."));return}
  if mode=="prefetch"{
-  _,e=downloadUpdate(choice,nil)
+  _,e=downloadUpdate(context.Background(),choice,nil)
   if e!=nil{appendLog("Update prefetch: "+e.Error())}
   return
  }
@@ -364,7 +378,7 @@ func updateWorkerCLI(mode,target string,waitPID int){
  go func(){
   w.Update("DOWNLOADING","Getting verified standalone installer…",.01)
   lastUpdate:=time.Now().Add(-time.Second)
-  setup,err:=downloadUpdate(choice,func(n,total int64){
+  setup,err:=downloadUpdate(context.Background(),choice,func(n,total int64){
    if time.Since(lastUpdate)<250*time.Millisecond&&n<total{return}
    lastUpdate=time.Now()
    w.Update("DOWNLOADING",fmt.Sprintf("%.0f / %.0f MB",float64(n)/1048576,float64(total)/1048576),float64(n)/float64(total)*.85)
@@ -405,6 +419,7 @@ func handleUpdateCLI(args []string)bool{
   case arg=="--ks-update-check":mode="check"
   case arg=="--ks-update-self-test":mode="self-test"
   case arg=="--ks-update-install":mode="install"
+  case arg=="--ks-update-prefetch-managed":mode="managed-prefetch"
   case arg=="--ks-update-prefetch":mode="prefetch"
   case arg=="--ks-update-worker":worker=true
   case strings.HasPrefix(arg,"--mode="):if worker{mode=strings.TrimPrefix(arg,"--mode=")}
@@ -422,6 +437,7 @@ func handleUpdateCLI(args []string)bool{
   }
   return true
  }
+ if mode=="managed-prefetch"{managedPrefetchCLI();return true}
  if mode=="check"{checkUpdateCLI();return true}
  if mode=="self-test"{statusJSON(map[string]interface{}{"state":"ready","message":"Launcher update CLI ready; no network used."});return true}
  if mode!="install"&&mode!="prefetch"{return true}

@@ -1,4 +1,4 @@
-"""KS alpha 1.0.50 source contracts for CEF/Electron stability and updates."""
+"""KS alpha 1.0.51 source contracts for CEF/Electron stability and updates."""
 from pathlib import Path
 r=Path(__file__).resolve().parents[1]
 a=(r/'electron-app/overlay/overlay.js').read_text(encoding='utf8')
@@ -15,6 +15,6 @@ assert "app.getAppMetrics()" in (r/'electron-app/main.cjs').read_text()
 assert "host?.cpu?.percentCPUUsage" in (r/'electron-app/main.cjs').read_text()
 assert "Timeout:18*time.Second" in ''.join((r/'launcher/update_windows.go').read_text().split())
 assert "KS_PUBLIC_RELEASE_TOKEN" in (r/'ci/Publish-Release.ps1').read_text()
-assert 'v1.0.50-beta' in (r/'ci/Publish-Release.ps1').read_text()
-assert 'RELEASE_BETA_150_EN.md' in (r/'ci/Publish-Release.ps1').read_text()
-print('PASS: 1.0.50 both engines, diagnostics, Electron-first and honest update feed')
+assert 'v1.0.51-beta' in (r/'ci/Publish-Release.ps1').read_text()
+assert 'RELEASE_BETA_151_EN.md' in (r/'ci/Publish-Release.ps1').read_text()
+print('PASS: 1.0.51 both engines, diagnostics, Electron-first and honest update feed')

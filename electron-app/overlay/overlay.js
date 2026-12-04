@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.50 – Electron unified game overlay. */
+/* KS Client Beta 1.0.51 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.50';
+  const CLIENT_VERSION='1.0.51';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -81,7 +81,7 @@
     eyeEnabled: false, eyePreset: 'Normal', eyeBrightness: 100, eyeContrast: 100, eyeSaturation: 100, eyeWarmth: 0, eyeSoftness: 0,
     comfortStillMenus:false, comfortReading:false,
     breakReminderMinutes: 0,
-    lowLatency: false,
+    lowLatency: false, prioritizeMatchInput: true,
     performancePreset: 'Automatic',
     themePreset:'Amber',
     ...Object.fromEntries(Object.entries(baseColors).map(([key,[role]])=>[key,amberPalette[role]])),
@@ -272,7 +272,7 @@
   const resetSections = Object.freeze({
     General: [],
     Display: ['smoothGameEdges','menuResolution','gameResolution','uiScale','showFPS','fpsSource','fpsPosition'],
-    Performance: ['fpsLimit','fpsMode','lobbyCap','settingsCap','backgroundCap','qualityProfile','smoothPreset','limitSettingsFPS','limitLobbyFPS','protectUnlockedMenus','limitUnfocusedFPS','showGraph','lowLatency','performancePreset','uiAnimations'],
+    Performance: ['fpsLimit','fpsMode','lobbyCap','settingsCap','backgroundCap','qualityProfile','smoothPreset','limitSettingsFPS','limitLobbyFPS','protectUnlockedMenus','limitUnfocusedFPS','showGraph','lowLatency','prioritizeMatchInput','performancePreset','uiAnimations'],
     'Frame Stability': [],
     'Game Integration':['lookInputMode','gameKeystrokes','gameStats','gameKeysPosition','gameKeysScale','gameAutoMouseCapture','gameQuickJoin','gameListFilters','gameScreenshotKey'],
     'Eye Comfort': ['eyeEnabled','eyePreset','eyeBrightness','eyeContrast','eyeSaturation','eyeWarmth','eyeSoftness','comfortStillMenus','comfortReading','breakReminderMinutes'],
@@ -309,6 +309,7 @@
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} syncUpdatePreferences(); }
   function syncUpdatePreferences() {
     const prefs={automatic:state.autoCheckUpdates===true,autoDownload:state.autoDownloadUpdates===true,
+      prioritizeMatchInput:state.prioritizeMatchInput!==false,
       channel:['alpha','beta','stable'].includes(state.updateChannel)?state.updateChannel:'beta'};
     const fingerprint=JSON.stringify(prefs);
     if(fingerprint!==lastSentUpdatePreferences && notify('update-config',prefs)) lastSentUpdatePreferences=fingerprint;
@@ -1536,6 +1537,8 @@
   "Low": "Alacsony",
   "Balanced": "Kiegyensúlyozott",
   "High Performance": "Nagy teljesítmény",
+  "Prioritize match input and network": "Meccs közbeni bemenet és hálózat előnyben",
+  "Keep the game thread free between frames and postpone automatic update downloads while playing.": "A képkockák között a játék feldolgozhatja a bevitelt és a hálózati eseményeket. Az automatikus frissítésletöltés a meccs végéig vár.",
   "Low Latency Mode": "Alacsony késleltetésű mód",
   "Removes client blur and animation effects; cannot guarantee lower game input or network latency.": "Kikapcsolja a kliens elmosási és animációs effektjeit; nem garantál alacsonyabb bemeneti vagy hálózati késleltetést.",
   "UI Animations": "Felületi animációk",
@@ -2398,6 +2401,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.51',en:['Lighter match HUD updates and camera capture. Match input priority keeps frame waits asynchronous and defers automatic installer downloads during play.'],hu:['Kevesebb kliensoldali munka HUD-frissítéskor és egérrögzítéskor. A meccsprioritás aszinkron képkockaütemezést használ, és elhalasztja az automatikus telepítőletöltést.']},
     {v:'Beta 1.0.50',en:['Automatic Discord Rich Presence shows the KS Client logo and elapsed session time.'],hu:['Az automatikus Discord-aktivitás a KS Client logóját és a kliens indítása óta eltelt időt mutatja.']},
     {v:'Beta 1.0.49',en:['Lighter menus, cleaner Play and Daily Streak buttons, and 16 new reticles.'],hu:['Kisebb menüterhelés, letisztultabb PLAY és Daily Streak gomb, valamint 16 új célkereszt.']},
     {v:'Beta 1.0.45',en:['Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.'],hu:['Témázható natív Kirka-panelek és meccsmenük, egységes KS-beállításgomb és 37 beépített téma.']},
@@ -2804,6 +2808,7 @@
           `<p class="ks-hint">${state.language==='hu'?'Normál szinkron mellett a limiter a kijelző frissítéséhez igazítja a játék animációit. A képernyő frissítését és a GPU-fogyasztást külön mérd.':'With normal sync, fixed targets align game animation steps with repaints where possible. Display refresh and GPU power are separate measurements.'}</p>`+
           selectRow('Smoothness profile','Choose a browser callback pacing target. It cannot guarantee the displayed GPU frame rate.','smoothPreset',[
             {value:'Native',label:'Native / no extra cap'},{value:'Steady90',label:'Steady – 90 FPS'},{value:'Comfort',label:'Comfort – 120 FPS'},{value:'Balanced',label:'Balanced – 144 FPS'},{value:'Smooth',label:'High Smoothness – 165 FPS'}]) +
+          toggleRow('Prioritize match input and network', 'Keep the game thread free between frames and postpone automatic update downloads while playing.', 'prioritizeMatchInput') +
           toggleRow('Low Latency Mode', 'Disables KS Client menu blur and animations. This reduces interface overhead only, not game network latency.', 'lowLatency') +
           toggleRow('UI Animations', 'Allow animations and blur in the KS Client interface.', 'uiAnimations') +
           toggleRow('Reduce rendering in Settings', 'Use the Settings FPS limit while the panel is open.', 'limitSettingsFPS') +
@@ -3767,11 +3772,15 @@
   document.addEventListener('fullscreenchange',syncCrosshair);
   document.addEventListener('visibilitychange',syncCrosshair);
   let crosshairSignature;
+  function updateCommunityButton(){
+    $('ks-discord-quick').style.display=isGamePage && !ultraLow() && !open && !/\/(games\/|hub\/ranked)/.test(location.pathname) && !document.pointerLockElement?'inline-flex':'none';
+  }
   function apply() {
     const low=ultraLow();
     const html=document.documentElement;
     const modeChanged=html.hasAttribute('data-ks-ultra-low')!==low;
     html.toggleAttribute('data-ks-ultra-low',low);
+    window.__KS_FRAME_PACER__?.setInputPriority?.(state.prioritizeMatchInput !== false);
     window.__KS_RENDER_OBSERVER__?.setLookMode?.(state.lookInputMode);
     window.__KS_RENDER_OBSERVER__?.setQuality?.(state.qualityProfile,state.smoothGameEdges);
     if(modeChanged)window.dispatchEvent(new Event('ks-performance-mode'));
@@ -3981,7 +3990,7 @@
     // Keep Settings visible on every Kirka.io route, including weapon selection
     // and active pointer lock. Only the small gear can receive mouse events.
     $('ks-quick').style.display = 'flex';
-    $('ks-discord-quick').style.display=isGamePage && !low && !open && !/\/(games\/|hub\/ranked)/.test(location.pathname) && !document.pointerLockElement?'inline-flex':'none';
+    updateCommunityButton();
 
     syncCrosshair();
     let custom = document.getElementById('ks-client-user-css');
@@ -4685,6 +4694,7 @@
   $('ks-body').addEventListener('click',e=>{const b=e.target.closest('[data-bind]');if(b){recording=b; b.textContent='Press keys…';}});
   window.addEventListener('keydown',e=>{
     if(!e.isTrusted||e.isComposing||e.metaKey)return;
+    if(!recording && !e.ctrlKey && !e.altKey && !/^F\d+$/.test(e.code||e.key) && e.key!=='Escape')return;
     const chord=[e.ctrlKey?'Ctrl':'',e.altKey?'Alt':'',e.shiftKey?'Shift':'',e.code||e.key].filter(Boolean).join('+');
     if(recording && recording.isConnected && open && shadow.activeElement===recording){
       e.preventDefault();e.stopImmediatePropagation();
@@ -4876,11 +4886,14 @@
     notify('game-resolution',{preset:adaptiveHeight});
     nextAdaptiveSample=now+4000;
   }
+  let reportedMatch=null;
   function syncActivityLimit(){
     const scene=window.__KS_GAME_RUNTIME__?.scene;
     // A generic app root can also contain account or loading UI.
     const menuScene=['lobby','servers','friends','profile','market','inventory','room-creation','results'].includes(scene);
     const matchRoute=/^\/games(?:\/|$)/.test(location.pathname);
+    const playing=matchRoute || scene==='match' || !!document.pointerLockElement;
+    if(isGamePage && playing!==reportedMatch && notify('match-activity',{playing}))reportedMatch=playing;
     const verifiedMenu=scene!=='lobby'||document.querySelector('.interface')?.getClientRects().length;
     const lobby=(ultraLow()||state.limitLobbyFPS||(state.protectUnlockedMenus&&browserActive.uncapFps)) &&
       ((menuScene && verifiedMenu)||window.__KS_KIRKA_STATS__?.isOpen?.()) &&
@@ -5157,7 +5170,7 @@
     document.addEventListener('pointerlockchange',()=>{
       const node=$('ks-pointer-status');
       if(node)node.textContent=L(document.pointerLockElement?'CAPTURED — ESC releases':'RELEASED — click game to capture');
-      apply();
+      updateCommunityButton();
     });
     renderTab();
     apply();

@@ -7,9 +7,11 @@
   const nativeRAF = window.requestAnimationFrame.bind(window);
   const nativeCancel = window.cancelAnimationFrame.bind(window);
   const valid = n => Number.isFinite(n) && n >= 0 && n <= 2000;
-  let target = 0;
+  let target = 0, prioritizeInput = true;
   try {
-    const value = JSON.parse(localStorage.getItem('ksclient.settings.alpha') || '{}').fpsLimit;
+    const prefs = JSON.parse(localStorage.getItem('ksclient.settings.alpha') || '{}') || {};
+    const value = prefs.fpsLimit;
+    prioritizeInput = prefs.prioritizeMatchInput !== false;
     if (valid(value)) target = value;
   } catch {}
   let activityLimit = 0, menuCap = 30, menuLimited = false;
@@ -62,7 +64,7 @@
   }
   let clockUnavailable=false;
   function useFrameClock(cap) {
-    return !synced && cap>=120 && cap<1000 && !activityLimit && !menuLimited && !document.hidden &&
+    return !prioritizeInput && !synced && cap>=120 && cap<1000 && !activityLimit && !menuLimited && !document.hidden &&
       document.pointerLockElement && !clockUnavailable && typeof window.__KS_FRAME_CLOCK__?.wait==='function';
   }
   function schedule() {
@@ -71,10 +73,14 @@
     // In unlocked Chromium an empty native frame can put the compositor back
     // on its idle cadence. Request one productive native frame near its deadline.
     // At 1000 FPS and above the entire frame budget is at most one millisecond.
-    if ((!synced && cap >= 1000) || useFrameClock(cap)) { requestPaint(); return; }
+    if (!cap) { paint = nativeRAF(onPaint); return; }
+    if ((!synced && cap >= 1000 && !prioritizeInput) || useFrameClock(cap)) { requestPaint(); return; }
     const lead = synced ? (refresh ? 1000 / refresh : 16.7) : Math.min(950 / cap, nativeLatency + wakeDelay);
     const remaining = cap && deadline !== null ? deadline - performance.now() - lead : 0;
-    const sleep = synced ? Math.floor(remaining) : Math.ceil(remaining);
+    // Sub-millisecond targets can share a millisecond of timer resolution.
+    // Carry fractional deadlines forward instead of blocking inside a repaint.
+    const shortPeriod = !synced && prioritizeInput && cap >= 1000;
+    const sleep = synced || shortPeriod ? Math.floor(remaining) : Math.ceil(remaining);
     if (sleep >= (synced ? 2 : 1)) {
       const due = performance.now() + sleep;
       const wake = () => {
@@ -127,18 +133,18 @@
       }
       // Some unlocked compositors fall back to desktop cadence after a skipped
       // repaint. Detect that on this window before paying any precision cost.
-      if (!synced && cap >= 1000 && skippedHighFrameAt !== null) {
+      if (!prioritizeInput && !synced && cap >= 1000 && skippedHighFrameAt !== null) {
         if (clock - skippedHighFrameAt > Math.max(4, 4 * period)) keepHighFrameProductive = true;
         skippedHighFrameAt = null;
       }
-      if (!synced && cap >= 1000 && keepHighFrameProductive && document.pointerLockElement &&
+      if (!prioritizeInput && !synced && cap >= 1000 && keepHighFrameProductive && document.pointerLockElement &&
           !document.hidden && deadline !== null && clock + tolerance < deadline) {
         // Keep this native grant when its target is less than one frame away.
         // Bound both elapsed time and reads for low-resolution or frozen clocks.
         const until = Math.min(deadline - tolerance, clock + period);
         for (let reads = 0; reads < 32768 && clock < until; reads++) clock = performance.now();
       }
-      if ((synced || cap >= 1000) && deadline !== null && clock + tolerance < deadline) {
+      if ((synced || (!prioritizeInput && cap >= 1000)) && deadline !== null && clock + tolerance < deadline) {
         if (!synced && cap >= 1000) skippedHighFrameAt = clock;
         schedule();
         return;
@@ -197,6 +203,7 @@
   document.addEventListener('pointerlockchange',()=>{clockUnavailable=false;reset();});
   Object.defineProperty(window, '__KS_FRAME_PACER__', {value: Object.freeze({
     setLimit(n) { if (!valid(n)) return false; if (n !== target) { target = n; reset(); } return true; },
+    setInputPriority(value) { if (typeof value === 'boolean' && value !== prioritizeInput) { prioritizeInput = value; reset(); } },
     setDisplaySync(value) { if (synced !== value) { synced = value; reset(); } },
     setRefreshRate(hz) { if (valid(hz) && hz !== refresh) { refresh = hz; reset(); } },
     setActivityLimit(n) { if (valid(n) && n !== activityLimit) { activityLimit = n; reset(); } },

@@ -2,6 +2,10 @@
 package main
 
 import (
+ "context"
+ "errors"
+ "net/http/httptest"
+ "time"
  "crypto/sha256"
  "fmt"
  "net/http"
@@ -124,11 +128,29 @@ func TestUpdateOriginSurvivesCacheRename(t *testing.T) {
   staged:=filepath.Join(dir,"download.part")
   cached:=filepath.Join(dir,"Setup.exe")
   if err:=os.WriteFile(staged,[]byte("fixture"),0600);err!=nil { t.Fatal(err) }
-  source:=makeAsset("v1.0.50-beta").URL
+  source:=makeAsset("v1.0.51-beta").URL
   if err:=markUpdateOrigin(staged,source);err!=nil { t.Fatal(err) }
   if err:=os.Rename(staged,cached);err!=nil { t.Fatal(err) }
   data,err:=os.ReadFile(cached+":Zone.Identifier")
   if err!=nil || !strings.Contains(string(data),"ZoneId=3\r\nHostUrl="+source) {
     t.Fatalf("download origin was lost: %q, %v",data,err)
   }
+}
+
+func TestMatchCancelsPrefetch(t *testing.T) {
+ t.Setenv("LOCALAPPDATA",t.TempDir())
+ ctx,cancel:=context.WithTimeout(context.Background(),5*time.Second)
+ defer cancel()
+ server:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+  w.WriteHeader(http.StatusOK)
+  _,_=w.Write([]byte("MZ"))
+  w.(http.Flusher).Flush()
+  <-r.Context().Done()
+ }))
+ defer server.Close()
+ choice:=updateChoice{release:updateRelease{Tag:"v-test"},asset:updateAsset{Name:"installer.exe",URL:server.URL,Size:1000}}
+ _,err:=downloadUpdate(ctx,choice,func(int64,int64){cancel()})
+ if !errors.Is(err,context.Canceled){t.Fatalf("expected cancelled transfer, got %v",err)}
+ entries,err:=os.ReadDir(filepath.Dir(updateCachePath(choice)))
+ if err!=nil || len(entries)!=0{t.Fatalf("partial cache after match started: %v %v",entries,err)}
 }
