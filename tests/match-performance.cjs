@@ -55,7 +55,7 @@ async function benchmark() {
           const duration=performance.now()-start;enabled=false;
           function pct(array,p){array.sort((a,b)=>a-b);return array[Math.floor((array.length-1)*p)];}
           return {fps:1000*frames/duration,p95:pct(gaps,.95),p99:pct(gaps,.99),input95:pct(input,.95),
-            events:input.length,checksPerSec:1000*checks/duration,locked:document.pointerLockElement===canvas};
+            events:input.length,precisionRecovery:window.__KS_FRAME_PACER__.getStats().precisionRecovery??false,checksPerSec:1000*checks/duration,locked:document.pointerLockElement===canvas};
         };
       })()`);
       let worker;
@@ -78,6 +78,13 @@ async function benchmark() {
     }
   }
   assert.equal(rows.length,6);
+  for(const cap of [180,360]){
+    const before=rows.find(row=>row.version==='1.0.50'&&row.cap===cap);
+    const after=rows.find(row=>row.version==='1.0.51'&&row.cap===cap);
+    const capacity=rows.find(row=>row.version==='1.0.51'&&row.cap===0).fps;
+    assert(after.fps>=.88*Math.min(before.fps,cap,capacity),'Capped throughput lost under pointer motion '+JSON.stringify({before,after}));
+    assert(after.p95<=Math.max(1000/cap*1.9,before.p95*1.5),'High frame-time tail under pointer motion '+JSON.stringify({before,after}));
+  }
 }
 app.whenReady().then(benchmark).then(()=>{
   fs.writeFileSync(output,'Windows match fixture results (render loop, milliseconds, local input dispatch and compositor swaps)\n\n```json\n'+JSON.stringify(rows,null,2)+'\n```\n');

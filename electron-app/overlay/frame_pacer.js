@@ -48,6 +48,7 @@
   }
   function reset() {
     nativeLatency = 1;
+    precisionRecovery = false; lateWakes = 0; lastLateWake = -Infinity; delayedPaint = false;
     skippedHighFrameAt = null;
     keepHighFrameProductive = false;
     wakeDelay = 0;
@@ -62,9 +63,20 @@
     requestedAt = performance.now();
     paint = nativeRAF(onPaint);
   }
-  let clockUnavailable=false;
+  let clockUnavailable=false, precisionRecovery=false, delayedPaint=false;
+  let lateWakes=0, lastLateWake=-Infinity;
+  function observeLateFrame(cap,ts){
+    // Some unlocked Windows compositors return to desktop cadence whenever
+    // a delayed request leaves no native repaint pending during mouse input.
+    if(!prioritizeInput || precisionRecovery || !delayedPaint || synced || cap<120 || cap>=1000 ||
+       !document.pointerLockElement || document.hidden || activityLimit || menuLimited || last===null)return;
+    if(ts-last<Math.max(12,2000/cap))return;
+    if(ts-lastLateWake>600)lateWakes=0;
+    lastLateWake=ts;
+    if(++lateWakes>=3)precisionRecovery=true;
+  }
   function useFrameClock(cap) {
-    return !prioritizeInput && !synced && cap>=120 && cap<1000 && !activityLimit && !menuLimited && !document.hidden &&
+    return (!prioritizeInput || precisionRecovery) && !synced && cap>=120 && cap<1000 && !activityLimit && !menuLimited && !document.hidden &&
       document.pointerLockElement && !clockUnavailable && typeof window.__KS_FRAME_CLOCK__?.wait==='function';
   }
   function schedule() {
@@ -92,6 +104,7 @@
           wakeDelay += (late - wakeDelay) * 0.25;
         }
         timerWakes++;
+        delayedPaint=true;
         requestPaint();
       };
       if (!synced && cap >= 60 && document.pointerLockElement && window.scheduler?.postTask) {
@@ -112,6 +125,8 @@
     if (!hasRequests()) return;
     if (last !== null && ts - last > 1500) { clearSamples(); deadline = null; }
     const cap = effectiveLimit();
+    observeLateFrame(cap,ts);
+    delayedPaint=false;
     // For a synchronized target at the display rate every native repaint
     // is usable, including an early one after a delayed frame.
     if (cap && !(synced && refresh && cap >= refresh - 0.5)) {
@@ -216,7 +231,7 @@
     getIntervals: () => Array.from({length: count}, (_, i) => intervals[(cursor - count + i + intervals.length) % intervals.length]),
     getStats() {
       const recent = last !== null && performance.now() - last < 1500;
-      return { target, effectiveLimit: effectiveLimit(), menuLimited, activityLimit, nativeWakes, timerWakes, epoch,
+      return { target, precisionRecovery, effectiveLimit: effectiveLimit(), menuLimited, activityLimit, nativeWakes, timerWakes, epoch,
         completedFrames, requestCount: queue.size + Number(firstCallback !== null), averageCallbackFPS: recent && last - first >= 1000 ? Math.round(callbacks * 1000 / (last - first)) : 0,
         estimatedCallbackFPS: recent ? current : 0, estimatedCallbackFrameMs: recent ? frameMs : 0,
         note: 'Page rAF batch rate, measured at native Chromium animation callbacks' };

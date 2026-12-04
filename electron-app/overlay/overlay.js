@@ -1538,7 +1538,7 @@
   "Balanced": "Kiegyensúlyozott",
   "High Performance": "Nagy teljesítmény",
   "Prioritize match input and network": "Meccs közbeni bemenet és hálózat előnyben",
-  "Keep the game thread free between frames and postpone automatic update downloads while playing.": "A képkockák között a játék feldolgozhatja a bevitelt és a hálózati eseményeket. Az automatikus frissítésletöltés a meccs végéig vár.",
+  "Reduce input delays and postpone automatic update downloads while playing.": "Csökkenti a kliensoldali bemeneti késést, és a meccs végéig elhalasztja az automatikus frissítésletöltést.",
   "Low Latency Mode": "Alacsony késleltetésű mód",
   "Removes client blur and animation effects; cannot guarantee lower game input or network latency.": "Kikapcsolja a kliens elmosási és animációs effektjeit; nem garantál alacsonyabb bemeneti vagy hálózati késleltetést.",
   "UI Animations": "Felületi animációk",
@@ -2401,7 +2401,7 @@
 
 
   const releaseHistory = [
-    {v:'Beta 1.0.51',en:['Lighter match HUD updates and camera capture. Match input priority keeps frame waits asynchronous and defers automatic installer downloads during play.'],hu:['Kevesebb kliensoldali munka HUD-frissítéskor és egérrögzítéskor. A meccsprioritás aszinkron képkockaütemezést használ, és elhalasztja az automatikus telepítőletöltést.']},
+    {v:'Beta 1.0.51',en:['Lighter match HUD updates and camera capture. Match input priority uses adaptive frame timing and defers automatic installer downloads during play.'],hu:['Kevesebb kliensoldali munka HUD-frissítéskor és egérrögzítéskor. A meccsprioritás a mért képkockaidőkhöz igazítja az ütemezést, és elhalasztja az automatikus telepítőletöltést.']},
     {v:'Beta 1.0.50',en:['Automatic Discord Rich Presence shows the KS Client logo and elapsed session time.'],hu:['Az automatikus Discord-aktivitás a KS Client logóját és a kliens indítása óta eltelt időt mutatja.']},
     {v:'Beta 1.0.49',en:['Lighter menus, cleaner Play and Daily Streak buttons, and 16 new reticles.'],hu:['Kisebb menüterhelés, letisztultabb PLAY és Daily Streak gomb, valamint 16 új célkereszt.']},
     {v:'Beta 1.0.45',en:['Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.'],hu:['Témázható natív Kirka-panelek és meccsmenük, egységes KS-beállításgomb és 37 beépített téma.']},
@@ -2808,7 +2808,7 @@
           `<p class="ks-hint">${state.language==='hu'?'Normál szinkron mellett a limiter a kijelző frissítéséhez igazítja a játék animációit. A képernyő frissítését és a GPU-fogyasztást külön mérd.':'With normal sync, fixed targets align game animation steps with repaints where possible. Display refresh and GPU power are separate measurements.'}</p>`+
           selectRow('Smoothness profile','Choose a browser callback pacing target. It cannot guarantee the displayed GPU frame rate.','smoothPreset',[
             {value:'Native',label:'Native / no extra cap'},{value:'Steady90',label:'Steady – 90 FPS'},{value:'Comfort',label:'Comfort – 120 FPS'},{value:'Balanced',label:'Balanced – 144 FPS'},{value:'Smooth',label:'High Smoothness – 165 FPS'}]) +
-          toggleRow('Prioritize match input and network', 'Keep the game thread free between frames and postpone automatic update downloads while playing.', 'prioritizeMatchInput') +
+          toggleRow('Prioritize match input and network', 'Reduce input delays and postpone automatic update downloads while playing.', 'prioritizeMatchInput') +
           toggleRow('Low Latency Mode', 'Disables KS Client menu blur and animations. This reduces interface overhead only, not game network latency.', 'lowLatency') +
           toggleRow('UI Animations', 'Allow animations and blur in the KS Client interface.', 'uiAnimations') +
           toggleRow('Reduce rendering in Settings', 'Use the Settings FPS limit while the panel is open.', 'limitSettingsFPS') +
