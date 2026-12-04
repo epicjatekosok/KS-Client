@@ -6,7 +6,7 @@
   if(location.protocol!=='https:' || !['kirka.io','www.kirka.io'].includes(location.hostname) || window.__KS_GAME_RUNTIME__)return;
   const listeners=new Map(), observerRoots=new Map(), observedFeed=new WeakSet();
   const statsSelectors=Object.freeze({
-    kills:'.ui-cell.kill .cell-value,.kill-death .kill .cell-value',
+    kills:'.ui-cell.kill .cell-value,.kill-death .kill .cell-value,.right-cont .right:has(> .icon-death) > .state-cont',
     deaths:'.ui-cell.death .cell-value,.kill-death .death .cell-value',
     assists:'.ui-cell.assists .cell-value',
     headshotPercent:'.ui-cell.hsp .cell-value,.hs-percentage'
@@ -52,6 +52,7 @@
   }
   const number=el=>{
     const value=el?safe(el.textContent).replace(/%$/,'').trim():'';
+    if(el?.matches('.state-cont') && /^\d+\s*\/\s*\d+$/.test(value))return parseInt(value,10);
     return /^\d+(?:\.\d+)?$/.test(value)?Number(value):null;
   };
   const statElements=()=>Object.entries(statsSelectors).map(([key,selector])=>[key,visible([selector])]);
