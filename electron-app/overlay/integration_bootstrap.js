@@ -56,6 +56,17 @@
     return result;
   }
   const mipmapHooks=new WeakMap();
+  const textureLimits=new WeakMap();
+  function anisotropyLimit(gl){
+    if(!textureLimits.has(gl)){
+      const extension=gl.getExtension('EXT_texture_filter_anisotropic');
+      textureLimits.set(gl,extension?{
+        parameter:extension.TEXTURE_MAX_ANISOTROPY_EXT,
+        maximum:gl.getParameter(extension.MAX_TEXTURE_MAX_ANISOTROPY_EXT)
+      }:null);
+    }
+    return textureLimits.get(gl);
+  }
   function improveTextureSampling(gl){
     if(!filterLevel || mipmapHooks.has(gl) || typeof gl.generateMipmap!=='function')return;
     const originalMipmap=gl.generateMipmap;
@@ -67,14 +78,13 @@
       if(gl.getParameter(gl.TEXTURE_BINDING_2D)){
         const filter=gl.getTexParameter(target,gl.TEXTURE_MIN_FILTER);
         if(filter===gl.LINEAR_MIPMAP_LINEAR || filter===gl.LINEAR_MIPMAP_NEAREST){
-          // Context restoration invalidates previously enabled extensions.
-          const extension=gl.getExtension('EXT_texture_filter_anisotropic');
+          const limit=anisotropyLimit(gl);
           // Blend adjacent mip levels to avoid an abrupt texture change
           // when a camera turn moves a surface across a mip boundary.
           if(filter===gl.LINEAR_MIPMAP_NEAREST)gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-          if(!extension)return result;
-          const level=Math.min(filterLevel,gl.getParameter(extension.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
-          const anisotropy=extension.TEXTURE_MAX_ANISOTROPY_EXT;
+          if(!limit)return result;
+          const level=Math.min(filterLevel,limit.maximum);
+          const anisotropy=limit.parameter;
           if(gl.getTexParameter(target,anisotropy)<level)gl.texParameterf(target,anisotropy,level);
         }
       }
@@ -119,6 +129,7 @@
   function track(canvas, kind, gl) {
     if (!gl || contexts.has(gl)) return;
     contexts.add(gl);
+    canvas.addEventListener('webglcontextrestored',()=>textureLimits.delete(gl));
     liveContexts();
     known.add({gl:new WeakRef(gl),canvas:new WeakRef(canvas),kind});
     if (kind === 'webgl2') seen.webgl2++; else seen.webgl++;
