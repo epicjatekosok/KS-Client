@@ -6,7 +6,7 @@
   try { prefs=JSON.parse(localStorage.getItem('ksclient.settings.alpha')) || {}; } catch { return; }
   const rendering = {shotReady:false,damageReady:false};
   const groups = {
-    shot:['shotStyle','shotColor','trailColor'],damage:['damageStyle','damageFont','damageSize','damageColor']
+    shot:['shotStyle','shotColor','trailColor'],damage:['damageStyle','damageFont','damageSize','damageColor','damageWeight','damageOutlineColor','damageOutlineWidth','damageShadow','damageGlow','damageOpacity','damageSecondColor']
   };
   Object.defineProperty(window,'__KS_COMBAT_GRAPHICS__',{value:Object.freeze({
     status(group,current,defaults){
@@ -20,7 +20,7 @@
   const hex=(value,fallback)=>/^#[0-9a-f]{6}$/i.test(value)?value:fallback;
   if (prefs.damageStyle && prefs.damageStyle!=='Game' && window.CanvasRenderingContext2D) {
     const proto=CanvasRenderingContext2D.prototype, draw=proto.fillText;
-    const fonts=['Arial','Georgia','Impact','Consolas'];
+
     proto.fillText=function(text,x,y,...rest){
       // Kirka draws hit digits into the first two rows of ten glyphs in its
       // 9-column, 227px-cell atlas. The clock digits and icons share the texture.
@@ -28,16 +28,9 @@
       if(this.canvas.width!==2048 || this.canvas.height!==2048 || !Number.isInteger(col) || !Number.isInteger(row) ||
          col<0 || col>=9 || cell<0 || cell>=20 || String(cell%10)!==text || !/186px .*Exo 2/.test(this.font) ||
          this.textBaseline!=='middle' || this.textAlign!=='center')return draw.call(this,text,x,y,...rest);
-      this.save();
-      try {
-        this.font='bold '+Math.min(190,Math.max(90,Number(prefs.damageSize)||166))+'px '+(fonts.includes(prefs.damageFont)?prefs.damageFont:'Impact');
-        this.fillStyle=hex(prefs.damageColor,'#ffb839');
-        if(prefs.damageStyle==='Outline'){this.strokeStyle='#161616';this.lineWidth=9;this.strokeText(text,x,y);}
-        if(prefs.damageStyle==='Glow'){this.shadowColor=this.fillStyle;this.shadowBlur=10;}
-        const result=draw.call(this,text,x,y,...rest);
-        rendering.damageReady=true;
-        return result;
-      } finally { this.restore(); }
+      if(!window.__KS_DAMAGE_ART__)return draw.call(this,text,x,y,...rest);
+      window.__KS_DAMAGE_ART__.draw(this,text,x,y,prefs,draw);
+      rendering.damageReady=true;
     };
   }
   const patterns={

@@ -1,4 +1,5 @@
 """Exercise Effects through the KS panel, including cancellation and native fallback."""
+import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -16,6 +17,8 @@ with sync_playwright() as pw:
         ]) localStorage.setItem('SETTINGS___SETTING/'+key,value);
         window.__KS_NATIVE__={post:()=>{}};
     }""")
+    page.evaluate('d=>window.__KS_DAMAGE_DIGITS__=d',json.loads((app/'assets/damage-digits.json').read_text()))
+    page.add_script_tag(path=app/'overlay/damage_art.js')
     page.add_script_tag(path=app/'overlay/game_runtime.js')
     page.add_script_tag(path=app/'overlay/overlay.js')
     page.evaluate('window.__KS_CLIENT__.open()')
@@ -69,5 +72,12 @@ with sync_playwright() as pw:
     for section, label in [('Bullet','Effects → Bullets'),('Bullet Trail','Effects → Bullets'),('Bullet Holes','Effects → Holes')]:
         page.locator('#ks-body [data-tab="'+section+'"]').click()
         expect(page.locator('#ks-body [role=status]').first).to_contain_text(label)
+    page.locator('#ks-body [data-tab="Damage numbers"]').click()
+    expect(page.locator('[data-digit-tile]')).to_have_count(10)
+    page.locator('[data-effect-choice="Gradient"]').click()
+    page.locator('select[data-setting="damageFont"]').evaluate("""el=>{el.value='Orbitron';el.dispatchEvent(new Event('change',{bubbles:true}))}""")
+    assert page.locator('#ks-damage-preview').evaluate("""c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3 && v>0)""")
+    page.locator('#ks-close').click()
+    assert page.evaluate(read_pref,'damageFont')=='Orbitron'
     browser.close()
 print('PASS effect settings, native prediction fallback, explicit cancel and automatic save')

@@ -48,7 +48,11 @@ const extrasJS = fs.readFileSync(path.join(__dirname,'overlay','game_extras.js')
 const statsService=require('./kirka-stats.cjs').createService();
 const statsJS=fs.readFileSync(path.join(__dirname,'overlay','kirka_stats.js'),'utf8');
 const workshopJS=['analytics.js','workshop.js'].map(file=>fs.readFileSync(path.join(__dirname,'overlay',file),'utf8')).join('\n;\n');
-const integrationBootJS=['integration_bootstrap.js','combat_graphics.js'].map(file=>fs.readFileSync(path.join(__dirname,'overlay',file),'utf8')).join('\n;\n');
+const damageDigits=JSON.parse(fs.readFileSync(path.join(__dirname,'assets','damage-digits.json'),'utf8'));
+const damageArtJS='if(location.protocol==="https:"&&["kirka.io","www.kirka.io"].includes(location.hostname)&&!window.__KS_DAMAGE_ART__){window.__KS_DAMAGE_DIGITS__='+JSON.stringify(damageDigits)+';\n'+
+  fs.readFileSync(path.join(__dirname,'overlay','damage_art.js'),'utf8')+'\n}';
+const integrationBootJS=[fs.readFileSync(path.join(__dirname,'overlay','integration_bootstrap.js'),'utf8'),damageArtJS,
+  fs.readFileSync(path.join(__dirname,'overlay','combat_graphics.js'),'utf8')].join('\n;\n');
 const integrationCoreJS=fs.readFileSync(path.join(__dirname,'overlay','integration_core.js'),'utf8');
 const gameRuntimeJS=fs.readFileSync(path.join(__dirname,'overlay','game_runtime.js'),'utf8');
 const drawTelemetryJS=fs.readFileSync(path.join(__dirname,'overlay','render_telemetry.js'),'utf8');

@@ -1,4 +1,5 @@
 """Exercise the match HUD, native damage atlas and tracer material in Chromium."""
+import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -10,11 +11,13 @@ with sync_playwright() as pw:
     page.goto('https://kirka.io/')
     page.evaluate("""localStorage.setItem('ksclient.settings.alpha', JSON.stringify({
         showFPS:true, killStyle:'Ripple', markerStyle:'Diamond', shotStyle:'Fire',
-        damageStyle:'Solid', damageColor:'#00ff00', damageFont:'Georgia'
+        damageStyle:'Solid', damageColor:'#00ff00', damageFont:'Georgia', damageSize:166, damageWeight:700,
+        damageOutlineColor:'#161616', damageOutlineWidth:0, damageShadow:0, damageGlow:0, damageOpacity:100, damageSecondColor:'#ffffff'
     }));window.__KS_NATIVE__={post:()=>{}}""")
     page.evaluate("""localStorage.setItem('SETTINGS___SETTING/HITMARKER___SETTING/HITMARKER_ENABLED___SETTING','1');
         localStorage.setItem('SETTINGS___SETTING/HITMARKER___SETTING/HITMARKER_PREDICT___SETTING','0')""")
-    for name in ['integration_bootstrap','combat_graphics','game_runtime','overlay']:
+    page.evaluate("digits=>window.__KS_DAMAGE_DIGITS__=digits",json.loads((root.parent/'assets/damage-digits.json').read_text()))
+    for name in ['integration_bootstrap','damage_art','combat_graphics','game_runtime','overlay']:
         page.add_script_tag(path=root / (name + '.js'))
     fps = page.locator('#ks-fps')
     assert fps.count() == 1 and not fps.is_visible()
@@ -39,6 +42,24 @@ with sync_playwright() as pw:
         function green(d,x,y){ctx.fillText(d,x,y);const p=ctx.getImageData(x-100,y-100,200,200).data;
             for(let i=0;i<p.length;i+=4) if(p[i+3]>180) return p[i+1]>p[i];}
         return green('0',113.5,113.5) && !green('0',340.5,113.5) && ctx.fillStyle==='#ff0000';
+    }""")
+    # Use the packaged outlines. Test that every bundled family and both
+    # weights paint visible, distinct digits without touching adjacent cells.
+    assert page.evaluate("""() => {
+        const c=document.createElement('canvas');c.width=c.height=228;
+        const ctx=c.getContext('2d'),samples=new Set();
+        for(const font of ['Orbitron','Roboto','Rajdhani','Exo 2','Montserrat','Barlow','Pixel','Arcade']){
+          for(const weight of [400,700]){
+            ctx.clearRect(0,0,228,228);ctx.fillStyle='#ff0000';
+            __KS_DAMAGE_ART__.draw(ctx,'8',114,114,{damageStyle:'Solid',damageFont:font,damageColor:'#00ff00',damageWeight:weight},ctx.fillText);
+            const px=ctx.getImageData(0,0,228,228).data;
+            if(!px.some((value,i)=>i%4===1 && value>128)||ctx.fillStyle!=='#ff0000')return false;
+            samples.add(c.toDataURL());
+          }
+        }
+        const prefs=JSON.parse(localStorage.getItem('ksclient.settings.alpha'));
+        return samples.size===16 && __KS_COMBAT_GRAPHICS__.status('damage',prefs,{})==='Resource applied' &&
+          __KS_COMBAT_GRAPHICS__.status('damage',{...prefs,damageColor:'#123456'},{})==='Reload required';
     }""")
     # Same native attributes and material expressions as Kirka. Read pixels
     # after linking so a silent fallback to the game's white shader fails.

@@ -58,7 +58,17 @@
     "Glow": "Ragyogás",
     "Burst": "Villanás",
     "Projectile color": "Lövedék színe",
-    "Trail color": "Lövedékcsík színe"
+    "Trail color": "Lövedékcsík színe",
+    "Game Default": "Játék alapértelmezése",
+    "Damage font": "Sebzésszámok betűtípusa",
+    "Font weight": "Betűvastagság",
+    "Secondary color": "Másodlagos szín",
+    "Shadow": "Árnyék",
+    "Gradient": "Színátmenet",
+    "Solid": "Egyszínű",
+    "Bold": "Félkövér",
+    "Pixel": "Pixeles",
+    "Arcade": "Játéktermi"
   },
   "de": {
     "Effects": "Effekte",
@@ -119,7 +129,17 @@
     "Glow": "Leuchten",
     "Burst": "Aufblitzen",
     "Projectile color": "Geschossfarbe",
-    "Trail color": "Spurfarbe"
+    "Trail color": "Spurfarbe",
+    "Game Default": "Spielstandard",
+    "Damage font": "Schrift für Schadenszahlen",
+    "Font weight": "Schriftstärke",
+    "Secondary color": "Zweitfarbe",
+    "Shadow": "Schatten",
+    "Gradient": "Farbverlauf",
+    "Solid": "Einfarbig",
+    "Bold": "Fett",
+    "Pixel": "Pixel",
+    "Arcade": "Arcade"
   },
   "fr": {
     "Effects": "Effets",
@@ -180,7 +200,17 @@
     "Glow": "Lueur",
     "Burst": "Éclat",
     "Projectile color": "Couleur du projectile",
-    "Trail color": "Couleur de la traînée"
+    "Trail color": "Couleur de la traînée",
+    "Game Default": "Par défaut du jeu",
+    "Damage font": "Police des dégâts",
+    "Font weight": "Graisse",
+    "Secondary color": "Couleur secondaire",
+    "Shadow": "Ombre",
+    "Gradient": "Dégradé",
+    "Solid": "Uni",
+    "Bold": "Gras",
+    "Pixel": "Pixel",
+    "Arcade": "Arcade"
   },
   "es": {
     "Effects": "Efectos",
@@ -241,7 +271,17 @@
     "Glow": "Resplandor",
     "Burst": "Destello",
     "Projectile color": "Color del proyectil",
-    "Trail color": "Color de la estela"
+    "Trail color": "Color de la estela",
+    "Game Default": "Predeterminado del juego",
+    "Damage font": "Fuente del daño",
+    "Font weight": "Peso de la fuente",
+    "Secondary color": "Color secundario",
+    "Shadow": "Sombra",
+    "Gradient": "Degradado",
+    "Solid": "Uniforme",
+    "Bold": "Negrita",
+    "Pixel": "Píxel",
+    "Arcade": "Arcade"
   },
   "pt": {
     "Effects": "Efeitos",
@@ -302,7 +342,17 @@
     "Glow": "Brilho",
     "Burst": "Clarão",
     "Projectile color": "Cor do projétil",
-    "Trail color": "Cor do rasto"
+    "Trail color": "Cor do rasto",
+    "Game Default": "Padrão do jogo",
+    "Damage font": "Fonte de dano",
+    "Font weight": "Peso da fonte",
+    "Secondary color": "Cor secundária",
+    "Shadow": "Sombra",
+    "Gradient": "Gradiente",
+    "Solid": "Sólido",
+    "Bold": "Negrito",
+    "Pixel": "Pixel",
+    "Arcade": "Arcada"
   },
   "it": {
     "Effects": "Effetti",
@@ -363,7 +413,17 @@
     "Glow": "Bagliore",
     "Burst": "Lampo",
     "Projectile color": "Colore proiettile",
-    "Trail color": "Colore scia"
+    "Trail color": "Colore scia",
+    "Game Default": "Predefinito del gioco",
+    "Damage font": "Carattere dei danni",
+    "Font weight": "Peso del carattere",
+    "Secondary color": "Colore secondario",
+    "Shadow": "Ombra",
+    "Gradient": "Sfumatura",
+    "Solid": "Tinta unita",
+    "Bold": "Grassetto",
+    "Pixel": "Pixel",
+    "Arcade": "Arcade"
   },
   "ru": {
     "Effects": "Эффекты",
@@ -424,7 +484,17 @@
     "Glow": "Свечение",
     "Burst": "Вспышка",
     "Projectile color": "Цвет пули",
-    "Trail color": "Цвет следа"
+    "Trail color": "Цвет следа",
+    "Game Default": "По умолчанию в игре",
+    "Damage font": "Шрифт чисел урона",
+    "Font weight": "Толщина шрифта",
+    "Secondary color": "Второй цвет",
+    "Shadow": "Тень",
+    "Gradient": "Градиент",
+    "Solid": "Однотонный",
+    "Bold": "Жирный",
+    "Pixel": "Пиксельный",
+    "Arcade": "Аркада"
   },
   "zh": {
     "Effects": "特效",
@@ -485,7 +555,17 @@
     "Glow": "辉光",
     "Burst": "闪光",
     "Projectile color": "子弹颜色",
-    "Trail color": "拖尾颜色"
+    "Trail color": "拖尾颜色",
+    "Game Default": "游戏默认",
+    "Damage font": "伤害数字字体",
+    "Font weight": "字重",
+    "Secondary color": "辅助颜色",
+    "Shadow": "阴影",
+    "Gradient": "渐变",
+    "Solid": "纯色",
+    "Bold": "粗体",
+    "Pixel": "像素",
+    "Arcade": "街机"
   },
   "ja": {
     "Effects": "エフェクト",
@@ -546,7 +626,17 @@
     "Glow": "発光",
     "Burst": "閃光",
     "Projectile color": "弾丸の色",
-    "Trail color": "軌跡の色"
+    "Trail color": "軌跡の色",
+    "Game Default": "ゲーム標準",
+    "Damage font": "ダメージ数値のフォント",
+    "Font weight": "文字の太さ",
+    "Secondary color": "第2色",
+    "Shadow": "影",
+    "Gradient": "グラデーション",
+    "Solid": "単色",
+    "Bold": "太字",
+    "Pixel": "ピクセル",
+    "Arcade": "アーケード"
   },
   "hi": {
     "Effects": "प्रभाव",
@@ -607,7 +697,17 @@
     "Glow": "चमक",
     "Burst": "झलक",
     "Projectile color": "गोली का रंग",
-    "Trail color": "लकीर का रंग"
+    "Trail color": "लकीर का रंग",
+    "Game Default": "गेम का डिफ़ॉल्ट",
+    "Damage font": "क्षति अंकों का फ़ॉन्ट",
+    "Font weight": "फ़ॉन्ट की मोटाई",
+    "Secondary color": "दूसरा रंग",
+    "Shadow": "छाया",
+    "Gradient": "रंग संक्रमण",
+    "Solid": "एक रंग",
+    "Bold": "मोटा",
+    "Pixel": "पिक्सेल",
+    "Arcade": "आर्केड"
   },
   "bn": {
     "Effects": "ইফেক্ট",
@@ -668,7 +768,17 @@
     "Glow": "আভা",
     "Burst": "ঝলক",
     "Projectile color": "গুলির রং",
-    "Trail color": "রেখার রং"
+    "Trail color": "রেখার রং",
+    "Game Default": "গেমের ডিফল্ট",
+    "Damage font": "ক্ষতির সংখ্যার ফন্ট",
+    "Font weight": "ফন্টের পুরুত্ব",
+    "Secondary color": "দ্বিতীয় রং",
+    "Shadow": "ছায়া",
+    "Gradient": "রঙের ঢাল",
+    "Solid": "একরঙা",
+    "Bold": "গাঢ়",
+    "Pixel": "পিক্সেল",
+    "Arcade": "আর্কেড"
   },
   "id": {
     "Effects": "Efek",
@@ -729,7 +839,17 @@
     "Glow": "Pendar",
     "Burst": "Kilatan",
     "Projectile color": "Warna peluru",
-    "Trail color": "Warna jejak"
+    "Trail color": "Warna jejak",
+    "Game Default": "Bawaan gim",
+    "Damage font": "Font angka kerusakan",
+    "Font weight": "Ketebalan font",
+    "Secondary color": "Warna sekunder",
+    "Shadow": "Bayangan",
+    "Gradient": "Gradasi",
+    "Solid": "Warna tunggal",
+    "Bold": "Tebal",
+    "Pixel": "Piksel",
+    "Arcade": "Arkade"
   },
   "ko": {
     "Effects": "효과",
@@ -790,7 +910,17 @@
     "Glow": "광채",
     "Burst": "섬광",
     "Projectile color": "탄환 색상",
-    "Trail color": "궤적 색상"
+    "Trail color": "궤적 색상",
+    "Game Default": "게임 기본값",
+    "Damage font": "피해 수치 글꼴",
+    "Font weight": "글꼴 굵기",
+    "Secondary color": "보조 색상",
+    "Shadow": "그림자",
+    "Gradient": "그라데이션",
+    "Solid": "단색",
+    "Bold": "굵게",
+    "Pixel": "픽셀",
+    "Arcade": "아케이드"
   },
   "tr": {
     "Effects": "Efektler",
@@ -851,6 +981,16 @@
     "Glow": "Parıltı",
     "Burst": "Parlama",
     "Projectile color": "Mermi rengi",
-    "Trail color": "İz rengi"
+    "Trail color": "İz rengi",
+    "Game Default": "Oyun varsayılanı",
+    "Damage font": "Hasar yazı tipi",
+    "Font weight": "Yazı kalınlığı",
+    "Secondary color": "İkincil renk",
+    "Shadow": "Gölge",
+    "Gradient": "Renk geçişi",
+    "Solid": "Düz renk",
+    "Bold": "Kalın",
+    "Pixel": "Piksel",
+    "Arcade": "Atari"
   }
 }

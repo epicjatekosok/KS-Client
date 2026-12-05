@@ -64,6 +64,7 @@
     markerOpacity:100, markerRotation:0, markerOutline:false, markerOutlineColor:'#000000',
     markerOutlineWidth:1, markerMotion:'Instant', markerDuration:220, markerSize:28, markerWidth:3, markerGap:4, shotStyle:'Game', shotColor:'#ffffff',
     trailColor:'#00cbff', damageStyle:'Game', damageFont:'Impact', damageColor:'#ffb839', damageSize:166,
+    damageWeight:700, damageOutlineColor:'#161616', damageOutlineWidth:0, damageShadow:0, damageGlow:0, damageOpacity:100, damageSecondColor:'#ffffff',
     fpsSource: 'browser',
     showHUD: true,
     showBadge: true,
@@ -280,7 +281,7 @@
     Hitmarker:['markerStyle','markerColor','markerSize','markerWidth','markerGap','markerOpacity','markerRotation','markerOutline','markerOutlineColor','markerOutlineWidth','markerMotion','markerDuration'],
     Bullet:['shotStyle','shotColor'],
     'Bullet Trail':['trailColor'],
-    'Damage numbers':['damageStyle','damageFont','damageSize','damageColor'],
+    'Damage numbers':['damageStyle','damageFont','damageSize','damageColor','damageWeight','damageOutlineColor','damageOutlineWidth','damageShadow','damageGlow','damageOpacity','damageSecondColor'],
     'Damage Indicator':['indicatorStyle','indicatorColor','indicatorSize','indicatorWidth','indicatorOpacity','indicatorOutline','indicatorGlow','indicatorMotion','indicatorDuration'],
     'Bullet Holes':[]
   };
@@ -2772,6 +2773,43 @@
     return '<div class="ks-card" style="display:grid;grid-template-columns:repeat(auto-fill,48px);gap:6px">'+tiles+'</div>';
   }
   const killSymbols={Game:'↺',Burst:'✷',Ripple:'◎',Diamond:'◆'};
+  const digitStyles=['Game','Classic','Solid','Bold','Outline','Neon','Glow','Pixel','Shadow','Gradient','Minimal'];
+  const digitFonts=['Game Default','Arial','Impact','Roboto','Orbitron','Rajdhani','Exo 2','Consolas','Montserrat','Barlow','Pixel','Arcade','Georgia'];
+  function damageEditor() {
+    const tiles=digitStyles.map(style=>effectTile('damageStyle',style,style==='Game'?'↺':
+      `<canvas width="76" height="76" style="width:100%;height:100%" data-digit-tile="${style}"></canvas>`)).join('');
+    return tileGrid(tiles)+`<div class="ks-preview" style="height:100px;display:grid;place-items:center"><canvas id="ks-damage-preview" width="510" height="100" style="max-width:100%"></canvas></div>`+
+      selectRow('Damage font','','damageFont',optionNames(digitFonts))+rangeRow('Size','damageSize',90,190,'px')+
+      selectRow('Font weight','','damageWeight',[{value:'400',label:'400'},{value:'700',label:'700'}])+
+      effectColor('Color','damageColor')+effectColor('Secondary color','damageSecondColor')+
+      effectColor('Outline color','damageOutlineColor')+rangeRow('Outline thickness','damageOutlineWidth',0,12,'px')+
+      rangeRow('Shadow','damageShadow',0,12,'px')+rangeRow('Glow','damageGlow',0,18,'px')+
+      rangeRow('Opacity','damageOpacity',0,100,'%');
+  }
+  function updateDamagePreview() {
+    const canvas=$('ks-damage-preview');
+    if(!canvas)return;
+    const art=window.__KS_DAMAGE_ART__;
+    if(!art)return;
+    function paint(target,values,style){
+      const ctx=target.getContext('2d');ctx.clearRect(0,0,target.width,target.height);
+      const prefs={...state,damageStyle:style};
+      const scale=target.height/228,step=target.width/values.length;
+      for(let i=0;i<values.length;i++){
+        const digits=values[i];
+        ctx.save();ctx.translate(step*(i+.5),target.height/2);ctx.scale(scale,scale);
+        ctx.font='600 166px "Exo 2", sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+        for(let j=0;j<digits.length;j++){
+          const x=(j-(digits.length-1)/2)*104;
+          if(style==='Game'){ctx.fillStyle='#fff';ctx.fillText(digits[j],x,0);}
+          else art.draw(ctx,digits[j],x,0,prefs,CanvasRenderingContext2D.prototype.fillText);
+        }
+        ctx.restore();
+      }
+    }
+    paint(canvas,['7','32','105'],state.damageStyle);
+    for(const tile of $('ks-body').querySelectorAll('[data-digit-tile]'))paint(tile,['8'],tile.dataset.digitTile);
+  }
   function killEditor() {
     return tileGrid(Object.entries(killSymbols).map(([style,symbol])=>effectTile('killStyle',style,symbol)).join(''))+
       `<div class="ks-preview" style="height:100px;display:grid;place-items:center"><span id="ks-kill-preview" style="font-size:34px"></span></div>`+
@@ -3133,7 +3171,7 @@
       case 'Bullet': return selectRow('Bullet and trail','Reload required','shotStyle',optionNames(['Game','Laser','Fire','Neon','Pulse','Spark']))+effectColor('Projectile color','shotColor');
       case 'Bullet Trail': return effectColor('Trail color','trailColor')+`<p class="ks-hint">${L('Bullet and trail')} · ${L(state.shotStyle)} · ${L('Reload required')}</p>`;
       case 'Bullet Holes': return `<p class="ks-hint">${L('Game')} · Kirka → Graphics → Effects → Holes</p>`;
-      case 'Damage numbers': return selectRow('Damage numbers','Enable Damage Numbers in Kirka. Reload after changing the digits.','damageStyle',optionNames(['Game','Solid','Outline','Glow']))+selectRow('Damage font','','damageFont',optionNames(['Impact','Arial','Consolas','Georgia']))+effectColor('Damage color','damageColor')+rangeRow('Digit texture size','damageSize',90,190,'px');
+      case 'Damage numbers': return damageEditor();
       case 'Crosshair':
         return title('Custom Crosshair', 'Create a fully customized visual overlay. No aim assistance or gameplay automation.') +
           `<div class="ks-note ks-crosshair-advice">${state.language==='hu'?'A KS-célkereszt automatikusan elrejti a játék pontját, vonalait és körvonalát.':'The KS crosshair automatically hides the game dot, lines and outline.'}</div>` +
@@ -3765,7 +3803,7 @@
     updateDiagnosticsUI();
     updateStabilityDiagnostics();
     updateComfortPreview();
-    updateMarkerPreview();updateIndicatorPreview();updateKillPreview();
+    updateMarkerPreview();updateIndicatorPreview();updateKillPreview();updateDamagePreview();
     paintGraphs();
   }
 
@@ -4478,6 +4516,7 @@
       save();
       const status=$('ks-body').querySelector('.ks-note[role="status"]');
       if(status && nativeEffects[selectedTab])status.outerHTML=nativeEffectStatus(selectedTab);
+      if(selectedTab==='Damage numbers')updateDamagePreview();
       return;
     }
     if(effectFields['Damage Indicator'].includes(k)){
@@ -4694,6 +4733,7 @@
     if(tile){
       const {effectKey:key,effectChoice:choice}=tile.dataset;
       if(key==='indicatorStyle' && indicatorStyles.includes(choice)){setSetting(key,choice);renderTab();updateIndicatorPreview(true);}
+      if(key==='damageStyle' && digitStyles.includes(choice)){setSetting(key,choice);renderTab();}
       if(key==='killStyle' && Object.hasOwn(killSymbols,choice)){setSetting(key,choice);renderTab();updateKillPreview(true);}
     }
     const bearing=event.target.closest('[data-bearing]');
