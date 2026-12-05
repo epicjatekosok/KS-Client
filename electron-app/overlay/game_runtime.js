@@ -6,7 +6,7 @@
   if(location.protocol!=='https:' || !['kirka.io','www.kirka.io'].includes(location.hostname) || window.__KS_GAME_RUNTIME__)return;
   const listeners=new Map(), observerRoots=new Map(), observedFeed=new WeakSet();
   const statsSelectors=Object.freeze({
-    kills:'.ui-cell.kill .cell-value,.kill-death .kill .cell-value,.right-cont .right:has(> .icon-death) > .state-cont',
+    kills:'.ui-cell.kill .cell-value,.kill-death .kill .cell-value,.right-cont .right:has(> .icon-death) > .state-cont,.script-ui .ui-row:has(.cell-icon.icon-red) .cell-value:has(> .svg-icon--__skull__:not(.icon-red))',
     deaths:'.ui-cell.death .cell-value,.kill-death .death .cell-value',
     assists:'.ui-cell.assists .cell-value',
     headshotPercent:'.ui-cell.hsp .cell-value,.hs-percentage'

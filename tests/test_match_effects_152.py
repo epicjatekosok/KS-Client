@@ -17,12 +17,12 @@ with sync_playwright() as pw:
     fps = page.locator('#ks-fps')
     assert fps.count() == 1 and not fps.is_visible()
     page.evaluate("""history.pushState({},'', '/games/fixture');document.body.insertAdjacentHTML('beforeend',
-        '<div class="game-interface"><canvas id="game"></canvas><div class="right-cont"><div class="right"><span class="state-cont">5 / 2</span><i class="icon-death"></i></div></div><div class="hitmark-cont" hidden><div class="hitmark"><svg></svg></div></div></div>');__KS_GAME_RUNTIME__.refresh()""")
+        '<div class="game-interface"><canvas id="game"></canvas><div class="script-ui"><div class="ui-row"><span class="cell-value"><i class="cell-icon svg-icon--__skull__"></i>5</span><span class="cell-value"><i class="cell-icon icon-red svg-icon--__skull__"></i>2</span></div></div><div class="hitmark-cont" hidden><div class="hitmark"><svg></svg></div></div></div>');__KS_GAME_RUNTIME__.refresh()""")
     assert fps.is_visible()
-    page.evaluate("document.querySelector('.state-cont').textContent='5 / 3'")
+    page.evaluate("document.querySelector('.icon-red').nextSibling.data='3'")
     page.wait_for_timeout(90)
     assert page.get_by_text('◎', exact=True).count() == 0
-    page.evaluate("document.querySelector('.state-cont').textContent='6 / 3'")
+    page.evaluate("document.querySelector('.cell-icon').nextSibling.data='6'")
     page.get_by_text('◎', exact=True).wait_for(timeout=1200)
     page.evaluate("document.querySelector('.hitmark-cont').hidden=false")
     assert page.evaluate("""getComputedStyle(document.querySelector('.hitmark'),'::after').backgroundImage.includes('svg')""")

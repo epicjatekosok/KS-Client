@@ -2925,7 +2925,6 @@
       case 'Crosshair':
         return title('Custom Crosshair', 'Create a fully customized visual overlay. No aim assistance or gameplay automation.') +
           `<div class="ks-note ks-crosshair-advice">${state.language==='hu'?'A KS-célkereszt automatikusan elrejti a játék pontját, vonalait és körvonalát.':'The KS crosshair automatically hides the game dot, lines and outline.'}</div>` +
-          combatSettings() +
           `<div class="ks-crosshair-editor">` +
           `<div class="ks-crosshair-controls">` +
           `<div class="ks-card"><h3 class="ks-section-heading">Crosshair shape</h3>` +
@@ -2960,7 +2959,7 @@
           selectRow('Preview background','Change only the preview background; this does not affect the game.','previewBackground',[
             {value:'default',label:'Default'},{value:'black',label:'Black'},{value:'white',label:'White'}]) +
           `<p class="ks-hint">Preview uses the same vector drawing as the in-game overlay. Center dot and outlines are independent.</p>` +
-          `</div></aside></div>`;
+          `</div></aside></div>` + combatSettings();
       case 'Appearance': {
         const palette=resolvedPalette();
         return title('Appearance & Themes','Customize the appearance of KS Client and Kirka menus.') +
