@@ -42,6 +42,7 @@
     const matchRoute=/^\/games(?:\/|$)/.test(location.pathname);
     if((matchRoute||/^\/hub\/ranked(?:\/|$)/.test(location.pathname)) && resultDialog())return 'results';
     if(document.pointerLockElement?.id==='game')return 'match';
+    if(matchRoute && visible(['.interface #join-btn','.interface .custom-modes-btn']))return 'lobby';
     if(visible(['.desktop-game-interface','.game-interface']))return 'match';
     if(matchRoute)return visible(['canvas#game'])?'match':'loading';
     for(const [name,selectors] of [
