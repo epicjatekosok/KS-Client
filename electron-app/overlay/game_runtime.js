@@ -30,6 +30,7 @@
     return null;
   }
   function resultDialog(){
+    if(visible(['.end-modal']))return true;
     for(const panel of document.querySelectorAll('dialog[open],[role="dialog"]')){
       if(!panel.getClientRects().length || panel.closest('#ks-client-root'))continue;
       const heading=panel.querySelector('h1,h2,h3,[role="heading"]');

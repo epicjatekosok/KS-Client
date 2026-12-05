@@ -55,6 +55,10 @@ with sync_playwright() as pw:
         gl.drawArrays(gl.TRIANGLES,0,3);const px=new Uint8Array(4);gl.readPixels(75,60,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
         return px[2]>200 && px[0]<10 && px[3]>15;
     }""",[vertex,fragment])
+    page.evaluate("""document.body.insertAdjacentHTML('beforeend','<section class=\"end-modal\">Results</section>');__KS_GAME_RUNTIME__.refresh()""")
+    assert not fps.is_visible()
+    page.evaluate("document.querySelector('.end-modal').remove();__KS_GAME_RUNTIME__.refresh()")
+    assert fps.is_visible()
     page.evaluate('window.__KS_CLIENT__.open()')
     assert not fps.is_visible()
     page.evaluate("""document.querySelector('.game-interface').remove();history.pushState({},'', '/');__KS_GAME_RUNTIME__.refresh()""")
