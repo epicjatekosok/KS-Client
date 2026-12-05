@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.52
+
+Match-only FPS and customizable match effects. See [release notes](RELEASE_BETA_152_EN.md).
+
 ## Beta 1.0.51
 
 See [Match frame pacing and input priority](RELEASE_BETA_151_EN.md).

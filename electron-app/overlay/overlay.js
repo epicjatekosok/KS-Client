@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.51 – Electron unified game overlay. */
+/* KS Client Beta 1.0.52 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.51';
+  const CLIENT_VERSION='1.0.52';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -58,6 +58,9 @@
     outlineEnabled: false, outlineColor: '#000000', outlineThickness: 2,
     shadowEnabled: false, shadowColor: '#000000', shadowBlur: 4, shadowOffsetX: 1, shadowOffsetY: 2,
     showFPS: false,
+    killStyle:'Game', killColor:'#ffb839', markerStyle:'Game', markerColor:'#ffffff',
+    markerSize:28, markerWidth:3, markerGap:4, shotStyle:'Game', shotColor:'#ffffff',
+    trailColor:'#00cbff', damageStyle:'Game', damageFont:'Impact', damageColor:'#ffb839', damageSize:166,
     fpsSource: 'browser',
     showHUD: true,
     showBadge: true,
@@ -1384,6 +1387,14 @@
     return `<div class="ks-section-reset"><span>${L('Restore only these browser settings to defaults.')}</span><button class="ks-btn danger" data-action="browser-reset" data-browser-section="${esc(section)}">${L('Reset browser settings')}</button></div>`;
   }
   const hu = {
+    'Match effects':'Meccseffektek','Kill animation':'Ölési animáció','Kill animation color':'Ölési animáció színe',
+    'Hitmarker shape':'Találatjelző alakja','Hitmarker color':'Találatjelző színe','Marker size':'Jelző mérete',
+    'Line width':'Vonalvastagság','Center gap':'Középső hézag','Bullet and trail':'Lövedék és nyomvonal',
+    'Projectile color':'Lövedék színe','Trail color':'Nyomvonal színe','Damage numbers':'Sebzésszámok',
+    'Damage font':'Sebzésszám betűtípusa','Damage color':'Sebzésszám színe','Digit texture size':'Számjegy mérete',
+    'Enable the hitmarker in Kirka settings.':'Kapcsold be a találatjelzőt a Kirka beállításaiban.',
+    'Enable Render Bullets in Kirka. Reload after changing bullet or damage styles.':'Kapcsold be a Kirkában a lövedékrajzolást. A lövedék vagy a sebzésszám módosítása után töltsd újra a játékot.',
+    'Enable Damage Numbers in Kirka. Reload after changing the digits.':'Kapcsold be a sebzésszámokat a Kirkában. A számjegyek módosítása után töltsd újra a játékot.',
     "KS Engine coming soon":"Hamarosan érkezik a KS saját motorja",
   "Live preview":"Élő előnézet",
   "Crosshair shape":"Célkereszt formája",
@@ -2401,6 +2412,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.52',en:['Match-only FPS, kill animations, hitmarker editor, bullet trails and damage fonts.'],hu:['Meccs közbeni FPS, ölésanimációk, találatjelző, lövedéknyomok és sebzésszámok.']},
     {v:'Beta 1.0.51',en:['Lighter match HUD updates and camera capture. Match input priority uses adaptive frame timing and defers automatic installer downloads during play.'],hu:['Kevesebb kliensoldali munka HUD-frissítéskor és egérrögzítéskor. A meccsprioritás a mért képkockaidőkhöz igazítja az ütemezést, és elhalasztja az automatikus telepítőletöltést.']},
     {v:'Beta 1.0.50',en:['Automatic Discord Rich Presence shows the KS Client logo and elapsed session time.'],hu:['Az automatikus Discord-aktivitás a KS Client logóját és a kliens indítása óta eltelt időt mutatja.']},
     {v:'Beta 1.0.49',en:['Lighter menus, cleaner Play and Daily Streak buttons, and 16 new reticles.'],hu:['Kisebb menüterhelés, letisztultabb PLAY és Daily Streak gomb, valamint 16 új célkereszt.']},
@@ -2553,6 +2565,19 @@
     };
     for(const [key,[role]] of Object.entries(extraColors))derived[role]=themeColor(state[key],preset?.[role]||derived[role]);
     return {...base,...derived};
+  }
+  function combatSettings(){
+    const style=(title,key,options,hint='')=>selectRow(title,hint,key,optionNames(options));
+    const color=(label,key)=>`<label class="ks-row"><span class="ks-label">${L(label)}</span><input type="color" data-setting="${key}" value="${themeColor(state[key],defaults[key])}"></label>`;
+    return '<div class="ks-card"><h3>'+L('Match effects')+'</h3>'+
+      style('Kill animation','killStyle',['Game','Burst','Ripple','Diamond'])+color('Kill animation color','killColor')+
+      style('Hitmarker shape','markerStyle',['Game','Cross','Plus','Ring','Diamond'],'Enable the hitmarker in Kirka settings.')+
+      color('Hitmarker color','markerColor')+rangeRow('Marker size','markerSize',12,96,'px')+rangeRow('Line width','markerWidth',1,8,'')+rangeRow('Center gap','markerGap',1,14,'')+
+      style('Bullet and trail','shotStyle',['Game','Laser','Fire','Neon','Pulse','Spark'],'Enable Render Bullets in Kirka. Reload after changing bullet or damage styles.')+
+      color('Projectile color','shotColor')+color('Trail color','trailColor')+
+      style('Damage numbers','damageStyle',['Game','Solid','Outline','Glow'],'Enable Damage Numbers in Kirka. Reload after changing the digits.')+
+      style('Damage font','damageFont',['Impact','Arial','Consolas','Georgia'])+color('Damage color','damageColor')+
+      rangeRow('Digit texture size','damageSize',90,190,'px')+'</div>';
   }
   function colorRows(group,palette) {
     return Object.entries(group).map(([key,[role,label]])=>
@@ -2934,7 +2959,7 @@
           selectRow('Preview background','Change only the preview background; this does not affect the game.','previewBackground',[
             {value:'default',label:'Default'},{value:'black',label:'Black'},{value:'white',label:'White'}]) +
           `<p class="ks-hint">Preview uses the same vector drawing as the in-game overlay. Center dot and outlines are independent.</p>` +
-          `</div></aside></div>`;
+          `</div></aside></div>` + combatSettings();
       case 'Appearance': {
         const palette=resolvedPalette();
         return title('Appearance & Themes','Customize the appearance of KS Client and Kirka menus.') +
@@ -3746,6 +3771,56 @@
     cross.style.top=(rect.top+rect.height/2)+'px';
     cross.style.display='block';
   }
+  const matchVisible=()=>isGamePage && !open && !ultraLow() && !document.hidden &&
+    state.showHUD && window.__KS_GAME_RUNTIME__?.scene==='match';
+  function syncMatchFPS(){
+    $('ks-fps').style.display=matchVisible() && state.showFPS && !state.minimalHUD &&
+      state.fpsSource!=='kirka' ? 'block':'none';
+  }
+  const markerSheet=document.createElement('style');
+  function configureMarker(){
+    if(state.markerStyle==='Game'){markerSheet.remove();return;}
+    const size=Math.max(12,Math.min(96,Number(state.markerSize)||28));
+    const gap=Math.min(14,Math.max(1,Number(state.markerGap)||4));
+    const width=Math.min(8,Math.max(1,Number(state.markerWidth)||3));
+    const color=themeColor(state.markerColor,'#ffffff');
+    const paths={Cross:`M2 2L${16-gap} ${16-gap} M30 2L${16+gap} ${16-gap} M2 30L${16-gap} ${16+gap} M30 30L${16+gap} ${16+gap}`,
+      Plus:`M0 16H${16-gap} M32 16H${16+gap} M16 0V${16-gap} M16 32V${16+gap}`,
+      Ring:`M16 ${16-gap}a${gap} ${gap} 0 1 1 -0.01 0Z`,
+      Diamond:`M16 ${16-gap}L${16+gap} 16 16 ${16+gap} ${16-gap} 16Z`};
+    if(!Object.hasOwn(paths,state.markerStyle)){markerSheet.remove();return;}
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="${paths[state.markerStyle]}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/></svg>`;
+    markerSheet.textContent=`.hitmark-cont .hitmark>svg{visibility:hidden!important}.hitmark-cont .hitmark::after{content:"";position:absolute;pointer-events:none;width:${size}px;height:${size}px;background:center/contain no-repeat url("data:image/svg+xml,${encodeURIComponent(svg)}")}`;
+    if(!markerSheet.isConnected)document.head.append(markerSheet);
+  }
+  let previousKills=null,killRoute='',killAnimation=null;
+  const gameRuntime=window.__KS_GAME_RUNTIME__;
+  function resetKills(){
+    killAnimation?.remove();
+    killAnimation=null;
+    const snapshot=gameRuntime?.getSnapshot?.();
+    killRoute=location.pathname;
+    previousKills=(!document.hidden && snapshot?.scene==='match' && snapshot.route===killRoute)
+      ? snapshot.stats?.kills ?? null : null;
+  }
+  resetKills();
+  gameRuntime?.on('route',resetKills);
+  gameRuntime?.on('scene',resetKills);
+  document.addEventListener('visibilitychange',resetKills);
+  gameRuntime?.on('stats',({detail})=>{
+    const current=detail.kills, path=location.pathname;
+    const earned=path===killRoute && previousKills!==null && Number.isInteger(current) && current>previousKills;
+    previousKills=current;killRoute=path;
+    if(!earned || !matchVisible() || !['Burst','Ripple','Diamond'].includes(state.killStyle))return;
+    killAnimation?.remove();
+    const el=document.createElement('span');
+    el.style.cssText='position:fixed;left:50%;top:48%;pointer-events:none;font:900 34px system-ui;text-shadow:0 2px 6px #000;';
+    el.style.color=themeColor(state.killColor,'#ffb839');
+    el.textContent={Burst:'✷',Ripple:'◎',Diamond:'◆'}[state.killStyle];
+    killAnimation=el;shadow.append(el);
+    const motion=el.animate([{opacity:1,transform:'translate(-50%,-50%) scale(.6)'},{opacity:0,transform:'translate(-50%,-95%) scale(1.7)'}],{duration:480,easing:'ease-out'});
+    motion.onfinish=()=>el.remove();
+  });
   function syncCrosshair(){
     const cross=$('ks-crosshair');
     const visible=isGamePage && !ultraLow() && !open && !document.hidden && state.showHUD &&
@@ -3771,6 +3846,7 @@
   window.addEventListener('scroll',positionCrosshair,{capture:true,passive:true});
   document.addEventListener('fullscreenchange',syncCrosshair);
   document.addEventListener('visibilitychange',syncCrosshair);
+  document.addEventListener('visibilitychange',syncMatchFPS);
   let crosshairSignature;
   function updateCommunityButton(){
     $('ks-discord-quick').style.display=isGamePage && !ultraLow() && !open && !/\/(games\/|hub\/ranked)/.test(location.pathname) && !document.pointerLockElement?'inline-flex':'none';
@@ -3980,7 +4056,9 @@
     if (activeLogo && logo.getAttribute('src')!==activeLogo) logo.src = activeLogo;
     $('ks-frame-hud').hidden=low||!isGamePage||open||!state.frametimeHUD||!state.showHUD||state.minimalHUD;
     const fpsNode = $('ks-fps');
-    fpsNode.style.display = isGamePage && !low && state.showHUD && state.showFPS && state.fpsSource !== 'kirka' && !state.minimalHUD ? 'block' : 'none';
+    syncMatchFPS();
+    configureMarker();
+    if(!matchVisible())killAnimation?.remove();
     fpsNode.style.left = state.fpsPosition === 'top-left' ? '18px' : 'auto';
     fpsNode.style.right = state.fpsPosition === 'top-left' ? 'auto' : '18px';
     fpsNode.style.top = state.fpsPosition === 'bottom-right' ? 'auto' : (state.fpsPosition === 'top-left' ? '68px' : '18px');
@@ -4813,7 +4891,7 @@
   function queueMeasurement(){measurementHandle=setTimeout(sampleMeasurement,1000);}
   function measuringTab(){return open && ['Performance','Frame Stability'].includes(selectedTab);}
   function measureFrames(){
-    return !ultraLow() && !document.hidden && (measuringTab() || (!open && isGamePage && state.showHUD && (state.showFPS||state.frametimeHUD) && !state.minimalHUD && state.fpsSource!=='kirka'));
+    return !ultraLow() && !document.hidden && (measuringTab() || (!open && isGamePage && state.showHUD && ((state.showFPS && matchVisible())||state.frametimeHUD) && !state.minimalHUD && state.fpsSource!=='kirka'));
   }
   let diagnosticTimer=null, diagnosticTopic='';
   function syncDiagnosticsPoll(){
@@ -4941,7 +5019,7 @@
   window.addEventListener('focus',syncActivityLimit);
   window.addEventListener('blur',syncActivityLimit);
   document.addEventListener('pointerlockchange',syncActivityLimit);
-  window.__KS_GAME_RUNTIME__?.on('scene',()=>{syncTimingCapture();syncActivityLimit();});
+  window.__KS_GAME_RUNTIME__?.on('scene',()=>{syncMatchFPS();syncTimingCapture();syncActivityLimit();});
   window.__KS_GAME_RUNTIME__?.on('route',syncActivityLimit);
   window.__KS_GAME_RUNTIME__?.on('refresh',()=>{syncCrosshair();sampleAdaptiveResolution();});
   function showAccountHelpDialog() {

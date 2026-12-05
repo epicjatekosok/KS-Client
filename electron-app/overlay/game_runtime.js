@@ -6,7 +6,7 @@
   if(location.protocol!=='https:' || !['kirka.io','www.kirka.io'].includes(location.hostname) || window.__KS_GAME_RUNTIME__)return;
   const listeners=new Map(), observerRoots=new Map(), observedFeed=new WeakSet();
   const statsSelectors=Object.freeze({
-    kills:'.ui-cell.kill .cell-value,.kill-death .kill .cell-value',
+    kills:'.ui-cell.kill .cell-value,.kill-death .kill .cell-value,.right-cont .right:has(> .icon-death) > .state-cont,.script-ui .ui-row:has(.cell-icon.icon-red) .cell-value:has(> .svg-icon--__skull__:not(.icon-red))',
     deaths:'.ui-cell.death .cell-value,.kill-death .death .cell-value',
     assists:'.ui-cell.assists .cell-value',
     headshotPercent:'.ui-cell.hsp .cell-value,.hs-percentage'
@@ -30,6 +30,7 @@
     return null;
   }
   function resultDialog(){
+    if(visible(['.end-modal']))return true;
     for(const panel of document.querySelectorAll('dialog[open],[role="dialog"]')){
       if(!panel.getClientRects().length || panel.closest('#ks-client-root'))continue;
       const heading=panel.querySelector('h1,h2,h3,[role="heading"]');
@@ -41,6 +42,7 @@
     const matchRoute=/^\/games(?:\/|$)/.test(location.pathname);
     if((matchRoute||/^\/hub\/ranked(?:\/|$)/.test(location.pathname)) && resultDialog())return 'results';
     if(document.pointerLockElement?.id==='game')return 'match';
+    if(matchRoute && visible(['.interface #join-btn','.interface .custom-modes-btn']))return 'lobby';
     if(visible(['.desktop-game-interface','.game-interface']))return 'match';
     if(matchRoute)return visible(['canvas#game'])?'match':'loading';
     for(const [name,selectors] of [
@@ -52,6 +54,7 @@
   }
   const number=el=>{
     const value=el?safe(el.textContent).replace(/%$/,'').trim():'';
+    if(el?.matches('.state-cont') && /^\d+\s*\/\s*\d+$/.test(value))return parseInt(value,10);
     return /^\d+(?:\.\d+)?$/.test(value)?Number(value):null;
   };
   const statElements=()=>Object.entries(statsSelectors).map(([key,selector])=>[key,visible([selector])]);
