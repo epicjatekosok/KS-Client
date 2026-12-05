@@ -19,8 +19,8 @@ def test_engine(browser,engine):
   assert page.locator('#ks-client-root').count()==1
   assert page.evaluate("""() => {
     const s=document.querySelector('#ks-client-root').shadowRoot;
-    return s.querySelectorAll('#ks-sidebar-groups .ks-tab').length;
-  }""")==7
+    return [...s.querySelectorAll('#ks-sidebar-groups .ks-tab')].map(tab=>tab.dataset.group);
+  }""")==["Graphics","Display","Effects","Gameplay","Workshop","Controls","Interface","Advanced"]
   assert page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-badge').textContent""")=='KS · 1.0.52'
   badge=page.evaluate("""() => {
     const b=document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-badge');

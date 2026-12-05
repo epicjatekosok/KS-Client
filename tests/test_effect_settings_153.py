@@ -53,5 +53,21 @@ with sync_playwright() as pw:
     page.keyboard.press('Escape')
     assert page.evaluate(read_pref,'indicatorStyle')=='Arrow'
     assert page.evaluate("localStorage.getItem('SETTINGS___SETTING/GRAPHICS___SETTING/DAMAGE_INDICATOR___SETTING')")=='0'
+    page.evaluate("""() => {
+        localStorage.setItem('SETTINGS___SETTING/GRAPHICS___SETTING/DAMAGE_INDICATOR___SETTING','1');
+        document.body.insertAdjacentHTML('beforeend','<div class="damage-indicator-container" style="position:fixed;inset:0;display:grid;place-items:center"><svg class="damage-svg" style="width:200px;height:200px;overflow:visible" viewBox="0 0 200 200"><g class="damage-group" transform="rotate(90 100 100)"><path d="M43 20L100 3L157 20Z" opacity=".55"/></g></svg></div>');
+    }""")
+    page.evaluate('window.__KS_CLIENT__.open()')
+    page.locator('[data-effect-choice="Screen Edge"]').click()
+    direction = page.locator('.damage-group')
+    expect(direction).to_have_attribute('transform','rotate(90 100 100)')
+    shift = direction.locator('path').evaluate("p=>parseFloat(p.style.getPropertyValue('--ks-indicator-edge'))")
+    assert shift < -300
+    page.locator('[data-effect-choice="Game"]').click()
+    assert direction.locator('path').evaluate("p=>getComputedStyle(p).translate")=='none'
+    assert direction.locator('path').evaluate("p=>getComputedStyle(p).opacity")=='0.55'
+    for section, label in [('Bullet','Effects → Bullets'),('Bullet Trail','Effects → Bullets'),('Bullet Holes','Effects → Holes')]:
+        page.locator('#ks-body [data-tab="'+section+'"]').click()
+        expect(page.locator('#ks-body [role=status]').first).to_contain_text(label)
     browser.close()
 print('PASS effect settings, native prediction fallback, explicit cancel and automatic save')

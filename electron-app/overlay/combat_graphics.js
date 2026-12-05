@@ -2,9 +2,21 @@
 (() => {
   'use strict';
   if (!['kirka.io','www.kirka.io'].includes(location.hostname) || location.protocol !== 'https:' || window.__KS_COMBAT_GRAPHICS__) return;
-  Object.defineProperty(window,'__KS_COMBAT_GRAPHICS__',{value:true});
   let prefs;
   try { prefs=JSON.parse(localStorage.getItem('ksclient.settings.alpha')) || {}; } catch { return; }
+  const rendering = {shotReady:false,damageReady:false};
+  const groups = {
+    shot:['shotStyle','shotColor','trailColor'],damage:['damageStyle','damageFont','damageSize','damageColor']
+  };
+  Object.defineProperty(window,'__KS_COMBAT_GRAPHICS__',{value:Object.freeze({
+    status(group,current,defaults){
+      const keys=Object.hasOwn(groups,group) ? groups[group] : [];
+      if(!keys.length)return 'Unknown';
+      if(keys.some(key=>(prefs[key] ?? defaults[key])!==current[key]))return 'Reload required';
+      if(current[keys[0]]==='Game')return 'Game';
+      return rendering[group+'Ready'] ? 'Resource applied' : 'Waiting for game resource';
+    }
+  })});
   const hex=(value,fallback)=>/^#[0-9a-f]{6}$/i.test(value)?value:fallback;
   if (prefs.damageStyle && prefs.damageStyle!=='Game' && window.CanvasRenderingContext2D) {
     const proto=CanvasRenderingContext2D.prototype, draw=proto.fillText;
@@ -22,7 +34,9 @@
         this.fillStyle=hex(prefs.damageColor,'#ffb839');
         if(prefs.damageStyle==='Outline'){this.strokeStyle='#161616';this.lineWidth=9;this.strokeText(text,x,y);}
         if(prefs.damageStyle==='Glow'){this.shadowColor=this.fillStyle;this.shadowBlur=10;}
-        return draw.call(this,text,x,y,...rest);
+        const result=draw.call(this,text,x,y,...rest);
+        rendering.damageReady=true;
+        return result;
       } finally { this.restore(); }
     };
   }
@@ -68,6 +82,7 @@
         const ok=gl.getProgramParameter(program,gl.LINK_STATUS);
         for(const [old,shader] of replacements){gl.detachShader(program,shader);gl.attachShader(program,old);}
         if(!ok)link(program);
+        else rendering.shotReady=true;
       }finally{for(const [,shader] of replacements)gl.deleteShader(shader);}
     };
   });

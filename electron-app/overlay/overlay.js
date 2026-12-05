@@ -277,10 +277,12 @@
 
   const effectFields = {
     'Kill Animation':['killStyle','killColor'],
-    'Damage Indicator':['indicatorStyle','indicatorColor','indicatorSize','indicatorWidth','indicatorOpacity','indicatorOutline','indicatorGlow','indicatorMotion','indicatorDuration'],
     Hitmarker:['markerStyle','markerColor','markerSize','markerWidth','markerGap','markerOpacity','markerRotation','markerOutline','markerOutlineColor','markerOutlineWidth','markerMotion','markerDuration'],
-    'Bullet and trail':['shotStyle','shotColor','trailColor'],
-    'Damage numbers':['damageStyle','damageFont','damageSize','damageColor']
+    Bullet:['shotStyle','shotColor'],
+    'Bullet Trail':['trailColor'],
+    'Damage numbers':['damageStyle','damageFont','damageSize','damageColor'],
+    'Damage Indicator':['indicatorStyle','indicatorColor','indicatorSize','indicatorWidth','indicatorOpacity','indicatorOutline','indicatorGlow','indicatorMotion','indicatorDuration'],
+    'Bullet Holes':[]
   };
   const resetSections = Object.freeze({
     ...effectFields, General: [],
@@ -2582,7 +2584,8 @@
   // are intentionally distinct from an explicit Off.
   const nativeEffects = {
     Hitmarker:['Hitmarker','HITMARKER___SETTING/HITMARKER_ENABLED___SETTING'],
-    'Bullet and trail':['Effects → Bullets','EFFECTS___SETTING/RENDER_BULLETS___SETTING'],
+    Bullet:['Effects → Bullets','EFFECTS___SETTING/RENDER_BULLETS___SETTING'],
+    'Bullet Trail':['Effects → Bullets','EFFECTS___SETTING/RENDER_BULLETS___SETTING'],
     'Damage numbers':['Damage Numbers','GRAPHICS___SETTING/DAMAGE_NUMBERS___SETTING'],
     'Damage Indicator':['Damage Indicator','GRAPHICS___SETTING/DAMAGE_INDICATOR___SETTING'],
     'Bullet Holes':['Effects → Holes','EFFECTS___SETTING/RENDER_DECALS___SETTING']
@@ -2606,6 +2609,11 @@
     let status=enabled===null?'Unknown':enabled?'On':'Off';
     let detail='';
     if(section==='Hitmarker' && enabled && !confirmedMarkersEnabled())detail=' · '+L('Disable hit prediction in Kirka to use a confirmed hitmarker.');
+    const resource=section==='Damage numbers'?'damage':section==='Bullet'||section==='Bullet Trail'?'shot':null;
+    if(resource && enabled){
+      const stage=window.__KS_COMBAT_GRAPHICS__?.status?.(resource,state,defaults) || 'Unknown';
+      detail+=' · '+L(stage);
+    }
     return `<p class="ks-note" role="status">${esc(entry[0])} · ${L(status)}${esc(detail)}</p>`;
   }
   function markerArtwork(style, prefs) {
@@ -2701,8 +2709,35 @@
   }
   const indicatorSheet=document.createElement('style');
   let indicatorSignature='',previewBearing=0;
+  // Only the edge style needs viewport geometry. Kirka already stores the
+  // visible bearing in the SVG group's transform.
+  let edgeSvg=null,edgeObserver=null,edgeResize=null;
+  function placeEdge(group) {
+    const path=group.querySelector(':scope > path'), m=group.getScreenCTM();
+    if(!path || !m)return;
+    const rect=edgeSvg.parentElement.getBoundingClientRect();
+    const cx=m.a*100+m.c*100+m.e,cy=m.b*100+m.d*100+m.f;
+    const dx=-m.c,dy=-m.d;
+    const horizontal=Math.abs(dx)<1e-6?Infinity:((dx>0?rect.right:rect.left)-cx)/dx;
+    const vertical=Math.abs(dy)<1e-6?Infinity:((dy>0?rect.bottom:rect.top)-cy)/dy;
+    const distance=Math.min(horizontal,vertical);
+    if(Number.isFinite(distance) && distance>0)path.style.setProperty('--ks-indicator-edge',(94-distance)+'px');
+  }
+  function bindEdge() {
+    if(state.indicatorStyle==='Screen Edge' && edgeSvg?.isConnected)return;
+    edgeObserver?.disconnect();edgeResize?.disconnect();edgeSvg=null;
+    if(state.indicatorStyle!=='Screen Edge')return;
+    edgeSvg=document.querySelector('.damage-indicator-container svg.damage-svg[viewBox="0 0 200 200"]');
+    if(!edgeSvg)return;
+    const refresh=()=>edgeSvg?.querySelectorAll('g.damage-group').forEach(placeEdge);
+    edgeObserver=new MutationObserver(refresh);
+    edgeObserver.observe(edgeSvg,{childList:true,subtree:true,attributes:true,attributeFilter:['transform']});
+    edgeResize=new ResizeObserver(refresh);edgeResize.observe(edgeSvg.parentElement);
+    refresh();
+  }
   function configureIndicator() {
     const style=state.indicatorStyle;
+    bindEdge();
     if(!Object.hasOwn(indicatorPaths,style)){
       indicatorSheet.remove();indicatorSignature='';return;
     }
@@ -2715,7 +2750,7 @@
     const scale=bound(state.indicatorSize,50,140,100)/100;
     const animation=state.indicatorMotion==='Fade Out'?'ks-indicator-fade':state.indicatorMotion==='Pulse'?'ks-indicator-pulse':'none';
     indicatorSheet.textContent=`@keyframes ks-indicator-fade{to{opacity:0}}@keyframes ks-indicator-pulse{50%{opacity:.35}}
-      ${target}{d:path("${indicatorPaths[style]}");fill:${color};fill-rule:evenodd;stroke:${state.indicatorOutline?'#171717':color};stroke-width:${bound(state.indicatorWidth,1,8,2)};opacity:${bound(state.indicatorOpacity,0,100,100)/100};scale:${scale};transform-origin:100px 20px;filter:${glow?'drop-shadow(0 0 '+glow+'px '+color+')':'none'};animation:${animation} ${bound(state.indicatorDuration,60,1500,400)}ms ease-out both}`;
+      ${target}{d:path("${indicatorPaths[style]}");fill:${color};fill-rule:evenodd;stroke:${state.indicatorOutline?'#171717':color};stroke-width:${bound(state.indicatorWidth,1,8,2)};scale:${scale};translate:0 ${style==='Screen Edge'?'var(--ks-indicator-edge,0px)':'0px'};transform-origin:100px 20px;filter:opacity(${bound(state.indicatorOpacity,0,100,100)}%) ${glow?'drop-shadow(0 0 '+glow+'px '+color+')':''};animation:${animation} ${bound(state.indicatorDuration,60,1500,400)}ms ease-out both}`;
     if(!indicatorSheet.isConnected)document.head.append(indicatorSheet);
   }
   function updateIndicatorPreview(test=false) {
@@ -3095,7 +3130,9 @@
       case 'Hitmarker': return markerEditor();
       case 'Kill Animation': return killEditor();
       case 'Damage Indicator': return indicatorEditor();
-      case 'Bullet and trail': return selectRow('Bullet and trail','Enable Render Bullets in Kirka. Reload after changing bullet or damage styles.','shotStyle',optionNames(['Game','Laser','Fire','Neon','Pulse','Spark']))+effectColor('Projectile color','shotColor')+effectColor('Trail color','trailColor');
+      case 'Bullet': return selectRow('Bullet and trail','Reload required','shotStyle',optionNames(['Game','Laser','Fire','Neon','Pulse','Spark']))+effectColor('Projectile color','shotColor');
+      case 'Bullet Trail': return effectColor('Trail color','trailColor')+`<p class="ks-hint">${L('Bullet and trail')} · ${L(state.shotStyle)} · ${L('Reload required')}</p>`;
+      case 'Bullet Holes': return `<p class="ks-hint">${L('Game')} · Kirka → Graphics → Effects → Holes</p>`;
       case 'Damage numbers': return selectRow('Damage numbers','Enable Damage Numbers in Kirka. Reload after changing the digits.','damageStyle',optionNames(['Game','Solid','Outline','Glow']))+selectRow('Damage font','','damageFont',optionNames(['Impact','Arial','Consolas','Georgia']))+effectColor('Damage color','damageColor')+rangeRow('Digit texture size','damageSize',90,190,'px');
       case 'Crosshair':
         return title('Custom Crosshair', 'Create a fully customized visual overlay. No aim assistance or gameplay automation.') +
@@ -3998,6 +4035,7 @@
   resetKills();
   gameRuntime?.on('route',resetKills);
   gameRuntime?.on('scene',resetKills);
+  gameRuntime?.on('refresh',()=>{if(state.indicatorStyle==='Screen Edge' && !edgeSvg?.isConnected)bindEdge();});
   document.addEventListener('visibilitychange',resetKills);
   gameRuntime?.on('stats',({detail})=>{
     const current=detail.kills, path=location.pathname;
@@ -4436,6 +4474,12 @@
     if(k==='fpsLimit'){state.smoothPreset='Native';state.fpsMode='fixed';}
     if(k==='language' && !Object.hasOwn(languageNames,value))return;
     state[k] = value;
+    if(effectFields.Bullet.includes(k)||effectFields['Bullet Trail'].includes(k)||effectFields['Damage numbers'].includes(k)){
+      save();
+      const status=$('ks-body').querySelector('.ks-note[role="status"]');
+      if(status && nativeEffects[selectedTab])status.outerHTML=nativeEffectStatus(selectedTab);
+      return;
+    }
     if(effectFields['Damage Indicator'].includes(k)){
       save();configureIndicator();updateIndicatorPreview();return;
     }
