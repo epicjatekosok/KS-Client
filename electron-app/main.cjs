@@ -30,7 +30,7 @@ const localeDirectory = path.join(__dirname,'locales');
 const bundledLocales = Object.fromEntries(fs.readdirSync(localeDirectory)
   .filter(file=>/^[a-z]{2}\.json$/.test(file))
   .map(file=>[path.basename(file,'.json'),JSON.parse(fs.readFileSync(path.join(localeDirectory,file),'utf8'))]));
-for(const file of ['workshop-locales.json','stats-locales.json']){
+for(const file of ['workshop-locales.json','stats-locales.json','effects-locales.json']){
   const catalog=JSON.parse(fs.readFileSync(path.join(__dirname,file),'utf8'));
   for(const [code,messages] of Object.entries(catalog))Object.assign(bundledLocales[code],messages);
 }

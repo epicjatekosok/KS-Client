@@ -108,6 +108,7 @@ jobs:
           python -m playwright install --with-deps chromium
           python tests/test_overlay_112.py
           python tests/test_match_effects_152.py
+          python tests/test_effect_settings_153.py
           python tests/test_profile_116.py
           python tests/test_native_lists_117.py
           python tests/test_kirka_stats_ui.py

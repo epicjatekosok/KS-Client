@@ -59,7 +59,10 @@
     shadowEnabled: false, shadowColor: '#000000', shadowBlur: 4, shadowOffsetX: 1, shadowOffsetY: 2,
     showFPS: false,
     killStyle:'Game', killColor:'#ffb839', markerStyle:'Game', markerColor:'#ffffff',
-    markerSize:28, markerWidth:3, markerGap:4, shotStyle:'Game', shotColor:'#ffffff',
+    indicatorStyle:'Game', indicatorColor:'#ff4242', indicatorSize:100, indicatorWidth:2, indicatorOpacity:100,
+    indicatorOutline:false, indicatorGlow:0, indicatorMotion:'Instant', indicatorDuration:400,
+    markerOpacity:100, markerRotation:0, markerOutline:false, markerOutlineColor:'#000000',
+    markerOutlineWidth:1, markerMotion:'Instant', markerDuration:220, markerSize:28, markerWidth:3, markerGap:4, shotStyle:'Game', shotColor:'#ffffff',
     trailColor:'#00cbff', damageStyle:'Game', damageFont:'Impact', damageColor:'#ffb839', damageSize:166,
     fpsSource: 'browser',
     showHUD: true,
@@ -272,8 +275,15 @@
   };
   const crosshairShapes = Object.keys(crosshairLabels);
 
+  const effectFields = {
+    'Kill Animation':['killStyle','killColor'],
+    'Damage Indicator':['indicatorStyle','indicatorColor','indicatorSize','indicatorWidth','indicatorOpacity','indicatorOutline','indicatorGlow','indicatorMotion','indicatorDuration'],
+    Hitmarker:['markerStyle','markerColor','markerSize','markerWidth','markerGap','markerOpacity','markerRotation','markerOutline','markerOutlineColor','markerOutlineWidth','markerMotion','markerDuration'],
+    'Bullet and trail':['shotStyle','shotColor','trailColor'],
+    'Damage numbers':['damageStyle','damageFont','damageSize','damageColor']
+  };
   const resetSections = Object.freeze({
-    General: [],
+    ...effectFields, General: [],
     Display: ['smoothGameEdges','menuResolution','gameResolution','uiScale','showFPS','fpsSource','fpsPosition'],
     Performance: ['fpsLimit','fpsMode','lobbyCap','settingsCap','backgroundCap','qualityProfile','smoothPreset','limitSettingsFPS','limitLobbyFPS','protectUnlockedMenus','limitUnfocusedFPS','showGraph','lowLatency','prioritizeMatchInput','performancePreset','uiAnimations'],
     'Frame Stability': [],
@@ -1310,6 +1320,7 @@
   // Topic-first navigation: every existing settings tab appears exactly once.
   // Icon paths are local SVG markup and never originate from game content.
   const navIcons=Object.freeze({
+    Effects:'<path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/>',
     Graphics:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
     Display:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m5 17 5-6 4 4 3-3 3 4"/><circle cx="8" cy="8" r="1"/>',
     Gameplay:'<path d="M6 7h12l3 11-3 2-4-4h-4l-4 4-3-2L6 7Z"/><path d="M7 11h6M10 8v6"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="15.5" cy="13" r="1"/>',
@@ -1322,6 +1333,7 @@
   const groups = [
     {key:'Graphics', items:['Performance','Frame Stability','Browser Graphics','Browser GPU Info']},
     {key:'Display', items:['Display','Eye Comfort','Crosshair']},
+    {key:'Effects', items:Object.keys(effectFields)},
     {key:'Gameplay', items:['Game Integration','Lobby','Friends & Profiles']},
     {key:'Workshop', items:['Weapon Studio','Resource Swapper','Plugins','Inventory & Market','KS Analytics']},
     {key:'Controls', items:['Browser Controls']},
@@ -2513,7 +2525,7 @@
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const toggleRow = (label, desc, key) => `<div class="ks-row"><div><div class="ks-label">${label}</div><div class="ks-desc">${desc}</div></div><input type="checkbox" data-setting="${key}" ${state[key] ? 'checked' : ''} aria-label="${label}"></div>`;
-  const rangeRow = (label, key, min, max, suffix = '%') => `<div class="ks-row"><div class="ks-label">${label}</div><div class="ks-stack"><input aria-label="${label}" data-setting="${key}" type="range" min="${min}" max="${max}" value="${Number(state[key])}"><span class="ks-val" data-for="${key}">${state[key]}${suffix}</span></div></div>`;
+  const rangeRow = (label, key, min, max, suffix = '%') => `<div class="ks-row"><div class="ks-label">${label}</div><div class="ks-stack"><input aria-label="${label}" data-setting="${key}" type="range" min="${min}" max="${max}" value="${Number(state[key])}"><span class="ks-val" data-for="${key}" data-unit="${suffix}">${state[key]}${suffix}</span></div></div>`;
   const selectRow = (label, desc, key, options, selected=state[key]) => `<div class="ks-row"><div><div class="ks-label">${label}</div><div class="ks-desc">${desc}</div></div><select class="ks-input" data-setting="${key}">${options.map(o => `<option value="${o.value}" ${String(selected) === String(o.value) ? 'selected' : ''}>${o.label}</option>`).join('')}</select></div>`;
   const title = (t, s) => `<h2 class="ks-title">${t}</h2><p class="ks-sub">${s}</p>`;
 
@@ -2566,18 +2578,176 @@
     for(const [key,[role]] of Object.entries(extraColors))derived[role]=themeColor(state[key],preset?.[role]||derived[role]);
     return {...base,...derived};
   }
-  function combatSettings(){
-    const style=(title,key,options,hint='')=>selectRow(title,hint,key,optionNames(options));
-    const color=(label,key)=>`<label class="ks-row"><span class="ks-label">${L(label)}</span><input type="color" data-setting="${key}" value="${themeColor(state[key],defaults[key])}"></label>`;
-    return '<div class="ks-card"><h3>'+L('Match effects')+'</h3>'+
-      style('Kill animation','killStyle',['Game','Burst','Ripple','Diamond'])+color('Kill animation color','killColor')+
-      style('Hitmarker shape','markerStyle',['Game','Cross','Plus','Ring','Diamond'],'Enable the hitmarker in Kirka settings.')+
-      color('Hitmarker color','markerColor')+rangeRow('Marker size','markerSize',12,96,'px')+rangeRow('Line width','markerWidth',1,8,'')+rangeRow('Center gap','markerGap',1,14,'')+
-      style('Bullet and trail','shotStyle',['Game','Laser','Fire','Neon','Pulse','Spark'],'Enable Render Bullets in Kirka. Reload after changing bullet or damage styles.')+
-      color('Projectile color','shotColor')+color('Trail color','trailColor')+
-      style('Damage numbers','damageStyle',['Game','Solid','Outline','Glow'],'Enable Damage Numbers in Kirka. Reload after changing the digits.')+
-      style('Damage font','damageFont',['Impact','Arial','Consolas','Georgia'])+color('Damage color','damageColor')+
-      rangeRow('Digit texture size','damageSize',90,190,'px')+'</div>';
+  // These are Kirka's persisted UI preferences. Missing and unfamiliar values
+  // are intentionally distinct from an explicit Off.
+  const nativeEffects = {
+    Hitmarker:['Hitmarker','HITMARKER___SETTING/HITMARKER_ENABLED___SETTING'],
+    'Bullet and trail':['Effects → Bullets','EFFECTS___SETTING/RENDER_BULLETS___SETTING'],
+    'Damage numbers':['Damage Numbers','GRAPHICS___SETTING/DAMAGE_NUMBERS___SETTING'],
+    'Damage Indicator':['Damage Indicator','GRAPHICS___SETTING/DAMAGE_INDICATOR___SETTING'],
+    'Bullet Holes':['Effects → Holes','EFFECTS___SETTING/RENDER_DECALS___SETTING']
+  };
+  function nativeFlag(key) {
+    try {
+      const value=localStorage.getItem('SETTINGS___SETTING/'+key);
+      if(value==='1')return true;
+      if(value==='0')return false;
+    } catch {}
+    return null;
+  }
+  function confirmedMarkersEnabled() {
+    return nativeFlag(nativeEffects.Hitmarker[1])===true &&
+      nativeFlag('HITMARKER___SETTING/HITMARKER_PREDICT___SETTING')===false;
+  }
+  function nativeEffectStatus(section) {
+    const entry=nativeEffects[section];
+    if(!entry)return '';
+    const enabled=nativeFlag(entry[1]);
+    let status=enabled===null?'Unknown':enabled?'On':'Off';
+    let detail='';
+    if(section==='Hitmarker' && enabled && !confirmedMarkersEnabled())detail=' · '+L('Disable hit prediction in Kirka to use a confirmed hitmarker.');
+    return `<p class="ks-note" role="status">${esc(entry[0])} · ${L(status)}${esc(detail)}</p>`;
+  }
+  function markerArtwork(style, prefs) {
+    const gap = bound(prefs.markerGap, 1, 14, 4);
+    const inner = 16 - gap, outer = 16 + gap;
+    const cross = `M2 2L${inner} ${inner}M30 2L${outer} ${inner}M2 30L${inner} ${outer}M30 30L${outer} ${outer}`;
+    const plus = `M1 16H${inner}M31 16H${outer}M16 1V${inner}M16 31V${outer}`;
+    const radius = Math.min(13, 4 + gap);
+    const paths = {
+      Classic: cross + 'M16 15v2', Cross: cross, 'Thin Cross': cross, 'Thick Cross': cross,
+      Plus: plus, Ring: `M${16-radius} 16a${radius} ${radius} 0 1 0 ${2*radius} 0a${radius} ${radius} 0 1 0 -${2*radius} 0`,
+      Diamond: `M16 ${16-radius}l${radius} ${radius}-${radius} ${radius}-${radius}-${radius}Z`,
+      Square: 'M6 6h20v20H6Z', Triangle: 'M16 4L29 27H3Z',
+      Heart: 'M16 28C11 24 2 17 2 10C2 4 11 1 16 9C21 1 30 4 30 10C30 17 21 24 16 28Z',
+      Star: 'M16 2l4 10 11 1-8 7 3 10-10-6-10 6 3-10-8-7 11-1Z',
+      'Double Cross': cross + plus, Arrows: 'M2 7l7 2-2-7M25 2l-2 7 7-2M2 25l7-2-2 7M25 30l-2-7 7 2',
+      Minimal: 'M14 16h4', Neon: cross
+    };
+    if (!Object.hasOwn(paths,style)) return '';
+    const color = themeColor(prefs.markerColor,'#ffffff');
+    const outline = themeColor(prefs.markerOutlineColor,'#000000');
+    const width = bound(prefs.markerWidth,1,8,3) * (style==='Thin Cross' ? 0.6 : style==='Thick Cross' ? 1.5 : 1);
+    const line = (stroke,w,opacity) => `<path d="${paths[style]}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${opacity}"/>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="-4 -4 40 40"><g transform="rotate(${bound(prefs.markerRotation,-180,180,0)} 16 16)" opacity="${bound(prefs.markerOpacity,0,100,100)/100}">`+
+      (prefs.markerOutline ? line(outline,width+2*bound(prefs.markerOutlineWidth,1,5,1),1) : '')+
+      (style==='Neon' ? line(color,width+4,.3) : '') + line(color,width,1) + '</g></svg>';
+  }
+  function bound(value,min,max,fallback) {
+    return Number.isFinite(Number(value)) ? Math.max(min,Math.min(max,Number(value))) : fallback;
+  }
+  const markerStyles = ['Game','Classic','Cross','Thin Cross','Thick Cross','Plus','Ring','Diamond','Square','Triangle','Heart','Star','Double Cross','Arrows','Minimal','Neon'];
+  const markerMotions = {
+    Instant: [{opacity:1},{opacity:1}], 'Fade Out': [{opacity:1},{opacity:0}],
+    Pop: [{transform:'scale(.55)'},{transform:'scale(1.25)',offset:.6},{transform:'scale(1)'}],
+    Pulse: [{transform:'scale(1)'},{transform:'scale(1.4)',offset:.5},{transform:'scale(1)'}],
+    Expand: [{transform:'scale(.55)'},{transform:'scale(1.5)',opacity:0}],
+    Shrink: [{transform:'scale(1.35)'},{transform:'scale(.45)',opacity:0}],
+    Ripple: [{transform:'scale(.4)',opacity:.6},{transform:'scale(1)',opacity:1,offset:.35},{transform:'scale(1.65)',opacity:0}]
+  };
+  function effectColor(label,key) {
+    return `<label class="ks-row"><span class="ks-label">${L(label)}</span><input aria-label="${esc(L(label))}" type="color" data-setting="${key}" value="${themeColor(state[key],defaults[key])}"></label>`;
+  }
+  function markerEditor() {
+    const tiles = markerStyles.map(style => `<button type="button" class="ks-btn" data-marker-choice="${style}" aria-pressed="${state.markerStyle===style}" title="${esc(L(style))}" aria-label="${esc(L(style))}" style="width:46px;height:46px;padding:8px;${state.markerStyle===style?'border-color:var(--ks-accent,#ffad37)':''}">${style==='Game'?'↺':markerArtwork(style,{...defaults,markerColor:'#ffffff'})}</button>`).join('');
+    return `<div class="ks-card"><div style="display:grid;grid-template-columns:repeat(auto-fill,46px);gap:6px">${tiles}</div>
+      <div class="ks-preview" style="height:110px;display:grid;place-items:center"><span id="ks-marker-preview"></span></div>
+      <button class="ks-btn" data-action="marker-test">${L('Test hit')}</button></div>` +
+      effectColor('Color','markerColor') + rangeRow('Size','markerSize',12,96,'px')+
+      rangeRow('Thickness','markerWidth',1,8,'') + rangeRow('Center gap','markerGap',1,14,'')+
+      rangeRow('Opacity','markerOpacity',0,100,'%') + rangeRow('Rotation','markerRotation',-180,180,'°')+
+      toggleRow('Outline','','markerOutline')+effectColor('Outline color','markerOutlineColor')+
+      rangeRow('Outline thickness','markerOutlineWidth',1,5,'')+
+      selectRow('Animation','', 'markerMotion',optionNames(Object.keys(markerMotions)))+
+      rangeRow('Duration','markerDuration',40,1000,'ms');
+  }
+  function updateMarkerPreview(test=false) {
+    const node=$('ks-marker-preview');
+    if(!node)return;
+    const size=bound(state.markerSize,12,96,28);
+    node.style.cssText=`display:block;width:${size}px;height:${size}px`;
+    node.innerHTML=markerArtwork(state.markerStyle,state) || '<span>↺</span>';
+    if(test)node.animate(markerMotions[state.markerMotion] || markerMotions.Instant,{duration:bound(state.markerDuration,40,1000,220)});
+  }
+  // Coordinates use Kirka's displayed 200 × 200 indicator. The enclosing
+  // group retains its native bearing, lifetime and simultaneous-hit stacking.
+  const indicatorPaths={
+    Classic:'M55 32 Q100 1 145 32 Q100 15 55 32Z',
+    'Red Arc':'M45 37 Q100 -4 155 37 Q100 11 45 37Z',
+    Arrow:'M100 6 L114 28 100 21 86 28Z',
+    Triangle:'M100 5 L113 23 H87Z',
+    Warning:'M100 4 L117 29 H83Z M99 12 H101 V20 H99Z M99 23 H101 V25 H99Z',
+    Neon:'M57 30 Q100 4 143 30 Q100 13 57 30Z',
+    Pulse:'M51 34 Q100 0 149 34 Q100 13 51 34Z',
+    Minimal:'M91 13 H109 V16 H91Z',
+    'Screen Edge':'M45 2 H155 L143 8 H57Z'
+  };
+  const indicatorStyles=['Game',...Object.keys(indicatorPaths)];
+  function indicatorArtwork(style,prefs) {
+    if(!Object.hasOwn(indicatorPaths,style))return '';
+    const color=themeColor(prefs.indicatorColor,'#ff4242');
+    const outline=prefs.indicatorOutline ? '#171717' : color;
+    return `<path d="${indicatorPaths[style]}" fill-rule="evenodd" fill="${color}" stroke="${outline}" stroke-width="${bound(prefs.indicatorWidth,1,8,2)}" opacity="${bound(prefs.indicatorOpacity,0,100,100)/100}"/>`;
+  }
+  function indicatorEditor() {
+    const tiles=indicatorStyles.map(style=>effectTile('indicatorStyle',style,style==='Game'?'↺':
+      `<svg viewBox="38 -6 124 54">${indicatorArtwork(style,{...defaults,indicatorColor:'#ffffff'})}</svg>`)).join('');
+    return tileGrid(tiles)+`<div class="ks-preview" style="height:140px"><svg id="ks-indicator-preview" viewBox="0 0 200 200" height="100%"></svg></div>
+      <div role="group">${[0,90,180,270].map((deg,i)=>`<button class="ks-btn" data-bearing="${deg}" aria-label="${deg}°">${['↑','→','↓','←'][i]}</button>`).join('')}</div>`+
+      effectColor('Color','indicatorColor')+rangeRow('Size','indicatorSize',50,140,'%')+
+      rangeRow('Thickness','indicatorWidth',1,8,'')+rangeRow('Opacity','indicatorOpacity',0,100,'%')+
+      toggleRow('Outline','','indicatorOutline')+rangeRow('Glow','indicatorGlow',0,12,'px')+
+      selectRow('Animation','','indicatorMotion',optionNames(['Instant','Fade Out','Pulse']))+rangeRow('Duration','indicatorDuration',60,1500,'ms');
+  }
+  const indicatorSheet=document.createElement('style');
+  let indicatorSignature='',previewBearing=0;
+  function configureIndicator() {
+    const style=state.indicatorStyle;
+    if(!Object.hasOwn(indicatorPaths,style)){
+      indicatorSheet.remove();indicatorSignature='';return;
+    }
+    const signature=effectFields['Damage Indicator'].map(key=>state[key]).join('|');
+    if(signature===indicatorSignature)return;
+    indicatorSignature=signature;
+    if(!CSS.supports('d','path("M0 0 L1 1")'))return;
+    const target='.damage-indicator-container svg.damage-svg[viewBox="0 0 200 200"] .damage-group > path';
+    const color=themeColor(state.indicatorColor,'#ff4242'),glow=bound(state.indicatorGlow,0,12,0);
+    const scale=bound(state.indicatorSize,50,140,100)/100;
+    const animation=state.indicatorMotion==='Fade Out'?'ks-indicator-fade':state.indicatorMotion==='Pulse'?'ks-indicator-pulse':'none';
+    indicatorSheet.textContent=`@keyframes ks-indicator-fade{to{opacity:0}}@keyframes ks-indicator-pulse{50%{opacity:.35}}
+      ${target}{d:path("${indicatorPaths[style]}");fill:${color};fill-rule:evenodd;stroke:${state.indicatorOutline?'#171717':color};stroke-width:${bound(state.indicatorWidth,1,8,2)};opacity:${bound(state.indicatorOpacity,0,100,100)/100};scale:${scale};transform-origin:100px 20px;filter:${glow?'drop-shadow(0 0 '+glow+'px '+color+')':'none'};animation:${animation} ${bound(state.indicatorDuration,60,1500,400)}ms ease-out both}`;
+    if(!indicatorSheet.isConnected)document.head.append(indicatorSheet);
+  }
+  function updateIndicatorPreview(test=false) {
+    const svg=$('ks-indicator-preview');
+    if(!svg)return;
+    const scale=bound(state.indicatorSize,50,140,100)/100;
+    svg.innerHTML=`<g transform="rotate(${previewBearing} 100 100)"><g transform="translate(100 20) scale(${scale}) translate(-100 -20)">${indicatorArtwork(state.indicatorStyle==='Game'?'Classic':state.indicatorStyle,state)}</g></g><circle cx="100" cy="100" r="3" fill="currentColor"/>`;
+    const path=svg.querySelector('path');
+    if(!path)return;
+    const glow=bound(state.indicatorGlow,0,12,0);
+    path.style.filter=glow?'drop-shadow(0 0 '+glow+'px '+themeColor(state.indicatorColor,'#ff4242')+')':'none';
+    if(test)path.animate(state.indicatorMotion==='Pulse'?[{opacity:1},{opacity:.35},{opacity:1}]:
+      state.indicatorMotion==='Fade Out'?[{opacity:1},{opacity:0}]:[{opacity:1},{opacity:1}],{duration:bound(state.indicatorDuration,60,1500,400)});
+  }
+  function effectTile(key,style,art) {
+    return `<button type="button" class="ks-btn" data-effect-key="${key}" data-effect-choice="${esc(style)}" aria-pressed="${state[key]===style}" title="${esc(L(style))}" aria-label="${esc(L(style))}" style="width:48px;height:48px;padding:7px;${state[key]===style?'border-color:var(--ks-accent,#ffad37)':''}">${art}</button>`;
+  }
+  function tileGrid(tiles) {
+    return '<div class="ks-card" style="display:grid;grid-template-columns:repeat(auto-fill,48px);gap:6px">'+tiles+'</div>';
+  }
+  const killSymbols={Game:'↺',Burst:'✷',Ripple:'◎',Diamond:'◆'};
+  function killEditor() {
+    return tileGrid(Object.entries(killSymbols).map(([style,symbol])=>effectTile('killStyle',style,symbol)).join(''))+
+      `<div class="ks-preview" style="height:100px;display:grid;place-items:center"><span id="ks-kill-preview" style="font-size:34px"></span></div>`+
+      effectColor('Color','killColor');
+  }
+  function updateKillPreview(test=false) {
+    const el=$('ks-kill-preview');
+    if(!el)return;
+    el.textContent=killSymbols[state.killStyle]||killSymbols.Game;
+    el.style.color=themeColor(state.killColor,'#ffb839');
+    if(test && state.killStyle!=='Game')el.animate([{opacity:1,transform:'scale(.6)'},{opacity:0,transform:'translateY(-45%) scale(1.7)'}],{duration:480,easing:'ease-out'});
   }
   function colorRows(group,palette) {
     return Object.entries(group).map(([key,[role,label]])=>
@@ -2922,6 +3092,11 @@
           `<div class="ks-row"><div><div class="ks-label">Native resolution / Pixel Perfect</div><div class="ks-desc">Resets page zoom to 100%; does not change the game engine framebuffer.</div></div><button class="ks-btn primary" data-action="pixel-perfect">Use native monitor scaling</button></div>`+
           `</div></div><p class="ks-hint">Use cautiously: CSS blur can make text less sharp and may add GPU work. Start with softness 0.</p>`+
           `<p class="ks-hint">Pixel-perfect mode uses native display scaling. WebGL anti-aliasing and internal render scale remain controlled by Kirka.io.</p>`;
+      case 'Hitmarker': return markerEditor();
+      case 'Kill Animation': return killEditor();
+      case 'Damage Indicator': return indicatorEditor();
+      case 'Bullet and trail': return selectRow('Bullet and trail','Enable Render Bullets in Kirka. Reload after changing bullet or damage styles.','shotStyle',optionNames(['Game','Laser','Fire','Neon','Pulse','Spark']))+effectColor('Projectile color','shotColor')+effectColor('Trail color','trailColor');
+      case 'Damage numbers': return selectRow('Damage numbers','Enable Damage Numbers in Kirka. Reload after changing the digits.','damageStyle',optionNames(['Game','Solid','Outline','Glow']))+selectRow('Damage font','','damageFont',optionNames(['Impact','Arial','Consolas','Georgia']))+effectColor('Damage color','damageColor')+rangeRow('Digit texture size','damageSize',90,190,'px');
       case 'Crosshair':
         return title('Custom Crosshair', 'Create a fully customized visual overlay. No aim assistance or gameplay automation.') +
           `<div class="ks-note ks-crosshair-advice">${state.language==='hu'?'A KS-célkereszt automatikusan elrejti a játék pontját, vonalait és körvonalát.':'The KS crosshair automatically hides the game dot, lines and outline.'}</div>` +
@@ -2959,7 +3134,7 @@
           selectRow('Preview background','Change only the preview background; this does not affect the game.','previewBackground',[
             {value:'default',label:'Default'},{value:'black',label:'Black'},{value:'white',label:'White'}]) +
           `<p class="ks-hint">Preview uses the same vector drawing as the in-game overlay. Center dot and outlines are independent.</p>` +
-          `</div></aside></div>` + combatSettings();
+          `</div></aside></div>` ;
       case 'Appearance': {
         const palette=resolvedPalette();
         return title('Appearance & Themes','Customize the appearance of KS Client and Kirka menus.') +
@@ -3536,7 +3711,7 @@
     updateSidebarLanguage();
     $('ks-body').innerHTML = `<nav class="ks-subtabs" aria-label="Settings section">`+
       group.items.map(t=>`<button class="ks-subtab ${selectedTab===t?'active':''}" data-tab="${esc(t)}" aria-current="${selectedTab===t?'page':'false'}">${translateTab(t)}</button>`).join('')+
-      `</nav>`+tabContent()+sectionResetMarkup()+
+      `</nav>`+nativeEffectStatus(selectedTab)+tabContent()+sectionResetMarkup()+
       (["Weapon Studio","Resource Swapper","Plugins","Lobby","Friends & Profiles","Inventory & Market","KS Analytics"].includes(selectedTab)
         ? `<div class="ks-note" id="ks-wk-status">${esc(window.__KS_WORKSHOP__?.getStatus()||'Ready')}</div>`:'');
     if(group.key==='Workshop')$('ks-body').querySelector('.ks-subtabs')?.insertAdjacentHTML('afterend',
@@ -3553,6 +3728,7 @@
     updateDiagnosticsUI();
     updateStabilityDiagnostics();
     updateComfortPreview();
+    updateMarkerPreview();updateIndicatorPreview();updateKillPreview();
     paintGraphs();
   }
 
@@ -3778,21 +3954,37 @@
       state.fpsSource!=='kirka' ? 'block':'none';
   }
   const markerSheet=document.createElement('style');
+  let markerGeneration=0,markerSignature='';
   function configureMarker(){
-    if(state.markerStyle==='Game'){markerSheet.remove();return;}
-    const size=Math.max(12,Math.min(96,Number(state.markerSize)||28));
-    const gap=Math.min(14,Math.max(1,Number(state.markerGap)||4));
-    const width=Math.min(8,Math.max(1,Number(state.markerWidth)||3));
-    const color=themeColor(state.markerColor,'#ffffff');
-    const paths={Cross:`M2 2L${16-gap} ${16-gap} M30 2L${16+gap} ${16-gap} M2 30L${16-gap} ${16+gap} M30 30L${16+gap} ${16+gap}`,
-      Plus:`M0 16H${16-gap} M32 16H${16+gap} M16 0V${16-gap} M16 32V${16+gap}`,
-      Ring:`M16 ${16-gap}a${gap} ${gap} 0 1 1 -0.01 0Z`,
-      Diamond:`M16 ${16-gap}L${16+gap} 16 16 ${16+gap} ${16-gap} 16Z`};
-    if(!Object.hasOwn(paths,state.markerStyle)){markerSheet.remove();return;}
-    const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="${paths[state.markerStyle]}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/></svg>`;
-    markerSheet.textContent=`.hitmark-cont .hitmark>svg{visibility:hidden!important}.hitmark-cont .hitmark::after{content:"";position:absolute;pointer-events:none;width:${size}px;height:${size}px;background:center/contain no-repeat url("data:image/svg+xml,${encodeURIComponent(svg)}")}`;
-    if(!markerSheet.isConnected)document.head.append(markerSheet);
+    const allowed=state.markerStyle!=='Game' && confirmedMarkersEnabled();
+    const signature=allowed ? effectFields.Hitmarker.map(key=>state[key]).join('|') : 'Game';
+    if(signature===markerSignature)return;
+    markerSignature=signature;
+    const generation=++markerGeneration,svg=allowed ? markerArtwork(state.markerStyle,state) : '';
+    markerSheet.remove();
+    if(!svg)return;
+    const url='data:image/svg+xml,'+encodeURIComponent(svg);
+    const size=bound(state.markerSize,12,96,28);
+    const motion=Object.hasOwn(markerMotions,state.markerMotion) ? state.markerMotion : 'Instant';
+    const frames=markerMotions[motion].map((frame,i,list)=>{
+      const time=100*(frame.offset ?? i/(list.length-1));
+      return time+'%{'+(frame.transform?'transform:'+frame.transform+';':'')+(frame.opacity!==undefined?'opacity:'+frame.opacity+';':'')+'}';
+    }).join('');
+    const image=new Image();image.src=url;
+    image.decode().then(()=>{
+      if(generation!==markerGeneration)return;
+      const selector='.hitmark-cont .hitmark:has(>svg)';
+      markerSheet.textContent='@keyframes ks-marker-motion{'+frames+'}'+selector+'>svg{visibility:hidden!important}'+selector+'::after{content:"";position:absolute;left:50%;top:50%;translate:-50% -50%;pointer-events:none;width:'+size+'px;height:'+size+'px;background:center/contain no-repeat url("'+url+'");animation:ks-marker-motion '+bound(state.markerDuration,40,1000,220)+'ms linear both}';
+      document.head.append(markerSheet);
+    }).catch(()=>{});
   }
+  document.addEventListener('pointerlockchange',configureMarker);
+  window.addEventListener('storage',event=>{
+    if(event.key===null || event.key?.startsWith('SETTINGS___SETTING/')){
+      configureMarker();configureIndicator();
+      if(open && nativeEffects[selectedTab])renderTab();
+    }
+  });
   let previousKills=null,killRoute='',killAnimation=null;
   const gameRuntime=window.__KS_GAME_RUNTIME__;
   function resetKills(){
@@ -4057,7 +4249,7 @@
     $('ks-frame-hud').hidden=low||!isGamePage||open||!state.frametimeHUD||!state.showHUD||state.minimalHUD;
     const fpsNode = $('ks-fps');
     syncMatchFPS();
-    configureMarker();
+    configureMarker();configureIndicator();
     if(!matchVisible())killAnimation?.remove();
     fpsNode.style.left = state.fpsPosition === 'top-left' ? '18px' : 'auto';
     fpsNode.style.right = state.fpsPosition === 'top-left' ? 'auto' : '18px';
@@ -4124,9 +4316,11 @@
   }
 
   let settingsSnapshot=null,priorFocus=null;
-  function restoreSettingsSnapshot() {
+  function restoreSettingsSnapshot(keepEffects=false) {
     if(!settingsSnapshot)return;
-    state={...defaults,...settingsSnapshot.state};
+    const savedEffects={};
+    if(keepEffects)for(const keys of Object.values(effectFields))for(const key of keys)savedEffects[key]=state[key];
+    state={...defaults,...settingsSnapshot.state,...savedEffects};
     browserPrefs={...settingsSnapshot.browser};
     save();
     applyGameTarget();
@@ -4242,6 +4436,13 @@
     if(k==='fpsLimit'){state.smoothPreset='Native';state.fpsMode='fixed';}
     if(k==='language' && !Object.hasOwn(languageNames,value))return;
     state[k] = value;
+    if(effectFields['Damage Indicator'].includes(k)){
+      save();configureIndicator();updateIndicatorPreview();return;
+    }
+    if(effectFields['Kill Animation'].includes(k)){save();updateKillPreview();return;}
+    if(effectFields.Hitmarker.includes(k)){
+      save(); configureMarker(); updateMarkerPreview(); return;
+    }
     if(k==='fpsLimit')window.__KS_FRAME_PACER__?.setLimit(value);
     save();
     if(k==='gameListFilters')window.__KS_INTEGRATION__?.refresh?.();
@@ -4444,6 +4645,21 @@
       e.preventDefault();e.stopPropagation();e.target.value='';updateSettingsSearch('');
     }
   });
+  $('ks-body').addEventListener('click',event=>{
+    const tile=event.target.closest('[data-effect-choice]');
+    if(tile){
+      const {effectKey:key,effectChoice:choice}=tile.dataset;
+      if(key==='indicatorStyle' && indicatorStyles.includes(choice)){setSetting(key,choice);renderTab();updateIndicatorPreview(true);}
+      if(key==='killStyle' && Object.hasOwn(killSymbols,choice)){setSetting(key,choice);renderTab();updateKillPreview(true);}
+    }
+    const bearing=event.target.closest('[data-bearing]');
+    if(bearing){previewBearing=Number(bearing.dataset.bearing);updateIndicatorPreview(true);}
+    const button=event.target.closest('[data-marker-choice]');
+    if(button && markerStyles.includes(button.dataset.markerChoice)){
+      setSetting('markerStyle',button.dataset.markerChoice);renderTab();updateMarkerPreview(true);
+    }
+    if(event.target.closest('[data-action="marker-test"]'))updateMarkerPreview(true);
+  });
   $('ks-body').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)navigateSettingsTab(b.dataset.tab);});
   shadow.addEventListener('pointerdown',e=>{if(activePopup&&!e.composedPath().includes(activePopup)&&!e.composedPath().includes(activeSelect))closeCustomSelect();},true);
   shadow.addEventListener('keydown',e=>{
@@ -4456,7 +4672,7 @@
     else if(e.key==='End'){e.preventDefault();opts[opts.length-1]?.focus();}
   },true);
   $('ks-body').addEventListener('scroll',()=>{if(activePopup)closeCustomSelect();},{passive:true});
-  $('ks-close').addEventListener('click', () => {restoreSettingsSnapshot();show(false);});
+  $('ks-close').addEventListener('click', () => {restoreSettingsSnapshot(true);show(false);});
   $('ks-cancel').addEventListener('click', () => {restoreSettingsSnapshot();show(false);});
   $('ks-apply').addEventListener('click', () => {settingsSnapshot=null;save();show(false);});
   $('ks-reset-main').addEventListener('click',()=>{
@@ -4549,7 +4765,7 @@
       if(k!=='uiScale')setSetting(k,v);
       const val = $('ks-body').querySelector(`[data-for="${k}"]`);
       const suffix=k==='eyeSoftness'?'/10 px':(k === 'size' || k === 'gap' || k === 'thickness' ? 'px' : '%');
-      if (val) val.textContent = (k==='uiScale'?v:state[k]) + suffix;
+      if (val) val.textContent = (k==='uiScale'?v:state[k]) + (val.dataset.unit ?? suffix);
     }
   });
 
@@ -4787,7 +5003,7 @@
       recording=null;renderTab();return;
     }
     recording=null;
-    if(e.key==='Escape'&&open){e.preventDefault();e.stopImmediatePropagation();restoreSettingsSnapshot();show(false);return;}
+    if(e.key==='Escape'&&open){e.preventDefault();e.stopImmediatePropagation();restoreSettingsSnapshot(true);show(false);return;}
     const action=Object.entries(keys()).find(([,v])=>v===chord)?.[0];
     if(!action||action==='Screenshot'&&(!state.gameScreenshotKey||open||!isGamePage))return;
     if(e.composedPath().some(el=>el instanceof HTMLElement&&(el.isContentEditable||el.matches('input,textarea,select,[role="textbox"]'))))return;

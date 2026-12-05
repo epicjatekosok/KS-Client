@@ -12,6 +12,8 @@ with sync_playwright() as pw:
         showFPS:true, killStyle:'Ripple', markerStyle:'Diamond', shotStyle:'Fire',
         damageStyle:'Solid', damageColor:'#00ff00', damageFont:'Georgia'
     }));window.__KS_NATIVE__={post:()=>{}}""")
+    page.evaluate("""localStorage.setItem('SETTINGS___SETTING/HITMARKER___SETTING/HITMARKER_ENABLED___SETTING','1');
+        localStorage.setItem('SETTINGS___SETTING/HITMARKER___SETTING/HITMARKER_PREDICT___SETTING','0')""")
     for name in ['integration_bootstrap','combat_graphics','game_runtime','overlay']:
         page.add_script_tag(path=root / (name + '.js'))
     fps = page.locator('#ks-fps')
