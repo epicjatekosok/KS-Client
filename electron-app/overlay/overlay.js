@@ -3794,8 +3794,16 @@
     if(!markerSheet.isConnected)document.head.append(markerSheet);
   }
   let previousKills=null,killRoute='',killAnimation=null;
-  function resetKills(){previousKills=null;killAnimation?.remove();killAnimation=null;}
   const gameRuntime=window.__KS_GAME_RUNTIME__;
+  function resetKills(){
+    killAnimation?.remove();
+    killAnimation=null;
+    const snapshot=gameRuntime?.getSnapshot?.();
+    killRoute=location.pathname;
+    previousKills=(!document.hidden && snapshot?.scene==='match' && snapshot.route===killRoute)
+      ? snapshot.stats?.kills ?? null : null;
+  }
+  resetKills();
   gameRuntime?.on('route',resetKills);
   gameRuntime?.on('scene',resetKills);
   document.addEventListener('visibilitychange',resetKills);
