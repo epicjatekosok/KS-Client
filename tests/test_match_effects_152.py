@@ -57,6 +57,12 @@ with sync_playwright() as pw:
             samples.add(c.toDataURL());
           }
         }
+        ctx.clearRect(0,0,228,228);
+        for(const [digit,x] of [['2',60],['6',160]]){
+          __KS_DAMAGE_ART__.draw(ctx,digit,x,114,{damageStyle:'Solid',damageFont:'Orbitron',damageSize:185},ctx.fillText);
+        }
+        const gutter=ctx.getImageData(107,0,6,228).data;
+        if(gutter.some((value,i)=>i%4===3 && value>0))return false;
         const prefs=JSON.parse(localStorage.getItem('ksclient.settings.alpha'));
         return samples.size===16 && __KS_COMBAT_GRAPHICS__.status('damage',prefs,{})==='Resource applied' &&
           __KS_COMBAT_GRAPHICS__.status('damage',{...prefs,damageColor:'#123456'},{})==='Reload required';

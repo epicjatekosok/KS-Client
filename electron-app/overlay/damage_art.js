@@ -56,19 +56,22 @@
         const gradient=ctx.createLinearGradient(x,y-size*.38,x,y+size*.38);
         gradient.addColorStop(0,fill);gradient.addColorStop(1,color(prefs.damageSecondColor,'#ffffff'));ctx.fillStyle=gradient;
       }
+      // Kirka spaces successive sprites closer than the width of an atlas cell.
+      const maxInkWidth=86-edge;
       const shape=glyph(font,weight>=550?700:400,Number(text));
       if(shape){
-        const scale=Math.min(size*.75/shape.height,192/shape.width);
-        ctx.translate(x-scale*shape.width/2,y+scale*shape.height/2);
-        ctx.scale(scale,-scale);
+        const scale=size*.75/shape.height;
+        const scaleX=Math.min(scale,maxInkWidth/shape.width);
+        ctx.translate(x-scaleX*shape.width/2,y+scale*shape.height/2);
+        ctx.scale(scaleX,-scale);
         if(edge){ctx.lineWidth=edge/scale;ctx.stroke(shape.path);}
         ctx.fill(shape.path);
       } else {
         const originalFamily=ctx.font.match(/\d+(?:\.\d+)?px\s+(.+)$/)?.[1] || 'sans-serif';
         const family=system.has(font)?font:originalFamily;
         ctx.font=weight+' '+size+'px '+family;ctx.textAlign='center';ctx.textBaseline='middle';
-        if(edge){ctx.lineWidth=edge;ctx.strokeText(text,x,y);}
-        nativeDraw.call(ctx,text,x,y);
+        if(edge){ctx.lineWidth=edge;ctx.strokeText(text,x,y,maxInkWidth);}
+        nativeDraw.call(ctx,text,x,y,maxInkWidth);
       }
     } finally {ctx.restore();}
   }
