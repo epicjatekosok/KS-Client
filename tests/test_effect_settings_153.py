@@ -30,7 +30,7 @@ with sync_playwright() as pw:
     page.keyboard.press('F1')
     expect(page.locator('#ks-close')).to_be_visible()
     page.locator('#ks-nav [data-group="Effects"]').click()
-    notice=page.locator('.ks-effects-restart')
+    notice=page.locator('#ks-body .ks-effects-restart')
     expect(notice).to_contain_text('Restart KS Client to apply all effect changes.')
     expect(notice.get_by_role('button',name='Restart KS Client now')).to_be_visible()
     page.locator('#ks-body [data-tab="Kill Animation"]').click()
