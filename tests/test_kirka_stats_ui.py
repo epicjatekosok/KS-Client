@@ -28,6 +28,7 @@ with sync_playwright() as p:
       window.__KS_PUBLIC_STATS__={get:async(k,a)=>{
       reads.push([k,a]);const data={clan:{name:'Alpha',members:[{name:'Bravo',shortId:'ABC123',level:5}]},
       player:{name:'Bravo',shortId:'ABC123',kills:10,deaths:5},
+      inventory:[{name:'Ice',type:'LAR',rarity:'L',amount:3,average:300},{name:'Unpriced',type:'LAR',amount:1,average:null}],
       market:[{name:'Ice',type:'LAR',average:300,fate:350},{name:'Fire',type:'LAR',average:100,fate:150},
       {name:'Echo',type:'AR9',average:50},{name:'Echo',type:'LAR',average:450},
       {name:'Onyx',type:'LAR',average:900}]};
@@ -52,6 +53,14 @@ with sync_playwright() as p:
     anchored(profile,'.profile-page')
     profile.click()
     expect(dialog.get_by_role('heading',name='Bravo  #ABC123')).to_be_visible()
+    expect(dialog.get_by_text('Estimated inventory value',exact=True)).to_be_visible()
+    expect(dialog.get_by_role('row',name='Ice LAR Legendary 3 300 900')).to_be_visible()
+    expect(dialog.get_by_role('row',name='Unpriced LAR — 1 Unavailable Unavailable')).to_be_visible()
+    dialog.get_by_role('searchbox',name='Filter inventory').fill('Unpriced')
+    expect(dialog.get_by_role('row',name='Ice LAR Legendary 3 300 900')).to_have_count(0)
+    expect(dialog.locator('dd').get_by_text('900',exact=True)).to_be_visible()
+    dialog.get_by_role('button',name='Unpriced').click()
+    expect(dialog.get_by_role('heading',name='Skin details')).to_be_visible()
     page.keyboard.press('Escape')
     page.locator('[data-ks-public-action="clan"]').click()
     expect(dialog.get_by_role('heading',name='Alpha')).to_be_visible()

@@ -53,16 +53,20 @@ with sync_playwright() as pw:
     assert 0 < menu <= 22, menu
     page.locator('.ks-tab[data-group="Display"]').click()
     page.locator('.ks-subtab[data-tab="Crosshair"]').click()
-    picker=page.locator('.ks-select-shell:has(select[data-setting="shape"]) .ks-select-trigger')
-    assert picker.locator('svg.ks-reticle-thumbnail').count()==1
-    picker.click()
-    options=page.locator('.ks-select-popup [role=option]')
+    options=page.locator('[data-reticle-field="shape"]')
     assert options.count()==35
-    thumbnails=options.locator('svg.ks-reticle-thumbnail')
-    assert thumbnails.count()==35
-    assert len(set(thumbnails.evaluate_all('els => els.map(el => el.innerHTML)')))==35
-    options.filter(has_text='Tactical double ring').click()
-    assert picker.locator('.ks-select-value').text_content()=='Tactical double ring'
+    assert all(not text.strip() for text in options.all_text_contents())
+    assert len(set(options.locator('svg').evaluate_all('els => els.map(el => el.innerHTML)')))==35
+    chosen=options.filter(has=page.locator('svg')).and_(page.get_by_role('button',name='Tactical double ring'))
+    chosen.click()
+    assert chosen.get_attribute('aria-pressed')=='true'
+    page.locator('input[data-setting="centerDot"]').check()
+    centers=page.locator('[data-reticle-field="centerDotShape"]')
+    assert centers.count()==15 and centers.locator('svg').count()==15
+    heart=page.get_by_role('button',name='Heart',exact=True)
+    heart.click()
+    assert heart.get_attribute('aria-pressed')=='true'
+    assert page.locator('#ks-preview-svg path[d^="M0 .97"]').count()==1
     page.evaluate("""() => {
       window.__KS_CLIENT__.close();
       // Vue may leave lobby markup visible for its outgoing transition.
@@ -77,7 +81,8 @@ with sync_playwright() as pw:
     assert page.evaluate('window.__KS_FRAME_PACER__.getStats().nativeWakes') > 0
     assert cross.is_visible()
     assert not page.locator(".crosshair-dot").is_visible()
-    assert cross.locator('svg path').count()==7
+    assert cross.locator('svg path').count()==8
+    assert cross.locator('svg path[d^="M0 .97"]').count()==1
     page.evaluate("document.querySelector('canvas').style.cssText='position:fixed;left:43.5px;top:19px;width:407px;height:221px'")
     def centered():
         page.wait_for_function('''() => {

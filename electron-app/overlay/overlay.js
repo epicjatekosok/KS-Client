@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.53 – Electron unified game overlay. */
+/* KS Client Beta 1.0.54 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.53';
+  const CLIENT_VERSION='1.0.54';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -280,6 +280,32 @@
     'bracket-plus':'Corner brackets and plus', 'tactical-double-ring':'Tactical double ring'
   };
   const crosshairShapes = Object.keys(crosshairLabels);
+  const centerShapes={
+    circle:['Circle','<circle r="1"/>'],
+    square:['Square','<rect x="-1" y="-1" width="2" height="2"/>'],
+    diamond:['Diamond','<path d="M0 -1 1 0 0 1 -1 0Z"/>'],
+    heart:['Heart','<path d="M0 .97C-.5 .67-1 .22-1-.31-1-.97-.28-1.09 0-.58.28-1.09 1-.97 1-.31 1 .22.5 .67 0 .97Z"/>'],
+    ring:['Ring','<path fill-rule="evenodd" d="M0-1a1 1 0 1 1 0 2 1 1 0 1 1 0-2Zm0 .45a.55.55 0 1 0 0 1.1.55.55 0 1 0 0-1.1Z"/>'],
+    triangle:['Triangle','<path d="M0-1 1 .83H-1Z"/>'],
+    'down-triangle':['Down triangle','<path d="M0 1 1-.83H-1Z"/>'],
+    star:['Star','<path d="M0-1 .28-.31 1-.3 .44 .17 .63 .95 0 .54-.63 .95-.44 .17-1-.3-.28-.31Z"/>'],
+    plus:['Plus','<path d="M-.3-1H.3V-.3H1V.3H.3V1H-.3V.3H-1V-.3H-.3Z"/>'],
+    x:['X (diagonal)','<path d="M-.7-1 0-.3.7-1 1-.7.3 0 1 .7.7 1 0 .3-.7 1-1 .7-.3 0-1-.7Z"/>'],
+    hexagon:['Hexagon','<path d="M-.5-.9H.5L1 0 .5 .9H-.5L-1 0Z"/>'],
+    chevron:['Chevron','<path d="M-1 .43 0-.75 1 .43 .61 .73 0 0-.61 .73Z"/>'],
+    'small-diamond':['Small diamond','<path d="M0-.62 .62 0 0 .62-.62 0Z"/>'],
+    capsule:['Capsule','<rect x="-1" y="-.45" width="2" height=".9" rx=".45"/>'],
+    'four-dots':['Four dots','<circle cx="-.62" cy="-.62" r=".3"/><circle cx=".62" cy="-.62" r=".3"/><circle cx=".62" cy=".62" r=".3"/><circle cx="-.62" cy=".62" r=".3"/>']
+  };
+  function reticleChoices(key,labels){
+    const tiles=Object.entries(labels).map(([id,label])=>{
+      const name=esc(L(Array.isArray(label)?label[0]:label));
+      const art=key==='centerDotShape'?'<g fill="currentColor">'+label[1]+'</g>':'';
+      return `<button type="button" class="ks-btn" data-reticle-field="${key}" data-reticle-value="${id}" aria-label="${name}" title="${name}" aria-pressed="${state[key]===id}"><svg aria-hidden="true" viewBox="${key==='centerDotShape'?'-1.45 -1.45 2.9 2.9':'0 0 80 80'}">${art}</svg>${key==='centerDotShape'?'<span>'+name+'</span>':''}</button>`;
+    }).join('');
+    return `<div class="ks-reticle-grid ${key==='centerDotShape'?'ks-center-grid':''}" role="group" aria-label="${esc(L(key==='shape'?'Crosshair shape':'Center shape'))}">${tiles}</div>`;
+  }
+
 
   const effectFields = {
     'Kill Animation':['killStyle','killColor','killSize','killDuration'],
@@ -636,10 +662,6 @@
     .ks-select-popup button:hover,.ks-select-popup button:focus-visible {outline:0;background:#2e3137;color:white;}
     .ks-select-popup button[aria-selected="true"] {background:rgba(242,162,37,.12);color:var(--ks-accent,#f0aa35);}
     .ks-select-popup button[aria-selected="true"]::after {content:'✓';font-weight:900;}
-    .ks-reticle-thumbnail {display:block;width:32px;height:32px;flex:none;border-radius:6px;
-      border:1px solid #ffffff24;background:#080b13}
-    .ks-select-trigger .ks-reticle-thumbnail {width:27px;height:27px}
-    .ks-reticle-choice {flex:1;min-width:0;white-space:normal;}
     /* Electron / Chromium scrollbar track and arrows; no native white arrow buttons. */
     #ks-nav::-webkit-scrollbar,#ks-body::-webkit-scrollbar,.ks-select-popup::-webkit-scrollbar,#ks-panel textarea::-webkit-scrollbar {width:7px;height:7px;}
     #ks-nav::-webkit-scrollbar-track,#ks-body::-webkit-scrollbar-track,.ks-select-popup::-webkit-scrollbar-track,#ks-panel textarea::-webkit-scrollbar-track {background:transparent;}
@@ -701,6 +723,14 @@
     }
 
     .ks-crosshair-editor { display:grid;grid-template-columns:minmax(0,1.35fr) minmax(265px, .85fr);gap:14px;align-items:start; }
+    .ks-reticle-grid {display:grid;grid-template-columns:repeat(auto-fill,36px);gap:5px;margin:9px 0;}
+    .ks-reticle-grid button {width:36px;height:36px;min-width:0;padding:4px;display:grid;place-items:center;}
+    .ks-reticle-grid button[aria-pressed="true"] {border-color:var(--ks-accent,#ffad37);background:var(--ks-visual-card-raised,#302010);}
+    .ks-center-grid {grid-template-columns:repeat(auto-fill,minmax(102px,1fr));}
+    .ks-center-grid button {width:100%;height:auto;min-height:34px;display:flex;justify-content:flex-start;gap:6px;text-align:start;padding:4px 6px;}
+    .ks-center-grid button svg {width:20px;height:20px;flex:none;}
+    .ks-reticle-grid svg {width:100%;height:100%;pointer-events:none;color:#ffffff;}
+    .ks-effects-restart {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-inline-start:4px solid var(--ks-accent,#ffad37);font-weight:600;}
     .ks-crosshair-controls { display:grid;gap:12px;min-width:0; }
     .ks-crosshair-preview-column { position:sticky;top:8px;align-self:start;min-width:0; }
     .ks-preview-sticky { padding:12px 14px; }
@@ -2432,6 +2462,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.54',en:['Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.'],hu:['Képes célkeresztválasztó, több középső forma, leltárérték a játékosprofilon és jobb Shift a beállításokhoz.']},
     {v:'Beta 1.0.53',en:['Separate Effects editors for hit feedback, custom tracers and impact marks.'],hu:['Külön effektbeállítások a találatjelzéshez, a lövedékcsíkhoz és a becsapódásnyomokhoz.']},
     {v:'Beta 1.0.52',en:['Match-only FPS, kill animations, hitmarker editor, bullet trails and damage fonts.'],hu:['Meccs közbeni FPS, ölésanimációk, találatjelző, lövedéknyomok és sebzésszámok.']},
     {v:'Beta 1.0.51',en:['Lighter match HUD updates and camera capture. Match input priority uses adaptive frame timing and defers automatic installer downloads during play.'],hu:['Kevesebb kliensoldali munka HUD-frissítéskor és egérrögzítéskor. A meccsprioritás a mért képkockaidőkhöz igazítja az ütemezést, és elhalasztja az automatikus telepítőletöltést.']},
@@ -3281,14 +3312,13 @@
           `<div class="ks-crosshair-controls">` +
           `<div class="ks-card"><h3 class="ks-section-heading">Crosshair shape</h3>` +
           toggleRow('Enable custom crosshair','Restore the original reticle by switching this off.','crosshairEnabled') +
-          selectRow('Shape','Choose a shape with a preview','shape',
-            crosshairShapes.map(value=>({value,label:crosshairLabels[value]}))) +
+          reticleChoices('shape',crosshairLabels) +
           `<div class="ks-row"><div class="ks-label">Crosshair color</div><input data-setting="color" type="color" value="${esc(state.color)}"></div>` +
           rangeRow('Size','size',4,36,'px') + rangeRow('Gap','gap',0,24,'px') + rangeRow('Thickness','thickness',1,9,'px') + rangeRow('Opacity','opacity',20,100,'%') +
           `</div><div class="ks-card"><h3 class="ks-section-heading">Center dot</h3>` +
           toggleRow('Center dot','Independent color, size and shape.','centerDot') +
           `${state.centerDot ? (
-            selectRow('Center shape','Choose the center point shape','centerDotShape',[{value:'circle',label:'Circle'},{value:'square',label:'Square'},{value:'diamond',label:'Diamond'}]) +
+            reticleChoices('centerDotShape',centerShapes) +
             `<div class="ks-row"><div class="ks-label">Center dot color</div><input data-setting="centerDotColor" type="color" value="${esc(state.centerDotColor)}"></div>` +
             rangeRow('Center dot size','centerDotSize',1,14,'px') +
             toggleRow('Center dot outline','Separate dark/light outline for the center','centerDotOutline') +
@@ -3573,12 +3603,11 @@
       default: strokeShape('path',`d="${d4}"`);
     }
     if(reticle.centerDot) {
-      const r=clamp(reticle.centerDotSize,1,14), cc=hex(reticle.centerDotColor),
-            dOutline=!!reticle.centerDotOutline,
-            da= dOutline ? `stroke="${hex(reticle.centerDotOutlineColor)}" stroke-width="${clamp(reticle.centerDotOutlineThickness,1,5)*2}" paint-order="stroke"` : '';
-      if(reticle.centerDotShape==='square')parts.push(`<rect x="${mid-r}" y="${mid-r}" width="${2*r}" height="${2*r}" rx="0" fill="${cc}" ${da}/>`);
-      else if(reticle.centerDotShape==='diamond')parts.push(`<path d="M ${mid} ${mid-r} L ${mid+r} ${mid} L ${mid} ${mid+r} L ${mid-r} ${mid} Z" fill="${cc}" ${da}/>`);
-      else parts.push(`<circle cx="${mid}" cy="${mid}" r="${r}" fill="${cc}" ${da}/>`);
+      const r=clamp(reticle.centerDotSize,1,14);
+      const outline=reticle.centerDotOutline
+        ? `stroke="${hex(reticle.centerDotOutlineColor)}" stroke-width="${clamp(reticle.centerDotOutlineThickness,1,5)*2/r}" stroke-linejoin="round" paint-order="stroke"` : '';
+      const dot=Object.hasOwn(centerShapes,reticle.centerDotShape)?centerShapes[reticle.centerDotShape]:centerShapes.circle;
+      parts.push(`<g transform="translate(${mid} ${mid}) scale(${r})" fill="${hex(reticle.centerDotColor)}" ${outline}>${dot[1]}</g>`);
     }
     const blur=clamp(reticle.shadowBlur,0,12),dx=clamp(reticle.shadowOffsetX,-8,8),dy=clamp(reticle.shadowOffsetY,-8,8);
     // CSS drop-shadow works reliably inside Electron Shadow DOM. SVG url(#filter)
@@ -3871,7 +3900,7 @@
     }
     $('ks-language-label').textContent=L('Display language');
     $('ks-language').value=Object.hasOwn(languageNames,state.language)?state.language:'en';
-    $('ks-sidebar-shortcuts').textContent=(keys().Settings||'—')+' · '+L('Settings')+'   '+(keys().HUD||'—')+' · HUD';
+    $('ks-sidebar-shortcuts').textContent=[keys().Settings,L('Right Shift')].filter(Boolean).join(' / ')+' · '+L('Settings')+'   '+(keys().HUD||'—')+' · HUD';
   }
 
   function renderTab() {
@@ -3888,7 +3917,10 @@
     updateSidebarLanguage();
     $('ks-body').innerHTML = `<nav class="ks-subtabs" aria-label="Settings section">`+
       group.items.map(t=>`<button class="ks-subtab ${selectedTab===t?'active':''}" data-tab="${esc(t)}" aria-current="${selectedTab===t?'page':'false'}">${translateTab(t)}</button>`).join('')+
-      `</nav>`+nativeEffectStatus(selectedTab)+tabContent()+sectionResetMarkup()+
+      `</nav>`+(group.key==='Effects'?`<div class="ks-note ks-effects-restart">
+        <span>${esc(L('Restart KS Client to apply all effect changes.'))}</span>
+        <button type="button" class="ks-btn primary" data-action="browser-restart">${esc(L('Restart KS Client now'))}</button>
+      </div>`:'')+nativeEffectStatus(selectedTab)+tabContent()+sectionResetMarkup()+
       (["Weapon Studio","Resource Swapper","Plugins","Lobby","Friends & Profiles","Inventory & Market","KS Analytics"].includes(selectedTab)
         ? `<div class="ks-note" id="ks-wk-status">${esc(window.__KS_WORKSHOP__?.getStatus()||'Ready')}</div>`:'');
     if(group.key==='Workshop')$('ks-body').querySelector('.ks-subtabs')?.insertAdjacentHTML('afterend',
@@ -3900,7 +3932,12 @@
     enhanceCustomSelects();
     updateShellLanguage();
     const preview = $('ks-preview-svg');
-    if (preview) drawCrosshair(preview);
+    if (preview) {
+      drawCrosshair(preview);
+      for(const tile of $('ks-body').querySelectorAll('[data-reticle-field="shape"]')){
+        drawCrosshair(tile.firstElementChild,80,{...defaults,shape:tile.dataset.reticleValue,size:16,gap:5,thickness:2});
+      }
+    }
     updatePreviewBackground();
     updateDiagnosticsUI();
     updateStabilityDiagnostics();
@@ -3949,13 +3986,6 @@
     if (activePopup) {activePopup.remove();activePopup=null;}
     activeSelect=null;
   }
-  function reticleThumbnail(shape) {
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.classList.add('ks-reticle-thumbnail');
-    svg.setAttribute('aria-hidden','true');
-    drawCrosshair(svg,42,{...defaults,shape,color:'#f7f7fb',size:10,gap:4,thickness:2});
-    return svg;
-  }
   function enhanceCustomSelects() {
     $('ks-body').querySelectorAll('select.ks-input,select[data-setting]').forEach(select=>{
       const shell=document.createElement('span');shell.className='ks-select-shell';
@@ -3966,7 +3996,6 @@
       const selected=select.options[select.selectedIndex];
       button.innerHTML=`<span class="ks-select-value"></span><span class="ks-select-chevron">▾</span>`;
       button.querySelector('.ks-select-value').textContent=selected?.textContent||'';
-      if(select.dataset.setting==='shape'&&selected)button.prepend(reticleThumbnail(selected.value));
       button.setAttribute('aria-label',select.getAttribute('aria-label')||select.closest('.ks-row')?.querySelector('.ks-label')?.textContent||L('Choose option'));
       shell.appendChild(button);
       button.addEventListener('click',()=>{if(activeSelect===shell) closeCustomSelect();else openCustomSelect(shell,select);});
@@ -3984,16 +4013,11 @@
     Array.from(select.options).forEach((option,i)=>{
       const b=document.createElement('button');b.type='button';b.setAttribute('role','option');
       b.setAttribute('aria-selected',String(option.selected));
-      const shapePicker=select.dataset.setting==='shape';
-      if(shapePicker){
-        const label=document.createElement('span');label.className='ks-reticle-choice';label.textContent=option.textContent;
-        b.append(reticleThumbnail(option.value),label);
-      }else b.textContent=option.textContent;
+      b.textContent=option.textContent;
       b.disabled=option.disabled;
       b.addEventListener('click',()=>{
         select.selectedIndex=i;
         trigger.querySelector('.ks-select-value').textContent=option.textContent;
-        if(shapePicker)trigger.querySelector('.ks-reticle-thumbnail')?.replaceWith(reticleThumbnail(option.value));
         closeCustomSelect();select.dispatchEvent(new Event('change',{bubbles:true}));trigger.focus();
       });
       popup.appendChild(b);
@@ -4785,7 +4809,7 @@
     if(key==='gpuPreference'&&!['default','low-power','high-performance'].includes(value))return undefined;
     if(['lobbyCap','settingsCap','backgroundCap'].includes(key)&&!menuCaps.includes(value))return undefined;
     if(key==='shape' && !crosshairShapes.includes(value))return undefined;
-    if(key==='centerDotShape' && !['circle','square','diamond'].includes(value))return undefined;
+    if(key==='centerDotShape' && !Object.hasOwn(centerShapes,value))return undefined;
     return value;
   }
   async function importSettings(file) {
@@ -4832,6 +4856,21 @@
     }
   });
   $('ks-body').addEventListener('click',event=>{
+    const reticle=event.target.closest('[data-reticle-field]');
+    if(reticle){
+      const {reticleField:key,reticleValue:value}=reticle.dataset;
+      const shapes=key==='shape'?crosshairLabels:key==='centerDotShape'?centerShapes:null;
+      if(shapes && Object.hasOwn(shapes,value)){
+        setSetting(key,value);
+        const tiles=$('ks-body').querySelectorAll(`[data-reticle-field="${key}"]`);
+        for(const button of tiles){
+          const selected=button.dataset.reticleValue===value;
+          button.setAttribute('aria-pressed',String(selected));
+          if(selected)button.focus({preventScroll:true});
+        }
+      }
+      return;
+    }
     const tile=event.target.closest('[data-effect-choice]');
     if(tile){
       const {effectKey:key,effectChoice:choice}=tile.dataset;
@@ -5170,14 +5209,15 @@
   function keys(){return {...defaultKeys,...cleanKeys(state.shortcuts)};}
   function shortcutCard(){
     return '<div class="ks-card"><h3>Client shortcuts</h3><p>Choose a shortcut, then press a function key or a combination with Ctrl or Alt. Delete clears it. Escape cancels.</p>'+
-      Object.entries(keys()).map(([k,v])=>'<div class="ks-row"><span>'+k+'</span><button class="ks-btn" data-bind="'+k+'">'+esc(v||'Unassigned')+'</button></div>').join('')+
+      Object.entries(keys()).map(([k,v])=>'<div class="ks-row"><span>'+k+(k==='Settings'?' · '+esc(L('Right Shift')):'')+'</span><button class="ks-btn" data-bind="'+k+'">'+esc(v||'Unassigned')+'</button></div>').join('')+
       '<button class="ks-btn" data-action="reset-shortcuts">Restore default shortcuts</button><p role="status" id="ks-bind-status"></p></div>';
   }
   let recording=null;
   $('ks-body').addEventListener('click',e=>{const b=e.target.closest('[data-bind]');if(b){recording=b; b.textContent='Press keys…';}});
   window.addEventListener('keydown',e=>{
     if(!e.isTrusted||e.isComposing||e.metaKey)return;
-    if(!recording && !e.ctrlKey && !e.altKey && !/^F\d+$/.test(e.code||e.key) && e.key!=='Escape')return;
+    const rightShift=e.code==='ShiftRight'&&!e.ctrlKey&&!e.altKey;
+    if(!recording && !rightShift && !e.ctrlKey && !e.altKey && !/^F\d+$/.test(e.code||e.key) && e.key!=='Escape')return;
     const chord=[e.ctrlKey?'Ctrl':'',e.altKey?'Alt':'',e.shiftKey?'Shift':'',e.code||e.key].filter(Boolean).join('+');
     if(recording && recording.isConnected && open && shadow.activeElement===recording){
       e.preventDefault();e.stopImmediatePropagation();
@@ -5193,7 +5233,7 @@
     }
     recording=null;
     if(e.key==='Escape'&&open){e.preventDefault();e.stopImmediatePropagation();restoreSettingsSnapshot(true);show(false);return;}
-    const action=Object.entries(keys()).find(([,v])=>v===chord)?.[0];
+    const action=rightShift?'Settings':Object.entries(keys()).find(([,v])=>v===chord)?.[0];
     if(!action||action==='Screenshot'&&(!state.gameScreenshotKey||open||!isGamePage))return;
     if(e.composedPath().some(el=>el instanceof HTMLElement&&(el.isContentEditable||el.matches('input,textarea,select,[role="textbox"]'))))return;
     if(!isGamePage&&!['Settings','HUD'].includes(action))return;

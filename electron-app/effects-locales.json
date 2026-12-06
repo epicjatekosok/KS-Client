@@ -98,7 +98,13 @@
     "Gradient Trail": "Színátmenet · Lövedékcsík",
     "Pixel Trail": "Pixeles · Lövedékcsík",
     "Cosmic Trail": "Kozmikus · Lövedékcsík",
-    "Pulse Trail": "Pulzálás · Lövedékcsík"
+    "Pulse Trail": "Pulzálás · Lövedékcsík",
+    "Restart KS Client to apply all effect changes.": "Indítsd újra a KS Clientet az összes effektmódosítás alkalmazásához.",
+    "Right Shift": "Jobb Shift",
+    "Filter inventory": "Leltár szűrése",
+    "Item value": "Tétel összértéke",
+    "Equipped skins": "Felszerelt skinek",
+    "Loading inventory": "Leltár betöltése"
   },
   "de": {
     "Effects": "Effekte",
@@ -199,7 +205,13 @@
     "Gradient Trail": "Farbverlauf · Geschossspur",
     "Pixel Trail": "Pixel · Geschossspur",
     "Cosmic Trail": "Kosmisch · Geschossspur",
-    "Pulse Trail": "Pulsieren · Geschossspur"
+    "Pulse Trail": "Pulsieren · Geschossspur",
+    "Restart KS Client to apply all effect changes.": "Starte KS Client neu, um alle Effektänderungen anzuwenden.",
+    "Right Shift": "Rechte Umschalttaste",
+    "Filter inventory": "Inventar filtern",
+    "Item value": "Gesamtwert des Artikels",
+    "Equipped skins": "Ausgerüstete Skins",
+    "Loading inventory": "Inventar wird geladen"
   },
   "fr": {
     "Effects": "Effets",
@@ -300,7 +312,13 @@
     "Gradient Trail": "Dégradé · Traînée",
     "Pixel Trail": "Pixel · Traînée",
     "Cosmic Trail": "Cosmique · Traînée",
-    "Pulse Trail": "Pulsation · Traînée"
+    "Pulse Trail": "Pulsation · Traînée",
+    "Restart KS Client to apply all effect changes.": "Redémarrez KS Client pour appliquer toutes les modifications d’effets.",
+    "Right Shift": "Maj droite",
+    "Filter inventory": "Filtrer l’inventaire",
+    "Item value": "Valeur totale de l’objet",
+    "Equipped skins": "Skins équipés",
+    "Loading inventory": "Chargement de l’inventaire"
   },
   "es": {
     "Effects": "Efectos",
@@ -401,7 +419,13 @@
     "Gradient Trail": "Degradado · Estela",
     "Pixel Trail": "Píxel · Estela",
     "Cosmic Trail": "Cósmico · Estela",
-    "Pulse Trail": "Pulso · Estela"
+    "Pulse Trail": "Pulso · Estela",
+    "Restart KS Client to apply all effect changes.": "Reinicia KS Client para aplicar todos los cambios de efectos.",
+    "Right Shift": "Mayús derecha",
+    "Filter inventory": "Filtrar inventario",
+    "Item value": "Valor total del artículo",
+    "Equipped skins": "Skins equipadas",
+    "Loading inventory": "Cargando inventario"
   },
   "pt": {
     "Effects": "Efeitos",
@@ -502,7 +526,13 @@
     "Gradient Trail": "Gradiente · Rasto do projétil",
     "Pixel Trail": "Pixel · Rasto do projétil",
     "Cosmic Trail": "Cósmico · Rasto do projétil",
-    "Pulse Trail": "Pulsar · Rasto do projétil"
+    "Pulse Trail": "Pulsar · Rasto do projétil",
+    "Restart KS Client to apply all effect changes.": "Reinicia o KS Client para aplicar todas as alterações de efeitos.",
+    "Right Shift": "Shift direito",
+    "Filter inventory": "Filtrar inventário",
+    "Item value": "Valor total do item",
+    "Equipped skins": "Skins equipadas",
+    "Loading inventory": "A carregar o inventário"
   },
   "it": {
     "Effects": "Effetti",
@@ -603,7 +633,13 @@
     "Gradient Trail": "Sfumatura · Scia del proiettile",
     "Pixel Trail": "Pixel · Scia del proiettile",
     "Cosmic Trail": "Cosmico · Scia del proiettile",
-    "Pulse Trail": "Pulsazione · Scia del proiettile"
+    "Pulse Trail": "Pulsazione · Scia del proiettile",
+    "Restart KS Client to apply all effect changes.": "Riavvia KS Client per applicare tutte le modifiche agli effetti.",
+    "Right Shift": "Maiusc destro",
+    "Filter inventory": "Filtra inventario",
+    "Item value": "Valore totale dell’oggetto",
+    "Equipped skins": "Skin equipaggiate",
+    "Loading inventory": "Caricamento inventario"
   },
   "ru": {
     "Effects": "Эффекты",
@@ -704,7 +740,13 @@
     "Gradient Trail": "Градиент · След пули",
     "Pixel Trail": "Пиксельный · След пули",
     "Cosmic Trail": "Космос · След пули",
-    "Pulse Trail": "Пульсация · След пули"
+    "Pulse Trail": "Пульсация · След пули",
+    "Restart KS Client to apply all effect changes.": "Перезапустите KS Client, чтобы применить все изменения эффектов.",
+    "Right Shift": "Правый Shift",
+    "Filter inventory": "Фильтр инвентаря",
+    "Item value": "Общая стоимость предмета",
+    "Equipped skins": "Экипированные скины",
+    "Loading inventory": "Загрузка инвентаря"
   },
   "zh": {
     "Effects": "特效",
@@ -805,7 +847,13 @@
     "Gradient Trail": "渐变 · 弹道拖尾",
     "Pixel Trail": "像素 · 弹道拖尾",
     "Cosmic Trail": "宇宙 · 弹道拖尾",
-    "Pulse Trail": "脉冲 · 弹道拖尾"
+    "Pulse Trail": "脉冲 · 弹道拖尾",
+    "Restart KS Client to apply all effect changes.": "重启 KS Client 以应用全部特效更改。",
+    "Right Shift": "右 Shift 键",
+    "Filter inventory": "筛选库存",
+    "Item value": "物品总价值",
+    "Equipped skins": "已装备皮肤",
+    "Loading inventory": "正在加载库存"
   },
   "ja": {
     "Effects": "エフェクト",
@@ -906,7 +954,13 @@
     "Gradient Trail": "グラデーション · 弾道の軌跡",
     "Pixel Trail": "ピクセル · 弾道の軌跡",
     "Cosmic Trail": "宇宙 · 弾道の軌跡",
-    "Pulse Trail": "パルス · 弾道の軌跡"
+    "Pulse Trail": "パルス · 弾道の軌跡",
+    "Restart KS Client to apply all effect changes.": "すべてのエフェクト変更を適用するには KS Client を再起動してください。",
+    "Right Shift": "右 Shift",
+    "Filter inventory": "インベントリを絞り込む",
+    "Item value": "アイテムの合計額",
+    "Equipped skins": "装備中のスキン",
+    "Loading inventory": "インベントリを読み込み中"
   },
   "hi": {
     "Effects": "प्रभाव",
@@ -1007,7 +1061,13 @@
     "Gradient Trail": "रंग संक्रमण · गोली की लकीर",
     "Pixel Trail": "पिक्सेल · गोली की लकीर",
     "Cosmic Trail": "ब्रह्मांडीय · गोली की लकीर",
-    "Pulse Trail": "स्पंदन · गोली की लकीर"
+    "Pulse Trail": "स्पंदन · गोली की लकीर",
+    "Restart KS Client to apply all effect changes.": "सभी इफ़ेक्ट बदलाव लागू करने के लिए KS Client दोबारा शुरू करें।",
+    "Right Shift": "दायाँ Shift",
+    "Filter inventory": "इन्वेंटरी फ़िल्टर करें",
+    "Item value": "आइटम का कुल मूल्य",
+    "Equipped skins": "लगाई गई स्किन",
+    "Loading inventory": "इन्वेंटरी लोड हो रही है"
   },
   "bn": {
     "Effects": "ইফেক্ট",
@@ -1108,7 +1168,13 @@
     "Gradient Trail": "রঙের ঢাল · গুলির রেখা",
     "Pixel Trail": "পিক্সেল · গুলির রেখা",
     "Cosmic Trail": "মহাজাগতিক · গুলির রেখা",
-    "Pulse Trail": "স্পন্দন · গুলির রেখা"
+    "Pulse Trail": "স্পন্দন · গুলির রেখা",
+    "Restart KS Client to apply all effect changes.": "সব ইফেক্ট পরিবর্তন প্রয়োগ করতে KS Client পুনরায় চালু করুন।",
+    "Right Shift": "ডান Shift",
+    "Filter inventory": "ইনভেন্টরি ফিল্টার করুন",
+    "Item value": "আইটেমের মোট মূল্য",
+    "Equipped skins": "ব্যবহৃত স্কিন",
+    "Loading inventory": "ইনভেন্টরি লোড হচ্ছে"
   },
   "id": {
     "Effects": "Efek",
@@ -1209,7 +1275,13 @@
     "Gradient Trail": "Gradasi · Jejak peluru",
     "Pixel Trail": "Piksel · Jejak peluru",
     "Cosmic Trail": "Kosmik · Jejak peluru",
-    "Pulse Trail": "Denyut · Jejak peluru"
+    "Pulse Trail": "Denyut · Jejak peluru",
+    "Restart KS Client to apply all effect changes.": "Mulai ulang KS Client untuk menerapkan semua perubahan efek.",
+    "Right Shift": "Shift kanan",
+    "Filter inventory": "Saring inventaris",
+    "Item value": "Nilai total item",
+    "Equipped skins": "Skin yang dipakai",
+    "Loading inventory": "Memuat inventaris"
   },
   "ko": {
     "Effects": "효과",
@@ -1310,7 +1382,13 @@
     "Gradient Trail": "그라데이션 · 탄환 궤적",
     "Pixel Trail": "픽셀 · 탄환 궤적",
     "Cosmic Trail": "우주 · 탄환 궤적",
-    "Pulse Trail": "맥동 · 탄환 궤적"
+    "Pulse Trail": "맥동 · 탄환 궤적",
+    "Restart KS Client to apply all effect changes.": "모든 효과 변경 사항을 적용하려면 KS Client를 다시 시작하세요.",
+    "Right Shift": "오른쪽 Shift",
+    "Filter inventory": "인벤토리 필터",
+    "Item value": "아이템 총가치",
+    "Equipped skins": "장착한 스킨",
+    "Loading inventory": "인벤토리 불러오는 중"
   },
   "tr": {
     "Effects": "Efektler",
@@ -1411,6 +1489,12 @@
     "Gradient Trail": "Renk geçişi · Mermi izi",
     "Pixel Trail": "Piksel · Mermi izi",
     "Cosmic Trail": "Kozmik · Mermi izi",
-    "Pulse Trail": "Nabız · Mermi izi"
+    "Pulse Trail": "Nabız · Mermi izi",
+    "Restart KS Client to apply all effect changes.": "Tüm efekt değişikliklerini uygulamak için KS Client’ı yeniden başlat.",
+    "Right Shift": "Sağ Shift",
+    "Filter inventory": "Envanteri filtrele",
+    "Item value": "Öğenin toplam değeri",
+    "Equipped skins": "Kuşanılan kaplamalar",
+    "Loading inventory": "Envanter yükleniyor"
   }
 }
