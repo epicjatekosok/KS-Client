@@ -26,7 +26,16 @@
     "Ascending": "Növekvő",
     "Descending": "Csökkenő",
     "Sort direction": "Rendezési irány",
-    "Search skins, sprays or origins": "Skin, spray vagy megszerzési mód keresése"
+    "Search skins, sprays or origins": "Skin, spray vagy megszerzési mód keresése",
+    "Open Kirka Stats": "Kirka Stats megnyitása",
+    "Value: high to low": "Érték: csökkenő",
+    "Value: low to high": "Érték: növekvő",
+    "Unit price: high to low": "Egységár: csökkenő",
+    "Unit price: low to high": "Egységár: növekvő",
+    "Other": "Egyéb",
+    "Equipped": "Felszerelt",
+    "Coverage": "Tételek állapota",
+    "Priced": "Beárazott"
   },
   "de": {
     "Skin": "Skin",
@@ -55,7 +64,16 @@
     "Ascending": "Aufsteigend",
     "Descending": "Absteigend",
     "Sort direction": "Sortierrichtung",
-    "Search skins, sprays or origins": "Skins, Sprays oder Herkunft suchen"
+    "Search skins, sprays or origins": "Skins, Sprays oder Herkunft suchen",
+    "Open Kirka Stats": "Kirka Stats öffnen",
+    "Value: high to low": "Wert: absteigend",
+    "Value: low to high": "Wert: aufsteigend",
+    "Unit price: high to low": "Stückpreis: absteigend",
+    "Unit price: low to high": "Stückpreis: aufsteigend",
+    "Other": "Sonstiges",
+    "Equipped": "Ausgerüstet",
+    "Coverage": "Artikelstatus",
+    "Priced": "Mit Preis"
   },
   "fr": {
     "Skin": "Apparence",
@@ -84,7 +102,16 @@
     "Ascending": "Croissant",
     "Descending": "Décroissant",
     "Sort direction": "Sens du tri",
-    "Search skins, sprays or origins": "Rechercher des apparences, graffitis ou provenances"
+    "Search skins, sprays or origins": "Rechercher des apparences, graffitis ou provenances",
+    "Open Kirka Stats": "Ouvrir Kirka Stats",
+    "Value: high to low": "Valeur décroissante",
+    "Value: low to high": "Valeur croissante",
+    "Unit price: high to low": "Prix unitaire décroissant",
+    "Unit price: low to high": "Prix unitaire croissant",
+    "Other": "Autres",
+    "Equipped": "Équipés",
+    "Coverage": "État des objets",
+    "Priced": "Avec un prix"
   },
   "es": {
     "Skin": "Aspecto",
@@ -113,7 +140,16 @@
     "Ascending": "Ascendente",
     "Descending": "Descendente",
     "Sort direction": "Sentido de ordenación",
-    "Search skins, sprays or origins": "Buscar aspectos, grafitis o procedencias"
+    "Search skins, sprays or origins": "Buscar aspectos, grafitis o procedencias",
+    "Open Kirka Stats": "Abrir Kirka Stats",
+    "Value: high to low": "Valor de mayor a menor",
+    "Value: low to high": "Valor de menor a mayor",
+    "Unit price: high to low": "Precio unitario de mayor a menor",
+    "Unit price: low to high": "Precio unitario de menor a mayor",
+    "Other": "Otros",
+    "Equipped": "Equipados",
+    "Coverage": "Estado de los artículos",
+    "Priced": "Con precio"
   },
   "pt": {
     "Skin": "Visual",
@@ -142,7 +178,16 @@
     "Ascending": "Ascendente",
     "Descending": "Descendente",
     "Sort direction": "Direção da ordenação",
-    "Search skins, sprays or origins": "Buscar visuais, sprays ou origens"
+    "Search skins, sprays or origins": "Buscar visuais, sprays ou origens",
+    "Open Kirka Stats": "Abrir Kirka Stats",
+    "Value: high to low": "Valor do maior para o menor",
+    "Value: low to high": "Valor do menor para o maior",
+    "Unit price: high to low": "Preço unitário decrescente",
+    "Unit price: low to high": "Preço unitário crescente",
+    "Other": "Outros",
+    "Equipped": "Equipados",
+    "Coverage": "Estado dos itens",
+    "Priced": "Com preço"
   },
   "it": {
     "Skin": "Skin",
@@ -171,7 +216,16 @@
     "Ascending": "Crescente",
     "Descending": "Decrescente",
     "Sort direction": "Direzione di ordinamento",
-    "Search skins, sprays or origins": "Cerca skin, spray o provenienza"
+    "Search skins, sprays or origins": "Cerca skin, spray o provenienza",
+    "Open Kirka Stats": "Apri Kirka Stats",
+    "Value: high to low": "Valore decrescente",
+    "Value: low to high": "Valore crescente",
+    "Unit price: high to low": "Prezzo unitario decrescente",
+    "Unit price: low to high": "Prezzo unitario crescente",
+    "Other": "Altro",
+    "Equipped": "Equipaggiati",
+    "Coverage": "Stato degli oggetti",
+    "Priced": "Con prezzo"
   },
   "ru": {
     "Skin": "Скин",
@@ -200,7 +254,16 @@
     "Ascending": "По возрастанию",
     "Descending": "По убыванию",
     "Sort direction": "Порядок сортировки",
-    "Search skins, sprays or origins": "Поиск скинов, спреев или источников"
+    "Search skins, sprays or origins": "Поиск скинов, спреев или источников",
+    "Open Kirka Stats": "Открыть Kirka Stats",
+    "Value: high to low": "Ценность по убыванию",
+    "Value: low to high": "Ценность по возрастанию",
+    "Unit price: high to low": "Цена за штуку по убыванию",
+    "Unit price: low to high": "Цена за штуку по возрастанию",
+    "Other": "Прочее",
+    "Equipped": "Экипировано",
+    "Coverage": "Статус предметов",
+    "Priced": "С ценой"
   },
   "zh": {
     "Skin": "皮肤",
@@ -229,7 +292,16 @@
     "Ascending": "升序",
     "Descending": "降序",
     "Sort direction": "排序方向",
-    "Search skins, sprays or origins": "搜索皮肤、喷漆或获取方式"
+    "Search skins, sprays or origins": "搜索皮肤、喷漆或获取方式",
+    "Open Kirka Stats": "打开 Kirka Stats",
+    "Value: high to low": "总价值从高到低",
+    "Value: low to high": "总价值从低到高",
+    "Unit price: high to low": "单价从高到低",
+    "Unit price: low to high": "单价从低到高",
+    "Other": "其他",
+    "Equipped": "已装备",
+    "Coverage": "物品状态",
+    "Priced": "有价格"
   },
   "ja": {
     "Skin": "スキン",
@@ -258,7 +330,16 @@
     "Ascending": "昇順",
     "Descending": "降順",
     "Sort direction": "並べ替え順",
-    "Search skins, sprays or origins": "スキン、スプレー、入手方法を検索"
+    "Search skins, sprays or origins": "スキン、スプレー、入手方法を検索",
+    "Open Kirka Stats": "Kirka Stats を開く",
+    "Value: high to low": "価値の高い順",
+    "Value: low to high": "価値の低い順",
+    "Unit price: high to low": "単価の高い順",
+    "Unit price: low to high": "単価の低い順",
+    "Other": "その他",
+    "Equipped": "装備中",
+    "Coverage": "アイテムの状態",
+    "Priced": "価格あり"
   },
   "hi": {
     "Skin": "स्किन",
@@ -287,7 +368,16 @@
     "Ascending": "आरोही",
     "Descending": "अवरोही",
     "Sort direction": "क्रम की दिशा",
-    "Search skins, sprays or origins": "स्किन, स्प्रे या पाने का तरीका खोजें"
+    "Search skins, sprays or origins": "स्किन, स्प्रे या पाने का तरीका खोजें",
+    "Open Kirka Stats": "Kirka Stats खोलें",
+    "Value: high to low": "मूल्य: अधिक से कम",
+    "Value: low to high": "मूल्य: कम से अधिक",
+    "Unit price: high to low": "इकाई मूल्य: अधिक से कम",
+    "Unit price: low to high": "इकाई मूल्य: कम से अधिक",
+    "Other": "अन्य",
+    "Equipped": "लगे हुए",
+    "Coverage": "आइटम की स्थिति",
+    "Priced": "मूल्य उपलब्ध"
   },
   "bn": {
     "Skin": "স্কিন",
@@ -316,7 +406,16 @@
     "Ascending": "ঊর্ধ্বক্রম",
     "Descending": "নিম্নক্রম",
     "Sort direction": "সাজানোর দিক",
-    "Search skins, sprays or origins": "স্কিন, স্প্রে বা পাওয়ার উপায় খুঁজুন"
+    "Search skins, sprays or origins": "স্কিন, স্প্রে বা পাওয়ার উপায় খুঁজুন",
+    "Open Kirka Stats": "Kirka Stats খুলুন",
+    "Value: high to low": "মূল্য: বেশি থেকে কম",
+    "Value: low to high": "মূল্য: কম থেকে বেশি",
+    "Unit price: high to low": "একক মূল্য: বেশি থেকে কম",
+    "Unit price: low to high": "একক মূল্য: কম থেকে বেশি",
+    "Other": "অন্যান্য",
+    "Equipped": "ব্যবহৃত",
+    "Coverage": "আইটেমের অবস্থা",
+    "Priced": "মূল্য আছে"
   },
   "id": {
     "Skin": "Skin",
@@ -345,7 +444,16 @@
     "Ascending": "Naik",
     "Descending": "Turun",
     "Sort direction": "Arah pengurutan",
-    "Search skins, sprays or origins": "Cari skin, semprotan, atau asal"
+    "Search skins, sprays or origins": "Cari skin, semprotan, atau asal",
+    "Open Kirka Stats": "Buka Kirka Stats",
+    "Value: high to low": "Nilai: tertinggi ke terendah",
+    "Value: low to high": "Nilai: terendah ke tertinggi",
+    "Unit price: high to low": "Harga satuan: tertinggi ke terendah",
+    "Unit price: low to high": "Harga satuan: terendah ke tertinggi",
+    "Other": "Lainnya",
+    "Equipped": "Dipakai",
+    "Coverage": "Status item",
+    "Priced": "Ada harga"
   },
   "ko": {
     "Skin": "스킨",
@@ -374,7 +482,16 @@
     "Ascending": "오름차순",
     "Descending": "내림차순",
     "Sort direction": "정렬 방향",
-    "Search skins, sprays or origins": "스킨, 스프레이 또는 획득 방법 검색"
+    "Search skins, sprays or origins": "스킨, 스프레이 또는 획득 방법 검색",
+    "Open Kirka Stats": "Kirka Stats 열기",
+    "Value: high to low": "가치 높은 순",
+    "Value: low to high": "가치 낮은 순",
+    "Unit price: high to low": "단가 높은 순",
+    "Unit price: low to high": "단가 낮은 순",
+    "Other": "기타",
+    "Equipped": "장착함",
+    "Coverage": "아이템 상태",
+    "Priced": "가격 있음"
   },
   "tr": {
     "Skin": "Kaplama",
@@ -403,6 +520,15 @@
     "Ascending": "Artan",
     "Descending": "Azalan",
     "Sort direction": "Sıralama yönü",
-    "Search skins, sprays or origins": "Kaplama, sprey veya edinme yolu ara"
+    "Search skins, sprays or origins": "Kaplama, sprey veya edinme yolu ara",
+    "Open Kirka Stats": "Kirka Stats’ı aç",
+    "Value: high to low": "Değer: yüksekten düşüğe",
+    "Value: low to high": "Değer: düşükten yükseğe",
+    "Unit price: high to low": "Birim fiyat: yüksekten düşüğe",
+    "Unit price: low to high": "Birim fiyat: düşükten yükseğe",
+    "Other": "Diğer",
+    "Equipped": "Kuşanılan",
+    "Coverage": "Öğe durumu",
+    "Priced": "Fiyatı bilinen"
   }
 }

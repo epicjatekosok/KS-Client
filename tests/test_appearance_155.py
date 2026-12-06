@@ -19,7 +19,7 @@ with sync_playwright() as pw:
         assert logo.evaluate("img=>getComputedStyle(img).content.startsWith('url(\"data:image/webp;base64,')")
         page.locator('#lobby-group').evaluate("el=>el.id='other-menu'")
         assert logo.evaluate("img=>getComputedStyle(img).content==='normal'")
-        page.evaluate("window.updatePrefs=[];window.__KS_NATIVE__={post:message=>{if(message.type==='update-config')updatePrefs.push(message)}}")
+        page.evaluate("window.updatePrefs=[];window.restartMessages=[];window.__KS_NATIVE__={post:message=>{if(message.type==='update-config')updatePrefs.push(message);if(message.type==='browser-restart')restartMessages.push(message)}}")
         page.add_script_tag(path=app/'overlay'/'overlay.js')
         page.keyboard.press('F1')
         panel=page.locator('#ks-panel')
@@ -41,7 +41,16 @@ with sync_playwright() as pw:
         assert [current[x] for x in ('killStyle','markerStyle','shotStyle','trailStyle','damageStyle','indicatorStyle','holeStyle')]==[
             'Diamond','Diamond','Ice','Ice Trail','Outline','Triangle','Ice']
         assert current['trailColor']=='#74cce8'
+        prompt=page.locator('#ks-theme-restart')
+        expect(prompt).to_be_visible()
+        expect(prompt).to_contain_text('Theme effects changed')
+        prompt.get_by_role('button',name='Later').click()
+        expect(prompt).to_be_hidden()
         page.locator('[data-palette="Volt"]').click()
+        expect(prompt).to_be_visible()
+        page.once('dialog',lambda d:d.accept())
+        prompt.get_by_role('button',name='Restart KS Client now').click()
+        assert page.evaluate('restartMessages.length')==1
         page.locator('#ks-close').click()
         current=page.evaluate(read)
         assert current['themePreset']=='Volt' and current['shotStyle']=='Electric' and current['holeStyle']=='Electric'

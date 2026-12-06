@@ -109,7 +109,9 @@
     "Download verified packages in the background when a new release is found.": "Ha van új kiadás, a kliens a háttérben letölti az ellenőrzött csomagot.",
     "Install updates automatically": "Frissítések automatikus telepítése",
     "Install verified downloads and restart KS Client outside a match. Requires automatic checking and downloading.": "Az ellenőrzött frissítés telepítése és a kliens újraindítása meccsen kívül történik. Az automatikus ellenőrzés és letöltés szükséges hozzá.",
-    "Presets set matching styles and colors for all seven Effects. Restart KS Client to apply all effect changes.": "A témák mind a hét effekt stílusát és színét beállítják. Az összes módosítás alkalmazásához indítsd újra a KS Clientet."
+    "Presets set matching styles and colors for all seven Effects. Restart KS Client to apply all effect changes.": "A témák mind a hét effekt stílusát és színét beállítják. Az összes módosítás alkalmazásához indítsd újra a KS Clientet.",
+    "Theme effects changed. Restart KS Client to apply them all.": "Az effektbeállítások megváltoztak. Indítsd újra a KS Clientet az összes módosítás alkalmazásához.",
+    "Later": "Később"
   },
   "de": {
     "Effects": "Effekte",
@@ -221,7 +223,9 @@
     "Download verified packages in the background when a new release is found.": "Verifizierte Pakete im Hintergrund herunterladen, wenn eine neue Version verfügbar ist.",
     "Install updates automatically": "Updates automatisch installieren",
     "Install verified downloads and restart KS Client outside a match. Requires automatic checking and downloading.": "Verifizierte Downloads installieren und KS Client außerhalb eines Matches neu starten. Automatische Suche und Downloads müssen aktiv sein.",
-    "Presets set matching styles and colors for all seven Effects. Restart KS Client to apply all effect changes.": "Die Designs legen passende Stile und Farben für alle sieben Effekte fest. Starte KS Client neu, um alle Änderungen anzuwenden."
+    "Presets set matching styles and colors for all seven Effects. Restart KS Client to apply all effect changes.": "Die Designs legen passende Stile und Farben für alle sieben Effekte fest. Starte KS Client neu, um alle Änderungen anzuwenden.",
+    "Theme effects changed. Restart KS Client to apply them all.": "Die Themeneffekte wurden geändert. Starte KS Client neu, um alle Änderungen anzuwenden.",
+    "Later": "Später"
   },
   "fr": {
     "Effects": "Effets",
@@ -328,7 +332,9 @@
     "Filter inventory": "Filtrer l’inventaire",
     "Item value": "Valeur totale de l’objet",
     "Equipped skins": "Skins équipés",
-    "Loading inventory": "Chargement de l’inventaire"
+    "Loading inventory": "Chargement de l’inventaire",
+    "Theme effects changed. Restart KS Client to apply them all.": "Les effets du thème ont changé. Redémarrez KS Client pour tous les appliquer.",
+    "Later": "Plus tard"
   },
   "es": {
     "Effects": "Efectos",
@@ -435,7 +441,9 @@
     "Filter inventory": "Filtrar inventario",
     "Item value": "Valor total del artículo",
     "Equipped skins": "Skins equipadas",
-    "Loading inventory": "Cargando inventario"
+    "Loading inventory": "Cargando inventario",
+    "Theme effects changed. Restart KS Client to apply them all.": "Los efectos del tema han cambiado. Reinicia KS Client para aplicarlos todos.",
+    "Later": "Más tarde"
   },
   "pt": {
     "Effects": "Efeitos",
@@ -542,7 +550,9 @@
     "Filter inventory": "Filtrar inventário",
     "Item value": "Valor total do item",
     "Equipped skins": "Skins equipadas",
-    "Loading inventory": "A carregar o inventário"
+    "Loading inventory": "A carregar o inventário",
+    "Theme effects changed. Restart KS Client to apply them all.": "Os efeitos do tema mudaram. Reinicia o KS Client para os aplicar todos.",
+    "Later": "Mais tarde"
   },
   "it": {
     "Effects": "Effetti",
@@ -649,7 +659,9 @@
     "Filter inventory": "Filtra inventario",
     "Item value": "Valore totale dell’oggetto",
     "Equipped skins": "Skin equipaggiate",
-    "Loading inventory": "Caricamento inventario"
+    "Loading inventory": "Caricamento inventario",
+    "Theme effects changed. Restart KS Client to apply them all.": "Gli effetti del tema sono cambiati. Riavvia KS Client per applicarli tutti.",
+    "Later": "Più tardi"
   },
   "ru": {
     "Effects": "Эффекты",
@@ -756,7 +768,9 @@
     "Filter inventory": "Фильтр инвентаря",
     "Item value": "Общая стоимость предмета",
     "Equipped skins": "Экипированные скины",
-    "Loading inventory": "Загрузка инвентаря"
+    "Loading inventory": "Загрузка инвентаря",
+    "Theme effects changed. Restart KS Client to apply them all.": "Эффекты темы изменились. Перезапустите KS Client, чтобы применить все изменения.",
+    "Later": "Позже"
   },
   "zh": {
     "Effects": "特效",
@@ -863,7 +877,9 @@
     "Filter inventory": "筛选库存",
     "Item value": "物品总价值",
     "Equipped skins": "已装备皮肤",
-    "Loading inventory": "正在加载库存"
+    "Loading inventory": "正在加载库存",
+    "Theme effects changed. Restart KS Client to apply them all.": "主题特效已更改。重启 KS Client 以应用全部更改。",
+    "Later": "稍后"
   },
   "ja": {
     "Effects": "エフェクト",
@@ -970,7 +986,9 @@
     "Filter inventory": "インベントリを絞り込む",
     "Item value": "アイテムの合計額",
     "Equipped skins": "装備中のスキン",
-    "Loading inventory": "インベントリを読み込み中"
+    "Loading inventory": "インベントリを読み込み中",
+    "Theme effects changed. Restart KS Client to apply them all.": "テーマのエフェクトが変更されました。すべて適用するには KS Client を再起動してください。",
+    "Later": "後で"
   },
   "hi": {
     "Effects": "प्रभाव",
@@ -1077,7 +1095,9 @@
     "Filter inventory": "इन्वेंटरी फ़िल्टर करें",
     "Item value": "आइटम का कुल मूल्य",
     "Equipped skins": "लगाई गई स्किन",
-    "Loading inventory": "इन्वेंटरी लोड हो रही है"
+    "Loading inventory": "इन्वेंटरी लोड हो रही है",
+    "Theme effects changed. Restart KS Client to apply them all.": "थीम के इफ़ेक्ट बदल गए हैं। सभी बदलाव लागू करने के लिए KS Client दोबारा शुरू करें।",
+    "Later": "बाद में"
   },
   "bn": {
     "Effects": "ইফেক্ট",
@@ -1184,7 +1204,9 @@
     "Filter inventory": "ইনভেন্টরি ফিল্টার করুন",
     "Item value": "আইটেমের মোট মূল্য",
     "Equipped skins": "ব্যবহৃত স্কিন",
-    "Loading inventory": "ইনভেন্টরি লোড হচ্ছে"
+    "Loading inventory": "ইনভেন্টরি লোড হচ্ছে",
+    "Theme effects changed. Restart KS Client to apply them all.": "থিমের ইফেক্ট বদলেছে। সব পরিবর্তন প্রয়োগ করতে KS Client পুনরায় চালু করুন।",
+    "Later": "পরে"
   },
   "id": {
     "Effects": "Efek",
@@ -1291,7 +1313,9 @@
     "Filter inventory": "Saring inventaris",
     "Item value": "Nilai total item",
     "Equipped skins": "Skin yang dipakai",
-    "Loading inventory": "Memuat inventaris"
+    "Loading inventory": "Memuat inventaris",
+    "Theme effects changed. Restart KS Client to apply them all.": "Efek tema berubah. Mulai ulang KS Client untuk menerapkan semuanya.",
+    "Later": "Nanti"
   },
   "ko": {
     "Effects": "효과",
@@ -1398,7 +1422,9 @@
     "Filter inventory": "인벤토리 필터",
     "Item value": "아이템 총가치",
     "Equipped skins": "장착한 스킨",
-    "Loading inventory": "인벤토리 불러오는 중"
+    "Loading inventory": "인벤토리 불러오는 중",
+    "Theme effects changed. Restart KS Client to apply them all.": "테마 효과가 변경되었습니다. 모두 적용하려면 KS Client를 다시 시작하세요.",
+    "Later": "나중에"
   },
   "tr": {
     "Effects": "Efektler",
@@ -1505,6 +1531,8 @@
     "Filter inventory": "Envanteri filtrele",
     "Item value": "Öğenin toplam değeri",
     "Equipped skins": "Kuşanılan kaplamalar",
-    "Loading inventory": "Envanter yükleniyor"
+    "Loading inventory": "Envanter yükleniyor",
+    "Theme effects changed. Restart KS Client to apply them all.": "Tema efektleri değişti. Tümünü uygulamak için KS Client’ı yeniden başlat.",
+    "Later": "Daha sonra"
   }
 }

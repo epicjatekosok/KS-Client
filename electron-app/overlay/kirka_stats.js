@@ -356,15 +356,7 @@
       form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(k==='search'&&/^#?[a-z\d]{6}$/i.test(q))go('player',q);};
       form.append(input);if(k==='search'){const b=el('button',t('Search'));b.type='submit';form.append(b);}
       if(k==='market')marketFilters(form);
-      if(k==='inventory'||k==='player'){
-        for(const [key,options] of Object.entries({sort:['name','price ↑','price ↓','rarity','type','favorites'],coverage:['all','priced','missing','favorites']})){
-          const sel=el('select');sel.setAttribute('aria-label',t(key));
-          for(const v of options){const o=el('option',t(v==='missing'?'Missing price':v));o.value=v;sel.append(o);}
-          sel.value=state[key]||options[0];sel.onchange=()=>{state[key]=sel.value;state.page=0;draw();};form.append(sel);
-        }
-        for(const key of ['Minimum price','Maximum price']){const box=el('input');box.type='number';box.min='0';box.placeholder=t(key);box.setAttribute('aria-label',t(key));box.value=state[key]??'';
-          box.oninput=()=>{state[key]=box.value;state.page=0;draw();};form.append(box);}
-      }
+      if(k==='inventory'||k==='player')inventoryFilters(form);
       aside.append(form);syncMarketControls();}
     if(k==='leaderboard'||k.startsWith('ranked')){const modes=el('div');modes.className='tools';for(const [a,b] of Object.entries({leaderboard:'Solo',ranked1V1:'1v1',ranked2V2:'2v2',rankedSAD:'S&D'})){
       const button=btn(t(b),()=>go(a));button.setAttribute('aria-pressed',String(k===a));modes.append(button);
@@ -376,34 +368,81 @@
     if(value!==0)span.className=value>0?'trend-up':'trend-down';
     return span;
   }
-  function drawInventory(payload,has){
-      const d=payload.data;
-      const priced=d.filter(x=>x.average>0&&x.amount!=null);
-      const estimate=payload.estimatedTotal ?? (priced.length?priced.reduce((sum,x)=>sum+(x.value??x.average*x.amount),0):null);
-      stats(main,{'Estimated inventory value':estimate,'Priced entries':(payload.priced??priced.length)+' / '+d.length});
-      const favorites=new Set((window.__KS_WORKSHOP__?.getConfig()?.inventory||[]).filter(x=>x.favorite).map(x=>x.item.toLowerCase()));
-      const fav=r=>favorites.has(r.name.toLowerCase()), rarity=r=>({C:1,R:2,E:3,L:4,M:5,P:6}[r.rarity]||0);
-      const rows=d.filter(r=>has(r.name,r.type,r.rarity)&&(state.coverage!=='favorites'||fav(r))&&
-        (state.coverage!=='priced'||r.average>0)&&(state.coverage!=='missing'||!r.average)&&
-        (!state['Minimum price']||r.average>0&&r.average>=Number(state['Minimum price']))&&
-        (!state['Maximum price']||r.average>0&&r.average<=Number(state['Maximum price'])));
-      rows.sort((a,b)=>{
-        if(state.sort.startsWith('price'))return Number(!a.average)-Number(!b.average)||(state.sort==='price ↑'?1:-1)*(a.average-b.average);
-        if(state.sort==='rarity')return rarity(b)-rarity(a)||a.name.localeCompare(b.name);
-        if(state.sort==='type')return a.type.localeCompare(b.type)||a.name.localeCompare(b.name);
-        if(state.sort==='favorites')return Number(fav(b))-Number(fav(a))||a.name.localeCompare(b.name);
-        return a.name.localeCompare(b.name);
+  const inventorySorts=[
+    ['value-desc','Value: high to low'],['value-asc','Value: low to high'],
+    ['price-desc','Unit price: high to low'],['price-asc','Unit price: low to high'],
+    ['name','Name'],['rarity','Rarity'],['type','Type'],['amount','Amount'],['favorites','Favorites']
+  ];
+  function inventoryFilters(form){
+    function filter(key,label,options){
+      const select=marketSelect(key,label,options,value=>{
+        state[key]=value;state.page=0;draw();
       });
-      main.append(el('small',t('Price estimates in coins')+' · '+payload.source+' · '+(payload.stale?t('Cached data')+' · ':'')+new Date(payload.stamp).toLocaleString(language)));
-      page(rows,['name','type','rarity','amount','average','Item value'],r=>[
-        btn((fav(r)?'★ ':'')+r.name,()=>go('skin',JSON.stringify([r.name,r.type]))),itemType(r.type),
-        rarityLabel(r.rarity),r.amount,r.average??t('Unavailable'),
-        r.average>0&&r.amount!=null?(r.value??r.average*r.amount):t('Unavailable')
-      ],{afterPage:()=>{
-        const heading=main.querySelector('#ks-profile-inventory');
-        if(heading)heading.scrollIntoView({block:'start'});
-        else main.scrollTop=0;
-      }});
+      delete select.dataset.marketFilter;
+      select.value=state[key]??options[0][0];form.append(select);
+    }
+    filter('category','Item category',[['all','All'],['weapon','Weapons'],['character','Characters'],['other','Other']]
+      .map(([value,label])=>[value,t(label)]));
+    filter('rarity','Rarity',[['',t('All rarities')],...rarityLevels.map(value=>[value,rarityLabel(value)])]);
+    filter('sort','Sort',inventorySorts.map(([value,label])=>[value,t(label)]));
+    filter('coverage','Coverage',[['all','All'],['priced','Priced'],['missing','Missing price'],['equipped','Equipped'],['favorites','Favorites']]
+      .map(([value,label])=>[value,t(label)]));
+    for(const key of ['Minimum price','Maximum price']){
+      const box=el('input');box.type='number';box.min='0';
+      box.placeholder=t(key);box.setAttribute('aria-label',box.placeholder);box.value=state[key]??'';
+      box.oninput=()=>{state[key]=box.value;state.page=0;draw();};form.append(box);
+    }
+  }
+  function inventoryValue(row){
+    if(Number.isFinite(row.value)&&row.value>0)return row.value;
+    return row.average>0&&row.amount!=null?row.average*row.amount:null;
+  }
+  function drawInventory(payload,has){
+    const inventory=payload.data;
+    const priced=inventory.filter(x=>inventoryValue(x)!=null);
+    const estimate=payload.estimatedTotal ?? (priced.length?priced.reduce((sum,x)=>sum+inventoryValue(x),0):null);
+    stats(main,{'Estimated inventory value':estimate,'Priced entries':(payload.priced??priced.length)+' / '+inventory.length});
+    const favorites=new Set((window.__KS_WORKSHOP__?.getConfig()?.inventory||[]).filter(x=>x.favorite).map(x=>x.item.toLowerCase()));
+    const fav=row=>favorites.has(row.name.toLowerCase());
+    const collator=new Intl.Collator(language,{numeric:true,sensitivity:'base'});
+    const nameOrder=(a,b)=>collator.compare(a.name,b.name);
+    const rows=inventory.filter(row=>{
+      const category=row.category || (row.type==='Character'?'character':'other');
+      return has(row.name,row.type,rarityLabel(row.rarity)) &&
+        (state.category==='all'||category===state.category) &&
+        (!state.rarity||row.rarity===state.rarity) &&
+        (state.coverage!=='favorites'||fav(row)) &&
+        (state.coverage!=='equipped'||row.equipped) &&
+        (state.coverage!=='priced'||row.average>0) &&
+        (state.coverage!=='missing'||!row.average) &&
+        (!state['Minimum price']||row.average>0&&row.average>=Number(state['Minimum price'])) &&
+        (!state['Maximum price']||row.average>0&&row.average<=Number(state['Maximum price']));
+    });
+    const ordering={
+      'value-desc':{read:inventoryValue,direction:-1},'value-asc':{read:inventoryValue,direction:1},
+      'price-desc':{read:r=>r.average,direction:-1},'price-asc':{read:r=>r.average,direction:1},
+      rarity:{read:r=>rarityLevels.indexOf(r.rarity),direction:-1},
+      amount:{read:r=>r.amount,direction:-1},
+      favorites:{read:r=>Number(fav(r)),direction:-1}
+    };
+    const by=ordering[state.sort];
+    rows.sort((a,b)=>{
+      if(by){
+        const x=by.read(a),y=by.read(b);
+        return (Number(x==null)-Number(y==null)) || (x!=null&&y!=null?(x-y)*by.direction:0) || nameOrder(a,b);
+      }
+      if(state.sort==='type')return collator.compare(a.type,b.type)||nameOrder(a,b);
+      return nameOrder(a,b);
+    });
+    main.append(el('small',t('Price estimates in coins')+' · '+payload.source+' · '+(payload.stale?t('Cached data')+' · ':'')+new Date(payload.stamp).toLocaleString(language)));
+    page(rows,['name','type','rarity','amount','average','Item value'],r=>[
+      btn((fav(r)?'★ ':'')+r.name,()=>go('skin',JSON.stringify([r.name,r.type]))),itemType(r.type),
+      rarityLabel(r.rarity),r.amount,r.average??t('Unavailable'),inventoryValue(r)??t('Unavailable')
+    ],{afterPage:()=>{
+      const heading=main.querySelector('#ks-profile-inventory');
+      if(heading)heading.scrollIntoView({block:'start'});
+      else main.scrollTop=0;
+    }});
   }
   function draw(){
     const k=state.kind,d=state.payload?.data,q=state.filter.trim().toLowerCase(),has=(...vs)=>vs.some(v=>String(v??'').toLowerCase().includes(q));
@@ -536,7 +575,7 @@
   function enter(view){clearTimeout(timer);generation++;busy=false;state=view;chrome();status.textContent='';draw();main.scrollTop=0;(aside.querySelector('input')||at('header button:last-child')).focus({preventScroll:true});reload();}
   function go(kind,arg='',filter=''){if(state)stack.push(state);if(stack.length>14)stack.shift();
     const key=kind==='market'?'average':'monthScores';
-    enter({kind,arg,filter,page:0,rarity:'',sort:'name',category:'all',weaponType:'',
+    enter({kind,arg,filter,page:0,rarity:'',sort:'value-desc',coverage:'all',category:'all',weaponType:'',
       order:{key,direction:-1},payload:null});}
   function open(kind='search',arg='',filter=''){
     if(inMatch())return;

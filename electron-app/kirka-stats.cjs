@@ -106,7 +106,8 @@ function inventoryData(payload) {
   const rows=list(data.items).slice(0,8000).map(item=>{
     const type=item.type==='BODY_SKIN'?'Character':item.type==='WEAPON_SKIN'?text(item.weapon):
       item.type==='SPRAY'?'Spray':text(item.type);
-    return {name:text(item.name),type,rarity:Object.hasOwn(rarities,item.rarity)?rarities[item.rarity]:text(item.rarity),amount:num(item.amount),
+    const category=item.type==='WEAPON_SKIN'?'weapon':item.type==='BODY_SKIN'?'character':'other';
+    return {name:text(item.name),type,category,rarity:Object.hasOwn(rarities,item.rarity)?rarities[item.rarity]:text(item.rarity),amount:num(item.amount),
       average:positivePrice(item.price),value:positivePrice(item.value),equipped:item.selected===true};
   }).filter(item=>item.name);
   return {rows,estimatedTotal:num(data.total),priced:num(data.priced)};

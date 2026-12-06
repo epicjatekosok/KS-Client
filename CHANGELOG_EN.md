@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.56
+
+Kirka Stats lobby button, inventory sorting and filters, and a theme restart notice. [Release notes](RELEASE_BETA_156_EN.md)
+
 ## Beta 1.0.55
 
 Automatic startup updates, themed match effects, smaller Settings and a new lobby logo. [Release notes](RELEASE_BETA_155_EN.md)
