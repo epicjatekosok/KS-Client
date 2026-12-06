@@ -68,7 +68,7 @@
   function ink(style,group){
     const primary=rgb(prefs[group+'Color'],group==='shot'?'#ffffff':'#00cbff');
     const secondary=rgb(prefs[group+'SecondColor'],group==='shot'?'#ff8b38':'#9b7aff');
-    const time=ratio(group+'Animation',100);
+    const time=ratio(group+'Animation',100,0,150);
     const gradient=group==='trail'?ratio('trailGradient',0):'0.0';
     const brightness=group==='shot'?ratio('shotBrightness',100,20,180):'1.0';
     const glow=ratio(group+'Glow',0);
