@@ -1,5 +1,5 @@
 'use strict';
-// KS Client Beta 1.0.52: real Electron host. No WebView2 dependency.
+// KS Client Beta 1.0.53: real Electron host. No WebView2 dependency.
 const { app, BrowserWindow, ipcMain, screen, dialog, session, shell } = require('electron');
 const {execFile,spawn}=require('node:child_process');
 const fs = require('node:fs');
@@ -12,7 +12,7 @@ if (probeArg) {
   graphicsHost.runProbe(app,BrowserWindow,probeArg.slice('--ks-probe-angle='.length));
   return;
 }
-const APP_VERSION = 'Beta 1.0.52';
+const APP_VERSION = 'Beta 1.0.53';
 const GAME = 'https://kirka.io/';
 const STATS = 'https://kirka-stats.lovable.app/';
 const CLANS = 'https://kirka-clan-tracker-notpro9.lovable.app/';
@@ -22,7 +22,7 @@ const ROOT = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppDa
 const PROFILE = path.join(ROOT,'ElectronProfile');
 const PREFS_FILE = path.join(ROOT, 'browser-settings.json');
 const UPDATE_PREFS_FILE = path.join(ROOT, 'updater-preferences.json');
-const LOG_FILE = path.join(ROOT, 'electron-1.0.52.log');
+const LOG_FILE = path.join(ROOT, 'electron-1.0.53.log');
 fs.mkdirSync(ROOT,{recursive:true});
 fs.mkdirSync(PROFILE,{recursive:true});
 app.setPath('userData', PROFILE);
@@ -30,7 +30,7 @@ const localeDirectory = path.join(__dirname,'locales');
 const bundledLocales = Object.fromEntries(fs.readdirSync(localeDirectory)
   .filter(file=>/^[a-z]{2}\.json$/.test(file))
   .map(file=>[path.basename(file,'.json'),JSON.parse(fs.readFileSync(path.join(localeDirectory,file),'utf8'))]));
-for(const file of ['workshop-locales.json','stats-locales.json']){
+for(const file of ['workshop-locales.json','stats-locales.json','effects-locales.json']){
   const catalog=JSON.parse(fs.readFileSync(path.join(__dirname,file),'utf8'));
   for(const [code,messages] of Object.entries(catalog))Object.assign(bundledLocales[code],messages);
 }
@@ -48,7 +48,11 @@ const extrasJS = fs.readFileSync(path.join(__dirname,'overlay','game_extras.js')
 const statsService=require('./kirka-stats.cjs').createService();
 const statsJS=fs.readFileSync(path.join(__dirname,'overlay','kirka_stats.js'),'utf8');
 const workshopJS=['analytics.js','workshop.js'].map(file=>fs.readFileSync(path.join(__dirname,'overlay',file),'utf8')).join('\n;\n');
-const integrationBootJS=['integration_bootstrap.js','combat_graphics.js'].map(file=>fs.readFileSync(path.join(__dirname,'overlay',file),'utf8')).join('\n;\n');
+const damageDigits=JSON.parse(fs.readFileSync(path.join(__dirname,'assets','damage-digits.json'),'utf8'));
+const damageArtJS='if(location.protocol==="https:"&&["kirka.io","www.kirka.io"].includes(location.hostname)&&!window.__KS_DAMAGE_ART__){window.__KS_DAMAGE_DIGITS__='+JSON.stringify(damageDigits)+';\n'+
+  fs.readFileSync(path.join(__dirname,'overlay','damage_art.js'),'utf8')+'\n}';
+const integrationBootJS=[fs.readFileSync(path.join(__dirname,'overlay','integration_bootstrap.js'),'utf8'),damageArtJS,
+  fs.readFileSync(path.join(__dirname,'overlay','combat_graphics.js'),'utf8')].join('\n;\n');
 const integrationCoreJS=fs.readFileSync(path.join(__dirname,'overlay','integration_core.js'),'utf8');
 const gameRuntimeJS=fs.readFileSync(path.join(__dirname,'overlay','game_runtime.js'),'utf8');
 const drawTelemetryJS=fs.readFileSync(path.join(__dirname,'overlay','render_telemetry.js'),'utf8');
@@ -142,7 +146,7 @@ function updateSplashStatus(status){
 function emitUpdateStatus(payload){
   if(!payload || typeof payload!=='object'||Array.isArray(payload))return;
   const safe={state:String(payload.state||'error').slice(0,40),
-      current:String(payload.current||'1.0.52').slice(0,40),
+      current:String(payload.current||'1.0.53').slice(0,40),
       version:String(payload.version||'').slice(0,40),
       channel:String(payload.channel||nativeUpdatePreferences.channel).slice(0,12),
       message:String(payload.message||'').slice(0,380),
@@ -474,7 +478,7 @@ function createWindow(){
     if(switchProbe)return;
     if(!validURL(win.webContents.getURL()))return;
     // Frame pacer is also installed at document start by preload where possible.
-    // The overlay runs after the page DOM exists, retaining its 1.0.52 settings UI.
+    // The overlay runs after the page DOM exists, retaining its 1.0.53 settings UI.
     try{
       // Let Kirka's original email/password and OAuth buttons handle their
       // own events without any injected KS listeners or render hooks.

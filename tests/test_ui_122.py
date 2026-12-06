@@ -32,8 +32,8 @@ with sync_playwright() as p:
     presets:s.querySelectorAll('.ks-graphic-preset').length,width:p.getBoundingClientRect().width,
     bg:getComputedStyle(p).backgroundColor};
   }""")
-  assert info['title']=='Settings' and info['groups']==7 and info['selected']=='Graphics',info
-  assert info['icons']==7 and info['presets']==7 and info['width']>1100,info
+  assert info['title']=='Settings' and info['groups']==8 and info['selected']=='Graphics',info
+  assert info['icons']==info['groups'] and info['presets']==7 and info['width']>1100,info
   assert info['bg']=='rgb(9, 10, 15)',info
   for preset,smooth in [('Ultra Low',False),('Low',False),('Medium',True),('High',True),('Ultra',True),('Native',False)]:
    page.evaluate('window.__out.length=0')
@@ -60,7 +60,7 @@ with sync_playwright() as p:
   page.locator('#ks-cancel').click()
   page.evaluate('window.__KS_CLIENT__.open()')
   categories={}
-  for name in ('Graphics','Display','Gameplay','Workshop','Controls','Interface','Advanced'):
+  for name in ('Graphics','Display','Effects','Gameplay','Workshop','Controls','Interface','Advanced'):
    categories[name]=page.evaluate("""name => {
     const s=document.querySelector('#ks-client-root').shadowRoot;
     s.querySelector('[data-group="'+name+'"]').click();
@@ -69,6 +69,7 @@ with sync_playwright() as p:
   assert categories['Graphics']==['Performance','Frame Stability','Browser Graphics','Browser GPU Info']
   assert categories['Display']==['Display','Eye Comfort','Crosshair']
   assert categories['Gameplay']==['Game Integration','Lobby','Friends & Profiles']
+  assert categories['Effects']==['Kill Animation','Hitmarker','Bullet','Bullet Trail','Damage numbers','Damage Indicator','Bullet Holes']
   assert categories['Controls']==['Browser Controls']
   assert categories['Advanced']==['General','Updates','Sharing','Diagnostics']
   page.locator('.ks-subtab[data-tab="Sharing"]').click()

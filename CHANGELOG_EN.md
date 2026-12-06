@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.53
+
+Custom match feedback, independent tracer controls and impact decals. [Release notes](RELEASE_BETA_153_EN.md)
+
 ## Beta 1.0.52
 
 Match-only FPS and customizable match effects. See [release notes](RELEASE_BETA_152_EN.md).
