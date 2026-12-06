@@ -1,5 +1,5 @@
 'use strict';
-// KS Client Beta 1.0.53: real Electron host. No WebView2 dependency.
+// KS Client Beta 1.0.54: real Electron host. No WebView2 dependency.
 const { app, BrowserWindow, ipcMain, screen, dialog, session, shell } = require('electron');
 const {execFile,spawn}=require('node:child_process');
 const fs = require('node:fs');
@@ -12,7 +12,7 @@ if (probeArg) {
   graphicsHost.runProbe(app,BrowserWindow,probeArg.slice('--ks-probe-angle='.length));
   return;
 }
-const APP_VERSION = 'Beta 1.0.53';
+const APP_VERSION = 'Beta 1.0.54';
 const GAME = 'https://kirka.io/';
 const STATS = 'https://kirka-stats.lovable.app/';
 const CLANS = 'https://kirka-clan-tracker-notpro9.lovable.app/';
@@ -22,7 +22,7 @@ const ROOT = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppDa
 const PROFILE = path.join(ROOT,'ElectronProfile');
 const PREFS_FILE = path.join(ROOT, 'browser-settings.json');
 const UPDATE_PREFS_FILE = path.join(ROOT, 'updater-preferences.json');
-const LOG_FILE = path.join(ROOT, 'electron-1.0.53.log');
+const LOG_FILE = path.join(ROOT, 'electron-1.0.54.log');
 fs.mkdirSync(ROOT,{recursive:true});
 fs.mkdirSync(PROFILE,{recursive:true});
 app.setPath('userData', PROFILE);
@@ -45,7 +45,56 @@ const lobbyThemeCSS = fs.readFileSync(path.join(__dirname,'overlay','lobby_theme
 #app > .interface { --ks-lobby-plaza: url("data:image/webp;base64,${plazaWebP}"); }`;
 const kirkaMenuScopeJS = fs.readFileSync(path.join(__dirname,'overlay','kirka_menu_scope.js'),'utf8');
 const extrasJS = fs.readFileSync(path.join(__dirname,'overlay','game_extras.js'),'utf8');
-const statsService=require('./kirka-stats.cjs').createService();
+const statsService=require('./kirka-stats.cjs').createService(undefined,undefined,withInventoryReader);
+
+function inventoryReadAllowed(value,method){
+  const u=new URL(value);
+  if(u.origin!==new URL(STATS).origin || u.username || u.password || u.search || u.hash)return false;
+  if(method==='POST')return /^\/_serverFn\/[a-f0-9]{64}$/.test(u.pathname);
+  return method==='GET' && /^(?:\/player\/[A-Z0-9]{6}|\/assets\/(?:player\._id|kirka\.functions)-[\w-]+\.js)$/.test(u.pathname);
+}
+async function withInventoryReader(use){
+  // The public site accepts inventory reads from its own browser origin.
+  // This temporary in-memory session has no Kirka account or client bridge.
+  const readerSession=session.fromPartition('ks-public-inventory');
+  readerSession.webRequest.onBeforeRequest((request,done)=>{
+    done({cancel:!(request.resourceType==='mainFrame'&&request.url===STATS ||
+      request.resourceType==='xhr'&&inventoryReadAllowed(request.url,request.method))});
+  });
+  readerSession.setPermissionRequestHandler((_contents,_permission,callback)=>callback(false));
+  const reader=new BrowserWindow({parent:win||undefined,show:false,webPreferences:{
+    session:readerSession,sandbox:true,contextIsolation:true,nodeIntegration:false,devTools:false
+  }});
+  reader.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  reader.webContents.on('will-navigate',event=>event.preventDefault());
+  reader.webContents.on('will-redirect',event=>event.preventDefault());
+  const timeout=setTimeout(()=>{if(!reader.isDestroyed())reader.destroy();},22000);
+  try{
+    await reader.loadURL(STATS);
+    if(reader.webContents.getURL()!==STATS)throw Error('Unexpected public inventory origin');
+    return await use(async (url,body,headers)=>{
+      const method=body?'POST':'GET';
+      if(!inventoryReadAllowed(url,method))throw Error('Unsupported public inventory request');
+      const options={method,credentials:'omit',redirect:'error',headers:body?{'Content-Type':'application/json',...headers}:{},
+        ...(body?{body:JSON.stringify(body)}:{})};
+      const code=`(async () => {
+        if(location.origin!==${JSON.stringify(new URL(STATS).origin)})throw Error('Unexpected inventory origin');
+        const response=await fetch(${JSON.stringify(url)},{...${JSON.stringify(options)},signal:AbortSignal.timeout(12000)});
+        if(!response.ok||!response.body)throw Error('Inventory source unavailable');
+        const stream=response.body.getReader(),decoder=new TextDecoder();
+        let size=0,text='';
+        for(;;){
+          const {done,value}=await stream.read();
+          if(done)return text+decoder.decode();
+          size+=value.byteLength;
+          if(size>8*1024*1024){await stream.cancel();throw Error('Inventory response exceeds limit');}
+          text+=decoder.decode(value,{stream:true});
+        }
+      })()`;
+      return reader.webContents.executeJavaScriptInIsolatedWorld(1004,[{code}]);
+    });
+  }finally{clearTimeout(timeout);if(!reader.isDestroyed())reader.destroy();}
+}
 const statsJS=fs.readFileSync(path.join(__dirname,'overlay','kirka_stats.js'),'utf8');
 const workshopJS=['analytics.js','workshop.js'].map(file=>fs.readFileSync(path.join(__dirname,'overlay',file),'utf8')).join('\n;\n');
 const damageDigits=JSON.parse(fs.readFileSync(path.join(__dirname,'assets','damage-digits.json'),'utf8'));
@@ -146,7 +195,7 @@ function updateSplashStatus(status){
 function emitUpdateStatus(payload){
   if(!payload || typeof payload!=='object'||Array.isArray(payload))return;
   const safe={state:String(payload.state||'error').slice(0,40),
-      current:String(payload.current||'1.0.53').slice(0,40),
+      current:String(payload.current||'1.0.54').slice(0,40),
       version:String(payload.version||'').slice(0,40),
       channel:String(payload.channel||nativeUpdatePreferences.channel).slice(0,12),
       message:String(payload.message||'').slice(0,380),
@@ -478,7 +527,7 @@ function createWindow(){
     if(switchProbe)return;
     if(!validURL(win.webContents.getURL()))return;
     // Frame pacer is also installed at document start by preload where possible.
-    // The overlay runs after the page DOM exists, retaining its 1.0.53 settings UI.
+    // The overlay runs after the page DOM exists, retaining its 1.0.54 settings UI.
     try{
       // Let Kirka's original email/password and OAuth buttons handle their
       // own events without any injected KS listeners or render hooks.

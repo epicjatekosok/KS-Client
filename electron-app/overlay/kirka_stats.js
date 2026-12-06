@@ -18,7 +18,7 @@
     rarity:'Ritkaság',type:'Típus',amount:'Darabszám',average:'Átlagár',inventory:'Nyilvántartott darabszám',
     min:'Korábbi minimum',max:'Korábbi maximum',trend:'Árváltozás (%)',position:'Helyezés',rating:'Értékelés',
     'Win rate (%)':'Győzelmi arány (%)','Estimated inventory value':'Becsült felszerelésérték',
-    'Priced entries':'Beárazott tételek','Published rooms':'Nyilvános szobák','Total players':'Összes játékos',
+    'Priced entries':'Beárazott tételek','Item value':'Tétel összértéke','Filter inventory':'Leltár szűrése','Equipped skins':'Felszerelt skinek','Loading inventory':'Leltár betöltése','Published rooms':'Nyilvános szobák','Total players':'Összes játékos',
     'Reported subtotal':'Elérhető régiók részösszege',region:'Régió',count:'Játékosok',map:'Pálya',mode:'Játékmód',
     id:'Azonosító','Unavailable':'Nincs adat','Season ends':'Szezon vége',Rewards:'Jutalmak',Solo:'Egyéni',
     'Price details':'Ár részletei','Clan details':'Klánstatisztika','All rarities':'Minden ritkaság','Sort':'Rendezés',
@@ -196,7 +196,7 @@
   const categoryNames={all:'All',character:'Characters',weapon:'Weapons',spray:'Sprays'};
   const itemType=type=>type==='Spray'?t('Spray'):type;
   const numeric=new Set(['position','level','score','scores','monthScores','allScores','membersCount',
-    'count','rating','Published rooms','HTTP (ms)','average','min','max','bros','bolt','fate','trend','inventory','amount']);
+    'count','rating','Published rooms','HTTP (ms)','average','min','max','bros','bolt','fate','trend','inventory','amount','Item value']);
   const dateColumns={Joined:'createdAt',lastSeen:'lastSeen'};
   function orderRows(rows){
     const {key,direction}=state.order;
@@ -263,7 +263,7 @@
     if(!rows.length){main.append(el('p',t('No results')));return;}
     table(cols,rows.slice(state.page*size,(state.page+1)*size).map(convert),options);
     if(rows.length>size){const bar=el('div');bar.className='pager';for(const [label,delta] of [['Previous',-1],['Next',1]]){
-      const b=btn(t(label),()=>{state.page+=delta;draw();main.scrollTop=0;});b.disabled=(state.page+delta)<0||(state.page+delta)*size>=rows.length;bar.append(b);}
+      const b=btn(t(label),()=>{state.page+=delta;draw();if(options?.afterPage)options.afterPage();else main.scrollTop=0;});b.disabled=(state.page+delta)<0||(state.page+delta)*size>=rows.length;bar.append(b);}
       bar.append(el('small',(state.page+1)+' / '+Math.ceil(rows.length/size)));main.append(bar);}}
   const tabs={search:'Players',clans:'Clans',leaderboard:'Leaderboard',market:'Market',servers:'Servers'};
   const parentTab={player:'search',inventory:'search',clan:'clans',skin:'market',ranked1V1:'leaderboard',ranked2V2:'leaderboard',rankedSAD:'leaderboard'};
@@ -348,15 +348,15 @@
       b.append(el('span',t(label)));
       b.setAttribute('aria-current',String(kind===(parentTab[state.kind]||state.kind)));nav.append(b);}
     aside.replaceChildren();const k=state.kind;
-    if(['search','clans','clan','market','inventory','leaderboard','ranked1V1','ranked2V2','rankedSAD'].includes(k)){
+    if(['search','clans','clan','market','inventory','player','leaderboard','ranked1V1','ranked2V2','rankedSAD'].includes(k)){
       const form=el('form'),input=el('input');input.type='search';input.maxLength=80;
-      input.placeholder=t(k==='search'?'Player ID or known name':k==='market'?'Search skins, sprays or origins':'Filter');
+      input.placeholder=t(k==='search'?'Player ID or known name':k==='market'?'Search skins, sprays or origins':['player','inventory'].includes(k)?'Filter inventory':'Filter');
       input.setAttribute('aria-label',input.placeholder);input.value=state.filter;
       input.oninput=()=>{state.filter=input.value;state.page=0;draw();};
       form.onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(k==='search'&&/^#?[a-z\d]{6}$/i.test(q))go('player',q);};
       form.append(input);if(k==='search'){const b=el('button',t('Search'));b.type='submit';form.append(b);}
       if(k==='market')marketFilters(form);
-      if(k==='inventory'){
+      if(k==='inventory'||k==='player'){
         for(const [key,options] of Object.entries({sort:['name','price ↑','price ↓','rarity','type','favorites'],coverage:['all','priced','missing','favorites']})){
           const sel=el('select');sel.setAttribute('aria-label',t(key));
           for(const v of options){const o=el('option',t(v==='missing'?'Missing price':v));o.value=v;sel.append(o);}
@@ -376,36 +376,11 @@
     if(value!==0)span.className=value>0?'trend-up':'trend-down';
     return span;
   }
-  function draw(){
-    const k=state.kind,d=state.payload?.data,q=state.filter.trim().toLowerCase(),has=(...vs)=>vs.some(v=>String(v??'').toLowerCase().includes(q));
-    main.replaceChildren();
-    if(k==='search'){
-      main.append(el('p',t('Player ID works for any public profile. Names are matched against the leaderboard and opened clan rosters.')));
-      for(const r of d?.rows||[])remember(r);
-      const rows=[...players].filter(([id,name])=>has(id,name));page(rows,['name','id'],([id,name])=>[btn(name,()=>go('player',id)),id]);return;
-    }
-    if(!d)return;
-    if(k==='player'){
-      const title=el('div');title.className='detail-title';
-      title.append(el('h2',d.name+'  #'+d.shortId),btn(t('Inventory'),()=>go('inventory',d.shortId)));main.append(title);
-      if(d.rank){const badge=el('strong',t('rank')+' · '+d.rank);badge.className='rank';main.append(badge);}
-      const ratio=(a,b,f=1)=>a!=null&&b>0?a/b*f:null;
-      const {id,name,shortId,banReported,...details}=d;if(banReported)main.append(el('strong',t('Banned')));
-      const values={...details,clan:d.clan?btn(d.clan,()=>go('clan',d.clan)):null,
-        'K/D':ratio(d.kills,d.deaths),'Win rate (%)':ratio(d.wins,d.games,100)};
-      const groups={
-        Account:['clan','createdAt','bio','coins','diamonds'],
-        Performance:['games','wins','kills','deaths','headshots','scores','K/D','Win rate (%)'],
-        Progression:['level','totalXp','xpSinceLastLevel','xpUntilNextLevel','rank','klo','klo1V1','kloRanked','kloPOINT2V2','kloSAD'],
-        Inventory:['body','weapon']
-      };
-      for(const [label,keys] of Object.entries(groups)){
-        const group={};for(const key of keys)if(Object.hasOwn(values,key)){group[key]=values[key];delete values[key];}
-        stats(main,group,label);
-      }
-      stats(main,values,'Other details');return;
-    }
-    if(k==='inventory'){const priced=d.filter(x=>x.average>0&&x.amount!=null);stats(main,{'Estimated inventory value':priced.length?priced.reduce((sum,x)=>sum+x.average*x.amount,0):null,'Priced entries':priced.length+' / '+d.length});
+  function drawInventory(payload,has){
+      const d=payload.data;
+      const priced=d.filter(x=>x.average>0&&x.amount!=null);
+      const estimate=payload.estimatedTotal ?? (priced.length?priced.reduce((sum,x)=>sum+(x.value??x.average*x.amount),0):null);
+      stats(main,{'Estimated inventory value':estimate,'Priced entries':(payload.priced??priced.length)+' / '+d.length});
       const favorites=new Set((window.__KS_WORKSHOP__?.getConfig()?.inventory||[]).filter(x=>x.favorite).map(x=>x.item.toLowerCase()));
       const fav=r=>favorites.has(r.name.toLowerCase()), rarity=r=>({C:1,R:2,E:3,L:4,M:5,P:6}[r.rarity]||0);
       const rows=d.filter(r=>has(r.name,r.type,r.rarity)&&(state.coverage!=='favorites'||fav(r))&&
@@ -419,8 +394,56 @@
         if(state.sort==='favorites')return Number(fav(b))-Number(fav(a))||a.name.localeCompare(b.name);
         return a.name.localeCompare(b.name);
       });
-      main.append(el('small',t('Price estimates in coins')+' · KirkaTrades · '+(state.payload.pricesStale?t('Cached data')+' · ':'')+(state.payload.priceStamp?new Date(state.payload.priceStamp).toLocaleString(language):t('Unavailable'))));
-      page(rows,['name','type','rarity','amount','average'],r=>[btn((fav(r)?'★ ':'')+r.name,()=>go('skin',JSON.stringify([r.name,r.type]))),itemType(r.type),rarityLabel(r.rarity),r.amount,r.average??t('Unavailable')]);return;}
+      main.append(el('small',t('Price estimates in coins')+' · '+payload.source+' · '+(payload.stale?t('Cached data')+' · ':'')+new Date(payload.stamp).toLocaleString(language)));
+      page(rows,['name','type','rarity','amount','average','Item value'],r=>[
+        btn((fav(r)?'★ ':'')+r.name,()=>go('skin',JSON.stringify([r.name,r.type]))),itemType(r.type),
+        rarityLabel(r.rarity),r.amount,r.average??t('Unavailable'),
+        r.average>0&&r.amount!=null?(r.value??r.average*r.amount):t('Unavailable')
+      ],{afterPage:()=>{
+        const heading=main.querySelector('#ks-profile-inventory');
+        if(heading)heading.scrollIntoView({block:'start'});
+        else main.scrollTop=0;
+      }});
+  }
+  function draw(){
+    const k=state.kind,d=state.payload?.data,q=state.filter.trim().toLowerCase(),has=(...vs)=>vs.some(v=>String(v??'').toLowerCase().includes(q));
+    main.replaceChildren();
+    if(k==='search'){
+      main.append(el('p',t('Player ID works for any public profile. Names are matched against the leaderboard and opened clan rosters.')));
+      for(const r of d?.rows||[])remember(r);
+      const rows=[...players].filter(([id,name])=>has(id,name));page(rows,['name','id'],([id,name])=>[btn(name,()=>go('player',id)),id]);return;
+    }
+    if(!d)return;
+    if(k==='player'){
+      const title=el('div');title.className='detail-title';
+      title.append(el('h2',d.name+'  #'+d.shortId),btn(t('Inventory'),()=>{
+        main.querySelector('#ks-profile-inventory')?.scrollIntoView({block:'start'});
+      }));main.append(title);
+      if(d.rank){const badge=el('strong',t('rank')+' · '+d.rank);badge.className='rank';main.append(badge);}
+      const ratio=(a,b,f=1)=>a!=null&&b>0?a/b*f:null;
+      const {id,name,shortId,banReported,...details}=d;if(banReported)main.append(el('strong',t('Banned')));
+      const values={...details,clan:d.clan?btn(d.clan,()=>go('clan',d.clan)):null,
+        'K/D':ratio(d.kills,d.deaths),'Win rate (%)':ratio(d.wins,d.games,100)};
+      const groups={
+        Account:['clan','createdAt','bio','coins','diamonds'],
+        Performance:['games','wins','kills','deaths','headshots','scores','K/D','Win rate (%)'],
+        Progression:['level','totalXp','xpSinceLastLevel','xpUntilNextLevel','rank','klo','klo1V1','kloRanked','kloPOINT2V2','kloSAD'],
+        'Equipped skins':['body','weapon']
+      };
+      for(const [label,keys] of Object.entries(groups)){
+        const group={};for(const key of keys)if(Object.hasOwn(values,key)){group[key]=values[key];delete values[key];}
+        stats(main,group,label);
+      }
+      stats(main,values,'Other details');
+      const heading=el('h2',t('Inventory'));heading.id='ks-profile-inventory';main.append(heading);
+      if(state.inventory?.data)drawInventory(state.inventory,has);
+      else {
+        const message=el('p',t(state.inventoryFailed?'Source unavailable. Try again.':'Loading inventory'));
+        message.setAttribute('role','status');main.append(message);
+      }
+      return;
+    }
+    if(k==='inventory'){drawInventory(state.payload,has);return;}
     if(k==='clan'){
       const {members,name,...detail}=d;main.append(el('h2',name));const levels=members.map(m=>m.level).filter(Number.isFinite);
       stats(main,{...detail,Members:members.length,'Average level':levels.length?levels.reduce((a,b)=>a+b,0)/levels.length:null,
@@ -472,6 +495,18 @@
       if(k==='clans')page(rows,['position','name','membersCount','scores'],r=>[r.position,btn(r.name,()=>go('clan',r.name)),r.membersCount,r.scores]);
       else page(rows,['position','name','scores'],r=>[r.position,profileButton(r),r.scores]);return;}
     page(d.filter(r=>has(r.name)),['position','name','rating'],r=>[r.position,profileButton(r),r.rating]);}
+  function redrawPreservingPosition(){
+    const scroll=main.scrollTop,focus=main.contains(root.activeElement)?root.activeElement?.textContent:null;
+    const positions=Array.from(main.querySelectorAll('.data-table'),table=>[table.scrollLeft,table.scrollTop]);
+    draw();main.scrollTop=scroll;
+    main.querySelectorAll('.data-table').forEach((table,index)=>{
+      if(positions[index])table.scrollTo(...positions[index]);
+    });
+    if(focus){
+      const next=[...main.querySelectorAll('button,summary')].find(n=>n.textContent===focus);
+      (next||at('header button:last-child')).focus({preventScroll:true});
+    }
+  }
   async function reload(){
     if(busy||host.hidden||document.hidden)return;
     busy=true;const version=generation,view=state,k=view.kind;
@@ -479,15 +514,22 @@
     try{
       const source=k==='skin'?'market':k==='search'?'leaderboard':k;
       const data=await api.get(source,k==='skin'?'':view.arg);
-      if(version!==generation)return;view.payload=data;syncMarketControls();
+      if(version!==generation)return;
+      view.payload=data;syncMarketControls();
       status.textContent=data.source+' · '+t(data.stale?'Cached data':'Last successful read')+' · '+new Date(data.stamp).toLocaleString(language);
-      const scroll=main.scrollTop,focus=main.contains(root.activeElement)?root.activeElement?.textContent:null;
-      const positions=Array.from(main.querySelectorAll('.data-table'),table=>[table.scrollLeft,table.scrollTop]);
-      draw();main.scrollTop=scroll;
-      main.querySelectorAll('.data-table').forEach((table,index)=>{
-        if(positions[index])table.scrollTo(...positions[index]);
-      });
-      if(focus){const next=[...main.querySelectorAll('button,summary')].find(n=>n.textContent===focus);(next||at('header button:last-child')).focus({preventScroll:true});}
+      redrawPreservingPosition();
+      if(k==='player'){
+        try{
+          const payload=await api.get('inventory',data.data.shortId||view.arg);
+          if(version!==generation)return;
+          if(!Array.isArray(payload.data))throw Error('Missing inventory data');
+          view.inventory=payload;view.inventoryFailed=false;
+        }catch{
+          view.inventoryFailed=true;
+          if(view.inventory)view.inventory={...view.inventory,stale:true};
+        }
+        if(version===generation)redrawPreservingPosition();
+      }
     }catch{if(version===generation){status.textContent=t('Source unavailable. Try again.');if(view.payload)status.textContent+=' · '+t('Cached data');}}
     finally{if(version===generation){busy=false;if(!host.hidden&&!document.hidden)timer=setTimeout(reload,k==='inventory'?120000:['market','skin'].includes(k)||k.startsWith('ranked')?60000:30000);}}
   }

@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.54
+
+Visual crosshair grids, player inventory values and Right Shift for Settings. [Release notes](RELEASE_BETA_154_EN.md)
+
 ## Beta 1.0.53
 
 Custom match feedback, independent tracer controls and impact decals. [Release notes](RELEASE_BETA_153_EN.md)
