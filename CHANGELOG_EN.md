@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.57
+
+Larger crosshair previews and consistent theme colors in the lobby, pause menu, match HUD and round results. [Release notes](RELEASE_BETA_157_EN.md)
+
 ## Beta 1.0.56
 
 Kirka Stats lobby button, inventory sorting and filters, and a theme restart notice. [Release notes](RELEASE_BETA_156_EN.md)

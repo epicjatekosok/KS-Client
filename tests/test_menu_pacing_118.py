@@ -57,6 +57,8 @@ with sync_playwright() as pw:
     assert options.count()==35
     assert all(not text.strip() for text in options.all_text_contents())
     assert len(set(options.locator('svg').evaluate_all('els => els.map(el => el.innerHTML)')))==35
+    assert options.locator('svg').first.evaluate('el=>el.getBoundingClientRect().width')>=44
+    assert options.locator('svg').first.evaluate('el=>Math.max(el.getBBox().width,el.getBBox().height)')>=60
     chosen=options.filter(has=page.locator('svg')).and_(page.get_by_role('button',name='Tactical double ring'))
     chosen.click()
     assert chosen.get_attribute('aria-pressed')=='true'

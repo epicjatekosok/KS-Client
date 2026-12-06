@@ -1,7 +1,6 @@
-/* Only Kirka menu selectors consume these aliases. KS overlays use the shared palette directly. */
+/* Kirka's native UI consumes these aliases. KS overlays use the shared palette directly. */
 html[data-ks-game-theme] {
   --ks-game-accent: var(--ks-visual-accent);
-  --ks-game-lobby-primary-text: var(--ks-visual-lobby-primary-text);
   --ks-game-accent-top: var(--ks-visual-accent-top);
   --ks-game-accent-bottom: var(--ks-visual-accent-bottom);
   --ks-game-bg: var(--ks-visual-bg);
@@ -33,7 +32,16 @@ html[data-ks-game-theme] {
     linear-gradient(145deg,color-mix(in srgb,var(--ks-game-card),white var(--ks-game-surface-light)),var(--ks-game-panel) 62%,var(--ks-game-bg));
   --ks-native-toolbar: linear-gradient(180deg,var(--ks-game-control),var(--ks-game-bar));
   --ks-native-dim: color-mix(in srgb,var(--ks-game-bg) 72%,transparent);
+  --ks-hud-surface: color-mix(in srgb,var(--ks-game-panel) 92%,transparent);
+  --ks-hud-edge: inset 0 0 0 1px var(--ks-game-border),0 2px 0 #0005;
+  --ks-hud-radius: calc(var(--ks-game-radius) * .55);
+}
 
+/* Primary actions have white labels on every palette, including light accents. */
+:root {
+  --ks-native-primary: linear-gradient(151deg,
+    color-mix(in srgb,var(--ks-game-accent-top,#ffb51e) 42%,#141117),
+    color-mix(in srgb,var(--ks-game-accent-bottom,#f67d0c) 42%,#141117));
 }
 
 /* Use Kirka's existing menu controls, layout and player canvas. */
@@ -50,8 +58,6 @@ html[data-ks-game-theme] {
     --ks-lobby-panel: linear-gradient(155deg,color-mix(in srgb,var(--ks-game-card,#262830),white var(--ks-game-surface-light,0%)),var(--ks-game-panel,#15171e) 54%,var(--ks-game-bg,#121216));
     --ks-lobby-tile: linear-gradient(162deg,var(--ks-game-control,#2c2e36),var(--ks-game-input,#1a1b22) 54%,var(--ks-game-card,#211b18));
     --ks-lobby-sheen: inset 0 1px 0 #ffffff16,inset 0 -1px 0 color-mix(in srgb,var(--ks-game-accent,#ffad2c) 13%,transparent);
-    --ks-lobby-hot: linear-gradient(151deg,var(--ks-game-accent-top,#ffb51e) 0%,var(--ks-game-accent-bottom,#f67d0c) 51%,
-      color-mix(in srgb,var(--ks-game-accent-bottom,#f67d0c) 72%,var(--ks-game-selected,#b84d00)) 100%);
     --ks-lobby-glow: inset 0 1px 0 #fff2c0,inset 0 -2px 6px var(--ks-game-accent,#ffb525),
       0 0 calc(14px + var(--ks-game-glow,0px)) color-mix(in srgb,var(--ks-game-accent,#f78c36) 24%,transparent);
   }
@@ -159,11 +165,12 @@ html[data-ks-game-theme] {
   }
 
   #left-icons > .icon-btn:is(.HUB,.active,[aria-current="page"]) {
-    background: var(--ks-lobby-hot);
-    color: var(--ks-game-lobby-primary-text,#fff);
+    background: var(--ks-native-primary);
+    color: #fff;
     border-color: var(--ks-game-accent,#ffb942);
     box-shadow: var(--ks-lobby-glow);
   }
+  #left-icons > .icon-btn.HUB .text-icon { color: #fff !important; }
 
   #right-interface .quests :is(.quest,.reward,.tab) {
     background: var(--ks-lobby-tile);
@@ -266,11 +273,11 @@ html[data-ks-game-theme] {
   }
 
   #play .play-btn {
-    background: var(--ks-lobby-hot) !important;
+    background: var(--ks-native-primary) !important;
     --top: var(--ks-game-accent,#ffbf4a) !important;
     --bottom: var(--ks-game-selected,#b55a10) !important;
     --hover-color: var(--ks-game-hover,#ed850d) !important;
-    color: var(--ks-game-accent-contrast,#100d08);
+    color: #fff !important;
     box-shadow: var(--ks-lobby-glow) !important;
     font-family: var(--ks-visual-font,"Segoe UI",sans-serif) !important;
     font-size: clamp(30px,2.55vw,48px) !important;
@@ -282,11 +289,13 @@ html[data-ks-game-theme] {
     -webkit-text-stroke: 0 !important;
   }
   #play .play-btn > .text {
+    color: #fff !important;
     font: inherit !important;
     letter-spacing: inherit;
     text-shadow: none !important;
     -webkit-text-stroke: 0 !important;
   }
+  #play .play-btn :is(.border-top,.border-bottom,.triangle,.triangle-bottom) { display:none !important; }
 
   :is(#play,#lobby-group) .button:disabled {
     color: var(--ks-lobby-muted);
@@ -456,11 +465,187 @@ html[data-ks-game-theme] .game-interface .weapons-container .weapon-cont:is(.act
     background:var(--ks-game-selected) !important;
     border-color:var(--ks-game-accent) !important;
   }
-  :scope :is(.continue,#continue) {
-    background:linear-gradient(155deg,var(--ks-game-accent-top),var(--ks-game-accent-bottom)) !important;
-    border-color:var(--ks-game-accent) !important;
-    color:var(--ks-game-accent-contrast) !important;
+  :scope :is(.head-label,.gun-type-label,.nade-pick-label,.map-rate-label,.timer) { color:var(--ks-game-link); }
+  :scope :is(.gun,.nade-card) > .selected { background:var(--ks-game-accent); }
+  :scope .map-rate-btn:not(.on) .map-rate-icon { fill:var(--ks-game-muted); }
+}
+
+/* Native buttons mount the top and bottom stripes as actual child elements. */
+@scope (html[data-ks-game-theme] :is(.game-interface > .esc-interface,#app .end-modal)) {
+  :scope :is(.head-right .right-btn,.continue,#continue,.editor-return-btn,.buttons .exit) {
+    background:var(--ks-match-action,var(--ks-native-toolbar)) !important;
+    color:#fff !important;
+    border-radius:calc(var(--ks-game-radius) * .55);
+    box-shadow:inset 0 0 0 1px var(--ks-match-action-border,var(--ks-game-border)),0 2px 0 #0005;
+    font-family:var(--ks-visual-font,"Segoe UI",sans-serif) !important;
+    font-weight:700 !important;
+    text-shadow:none !important;
+    -webkit-text-stroke:0 !important;
   }
+  :scope :is(.continue,#continue) {
+    --ks-match-action:var(--ks-native-primary);
+    --ks-match-action-border:var(--ks-game-accent);
+    letter-spacing:.045em;
+  }
+  :scope :is(.exit-btn,.buttons .exit) {
+    --ks-match-action:linear-gradient(145deg,color-mix(in srgb,#a33c46,var(--ks-game-accent) 30%),var(--ks-game-bg));
+    --ks-match-action-border:color-mix(in srgb,#e8767d,var(--ks-game-accent) 40%);
+  }
+  :scope :is(.head-right .right-btn,.continue,#continue,.editor-return-btn,.buttons .exit):is(:hover,:focus-visible) {
+    --ks-match-action-border:var(--ks-game-accent);
+    outline:1px solid var(--ks-game-accent);
+    outline-offset:-2px;
+  }
+  :scope :is(.head-right .right-btn,.continue,#continue,.editor-return-btn,.buttons .exit) > .text {
+    font-family:inherit !important;
+    font-weight:inherit !important;
+    color:#fff !important;
+    text-shadow:none !important;
+    -webkit-text-stroke:0 !important;
+  }
+  :scope :is(.head-right .right-btn,.continue,#continue,.editor-return-btn,.buttons .exit) :is(.border-top,.border-bottom,.triangle,.triangle-bottom) {
+    display:none !important;
+  }
+  :scope :is(.head-right .right-btn,.continue,#continue,.editor-return-btn,.buttons .exit)::after {
+    content:none !important;
+  }
+}
+
+/* In-match cards keep Kirka's values, state classes, assets and layout. */
+@scope (html[data-ks-game-theme] :is(.desktop-game-interface,.game-interface .script-ui,
+  .game-interface .kill-bar-cont,.game-interface .ach-cont,.game-interface .script-tab,
+  .game-interface .death-cont,.game-interface .teammates-widget,.game-interface .minimap-widget)) {
+  :scope,
+  :scope :is(.weapon-name,.ammunition,.hp-title,.info-text,.cell-value,.stage-label) {
+    color:var(--ks-game-text);
+  }
+  :scope:is(.script-tab),
+  :scope :is(.ui-cell:not(.bg-none),.ui-stats,.infos,.list-controls,.cont-hp,.cont-endurance,.hp-title,
+    .cont-bhop,.bhop-speed,.info-key-cont,.kill-bar-item,.nade-slot,.teammate-card,.minimap-container,.user-card,.respawn-in,.quantity) {
+    background:var(--ks-hud-surface);
+    border-color:var(--ks-game-border);
+    border-radius:var(--ks-hud-radius);
+    box-shadow:var(--ks-hud-edge);
+  }
+  :scope .ui-cell:is(.bg-red,.bg-blue,.bg-green,.bg-yellow,.bg-primary,.urgent) {
+    background:color-mix(in srgb,var(--ks-hud-state) 37%,var(--ks-game-panel));
+    color:var(--ks-game-text);
+  }
+  :scope .ui-cell.bg-red { --ks-hud-state:var(--ui-red); }
+  :scope .ui-cell.bg-blue { --ks-hud-state:var(--ui-blue); }
+  :scope .ui-cell.bg-green { --ks-hud-state:#258f5b; }
+  :scope .ui-cell.bg-yellow { --ks-hud-state:var(--ui-yellow); }
+  :scope .ui-cell.bg-primary { --ks-hud-state:var(--ks-game-accent); }
+  :scope .ui-cell.urgent { --ks-hud-state:#ff4b42; }
+  :scope .hp-progress {
+    /* Its inline color continues to convey the native low-health state. */
+    background-image:linear-gradient(180deg,color-mix(in srgb,var(--ks-game-accent) 68%,transparent),
+      color-mix(in srgb,var(--ks-game-selected) 80%,transparent)) !important;
+  }
+  :scope .endurance-progress { background:color-mix(in srgb,var(--ks-game-accent) 58%,var(--ks-game-text)); }
+  :scope .bhop-progress { background:var(--ks-game-progress); }
+  :scope .weapons-cont .weapon-cont > .weapon-name,
+  :scope .weapons-cont .state-weapon-active > .ammunition {
+    border-radius:var(--ks-hud-radius);
+    text-shadow:0 1px 3px #000;
+  }
+  :scope .weapons-cont :is(.weapon-img,.nade-icon) {
+    color:var(--ks-game-link);
+    fill:currentColor;
+  }
+  :scope .weapons-cont img.weapon-img { filter:var(--ks-visual-weapon-icon-filter,none); }
+  :scope .weapons-cont .is-selected .info-key-cont,
+  :scope .nade-slot.is-on {
+    background:var(--ks-game-selected);
+    box-shadow:inset 0 0 0 1px var(--ks-game-accent);
+  }
+  :scope :is(.info-key-cont,.script-tab .head,.script-tab .player-cont) {
+    color:var(--ks-game-text);
+    text-shadow:none;
+  }
+  :scope .ammunition.lack { color:var(--ks-game-link); }
+  :scope .ammunition.empty { color:var(--red-1); }
+  :scope .cell-label,
+  :scope .stat-name { color:var(--ks-game-muted); }
+  :scope:is(.script-tab) :is(.head,.player-cont) {
+    background:var(--ks-hud-surface);
+    border-color:var(--ks-game-border);
+  }
+  :scope:is(.ach-cont) :is(.text,.score-cont,.flag-ach,.checkpoint-ach) {
+    color:var(--ks-game-link);
+    text-shadow:0 1px 4px #000,0 1px 2px #000;
+  }
+  :scope .kill-bar-item :is(.weapon-cont,.nade-cont,.skull) { color:var(--ks-game-link);fill:currentColor; }
+}
+
+/* Chat uses the same component in play and at the end of the round. */
+@scope (html[data-ks-game-theme] :is(.desktop-game-interface,#app .end-modal) .chat-position) {
+  :scope :is(.messages-cont,.chat-helper,.chat-hint) {
+    background:var(--ks-hud-surface) !important;
+    border-radius:var(--ks-hud-radius);
+    box-shadow:var(--ks-hud-edge);
+    scrollbar-color:var(--ks-game-border) var(--ks-game-input);
+  }
+  :scope .input-container .input {
+    background:var(--ks-game-input) !important;
+    color:var(--ks-game-text);
+    box-shadow:inset 0 0 0 1px var(--ks-game-border);
+    border-radius:var(--ks-hud-radius);
+  }
+  :scope .input-container .input:focus { box-shadow:inset 0 0 0 1px var(--ks-game-accent); }
+  :scope .input-container .input::placeholder { color:var(--ks-game-muted); }
+  :scope :is(.input-wrapper .enter,.input-container .quick-slash) {
+    background:var(--ks-native-toolbar) !important;
+    color:var(--ks-game-text);
+    box-shadow:var(--ks-hud-edge);
+  }
+  :scope .author-name,
+  :scope :is(.WARNING,.lvl,.chat-helper__command:not(.chat-helper__command--mode)) { color:var(--ks-game-link); }
+}
+
+/* Round results keep the scoreboard, player canvas and voting behavior. */
+@scope (html[data-ks-game-theme] #app .end-modal) {
+  :scope {
+    background:radial-gradient(ellipse at 42% 52%,color-mix(in srgb,var(--ks-game-accent) 13%,var(--ks-game-panel)),transparent 64%),var(--ks-native-frame) !important;
+    color:var(--ks-game-text);
+  }
+  :scope > .bottom {
+    background:linear-gradient(90deg,var(--ks-game-bg),var(--ks-game-selected),var(--ks-game-bg));
+    box-shadow:inset 0 1px var(--ks-game-border);
+  }
+  :scope :is(.list-cont,.team-list-players .card-cont,.chat:has(.chat-position)) {
+    background:var(--ks-native-content);
+    box-shadow:var(--ks-hud-edge);
+    border-radius:var(--ks-game-radius);
+  }
+  :scope .list-cont :is(.top-items,.item),
+  :scope .team-list-players .player-cont {
+    background:var(--ks-game-control);
+    box-shadow:inset 0 0 0 1px var(--ks-game-border);
+  }
+  :scope .list-cont :is(.top-name,.number-player),
+  :scope .lvl-leader,
+  :scope :is(.next-vote,.next-round) .count-timer { color:var(--ks-game-link); }
+  :scope .list-cont .nickname { color:var(--ks-game-text); }
+  :scope .lvl-leader { background:var(--ks-game-input);box-shadow:var(--ks-hud-edge); }
+  :scope .next-vote .choice { border-color:var(--ks-game-border);border-radius:var(--ks-hud-radius); }
+  :scope .next-vote .choice:is(.open:hover,.open:focus-visible,.mine) { border-color:var(--ks-game-accent); }
+  :scope .next-vote .choice.won { border-color:var(--ks-vote-winner); }
+  :scope .next-vote .shade { background:linear-gradient(0deg,var(--ks-game-bg),transparent); }
+  :scope .next-vote .votes { background:var(--ks-game-input);color:var(--ks-game-text); }
+  :scope .next-vote .mine .votes { background:var(--ks-game-accent);color:var(--ks-game-accent-contrast); }
+  :scope :is(.next-vote,.next-round) .progress-line { background:var(--ks-game-input);box-shadow:var(--ks-hud-edge); }
+  :scope :is(.next-vote,.next-round) :is(.progress-line > .progress,.share) { background:var(--ks-game-progress); }
+  :scope .next-vote { --ks-vote-winner:color-mix(in srgb,var(--green-1,#4cdb80) 70%,var(--ks-game-accent)); }
+  :scope .next-vote .won .share { background:var(--ks-vote-winner); }
+}
+
+@scope (html[data-ks-game-theme] .game-interface .container-pre-end) {
+  :scope :is(.left-cont,.right-cont,.left,.right,.center-cont,.center) {
+    background:var(--ks-native-content);
+    border-color:var(--ks-game-border);
+  }
+  :scope .bg-center:not(.bg-center-red) .circle { background:var(--ks-game-progress); }
 }
 
 /* These dialogs can be mounted on their own or teleported outside the lobby. */

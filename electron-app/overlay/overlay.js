@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.56 – Electron unified game overlay. */
+/* KS Client Beta 1.0.57 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.56';
+  const CLIENT_VERSION='1.0.57';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -764,6 +764,8 @@
     .ks-crosshair-editor { display:grid;grid-template-columns:minmax(0,1.35fr) minmax(265px, .85fr);gap:14px;align-items:start; }
     .ks-reticle-grid {display:grid;grid-template-columns:repeat(auto-fill,36px);gap:5px;margin:9px 0;}
     .ks-reticle-grid button {width:36px;height:36px;min-width:0;padding:4px;display:grid;place-items:center;}
+    .ks-reticle-grid:not(.ks-center-grid) {grid-template-columns:repeat(auto-fill,56px);gap:6px;}
+    #ks-panel .ks-reticle-grid button[data-reticle-field="shape"] {width:56px;height:56px;padding:3px;}
     .ks-reticle-grid button[aria-pressed="true"] {border-color:var(--ks-accent,#ffad37);background:var(--ks-visual-card-raised,#302010);}
     .ks-center-grid {grid-template-columns:repeat(auto-fill,minmax(102px,1fr));}
     .ks-center-grid button {width:100%;height:auto;min-height:34px;display:flex;justify-content:flex-start;gap:6px;text-align:start;padding:4px 6px;}
@@ -2508,6 +2510,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.57',en:['Larger crosshair thumbnails, matching pause controls, and theme colors on the match HUD and results.'],hu:['Nagyobb célkereszt-ikonok, egységes ESC-menü és témához illő játékbeli HUD és eredményképernyő.']},
     {v:'Beta 1.0.56',en:['Kirka Stats lobby button, inventory sorting and filters, and a theme restart notice.'],hu:['Kirka Stats gomb a lobbyban, leltárrendezés és szűrők, valamint újraindítási jelzés témaváltáskor.']},
     {v:'Beta 1.0.55',en:['Automatic startup updates, matching Effects for built-in themes, smaller Settings zoom, and the KS lobby logo.'],hu:['Automatikus frissítés indításkor, témához illő effektek, kisebb beállítási menü és KS-logó a lobbyban.']},
     {v:'Beta 1.0.54',en:['Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.'],hu:['Képes célkeresztválasztó, több középső forma, leltárérték a játékosprofilon és jobb Shift a beállításokhoz.']},
@@ -3988,7 +3991,9 @@
     if (preview) {
       drawCrosshair(preview);
       for(const tile of $('ks-body').querySelectorAll('[data-reticle-field="shape"]')){
-        drawCrosshair(tile.firstElementChild,80,{...defaults,shape:tile.dataset.reticleValue,size:16,gap:5,thickness:2});
+        const shape=tile.dataset.reticleValue;
+        drawCrosshair(tile.firstElementChild,80,{...defaults,shape,size:30,gap:5,thickness:shape==='dot'?9:4,
+          color:'#ffffff',opacity:100,outlineEnabled:false,shadowEnabled:false,centerDot:false});
       }
     }
     updatePreviewBackground();
@@ -4335,12 +4340,14 @@
       Stripes:[`repeating-linear-gradient(137deg,${patternAccent} 0 1px,transparent 1px 9px)`,'auto']
     };
     const [patternImage,patternSize]=Object.hasOwn(patterns,pattern)?patterns[pattern]:['none','auto'];
+    const [red,green,blue]=palette.link.slice(1).match(/../g).map(channel=>(parseInt(channel,16)/255).toFixed(4));
+    const weaponIconTint=`<svg xmlns="http://www.w3.org/2000/svg"><filter id="tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 ${red} 0 0 0 0 ${green} 0 0 0 0 ${blue} 0 0 0 1 0"/></filter></svg>`;
     const visualProps={...palette,font:fontFamily,scale:String(fontScale),radius:radius+'px',
       'row-padding':rowPad+'px',glow:glowBlur+'px',pattern:patternImage,'pattern-size':patternSize,
+      'weapon-icon-filter':`url("data:image/svg+xml,${encodeURIComponent(weaponIconTint)}#tint")`,
       'surface-light':surface==='Frosted'?'9%':surface==='Neon'?'6%':'3%',
       'accent-top':state.themePreset==='Amber'?'#ffbb19':blendColors(palette.accent,palette.text,.24),
       'accent-bottom':state.themePreset==='Amber'?'#ff8200':blendColors(palette.accent,palette.bg,.26),
-      'lobby-primary-text':state.themePreset==='Amber'?palette.text:palette['accent-contrast'],
       'frame-border':state.themePreset==='Amber'?blendColors(palette.border,palette.accent,.42):palette.border};
     html.toggleAttribute('data-ks-game-font',isGamePage && !low && state.gameFontEnabled);
     html.toggleAttribute('data-ks-game-theme',isGamePage && !low && state.gameThemeEnabled);

@@ -167,6 +167,8 @@ with sync_playwright() as pw:
     assert daily.evaluate('el => getComputedStyle(el,"::after").borderBottomWidth')=='0px'
     play=page.locator('#play-btn')
     expect(play.locator('.text')).to_have_css('font-style','normal')
+    expect(play.locator('.text')).to_have_css('color','rgb(255, 255, 255)')
+    expect(page.locator('#left-icons .HUB .text-icon')).to_have_css('color','rgb(255, 255, 255)')
     expect(play.locator('.text')).to_have_css('text-shadow','none')
     assert play.evaluate('el => getComputedStyle(el,"::before").animationName')=='none'
     expect(page.locator('#ks-gear')).to_be_hidden()
@@ -333,18 +335,34 @@ with sync_playwright() as pw:
         assert 'map.jpg' in page.evaluate(check_style,'#view .preview'),path
         assert 'rgb(38, 191, 255)' in page.evaluate(check_style,'#view .long-card'),path
 
-    # A match HUD keeps its original palette and an opened settings dialog inherits ours.
+    # Native pause controls, HUD fields and round results share the theme.
     page.evaluate("""() => {
       history.pushState({}, '', '/hub/ranked/match');
+      const stripes='<div><div class="border-top">Top</div><div class="border-bottom">Bottom</div></div>';
       document.querySelector('#app').innerHTML =
-        '<div class="game-interface"><div class="desktop-game-interface"><button class="button">Match control</button></div>' +
+        '<div class="game-interface"><div class="desktop-game-interface"><button class="button">Match control</button>' +
+        '<div class="state-cont"><div class="cont-hp"><div class="hp-progress" style="width:37%;background:#c94437">37</div></div>' +
+        '<div class="cont-endurance"><div class="endurance-progress" style="width:64%"></div></div></div>' +
+        '<div class="chat-position"><div class="messages-cont" style="background:#3b4975">Native chat</div></div>' +
+        '<div class="script-ui"><div class="ui-cell bg-panel"><span class="cell-value">7:42</span></div></div>' +
+        '<div class="weapons-cont"><img class="weapon-img" alt="Native weapon"></div></div>' +
         '<div class="esc-interface" style="background:#272f47"><div class="left-container"><div class="player-list">' +
         '<div class="player-cont" style="background:#2f3957">Player</div></div></div>' +
         '<div class="right-container" style="background:#2f3957"><div class="head"><div class="head-right">' +
-        '<button class="button right-btn invite2 rectangle">Invite</button></div></div>' +
+        '<button class="button right-btn invite2 rectangle">Invite'+stripes+'</button></div></div>' +
         '<div id="change-container" class="change-container"><div class="gun" style="background:#303957">Weapon</div>' +
         '<div class="nade-card selected" style="background:#303957">Grenade</div></div>' +
-        '<div id="cont-continue"><button id="continue" class="button continue">Resume</button></div></div></div></div>';
+        '<div id="cont-continue"><button id="continue" class="button continue">' +
+        '<div class="text text-2">Continue</div>'+stripes+'</button></div></div></div>' +
+        '<div class="end-modal" style="background:#272f47"><div class="list-cont"><div class="item">42</div></div>' +
+        '<div class="next-vote"><button class="choice open" style="background-image:url(map.jpg)">Vote</button>' +
+        '<div class="progress-line"><div class="progress" style="width:23%"></div></div></div>' +
+        '<div class="next-round"><div class="progress-line"><div class="progress" style="width:29%"></div></div></div>' +
+        '</div></div>';
+      for (const selector of ['#continue','.next-vote .choice']) {
+        const node=document.querySelector(selector);
+        node.onclick=()=>calls.push(selector);
+      }
       document.body.insertAdjacentHTML('beforeend',
         '<div class="vm--container"><div class="vm--overlay"></div><div class="vm--modal"><div id="settings-modal" class="wrapper-modal">' +
         '<div class="container-card"><div class="settings-holder"><button class="button">Graphics slider</button>' +
@@ -356,11 +374,33 @@ with sync_playwright() as pw:
     for selector in ('.esc-interface .right-container','.esc-interface .player-cont',
                      '.esc-interface .gun','.esc-interface .invite2','#continue'):
         assert 'gradient(' in page.evaluate(check_style, selector), selector
+    expect(page.locator('#continue .text')).to_have_css('color','rgb(255, 255, 255)')
+    expect(page.locator('#continue .text')).to_have_css('text-shadow','none')
+    assert all(value=='none' for value in page.locator('.esc-interface :is(.border-top,.border-bottom)')
+               .evaluate_all('els=>els.map(el=>getComputedStyle(el).display)'))
+    assert page.locator('.hp-progress').evaluate('el=>el.style.width')=='37%'
+    expect(page.locator('.hp-progress')).to_have_css('background-color','rgb(201, 68, 55)')
+    assert page.locator('.next-vote .progress').evaluate('el=>el.style.width')=='23%'
+    assert 'map.jpg' in page.evaluate(check_style,'.next-vote .choice')
+    paint = """() => ['#continue','.hp-progress','.ui-cell','.chat-position .messages-cont','.end-modal',
+      '.next-vote .progress','.next-round .progress']
+      .map(sel=>getComputedStyle(document.querySelector(sel)).background)"""
+    amber=page.evaluate(paint)
+    page.evaluate("__KS_CLIENT__.galleryAction('builtin','Ice','KS Client')")
+    changed=page.evaluate(paint)
+    assert all(a!=b for a,b in zip(amber,changed)),changed
+    page.evaluate("__KS_CLIENT__.galleryAction('builtin','Amber','KS Client')")
+    page.locator('#ks-close').click()
+    page.locator('#continue').evaluate('el=>el.click()')
+    page.locator('.next-vote .choice').evaluate('el=>el.click()')
+    assert page.evaluate('calls.slice(-2)')==['#continue','.next-vote .choice']
     expect(page.locator('.esc-interface .nade-card')).to_have_css('background-color','rgb(88, 58, 29)')
     page.evaluate('__KS_CLIENT__.open()')
     page.locator('[data-group="Graphics"]').click()
     page.locator('[data-preset="Ultra Low"]').click()
     expect(page.locator('.esc-interface .gun')).to_have_css('background-color','rgb(48, 57, 87)')
+    assert page.evaluate(check_style,'.hp-progress')=='none'
+    assert page.evaluate(check_style,'.end-modal')=='none'
     assert page.evaluate(check_style, '#settings-modal > .container-card') == 'none'
     page.locator('[data-preset="Native"]').click()
     assert 'gradient(' in page.evaluate(check_style, '.esc-interface .gun')
