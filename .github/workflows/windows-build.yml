@@ -59,7 +59,7 @@ jobs:
         with:
           go-version: '1.27.4'
           cache: false
-      - name: Cross-compile 1.0.54 Windows launcher and updater
+      - name: Cross-compile 1.0.55 Windows launcher and updater
         shell: bash
         run: |
           cd launcher
@@ -109,6 +109,7 @@ jobs:
           python tests/test_overlay_112.py
           python tests/test_match_effects_152.py
           python tests/test_effect_settings_153.py
+          python tests/test_appearance_155.py
           python tests/test_impact_material_153.py
           python tests/test_profile_116.py
           python tests/test_native_lists_117.py
@@ -238,6 +239,9 @@ jobs:
           KS_SIGNING_PFX_BASE64: ${{ github.event_name != 'pull_request' && secrets.KS_SIGNING_PFX_BASE64 || '' }}
           KS_SIGNING_PFX_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.KS_SIGNING_PFX_PASSWORD || '' }}
         run: ./ci/Sign-Release.ps1 -Stage setup
+      - name: Verify unattended upgrade and relaunch in a disposable portable folder
+        shell: pwsh
+        run: ./ci/Test-AutoSetup.ps1
       - name: Validate final offline package and setup
         run: python ci/verify_offline.py
       - name: Scan Windows release artifacts with Microsoft Defender when available
@@ -260,7 +264,7 @@ jobs:
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') ||
           (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.54'))
+          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.55'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

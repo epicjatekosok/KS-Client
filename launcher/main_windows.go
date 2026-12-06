@@ -1,6 +1,6 @@
 //go:build windows
 
-// KS Client Beta 1.0.54: engine-neutral Windows launcher.
+// KS Client Beta 1.0.55: engine-neutral Windows launcher.
 // A switch is committed only after the newly started native host acknowledges
 // its own readiness. A transient game page/network failure is not engine failure.
 package main
@@ -18,7 +18,7 @@ import (
  "time"
 )
 
-const version = "1.0.54"
+const version = "1.0.55"
 const releaseTrack = "beta" // Release lifecycle: alpha -> beta -> stable.
 const switchTimeout = 45 * time.Second
 
@@ -114,7 +114,7 @@ func main(){
  engine:=chosenEngine()
  token:=""
  explicitEngine:=false
- safe,probe:=false,false
+ safe,probe,skipUpdate:=false,false,false
  args:=os.Args[1:]
  for i:=0;i<len(args);i++{
   switch{
@@ -131,6 +131,8 @@ func main(){
    probe=true
   case args[i]=="--ks-browser-safe-mode":
    safe=true
+  case args[i]=="--ks-skip-startup-update":
+   skipUpdate=true
   case args[i]=="--repair-engines":
    message("KS Client - Repair","Please rerun the complete offline installer; the Electron runtime is included.",0);return
   }
@@ -152,6 +154,7 @@ func main(){
  }
  pass:=[]string{}
  if safe{pass=append(pass,"--ks-browser-safe-mode")}
+ if skipUpdate{pass=append(pass,"--ks-skip-startup-update")}
  if token!=""{pass=append(pass,"--ks-switch-token="+token)}
  if probe&&token!=""{pass=append(pass,"--ks-switch-probe")}
  if token!=""{
@@ -173,7 +176,7 @@ func main(){
    appendLog("Switch failure: "+err.Error())
    reportSwitchFailure(token,err.Error())
    if explicitEngine && !probe {
-    message("KS Client - Engine Launch Error",err.Error()+"\nCheck %LOCALAPPDATA%\\KSClient\\launcher-1.0.54.log",0)
+    message("KS Client - Engine Launch Error",err.Error()+"\nCheck %LOCALAPPDATA%\\KSClient\\launcher-1.0.55.log",0)
    }
   }
   return

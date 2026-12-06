@@ -1,10 +1,11 @@
 //go:build windows
 
 // KS Client update manager. The trusted launcher owns the update network calls;
-// the Kirka renderer only requests a check or confirms a user-initiated install.
+// the native host owns permission and timing for automatic installations.
 package main
 
 import (
+ "bufio"
  "context"
  "crypto/sha256"
  "encoding/hex"
@@ -217,7 +218,7 @@ func validCached(choice updateChoice) bool {
 // Hold a read-only Windows handle without write or delete sharing until
 // CreateProcess has opened the same file. A digest check on a closed handle
 // leaves a window where the cache entry can be replaced before execution.
-func startVerifiedUpdate(setup, target string, asset updateAsset) (*exec.Cmd, error) {
+func startVerifiedUpdate(setup, target string, asset updateAsset, automatic bool) (*exec.Cmd, error) {
 	filePath, err := syscall.UTF16PtrFromString(setup)
 	if err != nil {
 		return nil, err
@@ -232,7 +233,9 @@ func startVerifiedUpdate(setup, target string, asset updateAsset) (*exec.Cmd, er
 	if err = verifyCachedFile(file, asset); err != nil {
 		return nil, err
 	}
-	cmd := exec.Command(setup, "--ks-update-target="+target)
+	args := []string{"--ks-update-target="+target}
+	if automatic { args = append(args, "--ks-auto-update") }
+	cmd := exec.Command(setup, args...)
 	cmd.Dir = filepath.Dir(setup)
 	if err = cmd.Start(); err != nil {
 		return nil, err
@@ -304,18 +307,63 @@ func statusJSON(value map[string]interface{}){
  encoder:=json.NewEncoder(os.Stdout)
  _=encoder.Encode(value)
 }
-// EOF means the owning Electron window entered a match or exited. Cancel the
-// HTTP request so the response, staging file and network connection are closed.
-func managedPrefetchCLI(){
+// EOF cancels uncommitted background work. Automatic installation requires
+// an explicit command on the owning client's pipe, sent after verified download.
+func managedPrefetchCLI(automatic bool){
+ parentPID:=os.Getppid()
+ if automatic && !automaticUpdateEnabled(updateMode){statusJSON(map[string]interface{}{"state":"unavailable"});return}
  ctx,cancel:=context.WithCancel(context.Background())
  defer cancel()
- go func(){_,_ = io.Copy(io.Discard,os.Stdin);cancel()}()
+ decision:=make(chan bool,1)
+ go func(){
+  scanner:=bufio.NewScanner(io.LimitReader(os.Stdin,32))
+  install:=automatic && scanner.Scan() && scanner.Text()=="install"
+  if(!automatic){_,_=io.Copy(io.Discard,os.Stdin)}
+  if !install{cancel()}
+  decision<-install
+ }()
  choice,found,err:=getUpdates(ctx)
- if err==nil && found{
-  _,err=downloadUpdate(ctx,choice,nil)
-  if err==nil{statusJSON(map[string]interface{}{"state":"cached"});return}
+ if err!=nil || !found {statusJSON(map[string]interface{}{"state":"unavailable"});return}
+ setup,err:=downloadUpdate(ctx,choice,nil)
+ if err!=nil {statusJSON(map[string]interface{}{"state":"unavailable"});return}
+ if !automatic {statusJSON(map[string]interface{}{"state":"cached"});return}
+ own,target,err:=updaterLocation()
+ if err!=nil {statusJSON(map[string]interface{}{"state":"unavailable"});return}
+ statusJSON(map[string]interface{}{"state":"ready-to-install","version":strings.TrimPrefix(choice.release.Tag,"v"),"cached":true})
+ if !<-decision {return}
+ if err=waitForExitedPID(parentPID);err!=nil{
+  appendLog("Automatic update deferred: "+err.Error());return
  }
- statusJSON(map[string]interface{}{"state":"unavailable"})
+ if !automaticUpdateEnabled(updateMode){
+  restartAfterUpdateError(own,target);return
+ }
+ cmd,err:=startVerifiedUpdate(setup,target,choice.asset,true)
+ if err!=nil {
+  appendLog("Could not start automatic setup: "+err.Error())
+  restartAfterUpdateError(own,target);return
+ }
+ _=cmd.Process.Release()
+}
+func automaticUpdateEnabled(channel string) bool{
+ raw,err:=os.ReadFile(filepath.Join(dataDir(),"updater-preferences.json"))
+ if errors.Is(err,os.ErrNotExist){return true}
+ if err!=nil{return false}
+ var preferences struct {
+  Automatic *bool
+  AutoDownload *bool
+  AutoInstall *bool
+  Channel string
+ }
+ if err=json.Unmarshal(raw,&preferences);err!=nil{return false}
+ enabled:=func(value *bool)bool{return value==nil||*value}
+ return enabled(preferences.Automatic)&&enabled(preferences.AutoDownload)&&enabled(preferences.AutoInstall)&&
+  (preferences.Channel==""||preferences.Channel==channel)
+}
+func restartAfterUpdateError(own,target string){
+ cmd:=exec.Command(own,"--ks-skip-startup-update")
+ cmd.Dir=target
+ if err:=cmd.Start();err!=nil{appendLog("Could not reopen the previous client: "+err.Error());return}
+ _=cmd.Process.Release()
 }
 func checkUpdateCLI(){
  choice,found,e:=getUpdates(context.Background())
@@ -390,7 +438,7 @@ func updateWorkerCLI(mode,target string,waitPID int){
   if err==nil{
    w.Update("VERIFYING","Checking the cached installer before opening it…",.95)
    var cmd *exec.Cmd
-   cmd,err=startVerifiedUpdate(setup,target,choice.asset)
+   cmd,err=startVerifiedUpdate(setup,target,choice.asset,false)
    if err==nil {_ = cmd.Process.Release();w.Close();return}
   }
   w.AddLog("Update failed: "+err.Error())
@@ -420,6 +468,7 @@ func handleUpdateCLI(args []string)bool{
   case arg=="--ks-update-self-test":mode="self-test"
   case arg=="--ks-update-install":mode="install"
   case arg=="--ks-update-prefetch-managed":mode="managed-prefetch"
+  case arg=="--ks-update-auto-managed":mode="managed-auto"
   case arg=="--ks-update-prefetch":mode="prefetch"
   case arg=="--ks-update-worker":worker=true
   case strings.HasPrefix(arg,"--mode="):if worker{mode=strings.TrimPrefix(arg,"--mode=")}
@@ -437,7 +486,7 @@ func handleUpdateCLI(args []string)bool{
   }
   return true
  }
- if mode=="managed-prefetch"{managedPrefetchCLI();return true}
+ if mode=="managed-auto"||mode=="managed-prefetch"{managedPrefetchCLI(mode=="managed-auto");return true}
  if mode=="check"{checkUpdateCLI();return true}
  if mode=="self-test"{statusJSON(map[string]interface{}{"state":"ready","message":"Launcher update CLI ready; no network used."});return true}
  if mode!="install"&&mode!="prefetch"{return true}

@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.55
+
+Automatic startup updates, themed match effects, smaller Settings and a new lobby logo. [Release notes](RELEASE_BETA_155_EN.md)
+
 ## Beta 1.0.54
 
 Visual crosshair grids, player inventory values and Right Shift for Settings. [Release notes](RELEASE_BETA_154_EN.md)

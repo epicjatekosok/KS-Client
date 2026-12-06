@@ -27,7 +27,9 @@ module.exports = function createPrefetch(start, delayMs = 8000) {
         }
         reconcile();
       }
-      try { run.cancel = start(run.job.channel, finished); }
+      try {
+        run.cancel = start(run.job.channel,finished,()=>active===run&&!run.cancelled&&!blocked&&wanted===run.job);
+      }
       catch { finished(false); }
     }, delayMs);
   }

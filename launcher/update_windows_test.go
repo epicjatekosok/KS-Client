@@ -111,12 +111,12 @@ func TestStartVerifiedUpdateChecksAndOpensExecutable(t *testing.T) {
 		t.Fatal(err)
 	}
 	asset := updateAsset{Size: int64(len(content)), Digest: "sha256:" + strings.Repeat("0", 64)}
-	if _, err := startVerifiedUpdate(setup, dir, asset); err == nil {
+	if _, err := startVerifiedUpdate(setup, dir, asset, false); err == nil {
 		t.Fatal("an installer with the wrong digest started")
 	}
 	// This test executable exits when it receives the setup argument.
 	asset.Digest = fmt.Sprintf("sha256:%x", sha256.Sum256(content))
-	cmd, err := startVerifiedUpdate(setup, dir, asset)
+	cmd, err := startVerifiedUpdate(setup, dir, asset, false)
 	if err != nil {
 		t.Fatalf("verified installer could not start: %v", err)
 	}
@@ -128,7 +128,7 @@ func TestUpdateOriginSurvivesCacheRename(t *testing.T) {
   staged:=filepath.Join(dir,"download.part")
   cached:=filepath.Join(dir,"Setup.exe")
   if err:=os.WriteFile(staged,[]byte("fixture"),0600);err!=nil { t.Fatal(err) }
-  source:=makeAsset("v1.0.54-beta").URL
+  source:=makeAsset("v1.0.55-beta").URL
   if err:=markUpdateOrigin(staged,source);err!=nil { t.Fatal(err) }
   if err:=os.Rename(staged,cached);err!=nil { t.Fatal(err) }
   data,err:=os.ReadFile(cached+":Zone.Identifier")
