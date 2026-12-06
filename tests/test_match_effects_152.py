@@ -10,7 +10,7 @@ with sync_playwright() as pw:
     page.route('https://kirka.io/**', lambda route: route.fulfill(body='<body><div class="interface"></div></body>', content_type='text/html'))
     page.goto('https://kirka.io/')
     page.evaluate("""localStorage.setItem('ksclient.settings.alpha', JSON.stringify({
-        showFPS:true, killStyle:'Ripple', markerStyle:'Diamond', shotStyle:'Fire',
+        showFPS:true, killStyle:'Ripple', killSize:56, killDuration:920, markerStyle:'Diamond', shotStyle:'Fire',
         damageStyle:'Solid', damageColor:'#00ff00', damageFont:'Georgia', damageSize:166, damageWeight:700,
         damageOutlineColor:'#161616', damageOutlineWidth:0, damageShadow:0, damageGlow:0, damageOpacity:100, damageSecondColor:'#ffffff'
     }));window.__KS_NATIVE__={post:()=>{}}""")
@@ -32,7 +32,9 @@ with sync_playwright() as pw:
     page.wait_for_timeout(90)
     assert page.get_by_text('◎', exact=True).count() == 0
     page.evaluate("document.querySelector('.cell-icon').nextSibling.data='6'")
-    page.get_by_text('◎', exact=True).wait_for(timeout=1200)
+    earned = page.get_by_text('◎',exact=True)
+    earned.wait_for(timeout=1200)
+    assert earned.evaluate("el=>getComputedStyle(el).fontSize==='56px' && el.getAnimations()[0].effect.getTiming().duration===920")
     page.evaluate("document.querySelector('.hitmark-cont').hidden=false")
     assert page.evaluate("""getComputedStyle(document.querySelector('.hitmark'),'::after').backgroundImage.includes('svg')""")
     assert page.evaluate("""() => {
@@ -96,5 +98,15 @@ with sync_playwright() as pw:
     assert not fps.is_visible()
     page.evaluate("""document.querySelector('.game-interface').remove();history.pushState({},'', '/');__KS_GAME_RUNTIME__.refresh()""")
     assert not fps.is_visible()
+    page.evaluate("localStorage.setItem('ksclient.settings.alpha',JSON.stringify({damageStyle:'Game',shotStyle:'Game'}))")
+    page.reload()
+    page.add_script_tag(path=root/'combat_graphics.js')
+    assert page.evaluate("""() => {
+        const status=__KS_COMBAT_GRAPHICS__.status;
+        const defaults={damageStyle:'Game',shotStyle:'Game',damageColor:'#ffffff',trailColor:'#ffffff'};
+        const current={...defaults,damageColor:'#123456',trailColor:'#123456'};
+        return status('shot',current,defaults)==='Game' && status('damage',current,defaults)==='Game' &&
+          status('damage',{...current,damageStyle:'Solid'},defaults)==='Reload required';
+    }""")
     browser.close()
 print('PASS match FPS, local kill delta, native hitmarker, damage glyph and colored GPU tracer')

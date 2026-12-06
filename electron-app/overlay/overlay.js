@@ -58,7 +58,7 @@
     outlineEnabled: false, outlineColor: '#000000', outlineThickness: 2,
     shadowEnabled: false, shadowColor: '#000000', shadowBlur: 4, shadowOffsetX: 1, shadowOffsetY: 2,
     showFPS: false,
-    killStyle:'Game', killColor:'#ffb839', markerStyle:'Game', markerColor:'#ffffff',
+    killStyle:'Game', killColor:'#ffb839', killSize:34, killDuration:480, markerStyle:'Game', markerColor:'#ffffff',
     indicatorStyle:'Game', indicatorColor:'#ff4242', indicatorSize:100, indicatorWidth:2, indicatorOpacity:100,
     indicatorOutline:false, indicatorGlow:0, indicatorMotion:'Instant', indicatorDuration:400,
     markerOpacity:100, markerRotation:0, markerOutline:false, markerOutlineColor:'#000000',
@@ -277,7 +277,7 @@
   const crosshairShapes = Object.keys(crosshairLabels);
 
   const effectFields = {
-    'Kill Animation':['killStyle','killColor'],
+    'Kill Animation':['killStyle','killColor','killSize','killDuration'],
     Hitmarker:['markerStyle','markerColor','markerSize','markerWidth','markerGap','markerOpacity','markerRotation','markerOutline','markerOutlineColor','markerOutlineWidth','markerMotion','markerDuration'],
     Bullet:['shotStyle','shotColor'],
     'Bullet Trail':['trailColor'],
@@ -2813,14 +2813,25 @@
   function killEditor() {
     return tileGrid(Object.entries(killSymbols).map(([style,symbol])=>effectTile('killStyle',style,symbol)).join(''))+
       `<div class="ks-preview" style="height:100px;display:grid;place-items:center"><span id="ks-kill-preview" style="font-size:34px"></span></div>`+
-      effectColor('Color','killColor');
+      effectColor('Color','killColor')+rangeRow('Size','killSize',16,72,'px')+rangeRow('Duration','killDuration',120,1000,'ms');
+  }
+  function styleKillSymbol(el) {
+    el.textContent=killSymbols[state.killStyle]||killSymbols.Game;
+    el.style.fontSize=bound(state.killSize,16,72,34)+'px';
+    el.style.color=themeColor(state.killColor,'#ffb839');
+  }
+  function animateKillSymbol(el) {
+    return el.animate([{opacity:1,transform:'scale(.6)'},{opacity:0,transform:'translateY(-45%) scale(1.7)'}],
+      {duration:bound(state.killDuration,120,1000,480),easing:'ease-out'});
   }
   function updateKillPreview(test=false) {
     const el=$('ks-kill-preview');
     if(!el)return;
-    el.textContent=killSymbols[state.killStyle]||killSymbols.Game;
-    el.style.color=themeColor(state.killColor,'#ffb839');
-    if(test && state.killStyle!=='Game')el.animate([{opacity:1,transform:'scale(.6)'},{opacity:0,transform:'translateY(-45%) scale(1.7)'}],{duration:480,easing:'ease-out'});
+    styleKillSymbol(el);
+    if(test && state.killStyle!=='Game'){
+      el.getAnimations().forEach(animation=>animation.cancel());
+      animateKillSymbol(el);
+    }
   }
   function colorRows(group,palette) {
     return Object.entries(group).map(([key,[role,label]])=>
@@ -4082,11 +4093,10 @@
     if(!earned || !matchVisible() || !['Burst','Ripple','Diamond'].includes(state.killStyle))return;
     killAnimation?.remove();
     const el=document.createElement('span');
-    el.style.cssText='position:fixed;left:50%;top:48%;pointer-events:none;font:900 34px system-ui;text-shadow:0 2px 6px #000;';
-    el.style.color=themeColor(state.killColor,'#ffb839');
-    el.textContent={Burst:'✷',Ripple:'◎',Diamond:'◆'}[state.killStyle];
+    el.style.cssText='position:fixed;left:50%;top:48%;translate:-50% -50%;pointer-events:none;font:900 34px system-ui;text-shadow:0 2px 6px #000;';
+    styleKillSymbol(el);
     killAnimation=el;shadow.append(el);
-    const motion=el.animate([{opacity:1,transform:'translate(-50%,-50%) scale(.6)'},{opacity:0,transform:'translate(-50%,-95%) scale(1.7)'}],{duration:480,easing:'ease-out'});
+    const motion=animateKillSymbol(el);
     motion.onfinish=()=>el.remove();
   });
   function syncCrosshair(){
@@ -4522,7 +4532,7 @@
     if(effectFields['Damage Indicator'].includes(k)){
       save();configureIndicator();updateIndicatorPreview();return;
     }
-    if(effectFields['Kill Animation'].includes(k)){save();updateKillPreview();return;}
+    if(effectFields['Kill Animation'].includes(k)){save();updateKillPreview(k==='killDuration');return;}
     if(effectFields.Hitmarker.includes(k)){
       save(); configureMarker(); updateMarkerPreview(); return;
     }

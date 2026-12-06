@@ -12,8 +12,8 @@
     status(group,current,defaults){
       const keys=Object.hasOwn(groups,group) ? groups[group] : [];
       if(!keys.length)return 'Unknown';
+      if(current[keys[0]]==='Game' && (prefs[keys[0]] ?? defaults[keys[0]])==='Game')return 'Game';
       if(keys.some(key=>(prefs[key] ?? defaults[key])!==current[key]))return 'Reload required';
-      if(current[keys[0]]==='Game')return 'Game';
       return rendering[group+'Ready'] ? 'Resource applied' : 'Waiting for game resource';
     }
   })});
