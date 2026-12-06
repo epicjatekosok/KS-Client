@@ -96,18 +96,45 @@ function market(prices,archive) {
       min:h.length?Math.min(...h):null,max:h.length?Math.max(...h):null,trend:prev?(last-prev)*100/prev:null};
   });
 }
-function inventory(items,prices) {
-  const groups=new Map();
-  for(const p of prices){const k=norm(p.name); if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p);}
-  return list(items).slice(0,8000).map(({item,amount})=>{
-    const name=text(item?.name),type=text(item?.parent?.name)||text(item?.type),matches=groups.get(norm(name))||[];
-    const kind=category(type);
-    const exact=matches.filter(p=>norm(p.type)===norm(type)||
-      ((kind==='spray'||kind==='character')&&category(p.type)===kind));
-    const generic=!type||['skin','weaponskin','weapon'].includes(norm(type));
-    const match=exact.length===1?exact[0]:generic&&matches.length===1?matches[0]:null;
-    return {name,type:match?.type||type,rarity:text(item?.rarity),amount:num(amount),average:match?.average??null};
-  }).filter(x=>x.name);
+function inventoryData(payload) {
+  // The website returns a JSON string inside a serialized RPC result.
+  // Decode only the expected string value and never evaluate script.
+  const node=payload?.t===10 && payload.p?.v?.[payload.p?.k?.indexOf('result')];
+  required(node?.t===1 && typeof node.s==='string');
+  const data=JSON.parse(JSON.parse('"'+node.s+'"'));
+  const rarities={COMMON:'C',RARE:'R',EPIC:'E',LEGENDARY:'L',MYTHICAL:'M',PARANORMAL:'P'};
+  const rows=list(data.items).slice(0,8000).map(item=>{
+    const type=item.type==='BODY_SKIN'?'Character':item.type==='WEAPON_SKIN'?text(item.weapon):
+      item.type==='SPRAY'?'Spray':text(item.type);
+    return {name:text(item.name),type,rarity:Object.hasOwn(rarities,item.rarity)?rarities[item.rarity]:text(item.rarity),amount:num(item.amount),
+      average:positivePrice(item.price),value:positivePrice(item.value),equipped:item.selected===true};
+  }).filter(item=>item.name);
+  return {rows,estimatedTotal:num(data.total),priced:num(data.priced)};
+}
+function inventoryBody(id){
+  const pair=(key,value,i)=>({t:10,i,p:{k:[key],v:[value]},o:0});
+  return {t:pair('data',pair('id',{t:1,s:id},1),0),f:127,m:[]};
+}
+// Resolve the read-only inventory function from the published player bundle.
+// Keep all reads on the originating site and accept only its Vite asset paths.
+async function inventoryEndpoint(html,read){
+  const path=html.match(/["'](\/assets\/player\._id-[\w-]+\.js)["']/)?.[1];
+  required(path);
+  const player=await read(KS+path);
+  const manifest=player.match(/import\{([^{}]+)\}from["']\.\/(kirka\.functions-[\w-]+\.js)["']/);
+  const target=player.match(/([\w$]+)=([\w$]+)\(([\w$]+)\),[\w$]+=[\w$]+\(\{queryKey:\[[`"']inv[`"'],/);
+  required(manifest&&target);
+  const imported=manifest[1].split(',').map(value=>value.trim().split(/\s+as\s+/)).find(([name,alias])=>(alias||name)===target[3]);
+  required(imported);
+  const bundle=await read(KS+'/assets/'+manifest[2]);
+  const exports=bundle.match(/export\{([^{}]+)\}/)?.[1];
+  const entry=exports?.split(',').map(value=>value.trim().split(/\s+as\s+/)).find(([name,alias])=>(alias||name)===imported[0]);
+  required(entry);
+  const declaration=bundle.split(/[,;]\s*(?=(?:var\s+)?[\w$]+=)/)
+    .find(text=>text.startsWith(entry[0]+'=')||text.startsWith('var '+entry[0]+'='));
+  const id=declaration?.match(/\.handler\([\w$]+\([`"']([a-f0-9]{64})[`"']\)\)/)?.[1];
+  required(id);
+  return KS+'/_serverFn/'+id;
 }
 function rooms(rows) {
   return list(rows).filter(r=>r.name!=='LobbyRoom').map(r=>{
@@ -118,21 +145,44 @@ function rooms(rows) {
       id:text(r.roomId||r.WWMNmww)};
   });
 }
-async function download(url, body) {
+async function download(url, body, extraHeaders={}) {
   const response=await fetch(url,{method:body?'POST':'GET',redirect:'error',credentials:'omit',
-    signal:AbortSignal.timeout(12000),headers:body?{'Content-Type':'application/json'}:{},
+    signal:AbortSignal.timeout(12000),headers:{...(body?{'Content-Type':'application/json'}:{}),...extraHeaders},
     body:body?JSON.stringify(body):undefined});
   required(response.ok);
   const parts=[];let size=0;
   for await(const chunk of response.body){size+=chunk.length;required(size<=8*1024*1024);parts.push(chunk);}
   return Buffer.concat(parts).toString('utf8');
 }
-function createService(read=download,now=Date.now) {
+function createService(read=download,now=Date.now,withInventoryReader=async use=>use(read)) {
   const cache=new Map(),pending=new Map(),attempts=[],lastRegionalSuccess=new Map();
   const json=async(url,body)=>JSON.parse(await read(url,body));
   const route=async path=>readRoute(await read(KS+path));
   const wrap=(data,source,stamp=now())=>({data,source,stamp});
   const api=(path,body)=>json(HUB+path,body);
+  let inventoryRoute=null;
+  async function loadInventory(q){
+    const player=q.length===6?await get('player',q):null;
+    const id=player?.data?.id||q;
+    required(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id));
+    return withInventoryReader(async readInventory=>{
+      const time=now();
+      if(!inventoryRoute||inventoryRoute.until<=time){
+        required(player?.data?.shortId);
+        const html=await readInventory(KS+'/player/'+encodeURIComponent(player.data.shortId));
+        inventoryRoute={url:await inventoryEndpoint(html,readInventory),until:time+30*60*1000};
+      }
+      const route=inventoryRoute;
+      try{
+        const payload=await readInventory(route.url,inventoryBody(id),{'x-tsr-serverFn':'true','Accept':'application/json'});
+        const {rows,estimatedTotal,priced}=inventoryData(JSON.parse(payload));
+        return {...wrap(rows,'KirkaStats'),estimatedTotal,priced};
+      }catch(error){
+        if(inventoryRoute===route)inventoryRoute=null;
+        throw error;
+      }
+    });
+  }
   const regionCache=new Map();
   function regional(region){
     const previous=regionCache.get(region);
@@ -167,10 +217,7 @@ function createService(read=download,now=Date.now) {
       return wrap({regions:rows,sample:latest?regions.map(k=>num(latest[k==='oceania'?'oce':k])):null,
         sampledAt:latest?Date.parse(latest.timestamp):null},'Kirka.io · KirkaTrades');
     }
-    if(kind==='inventory'){
-      const [items,m]=await Promise.all([api('/inventory/user',{id:q,isShortId:q.length===6}),get('market').catch(()=>({data:[]}))]);
-      return {...wrap(inventory(items,m.data),'KirkaHub · KirkaTrades'),priceStamp:m.stamp??null,pricesStale:m.stale===true};
-    }
+    if(kind==='inventory')return loadInventory(q);
     if(kind==='player' && q.length!==6)return wrap(profile(await api('/user/getProfile',{id:q,isShortId:false})),'KirkaHub');
     if(ranked.has(kind)){
       const r=await api('/leaderboard/'+kind);
@@ -206,4 +253,4 @@ function createService(read=download,now=Date.now) {
   }
   return {get};
 }
-module.exports={readRoute,createService,market,inventory,rooms};
+module.exports={readRoute,createService,market,rooms};

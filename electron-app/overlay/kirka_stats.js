@@ -378,7 +378,9 @@
   }
   function drawInventory(payload,has){
       const d=payload.data;
-      const priced=d.filter(x=>x.average>0&&x.amount!=null);stats(main,{'Estimated inventory value':priced.length?priced.reduce((sum,x)=>sum+x.average*x.amount,0):null,'Priced entries':priced.length+' / '+d.length});
+      const priced=d.filter(x=>x.average>0&&x.amount!=null);
+      const estimate=payload.estimatedTotal ?? (priced.length?priced.reduce((sum,x)=>sum+(x.value??x.average*x.amount),0):null);
+      stats(main,{'Estimated inventory value':estimate,'Priced entries':(payload.priced??priced.length)+' / '+d.length});
       const favorites=new Set((window.__KS_WORKSHOP__?.getConfig()?.inventory||[]).filter(x=>x.favorite).map(x=>x.item.toLowerCase()));
       const fav=r=>favorites.has(r.name.toLowerCase()), rarity=r=>({C:1,R:2,E:3,L:4,M:5,P:6}[r.rarity]||0);
       const rows=d.filter(r=>has(r.name,r.type,r.rarity)&&(state.coverage!=='favorites'||fav(r))&&
@@ -392,11 +394,11 @@
         if(state.sort==='favorites')return Number(fav(b))-Number(fav(a))||a.name.localeCompare(b.name);
         return a.name.localeCompare(b.name);
       });
-      main.append(el('small',t('Price estimates in coins')+' · KirkaTrades · '+(payload.pricesStale?t('Cached data')+' · ':'')+(payload.priceStamp?new Date(payload.priceStamp).toLocaleString(language):t('Unavailable'))));
+      main.append(el('small',t('Price estimates in coins')+' · '+payload.source+' · '+(payload.stale?t('Cached data')+' · ':'')+new Date(payload.stamp).toLocaleString(language)));
       page(rows,['name','type','rarity','amount','average','Item value'],r=>[
         btn((fav(r)?'★ ':'')+r.name,()=>go('skin',JSON.stringify([r.name,r.type]))),itemType(r.type),
         rarityLabel(r.rarity),r.amount,r.average??t('Unavailable'),
-        r.average>0&&r.amount!=null?r.average*r.amount:t('Unavailable')
+        r.average>0&&r.amount!=null?(r.value??r.average*r.amount):t('Unavailable')
       ],{afterPage:()=>{
         const heading=main.querySelector('#ks-profile-inventory');
         if(heading)heading.scrollIntoView({block:'start'});
@@ -524,7 +526,7 @@
           view.inventory=payload;view.inventoryFailed=false;
         }catch{
           view.inventoryFailed=true;
-          if(view.inventory)view.inventory={...view.inventory,pricesStale:true};
+          if(view.inventory)view.inventory={...view.inventory,stale:true};
         }
         if(version===generation)redrawPreservingPosition();
       }
