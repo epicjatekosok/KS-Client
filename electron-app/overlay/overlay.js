@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.57 – Electron unified game overlay. */
+/* KS Client Beta 1.0.58 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.57';
+  const CLIENT_VERSION='1.0.58';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -350,10 +350,10 @@
     'Damage Indicator':['indicatorStyle','indicatorColor','indicatorSize','indicatorWidth','indicatorOpacity','indicatorOutline','indicatorGlow','indicatorMotion','indicatorDuration'],
     'Bullet Holes':['holeStyle','holeColor','holeSize','holeOpacity','holeTexture','holeOutline','holeGlow']
   };
-  const startupEffects=Object.fromEntries(Object.values(effectFields).flat().map(key=>[key,state[key]]));
-  let themeRestartPending=false;
-  function showThemeRestartNotice(){
-    $('ks-theme-restart').hidden=!themeRestartPending;
+  let themeEffectsOffer=null;
+  function updateThemeEffectsOffer(){
+    if(themeEffectsOffer?.preset!==state.themePreset)themeEffectsOffer=null;
+    $('ks-theme-restart').hidden=!themeEffectsOffer;
   }
   const resetSections = Object.freeze({
     ...effectFields, General: [],
@@ -392,7 +392,12 @@
   }
   const assetMeta = Object.create(null);
   let lastSentUpdatePreferences='';
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} syncUpdatePreferences(); }
+  function save() {
+    let persisted=false;
+    try { localStorage.setItem(KEY, JSON.stringify(state));persisted=true; } catch (_) {}
+    syncUpdatePreferences();
+    return persisted;
+  }
   function syncUpdatePreferences() {
     const prefs={automatic:state.autoCheckUpdates===true,autoDownload:state.autoDownloadUpdates===true,autoInstall:state.autoInstallUpdates!==false,
       prioritizeMatchInput:state.prioritizeMatchInput!==false,
@@ -2510,6 +2515,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.58',en:['Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.'],hu:['Frissítés a játék megnyitása előtt, tágasabb lobbygombok és jóváhagyás a témához illő effektekhez.']},
     {v:'Beta 1.0.57',en:['Larger crosshair thumbnails, matching pause controls, and theme colors on the match HUD and results.'],hu:['Nagyobb célkereszt-ikonok, egységes ESC-menü és témához illő játékbeli HUD és eredményképernyő.']},
     {v:'Beta 1.0.56',en:['Kirka Stats lobby button, inventory sorting and filters, and a theme restart notice.'],hu:['Kirka Stats gomb a lobbyban, leltárrendezés és szűrők, valamint újraindítási jelzés témaváltáskor.']},
     {v:'Beta 1.0.55',en:['Automatic startup updates, matching Effects for built-in themes, smaller Settings zoom, and the KS lobby logo.'],hu:['Automatikus frissítés indításkor, témához illő effektek, kisebb beállítási menü és KS-logó a lobbyban.']},
@@ -2605,9 +2611,10 @@
     $('ks-gear').setAttribute('aria-label',L('Open KS Client settings'));
     $('ks-panel').lang=Object.hasOwn(languageNames,state.language)?state.language:'en';
     $('ks-panel').setAttribute('aria-label',L('KS Client Settings'));
-    $('ks-theme-restart-text').textContent=L('Theme effects changed. Restart KS Client to apply them all.');
-    $('ks-theme-restart-now').textContent=L('Restart KS Client now');
-    $('ks-theme-restart-later').textContent=L('Later');
+    updateThemeEffectsOffer();
+    $('ks-theme-restart-text').textContent=L('Apply the selected theme’s effects and restart KS Client?');
+    $('ks-theme-restart-now').textContent=L('Yes, apply and restart');
+    $('ks-theme-restart-later').textContent=L('Keep my effects');
     $('ks-close').setAttribute('aria-label',L('Close Settings'));
     $('ks-brand-main').textContent=L('Settings');
     $('ks-brand-sub').textContent=L('Customize your game experience');
@@ -3145,7 +3152,7 @@
           '<div class="ks-row"><div><div class="ks-label">Current version</div><div class="ks-desc">KS Client '+esc(CLIENT_LABEL)+'</div></div><span class="ks-pill">● INSTALLED</span></div>'+
           toggleRow('Automatically check for updates','Look for a newer verified release when KS Client starts.','autoCheckUpdates')+
           toggleRow('Download updates automatically','Download verified packages in the background when a new release is found.','autoDownloadUpdates')+
-          toggleRow('Install updates automatically','Install verified downloads and restart KS Client outside a match. Requires automatic checking and downloading.','autoInstallUpdates')+
+          toggleRow('Install updates automatically','Install a verified update before opening the game. Requires automatic checking and downloading.','autoInstallUpdates')+
           selectRow('Update channel','Beta is recommended. Beta includes Beta and Stable releases; Alpha also includes older experimental builds.','updateChannel',[
             {value:'beta',label:'Beta (recommended)'},{value:'stable',label:'Stable only'},{value:'alpha',label:'Alpha + Beta + Stable'}])+
           '<div class="ks-row"><div><div class="ks-label">Update status</div><div class="ks-desc" id="ks-update-status">'+esc(updateStateText())+'</div></div></div>'+
@@ -4579,7 +4586,6 @@
   let settingsSnapshot=null,priorFocus=null;
   function restoreSettingsSnapshot(keepEffects=false) {
     if(!settingsSnapshot)return;
-    if(!keepEffects){themeRestartPending=settingsSnapshot.themeRestartPending;showThemeRestartNotice();}
     const saved={};
     if(keepEffects){
       const fields=[...Object.values(effectFields).flat(),'uiScale','autoCheckUpdates','autoDownloadUpdates','autoInstallUpdates','updateChannel'];
@@ -4600,10 +4606,11 @@
   }
   function show(toggle) {
     const next=typeof toggle==='boolean'?toggle:!open;
-    if(next && !open)settingsSnapshot={state:JSON.parse(JSON.stringify(state)),browser:{...browserPrefs},themeRestartPending};
+    if(next && !open)settingsSnapshot={state:JSON.parse(JSON.stringify(state)),browser:{...browserPrefs}};
     const opening=next&&!open,closing=!next&&open;
     if(opening){priorFocus=document.activeElement;styleMessage='';}
     open=next;
+    if(closing){themeEffectsOffer=null;updateThemeEffectsOffer();}
     if(opening||closing)window.dispatchEvent(new CustomEvent('ks-settings-visible',{detail:next}));
     if(!open){window.__KS_WORKSHOP__?.stopPreview?.();window.__KS_WORKSHOP__?.syncWork?.(null);}
     try {
@@ -4666,12 +4673,9 @@
           themeSurface:defaults.themeSurface,themePattern:defaults.themePattern,themeGlow:defaults.themeGlow,themeRadius:defaults.themeRadius
         }:null;
         const combat=themeCombatSettings(value,palette);
-        if(Object.keys(combat).some(key=>state[key]!==combat[key])){
-          themeRestartPending=Object.keys(combat).some(key=>startupEffects[key]!==combat[key]);
-          showThemeRestartNotice();
-        }
+        themeEffectsOffer=Object.keys(combat).some(key=>state[key]!==combat[key])?{preset:value,combat}:null;
         if(settingsSnapshot)settingsSnapshot.themeSelected=true;
-        Object.assign(state,family?.effects||classicEffects,combat,{...extraColorDefaults,customAccent:palette.accent,
+        Object.assign(state,family?.effects||classicEffects,{...extraColorDefaults,customAccent:palette.accent,
           customBackground:palette.bg,customPanel:palette.panel,customText:palette.text,customMuted:palette.muted});
       }
     }
@@ -4708,6 +4712,7 @@
     if(k==='fpsLimit'){state.smoothPreset='Native';state.fpsMode='fixed';}
     if(k==='language' && !Object.hasOwn(languageNames,value))return;
     state[k] = value;
+    if(k==='themePreset'||Object.hasOwn(colorSettings,k))updateThemeEffectsOffer();
     if(effectFields['Bullet Holes'].includes(k)||effectFields.Bullet.includes(k)||effectFields['Bullet Trail'].includes(k)||effectFields['Damage numbers'].includes(k)){
       save();
       const status=$('ks-body').querySelector('.ks-note[role="status"]');
@@ -4975,9 +4980,22 @@
   function requestBrowserRestart(){
     if(confirm(L('Restart and apply changes?')))notify('browser-restart');
   }
-  $('ks-theme-restart-now').addEventListener('click',requestBrowserRestart);
+  $('ks-theme-restart-now').addEventListener('click',()=>{
+    const offer=themeEffectsOffer;
+    if(!offer||offer.preset!==state.themePreset)return;
+    const previous=Object.fromEntries(Object.keys(offer.combat).map(key=>[key,state[key]]));
+    Object.assign(state,offer.combat);
+    if(!save()){
+      Object.assign(state,previous);
+      $('ks-theme-restart-text').textContent=L('Could not save settings. Try again.');
+      return;
+    }
+    settingsSnapshot=null;
+    themeEffectsOffer=null;updateThemeEffectsOffer();
+    notify('browser-restart');
+  });
   $('ks-theme-restart-later').addEventListener('click',()=>{
-    themeRestartPending=false;showThemeRestartNotice();
+    themeEffectsOffer=null;updateThemeEffectsOffer();
   });
   $('ks-close').addEventListener('click', () => {restoreSettingsSnapshot(true);show(false);});
   $('ks-cancel').addEventListener('click', () => {restoreSettingsSnapshot();show(false);});
@@ -5623,12 +5641,12 @@
       if(kind==='theme-manager'||kind==='plugin-manager'||kind==='weapon-studio'){show(true);navigateSettingsTab({'theme-manager':'Appearance','plugin-manager':'Plugins','weapon-studio':'Weapon Studio'}[kind]);return true;}
       if(kind==='builtin'&&Object.hasOwn(themePalettes,name)){
         setSetting('themePreset',name);
-        if(themeRestartPending&&!open){show(true);navigateSettingsTab('Appearance');}
+        if(themeEffectsOffer&&!open){show(true);navigateSettingsTab('Appearance');}
         return true;
       }
       if(kind==='shared'){
         const t=(state.communityThemes||[]).map(parseTheme).find(t=>t?.name===name&&t.author===author);
-        if(!t)return false;Object.assign(state,t.colors,{themePreset:'Custom'});save();apply();return true;
+        if(!t)return false;Object.assign(state,t.colors,{themePreset:'Custom'});updateThemeEffectsOffer();save();apply();return true;
       }
       if(kind==='css')return window.__KS_WORKSHOP__?.toggleStyle(name,shadow)===true;
       return false;

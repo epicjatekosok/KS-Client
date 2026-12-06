@@ -108,10 +108,12 @@
     "Look for a newer verified release when KS Client starts.": "A KS Client indításakor ellenőrzi, van-e újabb ellenőrzött kiadás.",
     "Download verified packages in the background when a new release is found.": "Ha van új kiadás, a kliens a háttérben letölti az ellenőrzött csomagot.",
     "Install updates automatically": "Frissítések automatikus telepítése",
-    "Install verified downloads and restart KS Client outside a match. Requires automatic checking and downloading.": "Az ellenőrzött frissítés telepítése és a kliens újraindítása meccsen kívül történik. Az automatikus ellenőrzés és letöltés szükséges hozzá.",
     "Presets set matching styles and colors for all seven Effects. Restart KS Client to apply all effect changes.": "A témák mind a hét effekt stílusát és színét beállítják. Az összes módosítás alkalmazásához indítsd újra a KS Clientet.",
-    "Theme effects changed. Restart KS Client to apply them all.": "Az effektbeállítások megváltoztak. Indítsd újra a KS Clientet az összes módosítás alkalmazásához.",
-    "Later": "Később"
+    "Apply the selected theme’s effects and restart KS Client?": "Alkalmazod a kiválasztott téma effektjeit, és újraindítod a KS Clientet?",
+    "Yes, apply and restart": "Igen, alkalmazás és újraindítás",
+    "Keep my effects": "Effektek megtartása",
+    "Could not save settings. Try again.": "A beállítások mentése sikertelen. Próbáld újra.",
+    "Install a verified update before opening the game. Requires automatic checking and downloading.": "Az ellenőrzött frissítés telepítése a játék megnyitása előtt. Automatikus ellenőrzés és letöltés szükséges."
   },
   "de": {
     "Effects": "Effekte",
@@ -222,10 +224,12 @@
     "Look for a newer verified release when KS Client starts.": "Beim Start von KS Client nach einer neueren verifizierten Version suchen.",
     "Download verified packages in the background when a new release is found.": "Verifizierte Pakete im Hintergrund herunterladen, wenn eine neue Version verfügbar ist.",
     "Install updates automatically": "Updates automatisch installieren",
-    "Install verified downloads and restart KS Client outside a match. Requires automatic checking and downloading.": "Verifizierte Downloads installieren und KS Client außerhalb eines Matches neu starten. Automatische Suche und Downloads müssen aktiv sein.",
     "Presets set matching styles and colors for all seven Effects. Restart KS Client to apply all effect changes.": "Die Designs legen passende Stile und Farben für alle sieben Effekte fest. Starte KS Client neu, um alle Änderungen anzuwenden.",
-    "Theme effects changed. Restart KS Client to apply them all.": "Die Themeneffekte wurden geändert. Starte KS Client neu, um alle Änderungen anzuwenden.",
-    "Later": "Später"
+    "Apply the selected theme’s effects and restart KS Client?": "Die Effekte des gewählten Designs anwenden und KS Client neu starten?",
+    "Yes, apply and restart": "Ja, anwenden und neu starten",
+    "Keep my effects": "Effekte behalten",
+    "Could not save settings. Try again.": "Einstellungen konnten nicht gespeichert werden. Versuche es erneut.",
+    "Install a verified update before opening the game. Requires automatic checking and downloading.": "Ein verifiziertes Update vor dem Öffnen des Spiels installieren. Erfordert automatische Prüfung und Downloads."
   },
   "fr": {
     "Effects": "Effets",
@@ -333,8 +337,10 @@
     "Item value": "Valeur totale de l’objet",
     "Equipped skins": "Skins équipés",
     "Loading inventory": "Chargement de l’inventaire",
-    "Theme effects changed. Restart KS Client to apply them all.": "Les effets du thème ont changé. Redémarrez KS Client pour tous les appliquer.",
-    "Later": "Plus tard"
+    "Apply the selected theme’s effects and restart KS Client?": "Appliquer les effets du thème sélectionné et redémarrer KS Client ?",
+    "Yes, apply and restart": "Oui, appliquer et redémarrer",
+    "Keep my effects": "Garder mes effets",
+    "Could not save settings. Try again.": "Impossible d’enregistrer les paramètres. Réessaie."
   },
   "es": {
     "Effects": "Efectos",
@@ -442,8 +448,10 @@
     "Item value": "Valor total del artículo",
     "Equipped skins": "Skins equipadas",
     "Loading inventory": "Cargando inventario",
-    "Theme effects changed. Restart KS Client to apply them all.": "Los efectos del tema han cambiado. Reinicia KS Client para aplicarlos todos.",
-    "Later": "Más tarde"
+    "Apply the selected theme’s effects and restart KS Client?": "¿Aplicar los efectos del tema elegido y reiniciar KS Client?",
+    "Yes, apply and restart": "Sí, aplicar y reiniciar",
+    "Keep my effects": "Conservar mis efectos",
+    "Could not save settings. Try again.": "No se pudieron guardar los ajustes. Inténtalo de nuevo."
   },
   "pt": {
     "Effects": "Efeitos",
@@ -551,8 +559,10 @@
     "Item value": "Valor total do item",
     "Equipped skins": "Skins equipadas",
     "Loading inventory": "A carregar o inventário",
-    "Theme effects changed. Restart KS Client to apply them all.": "Os efeitos do tema mudaram. Reinicia o KS Client para os aplicar todos.",
-    "Later": "Mais tarde"
+    "Apply the selected theme’s effects and restart KS Client?": "Aplicar os efeitos do tema escolhido e reiniciar o KS Client?",
+    "Yes, apply and restart": "Sim, aplicar e reiniciar",
+    "Keep my effects": "Manter os meus efeitos",
+    "Could not save settings. Try again.": "Não foi possível guardar as definições. Tenta novamente."
   },
   "it": {
     "Effects": "Effetti",
@@ -660,8 +670,10 @@
     "Item value": "Valore totale dell’oggetto",
     "Equipped skins": "Skin equipaggiate",
     "Loading inventory": "Caricamento inventario",
-    "Theme effects changed. Restart KS Client to apply them all.": "Gli effetti del tema sono cambiati. Riavvia KS Client per applicarli tutti.",
-    "Later": "Più tardi"
+    "Apply the selected theme’s effects and restart KS Client?": "Applicare gli effetti del tema scelto e riavviare KS Client?",
+    "Yes, apply and restart": "Sì, applica e riavvia",
+    "Keep my effects": "Mantieni i miei effetti",
+    "Could not save settings. Try again.": "Impossibile salvare le impostazioni. Riprova."
   },
   "ru": {
     "Effects": "Эффекты",
@@ -769,8 +781,10 @@
     "Item value": "Общая стоимость предмета",
     "Equipped skins": "Экипированные скины",
     "Loading inventory": "Загрузка инвентаря",
-    "Theme effects changed. Restart KS Client to apply them all.": "Эффекты темы изменились. Перезапустите KS Client, чтобы применить все изменения.",
-    "Later": "Позже"
+    "Apply the selected theme’s effects and restart KS Client?": "Применить эффекты выбранной темы и перезапустить KS Client?",
+    "Yes, apply and restart": "Да, применить и перезапустить",
+    "Keep my effects": "Сохранить мои эффекты",
+    "Could not save settings. Try again.": "Не удалось сохранить настройки. Попробуйте ещё раз."
   },
   "zh": {
     "Effects": "特效",
@@ -878,8 +892,10 @@
     "Item value": "物品总价值",
     "Equipped skins": "已装备皮肤",
     "Loading inventory": "正在加载库存",
-    "Theme effects changed. Restart KS Client to apply them all.": "主题特效已更改。重启 KS Client 以应用全部更改。",
-    "Later": "稍后"
+    "Apply the selected theme’s effects and restart KS Client?": "应用所选主题的特效并重启 KS Client？",
+    "Yes, apply and restart": "是，应用并重启",
+    "Keep my effects": "保留当前特效",
+    "Could not save settings. Try again.": "无法保存设置，请重试。"
   },
   "ja": {
     "Effects": "エフェクト",
@@ -987,8 +1003,10 @@
     "Item value": "アイテムの合計額",
     "Equipped skins": "装備中のスキン",
     "Loading inventory": "インベントリを読み込み中",
-    "Theme effects changed. Restart KS Client to apply them all.": "テーマのエフェクトが変更されました。すべて適用するには KS Client を再起動してください。",
-    "Later": "後で"
+    "Apply the selected theme’s effects and restart KS Client?": "選択したテーマのエフェクトを適用して KS Client を再起動しますか？",
+    "Yes, apply and restart": "はい、適用して再起動",
+    "Keep my effects": "現在のエフェクトを保持",
+    "Could not save settings. Try again.": "設定を保存できませんでした。もう一度お試しください。"
   },
   "hi": {
     "Effects": "प्रभाव",
@@ -1096,8 +1114,10 @@
     "Item value": "आइटम का कुल मूल्य",
     "Equipped skins": "लगाई गई स्किन",
     "Loading inventory": "इन्वेंटरी लोड हो रही है",
-    "Theme effects changed. Restart KS Client to apply them all.": "थीम के इफ़ेक्ट बदल गए हैं। सभी बदलाव लागू करने के लिए KS Client दोबारा शुरू करें।",
-    "Later": "बाद में"
+    "Apply the selected theme’s effects and restart KS Client?": "चुनी गई थीम के इफ़ेक्ट लागू करके KS Client को दोबारा शुरू करें?",
+    "Yes, apply and restart": "हाँ, लागू करें और दोबारा शुरू करें",
+    "Keep my effects": "मेरे इफ़ेक्ट रखें",
+    "Could not save settings. Try again.": "सेटिंग्स सेव नहीं हो सकीं। दोबारा कोशिश करें।"
   },
   "bn": {
     "Effects": "ইফেক্ট",
@@ -1205,8 +1225,10 @@
     "Item value": "আইটেমের মোট মূল্য",
     "Equipped skins": "ব্যবহৃত স্কিন",
     "Loading inventory": "ইনভেন্টরি লোড হচ্ছে",
-    "Theme effects changed. Restart KS Client to apply them all.": "থিমের ইফেক্ট বদলেছে। সব পরিবর্তন প্রয়োগ করতে KS Client পুনরায় চালু করুন।",
-    "Later": "পরে"
+    "Apply the selected theme’s effects and restart KS Client?": "নির্বাচিত থিমের ইফেক্ট প্রয়োগ করে KS Client আবার চালু করবেন?",
+    "Yes, apply and restart": "হ্যাঁ, প্রয়োগ করে আবার চালু করুন",
+    "Keep my effects": "আমার ইফেক্ট রাখুন",
+    "Could not save settings. Try again.": "সেটিংস সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"
   },
   "id": {
     "Effects": "Efek",
@@ -1314,8 +1336,10 @@
     "Item value": "Nilai total item",
     "Equipped skins": "Skin yang dipakai",
     "Loading inventory": "Memuat inventaris",
-    "Theme effects changed. Restart KS Client to apply them all.": "Efek tema berubah. Mulai ulang KS Client untuk menerapkan semuanya.",
-    "Later": "Nanti"
+    "Apply the selected theme’s effects and restart KS Client?": "Terapkan efek tema yang dipilih dan mulai ulang KS Client?",
+    "Yes, apply and restart": "Ya, terapkan dan mulai ulang",
+    "Keep my effects": "Pertahankan efek saya",
+    "Could not save settings. Try again.": "Pengaturan tidak dapat disimpan. Coba lagi."
   },
   "ko": {
     "Effects": "효과",
@@ -1423,8 +1447,10 @@
     "Item value": "아이템 총가치",
     "Equipped skins": "장착한 스킨",
     "Loading inventory": "인벤토리 불러오는 중",
-    "Theme effects changed. Restart KS Client to apply them all.": "테마 효과가 변경되었습니다. 모두 적용하려면 KS Client를 다시 시작하세요.",
-    "Later": "나중에"
+    "Apply the selected theme’s effects and restart KS Client?": "선택한 테마의 효과를 적용하고 KS Client를 다시 시작할까요?",
+    "Yes, apply and restart": "예, 적용 및 다시 시작",
+    "Keep my effects": "현재 효과 유지",
+    "Could not save settings. Try again.": "설정을 저장하지 못했습니다. 다시 시도하세요."
   },
   "tr": {
     "Effects": "Efektler",
@@ -1532,7 +1558,9 @@
     "Item value": "Öğenin toplam değeri",
     "Equipped skins": "Kuşanılan kaplamalar",
     "Loading inventory": "Envanter yükleniyor",
-    "Theme effects changed. Restart KS Client to apply them all.": "Tema efektleri değişti. Tümünü uygulamak için KS Client’ı yeniden başlat.",
-    "Later": "Daha sonra"
+    "Apply the selected theme’s effects and restart KS Client?": "Seçili temanın efektleri uygulansın ve KS Client yeniden başlatılsın mı?",
+    "Yes, apply and restart": "Evet, uygula ve yeniden başlat",
+    "Keep my effects": "Efektlerimi koru",
+    "Could not save settings. Try again.": "Ayarlar kaydedilemedi. Tekrar deneyin."
   }
 }

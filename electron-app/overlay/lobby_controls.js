@@ -20,13 +20,21 @@
       box-shadow:inset 0 1px #fff6,0 5px 17px color-mix(in srgb,var(--ks-visual-accent,#ff8f00) 23%,transparent)}
     .settings-and-socicons .ks-stats-control {flex:0 0 auto;gap:6px;white-space:nowrap;font-size:14px;}
     .settings-and-socicons .ks-stats-control svg {width:20px;height:20px}
-    @media (max-width:1000px) {
-      .settings-and-socicons .ks-stats-control {padding-inline:9px}
+    .settings-and-socicons .ks-community-control {flex:0 0 73px;color:var(--ks-visual-text,#fff4de)}
+    .ks-settings-control .ks-control-label {min-inline-size:0;font-size:clamp(12px,calc(14px * var(--ks-visual-scale,1)),17px);line-height:1.04;text-align:left;overflow-wrap:anywhere}
+    .ks-settings-control .ks-control-label small {display:block;font-size:.74em;font-weight:600}
+    html:not([data-ks-ultra-low]) .settings-and-socicons:has(> .ks-stats-control) {
+      inline-size:min(379px,100vw);container-type:inline-size;gap:6px;
+    }
+    .settings-and-socicons:has(> .ks-stats-control) > .ks-lobby-control {padding-inline:9px;overflow:hidden}
+    .settings-and-socicons:has(> .ks-stats-control) > .ks-settings-control {flex:1 1 144px;gap:7px}
+    .settings-and-socicons:has(> .ks-stats-control) > .ks-community-control {flex:0 0 50px}
+    @container (max-width:330px) {
       .ks-stats-control .ks-control-label {display:none}
     }
-    .settings-and-socicons .ks-community-control {flex:0 0 73px;color:var(--ks-visual-text,#fff4de)}
-    .ks-settings-control .ks-control-label {font-size:calc(15px * var(--ks-visual-scale,1));line-height:1.04;text-align:left;white-space:nowrap}
-    .ks-settings-control .ks-control-label small {display:block;font-size:.74em;font-weight:600}
+    @container (max-width:220px) {
+      .ks-settings-control .ks-control-label {display:none}
+    }
     .ks-lobby-control svg {width:26px;height:26px;flex:none}
     .ks-settings-entry {cursor:pointer;white-space:nowrap}
     .ks-lobby-control:hover {filter:brightness(1.22)}

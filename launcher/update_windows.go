@@ -22,6 +22,7 @@ import (
  "strings"
  "syscall"
  "time"
+ "unsafe"
  "ksclient/ksui"
 )
 
@@ -219,6 +220,10 @@ func validCached(choice updateChoice) bool {
 // CreateProcess has opened the same file. A digest check on a closed handle
 // leaves a window where the cache entry can be replaced before execution.
 func startVerifiedUpdate(setup, target string, asset updateAsset, automatic bool) (*exec.Cmd, error) {
+	return startVerifiedSetup(setup,target,asset,automatic,0,0)
+}
+
+func startVerifiedSetup(setup, target string, asset updateAsset, automatic bool, waitPID int, startupLock syscall.Handle) (*exec.Cmd, error) {
 	filePath, err := syscall.UTF16PtrFromString(setup)
 	if err != nil {
 		return nil, err
@@ -235,8 +240,10 @@ func startVerifiedUpdate(setup, target string, asset updateAsset, automatic bool
 	}
 	args := []string{"--ks-update-target="+target}
 	if automatic { args = append(args, "--ks-auto-update") }
+	if waitPID>0 {args=append(args,"--ks-update-wait-pid="+strconv.Itoa(waitPID))}
 	cmd := exec.Command(setup, args...)
 	cmd.Dir = filepath.Dir(setup)
+	if startupLock!=0{cmd.SysProcAttr=&syscall.SysProcAttr{AdditionalInheritedHandles:[]syscall.Handle{startupLock}}}
 	if err = cmd.Start(); err != nil {
 		return nil, err
 	}
@@ -359,6 +366,47 @@ func automaticUpdateEnabled(channel string) bool{
  return enabled(preferences.Automatic)&&enabled(preferences.AutoDownload)&&enabled(preferences.AutoInstall)&&
   (preferences.Channel==""||preferences.Channel==channel)
 }
+
+// The open handle is inherited by verified Setup. This keeps other launches
+// out while the browser has exited and Setup is replacing the runtime.
+func lockStartupUpdate(target string)(syscall.Handle,error){
+ dir:=filepath.Join(dataDir(),"Updates")
+ if err:=os.MkdirAll(dir,0700);err!=nil{return 0,err}
+ digest:=sha256.Sum256([]byte(strings.ToLower(filepath.Clean(target))))
+ path,err:=syscall.UTF16PtrFromString(filepath.Join(dir,fmt.Sprintf("%x.startup.lock",digest)))
+ if err!=nil{return 0,err}
+ attributes:=syscall.SecurityAttributes{InheritHandle:1}
+ attributes.Length=uint32(unsafe.Sizeof(attributes))
+ return syscall.CreateFile(path,syscall.GENERIC_READ|syscall.GENERIC_WRITE,0,&attributes,syscall.OPEN_ALWAYS,syscall.FILE_ATTRIBUTE_NORMAL,0)
+}
+
+func startupUpdateCLI(){
+ if !automaticUpdateEnabled(updateMode){statusJSON(map[string]interface{}{"state":"disabled"});return}
+ _,target,err:=updaterLocation()
+ if err!=nil{statusJSON(map[string]interface{}{"state":"unavailable","message":err.Error()});return}
+ lock,err:=lockStartupUpdate(target)
+ if err!=nil{
+  if errors.Is(err,syscall.Errno(32)){statusJSON(map[string]interface{}{"state":"busy"});return} // ERROR_SHARING_VIOLATION
+  statusJSON(map[string]interface{}{"state":"error","message":err.Error()});return
+ }
+ defer syscall.CloseHandle(lock)
+ choice,found,err:=getUpdates(context.Background())
+ if err!=nil{statusJSON(map[string]interface{}{"state":"unavailable","message":err.Error()});return}
+ if !found{statusJSON(map[string]interface{}{"state":"current","message":"No newer verified release on the selected channel."});return}
+ label:=strings.TrimPrefix(choice.release.Tag,"v")
+ statusJSON(map[string]interface{}{"state":"downloading","version":label,"message":"Downloading the verified installer…"})
+ setup,err:=downloadUpdate(context.Background(),choice,nil)
+ if err==nil{
+  cmd,e:=startVerifiedSetup(setup,target,choice.asset,true,os.Getppid(),lock)
+  if e==nil{
+   _=cmd.Process.Release()
+   statusJSON(map[string]interface{}{"state":"started","version":label,"message":"Verified installer started."});return
+  }
+  err=e
+ }
+ appendLog("Startup update failed: "+err.Error())
+ statusJSON(map[string]interface{}{"state":"error","version":label,"message":err.Error()})
+}
 func restartAfterUpdateError(own,target string){
  cmd:=exec.Command(own,"--ks-skip-startup-update")
  cmd.Dir=target
@@ -465,6 +513,7 @@ func handleUpdateCLI(args []string)bool{
  for _,arg:=range args{
   switch{
   case arg=="--ks-update-check":mode="check"
+  case arg=="--ks-update-startup":mode="startup"
   case arg=="--ks-update-self-test":mode="self-test"
   case arg=="--ks-update-install":mode="install"
   case arg=="--ks-update-prefetch-managed":mode="managed-prefetch"
@@ -488,6 +537,7 @@ func handleUpdateCLI(args []string)bool{
  }
  if mode=="managed-auto"||mode=="managed-prefetch"{managedPrefetchCLI(mode=="managed-auto");return true}
  if mode=="check"{checkUpdateCLI();return true}
+ if mode=="startup"{startupUpdateCLI();return true}
  if mode=="self-test"{statusJSON(map[string]interface{}{"state":"ready","message":"Launcher update CLI ready; no network used."});return true}
  if mode!="install"&&mode!="prefetch"{return true}
  if e:=startUpdateWorker(mode,updateMode);e!=nil{

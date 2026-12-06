@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.58
+
+Startup updates, lobby control layout, and optional themed effects. [Release notes](RELEASE_BETA_158_EN.md)
+
 ## Beta 1.0.57
 
 Larger crosshair previews and consistent theme colors in the lobby, pause menu, match HUD and round results. [Release notes](RELEASE_BETA_157_EN.md)
