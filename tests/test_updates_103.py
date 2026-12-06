@@ -8,7 +8,7 @@ native=(root/'launcher/update_windows.go').read_text(encoding='utf8')
 tests=(root/'launcher/update_windows_test.go').read_text(encoding='utf8')
 publish=(root/'ci/Publish-Release.ps1').read_text(encoding='utf8')
 
-assert "timeout:lookup?48000:20000" in electron, 'Automatic check deadline must outlive GitHub retry'
+assert "const timeout=lookup?48000:" in electron, 'Update check deadline must outlive GitHub retry'
 assert "lookup=args.includes('--ks-update-check')" in electron
 assert "error.code==='ETIMEDOUT'" in electron
 assert "GitHub update lookup took too long" in electron

@@ -223,8 +223,8 @@ function execUpdater(args,callback,onProgress){
   // The old 20s process deadline killed the updater before it could report
   // its own result, leaving Settings stuck on a generic timeout message.
   const lookup=args.includes('--ks-update-check');
-  const worker=execFile(file,args,{cwd:path.dirname(file),windowsHide:true,
-    timeout:onProgress?31*60*1000:lookup?48000:20000,maxBuffer:65536},(error,stdout)=>{
+  const timeout=lookup?48000:onProgress?31*60*1000:20000;
+  const worker=execFile(file,args,{cwd:path.dirname(file),windowsHide:true,timeout,maxBuffer:65536},(error,stdout)=>{
     if(error){
       if(error.killed || error.code==='ETIMEDOUT') {
         callback(new Error('GitHub update lookup took too long. Try again or use Open GitHub Releases.'),null);return;
