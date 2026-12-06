@@ -467,6 +467,7 @@ html[data-ks-game-theme] .game-interface .weapons-container .weapon-cont:is(.act
   }
   :scope :is(.head-label,.gun-type-label,.nade-pick-label,.map-rate-label,.timer) { color:var(--ks-game-link); }
   :scope :is(.gun,.nade-card) > .selected { background:var(--ks-game-accent); }
+  :scope .map-rate-btn:not(.on) .map-rate-icon { fill:var(--ks-game-muted); }
 }
 
 /* Native buttons mount the top and bottom stripes as actual child elements. */
@@ -624,16 +625,19 @@ html[data-ks-game-theme] .game-interface .weapons-container .weapon-cont:is(.act
   }
   :scope .list-cont :is(.top-name,.number-player),
   :scope .lvl-leader,
-  :scope .next-vote .count-timer { color:var(--ks-game-link); }
+  :scope :is(.next-vote,.next-round) .count-timer { color:var(--ks-game-link); }
   :scope .list-cont .nickname { color:var(--ks-game-text); }
   :scope .lvl-leader { background:var(--ks-game-input);box-shadow:var(--ks-hud-edge); }
   :scope .next-vote .choice { border-color:var(--ks-game-border);border-radius:var(--ks-hud-radius); }
-  :scope .next-vote .choice:is(.open:hover,.open:focus-visible,.mine,.won) { border-color:var(--ks-game-accent); }
+  :scope .next-vote .choice:is(.open:hover,.open:focus-visible,.mine) { border-color:var(--ks-game-accent); }
+  :scope .next-vote .choice.won { border-color:var(--ks-vote-winner); }
   :scope .next-vote .shade { background:linear-gradient(0deg,var(--ks-game-bg),transparent); }
   :scope .next-vote .votes { background:var(--ks-game-input);color:var(--ks-game-text); }
   :scope .next-vote .mine .votes { background:var(--ks-game-accent);color:var(--ks-game-accent-contrast); }
-  :scope .next-vote .progress-line { background:var(--ks-game-input);box-shadow:var(--ks-hud-edge); }
-  :scope .next-vote :is(.progress-line > .progress,.share) { background:var(--ks-game-progress); }
+  :scope :is(.next-vote,.next-round) .progress-line { background:var(--ks-game-input);box-shadow:var(--ks-hud-edge); }
+  :scope :is(.next-vote,.next-round) :is(.progress-line > .progress,.share) { background:var(--ks-game-progress); }
+  :scope .next-vote { --ks-vote-winner:color-mix(in srgb,var(--green-1,#4cdb80) 70%,var(--ks-game-accent)); }
+  :scope .next-vote .won .share { background:var(--ks-vote-winner); }
 }
 
 @scope (html[data-ks-game-theme] .game-interface .container-pre-end) {

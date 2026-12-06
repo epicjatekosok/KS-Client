@@ -356,7 +356,9 @@ with sync_playwright() as pw:
         '<div class="text text-2">Continue</div>'+stripes+'</button></div></div></div>' +
         '<div class="end-modal" style="background:#272f47"><div class="list-cont"><div class="item">42</div></div>' +
         '<div class="next-vote"><button class="choice open" style="background-image:url(map.jpg)">Vote</button>' +
-        '<div class="progress-line"><div class="progress" style="width:23%"></div></div></div></div></div>';
+        '<div class="progress-line"><div class="progress" style="width:23%"></div></div></div>' +
+        '<div class="next-round"><div class="progress-line"><div class="progress" style="width:29%"></div></div></div>' +
+        '</div></div>';
       for (const selector of ['#continue','.next-vote .choice']) {
         const node=document.querySelector(selector);
         node.onclick=()=>calls.push(selector);
@@ -380,7 +382,8 @@ with sync_playwright() as pw:
     expect(page.locator('.hp-progress')).to_have_css('background-color','rgb(201, 68, 55)')
     assert page.locator('.next-vote .progress').evaluate('el=>el.style.width')=='23%'
     assert 'map.jpg' in page.evaluate(check_style,'.next-vote .choice')
-    paint = """() => ['#continue','.hp-progress','.ui-cell','.chat-position .messages-cont','.end-modal','.next-vote .progress']
+    paint = """() => ['#continue','.hp-progress','.ui-cell','.chat-position .messages-cont','.end-modal',
+      '.next-vote .progress','.next-round .progress']
       .map(sel=>getComputedStyle(document.querySelector(sel)).background)"""
     amber=page.evaluate(paint)
     page.evaluate("__KS_CLIENT__.galleryAction('builtin','Ice','KS Client')")
