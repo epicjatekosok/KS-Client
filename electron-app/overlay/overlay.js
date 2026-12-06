@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.52 – Electron unified game overlay. */
+/* KS Client Beta 1.0.53 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.52';
+  const CLIENT_VERSION='1.0.53';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -58,9 +58,15 @@
     outlineEnabled: false, outlineColor: '#000000', outlineThickness: 2,
     shadowEnabled: false, shadowColor: '#000000', shadowBlur: 4, shadowOffsetX: 1, shadowOffsetY: 2,
     showFPS: false,
-    killStyle:'Game', killColor:'#ffb839', markerStyle:'Game', markerColor:'#ffffff',
-    markerSize:28, markerWidth:3, markerGap:4, shotStyle:'Game', shotColor:'#ffffff',
-    trailColor:'#00cbff', damageStyle:'Game', damageFont:'Impact', damageColor:'#ffb839', damageSize:166,
+    killStyle:'Game', killColor:'#ffb839', killSize:34, killDuration:480, markerStyle:'Game', markerColor:'#ffffff',
+    indicatorStyle:'Game', indicatorColor:'#ff4242', indicatorSize:100, indicatorWidth:2, indicatorOpacity:100,
+    indicatorOutline:false, indicatorGlow:0, indicatorMotion:'Instant', indicatorDuration:400,
+    markerOpacity:100, markerRotation:0, markerOutline:false, markerOutlineColor:'#000000',
+    markerOutlineWidth:1, markerMotion:'Instant', markerDuration:220, markerSize:28, markerWidth:3, markerGap:4, shotStyle:'Game', shotColor:'#ffffff',
+    holeStyle:'Game', holeColor:'#ed803c', holeSize:90, holeOpacity:100, holeTexture:'Solid', holeOutline:0, holeGlow:0,
+    shotSecondColor:'#ff8b38', shotBrightness:100, shotGlow:0, shotSize:100, shotOpacity:100, shotAnimation:100,
+    trailStyle:'Game', trailColor:'#00cbff', trailSecondColor:'#9b7aff', trailGradient:0, trailWidth:100, trailLength:100, trailOpacity:100, trailGlow:0, trailFade:15, trailAnimation:100, damageStyle:'Game', damageFont:'Impact', damageColor:'#ffb839', damageSize:166,
+    damageWeight:700, damageOutlineColor:'#161616', damageOutlineWidth:0, damageShadow:0, damageGlow:0, damageOpacity:100, damageSecondColor:'#ffffff', damageMotion:'Game',
     fpsSource: 'browser',
     showHUD: true,
     showBadge: true,
@@ -112,6 +118,9 @@
   const performanceNames=['Automatic','Low-End PC','Balanced','High Performance','Maximum FPS','Stable Competitive','Energy Saving','Custom'];
   const previousSettings=stored();
   let state={...defaults,...previousSettings};
+  if(previousSettings.trailStyle==null && ['Fire','Laser','Neon','Pulse','Spark'].includes(state.shotStyle)){
+    state.trailStyle=state.shotStyle==='Laser'?'Laser Beam':state.shotStyle+' Trail';
+  }
   try {
     if(localStorage.getItem('ksclient.menu-pacing-1046')!=='1'){
       // Upgrade the old automatic lobby defaults; retain explicit performance profiles.
@@ -272,8 +281,17 @@
   };
   const crosshairShapes = Object.keys(crosshairLabels);
 
+  const effectFields = {
+    'Kill Animation':['killStyle','killColor','killSize','killDuration'],
+    Hitmarker:['markerStyle','markerColor','markerSize','markerWidth','markerGap','markerOpacity','markerRotation','markerOutline','markerOutlineColor','markerOutlineWidth','markerMotion','markerDuration'],
+    Bullet:['shotStyle','shotColor','shotSecondColor','shotBrightness','shotGlow','shotSize','shotOpacity','shotAnimation'],
+    'Bullet Trail':['trailStyle','trailColor','trailSecondColor','trailGradient','trailWidth','trailLength','trailOpacity','trailGlow','trailFade','trailAnimation'],
+    'Damage numbers':['damageStyle','damageFont','damageSize','damageColor','damageWeight','damageOutlineColor','damageOutlineWidth','damageShadow','damageGlow','damageOpacity','damageSecondColor','damageMotion'],
+    'Damage Indicator':['indicatorStyle','indicatorColor','indicatorSize','indicatorWidth','indicatorOpacity','indicatorOutline','indicatorGlow','indicatorMotion','indicatorDuration'],
+    'Bullet Holes':['holeStyle','holeColor','holeSize','holeOpacity','holeTexture','holeOutline','holeGlow']
+  };
   const resetSections = Object.freeze({
-    General: [],
+    ...effectFields, General: [],
     Display: ['smoothGameEdges','menuResolution','gameResolution','uiScale','showFPS','fpsSource','fpsPosition'],
     Performance: ['fpsLimit','fpsMode','lobbyCap','settingsCap','backgroundCap','qualityProfile','smoothPreset','limitSettingsFPS','limitLobbyFPS','protectUnlockedMenus','limitUnfocusedFPS','showGraph','lowLatency','prioritizeMatchInput','performancePreset','uiAnimations'],
     'Frame Stability': [],
@@ -1310,6 +1328,7 @@
   // Topic-first navigation: every existing settings tab appears exactly once.
   // Icon paths are local SVG markup and never originate from game content.
   const navIcons=Object.freeze({
+    Effects:'<path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/>',
     Graphics:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
     Display:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m5 17 5-6 4 4 3-3 3 4"/><circle cx="8" cy="8" r="1"/>',
     Gameplay:'<path d="M6 7h12l3 11-3 2-4-4h-4l-4 4-3-2L6 7Z"/><path d="M7 11h6M10 8v6"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="15.5" cy="13" r="1"/>',
@@ -1322,6 +1341,7 @@
   const groups = [
     {key:'Graphics', items:['Performance','Frame Stability','Browser Graphics','Browser GPU Info']},
     {key:'Display', items:['Display','Eye Comfort','Crosshair']},
+    {key:'Effects', items:Object.keys(effectFields)},
     {key:'Gameplay', items:['Game Integration','Lobby','Friends & Profiles']},
     {key:'Workshop', items:['Weapon Studio','Resource Swapper','Plugins','Inventory & Market','KS Analytics']},
     {key:'Controls', items:['Browser Controls']},
@@ -2412,6 +2432,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.53',en:['Separate Effects editors for hit feedback, custom tracers and impact marks.'],hu:['Külön effektbeállítások a találatjelzéshez, a lövedékcsíkhoz és a becsapódásnyomokhoz.']},
     {v:'Beta 1.0.52',en:['Match-only FPS, kill animations, hitmarker editor, bullet trails and damage fonts.'],hu:['Meccs közbeni FPS, ölésanimációk, találatjelző, lövedéknyomok és sebzésszámok.']},
     {v:'Beta 1.0.51',en:['Lighter match HUD updates and camera capture. Match input priority uses adaptive frame timing and defers automatic installer downloads during play.'],hu:['Kevesebb kliensoldali munka HUD-frissítéskor és egérrögzítéskor. A meccsprioritás a mért képkockaidőkhöz igazítja az ütemezést, és elhalasztja az automatikus telepítőletöltést.']},
     {v:'Beta 1.0.50',en:['Automatic Discord Rich Presence shows the KS Client logo and elapsed session time.'],hu:['Az automatikus Discord-aktivitás a KS Client logóját és a kliens indítása óta eltelt időt mutatja.']},
@@ -2513,7 +2534,7 @@
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const toggleRow = (label, desc, key) => `<div class="ks-row"><div><div class="ks-label">${label}</div><div class="ks-desc">${desc}</div></div><input type="checkbox" data-setting="${key}" ${state[key] ? 'checked' : ''} aria-label="${label}"></div>`;
-  const rangeRow = (label, key, min, max, suffix = '%') => `<div class="ks-row"><div class="ks-label">${label}</div><div class="ks-stack"><input aria-label="${label}" data-setting="${key}" type="range" min="${min}" max="${max}" value="${Number(state[key])}"><span class="ks-val" data-for="${key}">${state[key]}${suffix}</span></div></div>`;
+  const rangeRow = (label, key, min, max, suffix = '%') => `<div class="ks-row"><div class="ks-label">${label}</div><div class="ks-stack"><input aria-label="${label}" data-setting="${key}" type="range" min="${min}" max="${max}" value="${Number(state[key])}"><span class="ks-val" data-for="${key}" data-unit="${suffix}">${state[key]}${suffix}</span></div></div>`;
   const selectRow = (label, desc, key, options, selected=state[key]) => `<div class="ks-row"><div><div class="ks-label">${label}</div><div class="ks-desc">${desc}</div></div><select class="ks-input" data-setting="${key}">${options.map(o => `<option value="${o.value}" ${String(selected) === String(o.value) ? 'selected' : ''}>${o.label}</option>`).join('')}</select></div>`;
   const title = (t, s) => `<h2 class="ks-title">${t}</h2><p class="ks-sub">${s}</p>`;
 
@@ -2566,18 +2587,342 @@
     for(const [key,[role]] of Object.entries(extraColors))derived[role]=themeColor(state[key],preset?.[role]||derived[role]);
     return {...base,...derived};
   }
-  function combatSettings(){
-    const style=(title,key,options,hint='')=>selectRow(title,hint,key,optionNames(options));
-    const color=(label,key)=>`<label class="ks-row"><span class="ks-label">${L(label)}</span><input type="color" data-setting="${key}" value="${themeColor(state[key],defaults[key])}"></label>`;
-    return '<div class="ks-card"><h3>'+L('Match effects')+'</h3>'+
-      style('Kill animation','killStyle',['Game','Burst','Ripple','Diamond'])+color('Kill animation color','killColor')+
-      style('Hitmarker shape','markerStyle',['Game','Cross','Plus','Ring','Diamond'],'Enable the hitmarker in Kirka settings.')+
-      color('Hitmarker color','markerColor')+rangeRow('Marker size','markerSize',12,96,'px')+rangeRow('Line width','markerWidth',1,8,'')+rangeRow('Center gap','markerGap',1,14,'')+
-      style('Bullet and trail','shotStyle',['Game','Laser','Fire','Neon','Pulse','Spark'],'Enable Render Bullets in Kirka. Reload after changing bullet or damage styles.')+
-      color('Projectile color','shotColor')+color('Trail color','trailColor')+
-      style('Damage numbers','damageStyle',['Game','Solid','Outline','Glow'],'Enable Damage Numbers in Kirka. Reload after changing the digits.')+
-      style('Damage font','damageFont',['Impact','Arial','Consolas','Georgia'])+color('Damage color','damageColor')+
-      rangeRow('Digit texture size','damageSize',90,190,'px')+'</div>';
+  // These are Kirka's persisted UI preferences. Missing and unfamiliar values
+  // are intentionally distinct from an explicit Off.
+  const nativeEffects = {
+    Hitmarker:['Hitmarker','HITMARKER___SETTING/HITMARKER_ENABLED___SETTING'],
+    Bullet:['Effects → Bullets','EFFECTS___SETTING/RENDER_BULLETS___SETTING'],
+    'Bullet Trail':['Effects → Bullets','EFFECTS___SETTING/RENDER_BULLETS___SETTING'],
+    'Damage numbers':['Damage Numbers','GRAPHICS___SETTING/DAMAGE_NUMBERS___SETTING'],
+    'Damage Indicator':['Damage Indicator','GRAPHICS___SETTING/DAMAGE_INDICATOR___SETTING'],
+    'Bullet Holes':['Effects → Holes','EFFECTS___SETTING/RENDER_DECALS___SETTING']
+  };
+  function nativeFlag(key) {
+    try {
+      const value=localStorage.getItem('SETTINGS___SETTING/'+key);
+      if(value==='1')return true;
+      if(value==='0')return false;
+    } catch {}
+    return null;
+  }
+  function confirmedMarkersEnabled() {
+    return nativeFlag(nativeEffects.Hitmarker[1])===true &&
+      nativeFlag('HITMARKER___SETTING/HITMARKER_PREDICT___SETTING')===false;
+  }
+  function nativeEffectStatus(section) {
+    const entry=nativeEffects[section];
+    if(!entry)return '';
+    const enabled=nativeFlag(entry[1]);
+    let status=enabled===null?'Unknown':enabled?'On':'Off';
+    let detail='';
+    if(section==='Hitmarker' && enabled && !confirmedMarkersEnabled())detail=' · '+L('Disable hit prediction in Kirka to use a confirmed hitmarker.');
+    const resource=section==='Damage numbers'?'damage':section==='Bullet'?'shot':section==='Bullet Trail'?'trail':section==='Bullet Holes'?'hole':null;
+    if(resource && enabled){
+      const stage=window.__KS_COMBAT_GRAPHICS__?.status?.(resource,state,defaults) || 'Unknown';
+      detail+=' · '+L(stage);
+    }
+    return `<p class="ks-note" role="status">${esc(entry[0])} · ${L(status)}${esc(detail)}</p>`;
+  }
+  function markerArtwork(style, prefs) {
+    const gap = bound(prefs.markerGap, 1, 14, 4);
+    const inner = 16 - gap, outer = 16 + gap;
+    const cross = `M2 2L${inner} ${inner}M30 2L${outer} ${inner}M2 30L${inner} ${outer}M30 30L${outer} ${outer}`;
+    const plus = `M1 16H${inner}M31 16H${outer}M16 1V${inner}M16 31V${outer}`;
+    const radius = Math.min(13, 4 + gap);
+    const paths = {
+      Classic: cross + 'M16 15v2', Cross: cross, 'Thin Cross': cross, 'Thick Cross': cross,
+      Plus: plus, Ring: `M${16-radius} 16a${radius} ${radius} 0 1 0 ${2*radius} 0a${radius} ${radius} 0 1 0 -${2*radius} 0`,
+      Diamond: `M16 ${16-radius}l${radius} ${radius}-${radius} ${radius}-${radius}-${radius}Z`,
+      Square: 'M6 6h20v20H6Z', Triangle: 'M16 4L29 27H3Z',
+      Heart: 'M16 28C11 24 2 17 2 10C2 4 11 1 16 9C21 1 30 4 30 10C30 17 21 24 16 28Z',
+      Star: 'M16 2l4 10 11 1-8 7 3 10-10-6-10 6 3-10-8-7 11-1Z',
+      'Double Cross': cross + plus, Arrows: 'M2 7l7 2-2-7M25 2l-2 7 7-2M2 25l7-2-2 7M25 30l-2-7 7 2',
+      Minimal: 'M14 16h4', Neon: cross
+    };
+    if (!Object.hasOwn(paths,style)) return '';
+    const color = themeColor(prefs.markerColor,'#ffffff');
+    const outline = themeColor(prefs.markerOutlineColor,'#000000');
+    const width = bound(prefs.markerWidth,1,8,3) * (style==='Thin Cross' ? 0.6 : style==='Thick Cross' ? 1.5 : 1);
+    const line = (stroke,w,opacity) => `<path d="${paths[style]}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${opacity}"/>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="-4 -4 40 40"><g transform="rotate(${bound(prefs.markerRotation,-180,180,0)} 16 16)" opacity="${bound(prefs.markerOpacity,0,100,100)/100}">`+
+      (prefs.markerOutline ? line(outline,width+2*bound(prefs.markerOutlineWidth,1,5,1),1) : '')+
+      (style==='Neon' ? line(color,width+4,.3) : '') + line(color,width,1) + '</g></svg>';
+  }
+  function bound(value,min,max,fallback) {
+    return Number.isFinite(Number(value)) ? Math.max(min,Math.min(max,Number(value))) : fallback;
+  }
+  const markerStyles = ['Game','Classic','Cross','Thin Cross','Thick Cross','Plus','Ring','Diamond','Square','Triangle','Heart','Star','Double Cross','Arrows','Minimal','Neon'];
+  const markerMotions = {
+    Instant: [{opacity:1},{opacity:1}], 'Fade Out': [{opacity:1},{opacity:0}],
+    Pop: [{transform:'scale(.55)'},{transform:'scale(1.25)',offset:.6},{transform:'scale(1)'}],
+    Pulse: [{transform:'scale(1)'},{transform:'scale(1.4)',offset:.5},{transform:'scale(1)'}],
+    Expand: [{transform:'scale(.55)'},{transform:'scale(1.5)',opacity:0}],
+    Shrink: [{transform:'scale(1.35)'},{transform:'scale(.45)',opacity:0}],
+    Ripple: [{transform:'scale(.4)',opacity:.6},{transform:'scale(1)',opacity:1,offset:.35},{transform:'scale(1.65)',opacity:0}]
+  };
+  function effectColor(label,key) {
+    return `<label class="ks-row"><span class="ks-label">${L(label)}</span><input aria-label="${esc(L(label))}" type="color" data-setting="${key}" value="${themeColor(state[key],defaults[key])}"></label>`;
+  }
+  function markerEditor() {
+    const tiles = markerStyles.map(style => `<button type="button" class="ks-btn" data-marker-choice="${style}" aria-pressed="${state.markerStyle===style}" title="${esc(L(style))}" aria-label="${esc(L(style))}" style="width:46px;height:46px;padding:8px;${state.markerStyle===style?'border-color:var(--ks-accent,#ffad37)':''}">${style==='Game'?'↺':markerArtwork(style,{...defaults,markerColor:'#ffffff'})}</button>`).join('');
+    return `<div class="ks-card"><div style="display:grid;grid-template-columns:repeat(auto-fill,46px);gap:6px">${tiles}</div>
+      <div class="ks-preview" style="height:110px;display:grid;place-items:center"><span id="ks-marker-preview"></span></div>
+      <button class="ks-btn" data-action="marker-test">${L('Test hit')}</button></div>` +
+      effectColor('Color','markerColor') + rangeRow('Size','markerSize',12,96,'px')+
+      rangeRow('Thickness','markerWidth',1,8,'') + rangeRow('Center gap','markerGap',1,14,'')+
+      rangeRow('Opacity','markerOpacity',0,100,'%') + rangeRow('Rotation','markerRotation',-180,180,'°')+
+      toggleRow('Outline','','markerOutline')+effectColor('Outline color','markerOutlineColor')+
+      rangeRow('Outline thickness','markerOutlineWidth',1,5,'')+
+      selectRow('Animation','', 'markerMotion',optionNames(Object.keys(markerMotions)))+
+      rangeRow('Duration','markerDuration',40,1000,'ms');
+  }
+  function updateMarkerPreview(test=false) {
+    const node=$('ks-marker-preview');
+    if(!node)return;
+    const size=bound(state.markerSize,12,96,28);
+    node.style.cssText=`display:block;width:${size}px;height:${size}px`;
+    node.innerHTML=markerArtwork(state.markerStyle,state) || '<span>↺</span>';
+    if(test)node.animate(markerMotions[state.markerMotion] || markerMotions.Instant,{duration:bound(state.markerDuration,40,1000,220)});
+  }
+  // Coordinates use Kirka's displayed 200 × 200 indicator. The enclosing
+  // group retains its native bearing, lifetime and simultaneous-hit stacking.
+  const indicatorPaths={
+    Classic:'M55 32 Q100 1 145 32 Q100 15 55 32Z',
+    'Red Arc':'M45 37 Q100 -4 155 37 Q100 11 45 37Z',
+    Arrow:'M100 6 L114 28 100 21 86 28Z',
+    Triangle:'M100 5 L113 23 H87Z',
+    Warning:'M100 4 L117 29 H83Z M99 12 H101 V20 H99Z M99 23 H101 V25 H99Z',
+    Neon:'M57 30 Q100 4 143 30 Q100 13 57 30Z',
+    Pulse:'M51 34 Q100 0 149 34 Q100 13 51 34Z',
+    Minimal:'M91 13 H109 V16 H91Z',
+    'Screen Edge':'M45 2 H155 L143 8 H57Z'
+  };
+  const indicatorStyles=['Game',...Object.keys(indicatorPaths)];
+  function indicatorArtwork(style,prefs) {
+    if(!Object.hasOwn(indicatorPaths,style))return '';
+    const color=themeColor(prefs.indicatorColor,'#ff4242');
+    const outline=prefs.indicatorOutline ? '#171717' : color;
+    return `<path d="${indicatorPaths[style]}" fill-rule="evenodd" fill="${color}" stroke="${outline}" stroke-width="${bound(prefs.indicatorWidth,1,8,2)}" opacity="${bound(prefs.indicatorOpacity,0,100,100)/100}"/>`;
+  }
+  function indicatorEditor() {
+    const tiles=indicatorStyles.map(style=>effectTile('indicatorStyle',style,style==='Game'?'↺':
+      `<svg viewBox="38 -6 124 54">${indicatorArtwork(style,{...defaults,indicatorColor:'#ffffff'})}</svg>`)).join('');
+    return tileGrid(tiles)+`<div class="ks-preview" style="height:140px"><svg id="ks-indicator-preview" viewBox="0 0 200 200" height="100%"></svg></div>
+      <div role="group">${[0,90,180,270].map((deg,i)=>`<button class="ks-btn" data-bearing="${deg}" aria-label="${deg}°">${['↑','→','↓','←'][i]}</button>`).join('')}</div>`+
+      effectColor('Color','indicatorColor')+rangeRow('Size','indicatorSize',50,140,'%')+
+      rangeRow('Thickness','indicatorWidth',1,8,'')+rangeRow('Opacity','indicatorOpacity',0,100,'%')+
+      toggleRow('Outline','','indicatorOutline')+rangeRow('Glow','indicatorGlow',0,12,'px')+
+      selectRow('Animation','','indicatorMotion',optionNames(['Instant','Fade Out','Pulse']))+rangeRow('Duration','indicatorDuration',60,1500,'ms');
+  }
+  const indicatorSheet=document.createElement('style');
+  let indicatorSignature='',previewBearing=0;
+  // Only the edge style needs viewport geometry. Kirka already stores the
+  // visible bearing in the SVG group's transform.
+  let edgeSvg=null,edgeObserver=null,edgeResize=null;
+  function placeEdge(group) {
+    const path=group.querySelector(':scope > path'), m=group.getScreenCTM();
+    if(!path || !m)return;
+    const rect=edgeSvg.parentElement.getBoundingClientRect();
+    const cx=m.a*100+m.c*100+m.e,cy=m.b*100+m.d*100+m.f;
+    const dx=-m.c,dy=-m.d;
+    const horizontal=Math.abs(dx)<1e-6?Infinity:((dx>0?rect.right:rect.left)-cx)/dx;
+    const vertical=Math.abs(dy)<1e-6?Infinity:((dy>0?rect.bottom:rect.top)-cy)/dy;
+    const distance=Math.min(horizontal,vertical);
+    if(Number.isFinite(distance) && distance>0)path.style.setProperty('--ks-indicator-edge',(94-distance)+'px');
+  }
+  function bindEdge() {
+    if(state.indicatorStyle==='Screen Edge' && edgeSvg?.isConnected)return;
+    edgeObserver?.disconnect();edgeResize?.disconnect();edgeSvg=null;
+    if(state.indicatorStyle!=='Screen Edge')return;
+    edgeSvg=document.querySelector('.damage-indicator-container svg.damage-svg[viewBox="0 0 200 200"]');
+    if(!edgeSvg)return;
+    const refresh=()=>edgeSvg?.querySelectorAll('g.damage-group').forEach(placeEdge);
+    edgeObserver=new MutationObserver(refresh);
+    edgeObserver.observe(edgeSvg,{childList:true,subtree:true,attributes:true,attributeFilter:['transform']});
+    edgeResize=new ResizeObserver(refresh);edgeResize.observe(edgeSvg.parentElement);
+    refresh();
+  }
+  function configureIndicator() {
+    const style=state.indicatorStyle;
+    bindEdge();
+    if(!Object.hasOwn(indicatorPaths,style)){
+      indicatorSheet.remove();indicatorSignature='';return;
+    }
+    const signature=effectFields['Damage Indicator'].map(key=>state[key]).join('|');
+    if(signature===indicatorSignature)return;
+    indicatorSignature=signature;
+    if(!CSS.supports('d','path("M0 0 L1 1")'))return;
+    const target='.damage-indicator-container svg.damage-svg[viewBox="0 0 200 200"] .damage-group > path';
+    const color=themeColor(state.indicatorColor,'#ff4242'),glow=bound(state.indicatorGlow,0,12,0);
+    const scale=bound(state.indicatorSize,50,140,100)/100;
+    const animation=state.indicatorMotion==='Fade Out'?'ks-indicator-fade':state.indicatorMotion==='Pulse'?'ks-indicator-pulse':'none';
+    indicatorSheet.textContent=`@keyframes ks-indicator-fade{to{opacity:0}}@keyframes ks-indicator-pulse{50%{opacity:.35}}
+      ${target}{d:path("${indicatorPaths[style]}");fill:${color};fill-rule:evenodd;stroke:${state.indicatorOutline?'#171717':color};stroke-width:${bound(state.indicatorWidth,1,8,2)};scale:${scale};translate:0 ${style==='Screen Edge'?'var(--ks-indicator-edge,0px)':'0px'};transform-origin:100px 20px;filter:opacity(${bound(state.indicatorOpacity,0,100,100)}%) ${glow?'drop-shadow(0 0 '+glow+'px '+color+')':''};animation:${animation} ${bound(state.indicatorDuration,60,1500,400)}ms ease-out both}`;
+    if(!indicatorSheet.isConnected)document.head.append(indicatorSheet);
+  }
+  function updateIndicatorPreview(test=false) {
+    const svg=$('ks-indicator-preview');
+    if(!svg)return;
+    const scale=bound(state.indicatorSize,50,140,100)/100;
+    svg.innerHTML=`<g transform="rotate(${previewBearing} 100 100)"><g transform="translate(100 20) scale(${scale}) translate(-100 -20)">${indicatorArtwork(state.indicatorStyle==='Game'?'Classic':state.indicatorStyle,state)}</g></g><circle cx="100" cy="100" r="3" fill="currentColor"/>`;
+    const path=svg.querySelector('path');
+    if(!path)return;
+    const glow=bound(state.indicatorGlow,0,12,0);
+    path.style.filter=glow?'drop-shadow(0 0 '+glow+'px '+themeColor(state.indicatorColor,'#ff4242')+')':'none';
+    if(test)path.animate(state.indicatorMotion==='Pulse'?[{opacity:1},{opacity:.35},{opacity:1}]:
+      state.indicatorMotion==='Fade Out'?[{opacity:1},{opacity:0}]:[{opacity:1},{opacity:1}],{duration:bound(state.indicatorDuration,60,1500,400)});
+  }
+  function effectTile(key,style,art) {
+    return `<button type="button" class="ks-btn" data-effect-key="${key}" data-effect-choice="${esc(style)}" aria-pressed="${state[key]===style}" title="${esc(L(style))}" aria-label="${esc(L(style))}" style="width:48px;height:48px;padding:7px;${state[key]===style?'border-color:var(--ks-accent,#ffad37)':''}">${art}</button>`;
+  }
+  function tileGrid(tiles) {
+    return '<div class="ks-card" style="display:grid;grid-template-columns:repeat(auto-fill,48px);gap:6px">'+tiles+'</div>';
+  }
+  const killSymbols={Game:'↺',Burst:'✷',Ripple:'◎',Diamond:'◆'};
+  const digitStyles=['Game','Classic','Solid','Bold','Outline','Neon','Glow','Pixel','Shadow','Gradient','Minimal'];
+  const digitFonts=['Game Default','Arial','Impact','Roboto','Orbitron','Rajdhani','Exo 2','Consolas','Montserrat','Barlow','Pixel','Arcade','Georgia'];
+  function damageEditor() {
+    const tiles=digitStyles.map(style=>effectTile('damageStyle',style,style==='Game'?'↺':
+      `<canvas width="76" height="76" style="width:100%;height:100%" data-digit-tile="${style}"></canvas>`)).join('');
+    return tileGrid(tiles)+`<div class="ks-preview" style="height:100px;display:grid;place-items:center"><canvas id="ks-damage-preview" width="510" height="100" style="max-width:100%"></canvas></div>`+
+      selectRow('Damage font','','damageFont',optionNames(digitFonts))+rangeRow('Size','damageSize',90,190,'px')+
+      selectRow('Font weight','','damageWeight',[{value:'400',label:'400'},{value:'700',label:'700'}])+
+      effectColor('Color','damageColor')+effectColor('Secondary color','damageSecondColor')+
+      effectColor('Outline color','damageOutlineColor')+rangeRow('Outline thickness','damageOutlineWidth',0,12,'px')+
+      rangeRow('Shadow','damageShadow',0,12,'px')+rangeRow('Glow','damageGlow',0,18,'px')+
+      rangeRow('Opacity','damageOpacity',0,100,'%')+
+      selectRow('Animation','','damageMotion',optionNames(['Game','Fade Out','Pulse']));
+  }
+  function updateDamagePreview() {
+    const canvas=$('ks-damage-preview');
+    if(!canvas)return;
+    const art=window.__KS_DAMAGE_ART__;
+    if(!art)return;
+    function paint(target,values,style){
+      const ctx=target.getContext('2d');ctx.clearRect(0,0,target.width,target.height);
+      const prefs={...state,damageStyle:style};
+      const scale=target.height/228,step=target.width/values.length;
+      for(let i=0;i<values.length;i++){
+        const digits=values[i];
+        ctx.save();ctx.translate(step*(i+.5),target.height/2);ctx.scale(scale,scale);
+        ctx.font='600 166px "Exo 2", sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+        for(let j=0;j<digits.length;j++){
+          const x=(j-(digits.length-1)/2)*104;
+          if(style==='Game'){ctx.fillStyle='#fff';ctx.fillText(digits[j],x,0);}
+          else art.draw(ctx,digits[j],x,0,prefs,CanvasRenderingContext2D.prototype.fillText);
+        }
+        ctx.restore();
+      }
+    }
+    paint(canvas,['7','32','105'],state.damageStyle);
+    if(canvas.dataset.motion!==state.damageMotion || canvas.dataset.style!==state.damageStyle){
+      canvas.dataset.motion=state.damageMotion;canvas.dataset.style=state.damageStyle;
+      canvas.getAnimations().forEach(animation=>animation.cancel());
+      if(state.damageStyle!=='Game' && state.damageMotion!=='Game'){
+        const frames=state.damageMotion==='Pulse'?[1,.35,1,.35,1,0]:[1,.46,.1,0];
+        canvas.animate(frames.map(opacity=>({opacity})),{duration:900});
+      }
+    }
+    for(const tile of $('ks-body').querySelectorAll('[data-digit-tile]'))paint(tile,['8'],tile.dataset.digitTile);
+  }
+  const projectileLooks={
+    Game:'↺',Classic:'●',Laser:'━',Fire:'♨',Neon:'◎',Plasma:'◉',Energy:'✦',Electric:'ϟ',
+    Ice:'❄',Pulse:'∿',Spark:'✴',Rainbow:'🌈',Cosmic:'✧',Pixel:'▪',Solid:'━',Gradient:'▒'
+  };
+  const trailLookNames=['Game','Solid','Laser Beam','Fire Trail','Neon Trail','Plasma Trail','Electric Trail','Ice Trail','Energy Trail','Spark Trail','Rainbow Trail','Gradient Trail','Pixel Trail','Cosmic Trail','Pulse Trail'];
+  function shortLook(style){
+    return style==='Laser Beam'?'Laser':style.replace(/ Trail$/,'');
+  }
+  function projectileEditor(group){
+    const isShot=group==='shot', key=group+'Style';
+    const choices=isShot?Object.keys(projectileLooks).filter(x=>x!=='Solid' && x!=='Gradient'):trailLookNames;
+    const tiles=choices.map(style=>effectTile(key,style,projectileLooks[shortLook(style)])).join('');
+    return tileGrid(tiles)+'<div class="ks-preview" style="height:78px;display:grid;place-items:center;overflow:hidden"><span id="ks-projectile-preview" aria-hidden="true"></span></div>'+
+      effectColor('Color',group+'Color')+effectColor('Secondary color',group+'SecondColor')+
+      (isShot?rangeRow('Brightness','shotBrightness',20,180,'%')+rangeRow('Size','shotSize',35,100,'%'):
+        rangeRow('Gradient','trailGradient',0,100,'%')+rangeRow('Thickness','trailWidth',25,100,'%')+
+        rangeRow('Length','trailLength',10,100,'%')+rangeRow('Fade','trailFade',0,100,'%'))+
+      rangeRow('Opacity',group+'Opacity',0,100,'%')+rangeRow('Glow',group+'Glow',0,100,'%')+
+      rangeRow('Animation',group+'Animation',0,150,'%');
+  }
+  function updateProjectilePreview(){
+    const el=$('ks-projectile-preview');
+    if(!el)return;
+    const shot=selectedTab==='Bullet',group=shot?'shot':'trail';
+    const style=shortLook(state[group+'Style']),native=style==='Game';
+    const color=native?'#ffffff':themeColor(state[group+'Color'],'#ffffff');
+    const second=themeColor(state[group+'SecondColor'],'#ffffff');
+    const size=native?1:bound(state[shot?'shotSize':'trailWidth'],25,100,100)/100;
+    el.style.cssText='display:block;text-align:center;border-radius:4px;line-height:1;';
+    el.style.color=color;
+    el.style.opacity=native?'.65':String(bound(state[group+'Opacity'],0,100,100)/100);
+    el.style.filter='brightness('+(shot&&!native?bound(state.shotBrightness,20,180,100):100)+'%)';
+    const glow=native?0:bound(state[group+'Glow'],0,100,0)/9;
+    if(shot){
+      el.style.fontSize=32*size+'px';el.style.textShadow='1px 0 '+second+', 0 0 '+glow+'px '+color;
+      el.textContent=native?'•':projectileLooks[style];
+    }else{
+      el.textContent='';
+      el.style.width=(native?100:bound(state.trailLength,10,100,100)*1.8)+'px';
+      el.style.height=Math.max(2,7*size)+'px';el.style.boxShadow='0 0 '+glow+'px '+color;
+      const start=native?color:'color-mix(in srgb,'+color+' '+(100-bound(state.trailGradient,0,100,0))+'%,'+second+')';
+      el.style.background=style==='Rainbow'?'linear-gradient(90deg,red,gold,lime,cyan,violet)':
+        'linear-gradient(90deg,'+start+', '+color+')';
+      if(!native)el.style.maskImage='linear-gradient(90deg,rgba(0,0,0,'+(1-bound(state.trailFade,0,100,15)/100)+'),#000)';
+    }
+    el.getAnimations().forEach(x=>x.cancel());
+    const strength=native?0:bound(state[group+'Animation'],0,150,100);
+    if(strength)el.animate([{transform:'translateX(-12px)'},{transform:'translateX(12px)'}],{duration:90000/strength,iterations:2,direction:'alternate'});
+  }
+  const holeLooks={Game:'↺',Classic:'●',Dark:'⬤',Burn:'◉',Neon:'◎',Energy:'✦',Plasma:'✺',Ice:'❄',Electric:'ϟ',Cracked:'✴',Pixel:'▪',Minimal:'•'};
+  function holeEditor(){
+    return tileGrid(Object.entries(holeLooks).map(([style,art])=>effectTile('holeStyle',style,art)).join(''))+
+      '<div class="ks-preview" style="height:84px;display:grid;place-items:center"><span id="ks-hole-preview" aria-hidden="true"></span></div>'+
+      effectColor('Color','holeColor')+selectRow('Texture','','holeTexture',optionNames(['Solid','Grain','Grid','Rings']))+
+      rangeRow('Size','holeSize',25,100,'%')+rangeRow('Opacity','holeOpacity',0,100,'%')+
+      rangeRow('Outline','holeOutline',0,100,'%')+rangeRow('Glow','holeGlow',0,100,'%');
+  }
+  function updateHolePreview(){
+    const el=$('ks-hole-preview');if(!el)return;
+    const native=state.holeStyle==='Game', color=native?'#161616':themeColor(state.holeColor,'#ed803c');
+    el.style.cssText='display:grid;place-items:center;line-height:1;';
+    el.textContent=native?'':holeLooks[state.holeStyle];
+    const side=native?30:bound(state.holeSize,25,100,90)*.46;
+    el.style.width=el.style.height=el.style.fontSize=side+'px';el.style.color=color;
+    if(native)el.style.background=color;
+    else{
+      el.style.opacity=String(bound(state.holeOpacity,0,100,100)/100);
+      el.style.webkitTextStroke=(bound(state.holeOutline,0,100,0)/40)+'px #161616';
+      el.style.textShadow='0 0 '+bound(state.holeGlow,0,100,0)/9+'px '+color;
+      const pattern={Grid:'repeating-linear-gradient(45deg,transparent 0 3px,#0007 3px 4px)',Rings:'repeating-radial-gradient(transparent 0 2px,#0007 2px 3px)',Grain:'repeating-conic-gradient(#0006 0 25%,transparent 0 50%)'};
+      if(Object.hasOwn(pattern,state.holeTexture)){
+        el.style.backgroundImage=pattern[state.holeTexture];el.style.backgroundColor=color;el.style.backgroundClip='text';el.style.color='transparent';
+        if(state.holeTexture==='Grain')el.style.backgroundSize='4px 4px';
+      }
+    }
+  }
+  function killEditor() {
+    return tileGrid(Object.entries(killSymbols).map(([style,symbol])=>effectTile('killStyle',style,symbol)).join(''))+
+      `<div class="ks-preview" style="height:100px;display:grid;place-items:center"><span id="ks-kill-preview" style="font-size:34px"></span></div>`+
+      effectColor('Color','killColor')+rangeRow('Size','killSize',16,72,'px')+rangeRow('Duration','killDuration',120,1000,'ms');
+  }
+  function styleKillSymbol(el) {
+    el.textContent=killSymbols[state.killStyle]||killSymbols.Game;
+    el.style.fontSize=bound(state.killSize,16,72,34)+'px';
+    el.style.color=themeColor(state.killColor,'#ffb839');
+  }
+  function animateKillSymbol(el) {
+    return el.animate([{opacity:1,transform:'scale(.6)'},{opacity:0,transform:'translateY(-45%) scale(1.7)'}],
+      {duration:bound(state.killDuration,120,1000,480),easing:'ease-out'});
+  }
+  function updateKillPreview(test=false) {
+    const el=$('ks-kill-preview');
+    if(!el)return;
+    styleKillSymbol(el);
+    if(test && state.killStyle!=='Game'){
+      el.getAnimations().forEach(animation=>animation.cancel());
+      animateKillSymbol(el);
+    }
   }
   function colorRows(group,palette) {
     return Object.entries(group).map(([key,[role,label]])=>
@@ -2922,6 +3267,13 @@
           `<div class="ks-row"><div><div class="ks-label">Native resolution / Pixel Perfect</div><div class="ks-desc">Resets page zoom to 100%; does not change the game engine framebuffer.</div></div><button class="ks-btn primary" data-action="pixel-perfect">Use native monitor scaling</button></div>`+
           `</div></div><p class="ks-hint">Use cautiously: CSS blur can make text less sharp and may add GPU work. Start with softness 0.</p>`+
           `<p class="ks-hint">Pixel-perfect mode uses native display scaling. WebGL anti-aliasing and internal render scale remain controlled by Kirka.io.</p>`;
+      case 'Hitmarker': return markerEditor();
+      case 'Kill Animation': return killEditor();
+      case 'Damage Indicator': return indicatorEditor();
+      case 'Bullet': return projectileEditor('shot');
+      case 'Bullet Trail': return projectileEditor('trail');
+      case 'Bullet Holes': return holeEditor();
+      case 'Damage numbers': return damageEditor();
       case 'Crosshair':
         return title('Custom Crosshair', 'Create a fully customized visual overlay. No aim assistance or gameplay automation.') +
           `<div class="ks-note ks-crosshair-advice">${state.language==='hu'?'A KS-célkereszt automatikusan elrejti a játék pontját, vonalait és körvonalát.':'The KS crosshair automatically hides the game dot, lines and outline.'}</div>` +
@@ -2959,7 +3311,7 @@
           selectRow('Preview background','Change only the preview background; this does not affect the game.','previewBackground',[
             {value:'default',label:'Default'},{value:'black',label:'Black'},{value:'white',label:'White'}]) +
           `<p class="ks-hint">Preview uses the same vector drawing as the in-game overlay. Center dot and outlines are independent.</p>` +
-          `</div></aside></div>` + combatSettings();
+          `</div></aside></div>` ;
       case 'Appearance': {
         const palette=resolvedPalette();
         return title('Appearance & Themes','Customize the appearance of KS Client and Kirka menus.') +
@@ -3536,7 +3888,7 @@
     updateSidebarLanguage();
     $('ks-body').innerHTML = `<nav class="ks-subtabs" aria-label="Settings section">`+
       group.items.map(t=>`<button class="ks-subtab ${selectedTab===t?'active':''}" data-tab="${esc(t)}" aria-current="${selectedTab===t?'page':'false'}">${translateTab(t)}</button>`).join('')+
-      `</nav>`+tabContent()+sectionResetMarkup()+
+      `</nav>`+nativeEffectStatus(selectedTab)+tabContent()+sectionResetMarkup()+
       (["Weapon Studio","Resource Swapper","Plugins","Lobby","Friends & Profiles","Inventory & Market","KS Analytics"].includes(selectedTab)
         ? `<div class="ks-note" id="ks-wk-status">${esc(window.__KS_WORKSHOP__?.getStatus()||'Ready')}</div>`:'');
     if(group.key==='Workshop')$('ks-body').querySelector('.ks-subtabs')?.insertAdjacentHTML('afterend',
@@ -3553,6 +3905,7 @@
     updateDiagnosticsUI();
     updateStabilityDiagnostics();
     updateComfortPreview();
+    updateMarkerPreview();updateIndicatorPreview();updateKillPreview();updateDamagePreview();updateProjectilePreview();updateHolePreview();
     paintGraphs();
   }
 
@@ -3778,21 +4131,37 @@
       state.fpsSource!=='kirka' ? 'block':'none';
   }
   const markerSheet=document.createElement('style');
+  let markerGeneration=0,markerSignature='';
   function configureMarker(){
-    if(state.markerStyle==='Game'){markerSheet.remove();return;}
-    const size=Math.max(12,Math.min(96,Number(state.markerSize)||28));
-    const gap=Math.min(14,Math.max(1,Number(state.markerGap)||4));
-    const width=Math.min(8,Math.max(1,Number(state.markerWidth)||3));
-    const color=themeColor(state.markerColor,'#ffffff');
-    const paths={Cross:`M2 2L${16-gap} ${16-gap} M30 2L${16+gap} ${16-gap} M2 30L${16-gap} ${16+gap} M30 30L${16+gap} ${16+gap}`,
-      Plus:`M0 16H${16-gap} M32 16H${16+gap} M16 0V${16-gap} M16 32V${16+gap}`,
-      Ring:`M16 ${16-gap}a${gap} ${gap} 0 1 1 -0.01 0Z`,
-      Diamond:`M16 ${16-gap}L${16+gap} 16 16 ${16+gap} ${16-gap} 16Z`};
-    if(!Object.hasOwn(paths,state.markerStyle)){markerSheet.remove();return;}
-    const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="${paths[state.markerStyle]}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/></svg>`;
-    markerSheet.textContent=`.hitmark-cont .hitmark>svg{visibility:hidden!important}.hitmark-cont .hitmark::after{content:"";position:absolute;pointer-events:none;width:${size}px;height:${size}px;background:center/contain no-repeat url("data:image/svg+xml,${encodeURIComponent(svg)}")}`;
-    if(!markerSheet.isConnected)document.head.append(markerSheet);
+    const allowed=state.markerStyle!=='Game' && confirmedMarkersEnabled();
+    const signature=allowed ? effectFields.Hitmarker.map(key=>state[key]).join('|') : 'Game';
+    if(signature===markerSignature)return;
+    markerSignature=signature;
+    const generation=++markerGeneration,svg=allowed ? markerArtwork(state.markerStyle,state) : '';
+    markerSheet.remove();
+    if(!svg)return;
+    const url='data:image/svg+xml,'+encodeURIComponent(svg);
+    const size=bound(state.markerSize,12,96,28);
+    const motion=Object.hasOwn(markerMotions,state.markerMotion) ? state.markerMotion : 'Instant';
+    const frames=markerMotions[motion].map((frame,i,list)=>{
+      const time=100*(frame.offset ?? i/(list.length-1));
+      return time+'%{'+(frame.transform?'transform:'+frame.transform+';':'')+(frame.opacity!==undefined?'opacity:'+frame.opacity+';':'')+'}';
+    }).join('');
+    const image=new Image();image.src=url;
+    image.decode().then(()=>{
+      if(generation!==markerGeneration)return;
+      const selector='.hitmark-cont .hitmark:has(>svg)';
+      markerSheet.textContent='@keyframes ks-marker-motion{'+frames+'}'+selector+'>svg{visibility:hidden!important}'+selector+'::after{content:"";position:absolute;left:50%;top:50%;translate:-50% -50%;pointer-events:none;width:'+size+'px;height:'+size+'px;background:center/contain no-repeat url("'+url+'");animation:ks-marker-motion '+bound(state.markerDuration,40,1000,220)+'ms linear both}';
+      document.head.append(markerSheet);
+    }).catch(()=>{});
   }
+  document.addEventListener('pointerlockchange',configureMarker);
+  window.addEventListener('storage',event=>{
+    if(event.key===null || event.key?.startsWith('SETTINGS___SETTING/')){
+      configureMarker();configureIndicator();
+      if(open && nativeEffects[selectedTab])renderTab();
+    }
+  });
   let previousKills=null,killRoute='',killAnimation=null;
   const gameRuntime=window.__KS_GAME_RUNTIME__;
   function resetKills(){
@@ -3806,6 +4175,7 @@
   resetKills();
   gameRuntime?.on('route',resetKills);
   gameRuntime?.on('scene',resetKills);
+  gameRuntime?.on('refresh',()=>{if(state.indicatorStyle==='Screen Edge' && !edgeSvg?.isConnected)bindEdge();});
   document.addEventListener('visibilitychange',resetKills);
   gameRuntime?.on('stats',({detail})=>{
     const current=detail.kills, path=location.pathname;
@@ -3814,11 +4184,10 @@
     if(!earned || !matchVisible() || !['Burst','Ripple','Diamond'].includes(state.killStyle))return;
     killAnimation?.remove();
     const el=document.createElement('span');
-    el.style.cssText='position:fixed;left:50%;top:48%;pointer-events:none;font:900 34px system-ui;text-shadow:0 2px 6px #000;';
-    el.style.color=themeColor(state.killColor,'#ffb839');
-    el.textContent={Burst:'✷',Ripple:'◎',Diamond:'◆'}[state.killStyle];
+    el.style.cssText='position:fixed;left:50%;top:48%;translate:-50% -50%;pointer-events:none;font:900 34px system-ui;text-shadow:0 2px 6px #000;';
+    styleKillSymbol(el);
     killAnimation=el;shadow.append(el);
-    const motion=el.animate([{opacity:1,transform:'translate(-50%,-50%) scale(.6)'},{opacity:0,transform:'translate(-50%,-95%) scale(1.7)'}],{duration:480,easing:'ease-out'});
+    const motion=animateKillSymbol(el);
     motion.onfinish=()=>el.remove();
   });
   function syncCrosshair(){
@@ -4057,7 +4426,7 @@
     $('ks-frame-hud').hidden=low||!isGamePage||open||!state.frametimeHUD||!state.showHUD||state.minimalHUD;
     const fpsNode = $('ks-fps');
     syncMatchFPS();
-    configureMarker();
+    configureMarker();configureIndicator();
     if(!matchVisible())killAnimation?.remove();
     fpsNode.style.left = state.fpsPosition === 'top-left' ? '18px' : 'auto';
     fpsNode.style.right = state.fpsPosition === 'top-left' ? 'auto' : '18px';
@@ -4124,9 +4493,11 @@
   }
 
   let settingsSnapshot=null,priorFocus=null;
-  function restoreSettingsSnapshot() {
+  function restoreSettingsSnapshot(keepEffects=false) {
     if(!settingsSnapshot)return;
-    state={...defaults,...settingsSnapshot.state};
+    const savedEffects={};
+    if(keepEffects)for(const keys of Object.values(effectFields))for(const key of keys)savedEffects[key]=state[key];
+    state={...defaults,...settingsSnapshot.state,...savedEffects};
     browserPrefs={...settingsSnapshot.browser};
     save();
     applyGameTarget();
@@ -4242,6 +4613,22 @@
     if(k==='fpsLimit'){state.smoothPreset='Native';state.fpsMode='fixed';}
     if(k==='language' && !Object.hasOwn(languageNames,value))return;
     state[k] = value;
+    if(effectFields['Bullet Holes'].includes(k)||effectFields.Bullet.includes(k)||effectFields['Bullet Trail'].includes(k)||effectFields['Damage numbers'].includes(k)){
+      save();
+      const status=$('ks-body').querySelector('.ks-note[role="status"]');
+      if(status && nativeEffects[selectedTab])status.outerHTML=nativeEffectStatus(selectedTab);
+      if(selectedTab==='Bullet Holes')updateHolePreview();
+      if(selectedTab==='Damage numbers')updateDamagePreview();
+      if(selectedTab==='Bullet'||selectedTab==='Bullet Trail')updateProjectilePreview();
+      return;
+    }
+    if(effectFields['Damage Indicator'].includes(k)){
+      save();configureIndicator();updateIndicatorPreview();return;
+    }
+    if(effectFields['Kill Animation'].includes(k)){save();updateKillPreview(k==='killDuration');return;}
+    if(effectFields.Hitmarker.includes(k)){
+      save(); configureMarker(); updateMarkerPreview(); return;
+    }
     if(k==='fpsLimit')window.__KS_FRAME_PACER__?.setLimit(value);
     save();
     if(k==='gameListFilters')window.__KS_INTEGRATION__?.refresh?.();
@@ -4444,6 +4831,24 @@
       e.preventDefault();e.stopPropagation();e.target.value='';updateSettingsSearch('');
     }
   });
+  $('ks-body').addEventListener('click',event=>{
+    const tile=event.target.closest('[data-effect-choice]');
+    if(tile){
+      const {effectKey:key,effectChoice:choice}=tile.dataset;
+      if(key==='indicatorStyle' && indicatorStyles.includes(choice)){setSetting(key,choice);renderTab();updateIndicatorPreview(true);}
+      if(key==='damageStyle' && digitStyles.includes(choice)){setSetting(key,choice);renderTab();}
+      if((key==='shotStyle' && Object.hasOwn(projectileLooks,choice)) || (key==='trailStyle' && trailLookNames.includes(choice))){setSetting(key,choice);renderTab();}
+      if(key==='holeStyle' && Object.hasOwn(holeLooks,choice)){setSetting(key,choice);renderTab();}
+      if(key==='killStyle' && Object.hasOwn(killSymbols,choice)){setSetting(key,choice);renderTab();updateKillPreview(true);}
+    }
+    const bearing=event.target.closest('[data-bearing]');
+    if(bearing){previewBearing=Number(bearing.dataset.bearing);updateIndicatorPreview(true);}
+    const button=event.target.closest('[data-marker-choice]');
+    if(button && markerStyles.includes(button.dataset.markerChoice)){
+      setSetting('markerStyle',button.dataset.markerChoice);renderTab();updateMarkerPreview(true);
+    }
+    if(event.target.closest('[data-action="marker-test"]'))updateMarkerPreview(true);
+  });
   $('ks-body').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)navigateSettingsTab(b.dataset.tab);});
   shadow.addEventListener('pointerdown',e=>{if(activePopup&&!e.composedPath().includes(activePopup)&&!e.composedPath().includes(activeSelect))closeCustomSelect();},true);
   shadow.addEventListener('keydown',e=>{
@@ -4456,7 +4861,7 @@
     else if(e.key==='End'){e.preventDefault();opts[opts.length-1]?.focus();}
   },true);
   $('ks-body').addEventListener('scroll',()=>{if(activePopup)closeCustomSelect();},{passive:true});
-  $('ks-close').addEventListener('click', () => {restoreSettingsSnapshot();show(false);});
+  $('ks-close').addEventListener('click', () => {restoreSettingsSnapshot(true);show(false);});
   $('ks-cancel').addEventListener('click', () => {restoreSettingsSnapshot();show(false);});
   $('ks-apply').addEventListener('click', () => {settingsSnapshot=null;save();show(false);});
   $('ks-reset-main').addEventListener('click',()=>{
@@ -4549,7 +4954,7 @@
       if(k!=='uiScale')setSetting(k,v);
       const val = $('ks-body').querySelector(`[data-for="${k}"]`);
       const suffix=k==='eyeSoftness'?'/10 px':(k === 'size' || k === 'gap' || k === 'thickness' ? 'px' : '%');
-      if (val) val.textContent = (k==='uiScale'?v:state[k]) + suffix;
+      if (val) val.textContent = (k==='uiScale'?v:state[k]) + (val.dataset.unit ?? suffix);
     }
   });
 
@@ -4787,7 +5192,7 @@
       recording=null;renderTab();return;
     }
     recording=null;
-    if(e.key==='Escape'&&open){e.preventDefault();e.stopImmediatePropagation();restoreSettingsSnapshot();show(false);return;}
+    if(e.key==='Escape'&&open){e.preventDefault();e.stopImmediatePropagation();restoreSettingsSnapshot(true);show(false);return;}
     const action=Object.entries(keys()).find(([,v])=>v===chord)?.[0];
     if(!action||action==='Screenshot'&&(!state.gameScreenshotKey||open||!isGamePage))return;
     if(e.composedPath().some(el=>el instanceof HTMLElement&&(el.isContentEditable||el.matches('input,textarea,select,[role="textbox"]'))))return;

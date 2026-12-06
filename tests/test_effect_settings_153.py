@@ -1,0 +1,97 @@
+"""Exercise Effects through the KS panel, including cancellation and native fallback."""
+import json
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+app = Path(__file__).resolve().parents[1] / 'electron-app'
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(args=['--no-sandbox'])
+    page = browser.new_page()
+    page.route('https://kirka.io/**', lambda route: route.fulfill(content_type='text/html', body='<body><div class="game-interface"><canvas id="game"></canvas></div></body>'))
+    page.goto('https://kirka.io/games/effects-test')
+    page.evaluate("""() => {
+        for(const [key,value] of [
+          ['HITMARKER___SETTING/HITMARKER_ENABLED___SETTING','1'],
+          ['HITMARKER___SETTING/HITMARKER_PREDICT___SETTING','1'],
+          ['GRAPHICS___SETTING/DAMAGE_INDICATOR___SETTING','0']
+        ]) localStorage.setItem('SETTINGS___SETTING/'+key,value);
+        window.__KS_NATIVE__={post:()=>{}};
+    }""")
+    page.evaluate('d=>window.__KS_DAMAGE_DIGITS__=d',json.loads((app/'assets/damage-digits.json').read_text()))
+    page.add_script_tag(path=app/'overlay/damage_art.js')
+    page.add_script_tag(path=app/'overlay/game_runtime.js')
+    page.add_script_tag(path=app/'overlay/overlay.js')
+    page.evaluate('window.__KS_CLIENT__.open()')
+    page.locator('#ks-nav [data-group="Effects"]').click()
+    page.locator('#ks-body [data-tab="Kill Animation"]').click()
+    page.locator('[data-effect-choice="Burst"]').click()
+    size=page.locator('input[data-setting="killSize"]')
+    size.fill('53')
+    expect(page.locator('#ks-kill-preview')).to_have_css('font-size','53px')
+    page.locator('#ks-body [data-tab="Hitmarker"]').click()
+    expect(page.locator('#ks-body [role=status]').first).to_contain_text('Disable hit prediction')
+    choices = page.locator('[data-marker-choice]')
+    assert choices.count() == 16
+    page.locator('[data-marker-choice="Heart"]').click()
+    expect(page.locator('#ks-marker-preview svg path')).to_have_count(1)
+    page.locator('[data-action="marker-test"]').click()
+    page.locator('#ks-close').click()
+    read_pref = "(key)=>JSON.parse(localStorage.getItem('ksclient.settings.alpha'))[key]"
+    assert page.evaluate(read_pref,'markerStyle')=='Heart'
+    page.evaluate("""document.body.insertAdjacentHTML('beforeend','<div class="hitmark-cont"><div class="hitmark"><svg width="25" height="25"></svg></div></div>')""")
+    read_art = "getComputedStyle(document.querySelector('.hitmark'),'::after').backgroundImage"
+    assert page.evaluate(read_art)=='none'
+    page.evaluate("""localStorage.setItem('SETTINGS___SETTING/HITMARKER___SETTING/HITMARKER_PREDICT___SETTING','0');
+        document.dispatchEvent(new Event('pointerlockchange'))""")
+    page.wait_for_function(read_art+"!=='none'")
+    assert page.evaluate("getComputedStyle(document.querySelector('.hitmark svg')).visibility")=='hidden'
+    page.evaluate('window.__KS_CLIENT__.open()')
+    page.locator('[data-marker-choice="Triangle"]').click()
+    page.locator('#ks-cancel').click()
+    assert page.evaluate(read_pref,'markerStyle')=='Heart'
+    page.evaluate('window.__KS_CLIENT__.open()')
+    page.locator('[data-marker-choice="Game"]').click()
+    assert page.evaluate(read_art)=='none'
+    assert page.evaluate("getComputedStyle(document.querySelector('.hitmark svg')).visibility")=='visible'
+    page.locator('#ks-body [data-tab="Damage Indicator"]').click()
+    expect(page.locator('#ks-body [role=status]').first).to_contain_text('Off')
+    page.locator('[data-effect-choice="Arrow"]').click()
+    page.locator('[data-bearing="270"]').click()
+    assert page.locator('#ks-indicator-preview > g').get_attribute('transform')=='rotate(270 100 100)'
+    page.keyboard.press('Escape')
+    assert page.evaluate(read_pref,'indicatorStyle')=='Arrow'
+    assert page.evaluate("localStorage.getItem('SETTINGS___SETTING/GRAPHICS___SETTING/DAMAGE_INDICATOR___SETTING')")=='0'
+    page.evaluate("""() => {
+        localStorage.setItem('SETTINGS___SETTING/GRAPHICS___SETTING/DAMAGE_INDICATOR___SETTING','1');
+        document.body.insertAdjacentHTML('beforeend','<div class="damage-indicator-container" style="position:fixed;inset:0;display:grid;place-items:center"><svg class="damage-svg" style="width:200px;height:200px;overflow:visible" viewBox="0 0 200 200"><g class="damage-group" transform="rotate(90 100 100)"><path d="M43 20L100 3L157 20Z" opacity=".55"/></g></svg></div>');
+    }""")
+    page.evaluate('window.__KS_CLIENT__.open()')
+    page.locator('[data-effect-choice="Screen Edge"]').click()
+    direction = page.locator('.damage-group')
+    expect(direction).to_have_attribute('transform','rotate(90 100 100)')
+    shift = direction.locator('path').evaluate("p=>parseFloat(p.style.getPropertyValue('--ks-indicator-edge'))")
+    assert shift < -300
+    page.locator('[data-effect-choice="Game"]').click()
+    assert direction.locator('path').evaluate("p=>getComputedStyle(p).translate")=='none'
+    assert direction.locator('path').evaluate("p=>getComputedStyle(p).opacity")=='0.55'
+    for section, label in [('Bullet','Effects → Bullets'),('Bullet Trail','Effects → Bullets'),('Bullet Holes','Effects → Holes')]:
+        page.locator('#ks-body [data-tab="'+section+'"]').click()
+        expect(page.locator('#ks-body [role=status]').first).to_contain_text(label)
+    for tab,total,choice in [('Bullet',14,'Laser'),('Bullet Trail',15,'Gradient Trail'),('Bullet Holes',12,'Cracked')]:
+        page.locator('#ks-body [data-tab="'+tab+'"]').click()
+        assert page.locator('#ks-body [data-effect-choice]').count()==total
+        page.locator('[data-effect-choice="'+choice+'"]').click()
+    page.locator('#ks-close').click()
+    assert [page.evaluate(read_pref,key) for key in ('shotStyle','trailStyle','holeStyle')]==['Laser','Gradient Trail','Cracked']
+    page.evaluate('window.__KS_CLIENT__.open()')
+    page.locator('#ks-body [data-tab="Damage numbers"]').click()
+    expect(page.locator('[data-digit-tile]')).to_have_count(10)
+    page.locator('[data-effect-choice="Gradient"]').click()
+    page.locator('select[data-setting="damageFont"]').evaluate("""el=>{el.value='Orbitron';el.dispatchEvent(new Event('change',{bubbles:true}))}""")
+    page.locator('select[data-setting="damageMotion"]').evaluate("""el=>{el.value='Pulse';el.dispatchEvent(new Event('change',{bubbles:true}))}""")
+    assert page.locator('#ks-damage-preview').evaluate("c=>c.dataset.motion==='Pulse' && c.getAnimations().length===1")
+    assert page.locator('#ks-damage-preview').evaluate("""c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3 && v>0)""")
+    page.locator('#ks-close').click()
+    assert page.evaluate(read_pref,'damageFont')=='Orbitron'
+    browser.close()
+print('PASS effect settings, native prediction fallback, explicit cancel and automatic save')

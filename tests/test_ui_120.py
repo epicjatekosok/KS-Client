@@ -19,9 +19,9 @@ def test_engine(browser,engine):
   assert page.locator('#ks-client-root').count()==1
   assert page.evaluate("""() => {
     const s=document.querySelector('#ks-client-root').shadowRoot;
-    return s.querySelectorAll('#ks-sidebar-groups .ks-tab').length;
-  }""")==7
-  assert page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-badge').textContent""")=='KS · 1.0.52'
+    return [...s.querySelectorAll('#ks-sidebar-groups .ks-tab')].map(tab=>tab.dataset.group);
+  }""")==["Graphics","Display","Effects","Gameplay","Workshop","Controls","Interface","Advanced"]
+  assert page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-badge').textContent""")=='KS · 1.0.53'
   badge=page.evaluate("""() => {
     const b=document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-badge');
     const s=getComputedStyle(b);
@@ -50,7 +50,7 @@ def test_engine(browser,engine):
   assert len(out)==1,out
   assert page.evaluate("document.location.href")== 'about:blank'
   page.close()
-  print('PASS alpha 1.0.52 Chromium UI + Discord',engine)
+  print('PASS alpha 1.0.53 Chromium UI + Discord',engine)
 with sync_playwright() as p:
   browser=p.chromium.launch(headless=True)
   for engine in ('Electron',):test_engine(browser,engine)

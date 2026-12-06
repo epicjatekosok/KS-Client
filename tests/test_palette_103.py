@@ -1,4 +1,4 @@
-"""Beta 1.0.52 UI regression: complete palettes and advanced visual-only extras."""
+"""Beta 1.0.53 UI regression: complete palettes and advanced visual-only extras."""
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
@@ -45,7 +45,7 @@ with sync_playwright() as p:
       version:root.querySelector('#ks-badge').textContent};
    }""")
   before=data()
-  assert before['version']=='KS · 1.0.52',before
+  assert before['version']=='KS · 1.0.53',before
   assert before['paletteTiles']==palettes,before
   assert before['swatches']==17 and before['saved']['gameThemeEnabled'] and before['saved']['gameFontEnabled'],before
   original={key:before['saved'][key] for key in
@@ -123,5 +123,5 @@ with sync_playwright() as p:
   expect(page.locator('#ks-cancel')).to_have_css('background-color','rgb(38, 62, 87)')
   assert not errors,(engine,errors)
   page.close()
-  print('PASS: Beta 1.0.52 37 palettes + extra appearance without changing gameplay',engine)
+  print('PASS: Beta 1.0.53 37 palettes + extra appearance without changing gameplay',engine)
  browser.close()
