@@ -66,7 +66,7 @@
     holeStyle:'Game', holeColor:'#ed803c', holeSize:90, holeOpacity:100, holeTexture:'Solid', holeOutline:0, holeGlow:0,
     shotSecondColor:'#ff8b38', shotBrightness:100, shotGlow:0, shotSize:100, shotOpacity:100, shotAnimation:100,
     trailStyle:'Game', trailColor:'#00cbff', trailSecondColor:'#9b7aff', trailGradient:0, trailWidth:100, trailLength:100, trailOpacity:100, trailGlow:0, trailFade:15, trailAnimation:100, damageStyle:'Game', damageFont:'Impact', damageColor:'#ffb839', damageSize:166,
-    damageWeight:700, damageOutlineColor:'#161616', damageOutlineWidth:0, damageShadow:0, damageGlow:0, damageOpacity:100, damageSecondColor:'#ffffff',
+    damageWeight:700, damageOutlineColor:'#161616', damageOutlineWidth:0, damageShadow:0, damageGlow:0, damageOpacity:100, damageSecondColor:'#ffffff', damageMotion:'Game',
     fpsSource: 'browser',
     showHUD: true,
     showBadge: true,
@@ -286,7 +286,7 @@
     Hitmarker:['markerStyle','markerColor','markerSize','markerWidth','markerGap','markerOpacity','markerRotation','markerOutline','markerOutlineColor','markerOutlineWidth','markerMotion','markerDuration'],
     Bullet:['shotStyle','shotColor','shotSecondColor','shotBrightness','shotGlow','shotSize','shotOpacity','shotAnimation'],
     'Bullet Trail':['trailStyle','trailColor','trailSecondColor','trailGradient','trailWidth','trailLength','trailOpacity','trailGlow','trailFade','trailAnimation'],
-    'Damage numbers':['damageStyle','damageFont','damageSize','damageColor','damageWeight','damageOutlineColor','damageOutlineWidth','damageShadow','damageGlow','damageOpacity','damageSecondColor'],
+    'Damage numbers':['damageStyle','damageFont','damageSize','damageColor','damageWeight','damageOutlineColor','damageOutlineWidth','damageShadow','damageGlow','damageOpacity','damageSecondColor','damageMotion'],
     'Damage Indicator':['indicatorStyle','indicatorColor','indicatorSize','indicatorWidth','indicatorOpacity','indicatorOutline','indicatorGlow','indicatorMotion','indicatorDuration'],
     'Bullet Holes':['holeStyle','holeColor','holeSize','holeOpacity','holeTexture','holeOutline','holeGlow']
   };
@@ -2790,7 +2790,8 @@
       effectColor('Color','damageColor')+effectColor('Secondary color','damageSecondColor')+
       effectColor('Outline color','damageOutlineColor')+rangeRow('Outline thickness','damageOutlineWidth',0,12,'px')+
       rangeRow('Shadow','damageShadow',0,12,'px')+rangeRow('Glow','damageGlow',0,18,'px')+
-      rangeRow('Opacity','damageOpacity',0,100,'%');
+      rangeRow('Opacity','damageOpacity',0,100,'%')+
+      selectRow('Animation','','damageMotion',optionNames(['Game','Fade Out','Pulse']));
   }
   function updateDamagePreview() {
     const canvas=$('ks-damage-preview');
@@ -2814,6 +2815,14 @@
       }
     }
     paint(canvas,['7','32','105'],state.damageStyle);
+    if(canvas.dataset.motion!==state.damageMotion || canvas.dataset.style!==state.damageStyle){
+      canvas.dataset.motion=state.damageMotion;canvas.dataset.style=state.damageStyle;
+      canvas.getAnimations().forEach(animation=>animation.cancel());
+      if(state.damageStyle!=='Game' && state.damageMotion!=='Game'){
+        const frames=state.damageMotion==='Pulse'?[1,.35,1,.35,1,0]:[1,.46,.1,0];
+        canvas.animate(frames.map(opacity=>({opacity})),{duration:900});
+      }
+    }
     for(const tile of $('ks-body').querySelectorAll('[data-digit-tile]'))paint(tile,['8'],tile.dataset.digitTile);
   }
   const projectileLooks={

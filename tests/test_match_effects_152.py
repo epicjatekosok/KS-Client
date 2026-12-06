@@ -11,7 +11,7 @@ with sync_playwright() as pw:
     page.goto('https://kirka.io/')
     page.evaluate("""localStorage.setItem('ksclient.settings.alpha', JSON.stringify({
         showFPS:true, killStyle:'Ripple', killSize:56, killDuration:920, markerStyle:'Diamond', shotStyle:'Fire',
-        trailStyle:'Solid', trailColor:'#00cbff', damageStyle:'Solid', damageColor:'#00ff00', damageFont:'Georgia', damageSize:166, damageWeight:700,
+        trailStyle:'Solid', trailColor:'#00cbff', damageStyle:'Solid', damageMotion:'Game', damageColor:'#00ff00', damageFont:'Georgia', damageSize:166, damageWeight:700,
         damageOutlineColor:'#161616', damageOutlineWidth:0, damageShadow:0, damageGlow:0, damageOpacity:100, damageSecondColor:'#ffffff'
     }));window.__KS_NATIVE__={post:()=>{}}""")
     page.evaluate("""localStorage.setItem('SETTINGS___SETTING/HITMARKER___SETTING/HITMARKER_ENABLED___SETTING','1');
@@ -98,6 +98,34 @@ with sync_playwright() as pw:
     assert not fps.is_visible()
     page.evaluate("""document.querySelector('.game-interface').remove();history.pushState({},'', '/');__KS_GAME_RUNTIME__.refresh()""")
     assert not fps.is_visible()
+    page.evaluate("localStorage.setItem('ksclient.settings.alpha',JSON.stringify({damageStyle:'Solid',damageMotion:'Fade Out'}))")
+    page.reload()
+    for name in ['integration_bootstrap','combat_graphics']:
+        page.add_script_tag(path=root / (name + '.js'))
+    rendered = page.evaluate("""() => {
+        const c=document.createElement('canvas');c.id='game';document.body.append(c);
+        const gl=c.getContext('webgl',{premultipliedAlpha:false});
+        const prog=gl.createProgram();
+        const vertex=`attribute vec2 point;uniform vec2 cellSize;uniform vec2 uvOffset;attribute float opacity;
+          varying vec2 vUv;varying float vOpacity;
+          void main(){vOpacity = opacity;vUv=point*cellSize+uvOffset; vec4 viewPos=vec4(0.,0.,0.,1.);
+          viewPos.xy += point;gl_Position=viewPos;}`;
+        const fragment=`precision mediump float;varying vec2 vUv;varying float vOpacity;
+          void main(){vec4 texColor=vec4(1.,0.,0.,1.);
+          float alpha = texColor.a * vOpacity;gl_FragColor=vec4(texColor.rgb,alpha);}`;
+        for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
+            const shader=gl.createShader(type);
+            gl.shaderSource(shader,src);gl.compileShader(shader);gl.attachShader(prog,shader);
+        }
+        gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+        gl.useProgram(prog);const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+        gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+        const pos=gl.getAttribLocation(prog,'point');gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
+        gl.vertexAttrib1f(gl.getAttribLocation(prog,'opacity'),.5);
+        gl.drawArrays(gl.TRIANGLES,0,3);
+        const pixel=new Uint8Array(4);gl.readPixels(75,60,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);return Array.from(pixel);
+    }""")
+    assert rendered[:3]==[255,0,0] and 62<=rendered[3]<=66, rendered
     page.evaluate("localStorage.setItem('ksclient.settings.alpha',JSON.stringify({damageStyle:'Game',shotStyle:'Game'}))")
     page.reload()
     page.add_script_tag(path=root/'combat_graphics.js')

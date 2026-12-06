@@ -88,6 +88,8 @@ with sync_playwright() as pw:
     expect(page.locator('[data-digit-tile]')).to_have_count(10)
     page.locator('[data-effect-choice="Gradient"]').click()
     page.locator('select[data-setting="damageFont"]').evaluate("""el=>{el.value='Orbitron';el.dispatchEvent(new Event('change',{bubbles:true}))}""")
+    page.locator('select[data-setting="damageMotion"]').evaluate("""el=>{el.value='Pulse';el.dispatchEvent(new Event('change',{bubbles:true}))}""")
+    assert page.locator('#ks-damage-preview').evaluate("c=>c.dataset.motion==='Pulse' && c.getAnimations().length===1")
     assert page.locator('#ks-damage-preview').evaluate("""c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3 && v>0)""")
     page.locator('#ks-close').click()
     assert page.evaluate(read_pref,'damageFont')=='Orbitron'

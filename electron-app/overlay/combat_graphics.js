@@ -7,11 +7,11 @@
   if(prefs.trailStyle==null && ['Fire','Laser','Neon','Pulse','Spark'].includes(prefs.shotStyle)){
     prefs.trailStyle=prefs.shotStyle==='Laser'?'Laser Beam':prefs.shotStyle+' Trail';
   }
-  const rendering = {shotReady:false,damageReady:false};
+  const rendering = {shotReady:false,damageReady:false,damageMotionReady:false};
   const groups = {
     hole:['holeStyle','holeColor','holeTexture','holeSize','holeOpacity','holeOutline','holeGlow'],
     shot:['shotStyle','shotColor','shotSecondColor','shotBrightness','shotGlow','shotOpacity','shotAnimation','shotSize'],
-    trail:['trailStyle','trailColor','trailSecondColor','trailGradient','trailWidth','trailLength','trailOpacity','trailGlow','trailFade','trailAnimation'],damage:['damageStyle','damageFont','damageSize','damageColor','damageWeight','damageOutlineColor','damageOutlineWidth','damageShadow','damageGlow','damageOpacity','damageSecondColor']
+    trail:['trailStyle','trailColor','trailSecondColor','trailGradient','trailWidth','trailLength','trailOpacity','trailGlow','trailFade','trailAnimation'],damage:['damageStyle','damageFont','damageSize','damageColor','damageWeight','damageOutlineColor','damageOutlineWidth','damageShadow','damageGlow','damageOpacity','damageSecondColor','damageMotion']
   };
   Object.defineProperty(window,'__KS_COMBAT_GRAPHICS__',{value:Object.freeze({
     status(group,current,defaults){
@@ -19,6 +19,7 @@
       if(!keys.length)return 'Unknown';
       if(current[keys[0]]==='Game' && (prefs[keys[0]] ?? defaults[keys[0]])==='Game')return 'Game';
       if(keys.some(key=>(prefs[key] ?? defaults[key])!==current[key]))return 'Reload required';
+      if(group==='damage' && damageMotion && !rendering.damageMotionReady)return 'Waiting for game resource';
       return rendering[(group==='trail'?'shot':group)+'Ready'] ? 'Resource applied' : 'Waiting for game resource';
     }
   })});
@@ -135,7 +136,21 @@
     });
     return {vertex,fragment,group:'hole'};
   }
-  if(!shot&&!trail&&!hole)return;
+  // The damage sprite already carries the game's opacity for this frame.
+  // Leave placement and lifetime with the renderer and shape only its fade.
+  const fades={
+    'Fade Out':'vOpacity*vOpacity',
+    Pulse:'vOpacity*(0.62+0.38*cos((1.0-vOpacity)*12.56637))'
+  };
+  const damageMotion=prefs.damageStyle && prefs.damageStyle!=='Game' && Object.hasOwn(fades,prefs.damageMotion);
+  function damageSources(vertex,fragment){
+    if(!damageMotion || !vertex.includes('uvOffset') || !vertex.includes('cellSize') ||
+       !/vOpacity\s*=\s*opacity\s*;/.test(vertex) || !/viewPos\.xy\s*\+=/.test(vertex))return null;
+    const alpha=/float\s+alpha\s*=\s*texColor\.a\s*\*\s*vOpacity\s*;/;
+    if(!alpha.test(fragment) || !/vec4\s*\(\s*texColor\.rgb\s*,\s*alpha\s*\)/.test(fragment))return null;
+    return {vertex,fragment:fragment.replace(alpha,'float alpha = texColor.a * ('+fades[prefs.damageMotion]+');'),group:'damageMotion'};
+  }
+  if(!shot&&!trail&&!hole&&!damageMotion)return;
   const installed=new WeakSet();
   window.__KS_RENDER_OBSERVER__?.onContext((gl,canvas)=>{
     if(canvas.id!=='game'||installed.has(gl))return;
@@ -162,7 +177,7 @@
       const fragment=shaders.find(s=>gl.getShaderParameter(s,gl.SHADER_TYPE)===gl.FRAGMENT_SHADER);
       const vs=vertex && gl.getShaderSource(vertex), fs=fragment && gl.getShaderSource(fragment);
       holeUniforms.delete(program);
-      const art=vs && fs && (tracerSources(vs,fs) || (gl.drawElementsInstanced && holeSources(vs,fs)));
+      const art=vs && fs && (tracerSources(vs,fs) || damageSources(vs,fs) || (gl.drawElementsInstanced && holeSources(vs,fs)));
       if(!art)return link(program);
       const replacements=[];
       try{
@@ -178,7 +193,7 @@
         for(const [old,shader] of replacements){gl.detachShader(program,shader);gl.attachShader(program,old);}
         if(!ok)link(program);
         else if(art.group==='hole')holeUniforms.set(program,gl.getUniformLocation(program,'ksHolePass'));
-        else rendering.shotReady=true;
+        else rendering[art.group==='shot'?'shotReady':'damageMotionReady']=true;
       }finally{for(const [,shader] of replacements)gl.deleteShader(shader);}
     };
   });
