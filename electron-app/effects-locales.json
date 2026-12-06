@@ -104,7 +104,12 @@
     "Filter inventory": "Leltár szűrése",
     "Item value": "Tétel összértéke",
     "Equipped skins": "Felszerelt skinek",
-    "Loading inventory": "Leltár betöltése"
+    "Loading inventory": "Leltár betöltése",
+    "Look for a newer verified release when KS Client starts.": "A KS Client indításakor ellenőrzi, van-e újabb ellenőrzött kiadás.",
+    "Download verified packages in the background when a new release is found.": "Ha van új kiadás, a kliens a háttérben letölti az ellenőrzött csomagot.",
+    "Install updates automatically": "Frissítések automatikus telepítése",
+    "Install verified downloads and restart KS Client outside a match. Requires automatic checking and downloading.": "Az ellenőrzött frissítés telepítése és a kliens újraindítása meccsen kívül történik. Az automatikus ellenőrzés és letöltés szükséges hozzá.",
+    "Presets set matching styles and colors for all seven Effects. Restart KS Client to apply all effect changes.": "A témák mind a hét effekt stílusát és színét beállítják. Az összes módosítás alkalmazásához indítsd újra a KS Clientet."
   },
   "de": {
     "Effects": "Effekte",
@@ -211,7 +216,12 @@
     "Filter inventory": "Inventar filtern",
     "Item value": "Gesamtwert des Artikels",
     "Equipped skins": "Ausgerüstete Skins",
-    "Loading inventory": "Inventar wird geladen"
+    "Loading inventory": "Inventar wird geladen",
+    "Look for a newer verified release when KS Client starts.": "Beim Start von KS Client nach einer neueren verifizierten Version suchen.",
+    "Download verified packages in the background when a new release is found.": "Verifizierte Pakete im Hintergrund herunterladen, wenn eine neue Version verfügbar ist.",
+    "Install updates automatically": "Updates automatisch installieren",
+    "Install verified downloads and restart KS Client outside a match. Requires automatic checking and downloading.": "Verifizierte Downloads installieren und KS Client außerhalb eines Matches neu starten. Automatische Suche und Downloads müssen aktiv sein.",
+    "Presets set matching styles and colors for all seven Effects. Restart KS Client to apply all effect changes.": "Die Designs legen passende Stile und Farben für alle sieben Effekte fest. Starte KS Client neu, um alle Änderungen anzuwenden."
   },
   "fr": {
     "Effects": "Effets",

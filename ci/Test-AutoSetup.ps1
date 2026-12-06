@@ -1,0 +1,46 @@
+[CmdletBinding()]
+param()
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$version = ((Get-Content -LiteralPath (Join-Path $root 'electron-app/package.json') -Raw | ConvertFrom-Json).version) -replace '-beta$',''
+$setup = Join-Path $root "KS-Client-beta-$version-Setup.exe"
+$work = Join-Path $env:RUNNER_TEMP ("ks-auto-setup-" + [guid]::NewGuid().ToString('N'))
+$folder = Join-Path $work 'Portable KS Client'
+$localData = Join-Path $work 'LocalAppData'
+$runtime = Join-Path $folder 'runtime/Electron'
+$oldLocalAppData = $env:LOCALAPPDATA
+$installer = $null
+New-Item -ItemType Directory -Path $runtime,$localData -Force | Out-Null
+try {
+    $launcher = Join-Path $folder 'KS-Client.exe'
+    $game = Join-Path $runtime 'KSClientGame.exe'
+    Copy-Item (Join-Path $root 'KS-Client.exe') $launcher
+    Copy-Item (Join-Path $root 'KS-Client.exe') $game
+    $kept = Join-Path $folder 'existing-settings-sentinel.txt'
+    Set-Content -LiteralPath $kept -Value 'preserve this'
+    $env:LOCALAPPDATA = $localData
+    $installer = Start-Process -FilePath $setup -ArgumentList @("--ks-update-target=`"$folder`"", '--ks-auto-update') -PassThru
+    if (-not $installer.WaitForExit(150000)) { throw 'Automatic setup did not finish without input' }
+    $installed = Get-Content -LiteralPath (Join-Path $runtime 'resources/app/package.json') -Raw | ConvertFrom-Json
+    if ($installed.version -ne "$version-beta") { throw 'Automatic setup installed the wrong version' }
+    if ((Get-Content -LiteralPath $kept -Raw).Trim() -ne 'preserve this') { throw 'Automatic setup lost existing local data' }
+    if (Test-Path -LiteralPath (Join-Path $folder '.ks-installed')) { throw 'Automatic setup registered a portable install' }
+    $log = Join-Path $localData "KSClient/launcher-$version.log"
+    $launched = $false
+    for ($i=0; $i -lt 100; $i++) {
+        if ((Test-Path $log) -and (Select-String -LiteralPath $log -SimpleMatch "Starting electron executable $game" -Quiet)) {
+            $launched = $true
+            break
+        }
+        Start-Sleep -Milliseconds 200
+    }
+    if (-not $launched) { throw 'Automatic setup did not relaunch the client' }
+    Write-Host 'PASS: automatic portable setup installed without a prompt, preserved data and relaunched the client'
+} finally {
+    $env:LOCALAPPDATA = $oldLocalAppData
+    if ($installer -and -not $installer.HasExited) { Stop-Process -Id $installer.Id -Force -ErrorAction SilentlyContinue }
+    Get-Process -Name 'KSClientGame','KS-Client' -ErrorAction SilentlyContinue | Where-Object {
+        $_.Path -and $_.Path.StartsWith($folder + '\', [StringComparison]::OrdinalIgnoreCase)
+    } | Stop-Process -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+}

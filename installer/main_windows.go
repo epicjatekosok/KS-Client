@@ -26,7 +26,7 @@ var installationVersion string // supplied by the embedded tested installer payl
 const uninstallKey = "KSClientTwoEngine"
 const oldUninstallKey = "KSClient"
 
-//go:embed KS-Client-beta-1.0.54-Portable.zip
+//go:embed KS-Client-beta-1.0.55-Portable.zip
 var archive []byte
 
 // Read the version actually present in the embedded, smoke-tested offline
@@ -481,12 +481,18 @@ func main() {
   installationVersion,versionError=bundledVersion()
   if versionError!=nil{message("KS Client Setup - Error","Cannot verify the installer version: "+versionError.Error(),0);return}
   releaseLabel:="Beta "+installationVersion
+ automaticUpdate:=false
  for _,arg:=range os.Args[1:] {
+  if arg=="--ks-auto-update" {automaticUpdate=true}
   if strings.HasPrefix(arg,"--ks-update-target=") {
    candidate:=strings.TrimPrefix(arg,"--ks-update-target=")
    if !safeUpdateTarget(candidate) {message("KS Client Update - Error","Update path does not contain a safe, complete KS Client installation.",0);return}
    updateTargetDir=filepath.Clean(candidate)
   }
+ }
+ if automaticUpdate && updateTargetDir=="" {
+  message("KS Client Update - Error","Automatic updates require an existing KS Client folder.",0)
+  return
  }
  selected, err := selectInstallDir()
 	if err != nil {
@@ -503,26 +509,34 @@ func main() {
 		}
 	}
 	description += "Existing browser profiles and settings will be preserved.\n\nThe Electron browser runtime is included. No build tools or download are needed during setup.\n\nProceed?"
-	if askEnglish("KS Client Setup - "+releaseLabel, description, dialogButton{"Yes", 6}, dialogButton{"No", 7}) != 6 {
+	if !automaticUpdate && askEnglish("KS Client Setup - "+releaseLabel, description, dialogButton{"Yes", 6}, dialogButton{"No", 7}) != 6 {
 		return
 	}
 	w := ksui.New("KS Client • Setup "+installationVersion, "Installing KS Client", "Dark / Amber · Electron included")
   w.Version=releaseLabel
 	w.SetButtons(ksui.Button{Label: "Close", ID: "close", Enabled: false})
-	w.OnButton = func(id string) {
-		if id == "close" {
-			w.Close()
-		} else if id == "launch" {
-			cmd := exec.Command(filepath.Join(folder, "KS-Client.exe"))
-			cmd.Dir = folder
-			if err := cmd.Start(); err == nil {
-				_ = cmd.Process.Release()
-				w.Close()
-			} else {
-				w.AddLog("Launch failed: " + err.Error())
-			}
-		}
-	}
+ launch:=func(skipUpdate bool){
+  var args []string
+  if skipUpdate{args=append(args,"--ks-skip-startup-update")}
+  cmd:=exec.Command(filepath.Join(folder,"KS-Client.exe"),args...)
+  cmd.Dir=folder
+  if err:=cmd.Start();err!=nil{w.AddLog("Launch failed: "+err.Error());return}
+  _=cmd.Process.Release()
+  w.Close()
+ }
+ w.OnButton=func(id string){
+  switch id{
+  case "close": w.Close()
+  case "launch": launch(false)
+  case "launch-old": launch(true)
+  }
+ }
+ failed:=func(){
+  buttons:=[]ksui.Button{{Label:"Close",ID:"close",Enabled:true}}
+  if automaticUpdate{buttons=append(buttons,ksui.Button{Label:"Launch KS Client",ID:"launch-old",Enabled:true})}
+  w.SetButtons(buttons...)
+ }
+
 	progressSink = func(stage, status string, pct float64) { w.Update(stage, status, pct) }
 	go func() {
 		writeLog("Starting install to: " + folder)
@@ -531,7 +545,7 @@ func main() {
 		if err != nil {
 			w.AddLog(err.Error())
 			w.Update("INSTALLATION FAILED", err.Error(), 0)
-			w.SetButtons(ksui.Button{Label: "Close", ID: "close", Enabled: true})
+			failed()
 			return
 		}
 		defer os.RemoveAll(staging)
@@ -539,7 +553,7 @@ func main() {
 			writeLog("Package extraction failed: " + err.Error())
 			w.AddLog(err.Error())
 			w.Update("PACKAGE ERROR", "Could not verify the installation package.", 0)
-			w.SetButtons(ksui.Button{Label: "Close", ID: "close", Enabled: true})
+			failed()
 			return
 		}
 		// Existing runtimes/profiles remain untouched. installFiles rolls back on failure.
@@ -557,7 +571,7 @@ func main() {
 		}
 		if err != nil {
 			w.Update("INSTALLATION FAILED", "Could not replace locked files. Close KS Client and run Setup again.", 0)
-			w.SetButtons(ksui.Button{Label: "Close", ID: "close", Enabled: true})
+			failed()
 			return
 		}
 		w.Update("REGISTERING", "Finalizing installed client…", .84)
@@ -588,6 +602,7 @@ func main() {
 		w.Update("INSTALLATION COMPLETE", "Electron was installed from the verified offline package.", 1)
 		w.AddLog("The prebuilt Electron runtime was included in this installer.")
 		w.SetButtons(ksui.Button{Label: "Close", ID: "close", Enabled: true}, ksui.Button{Label: "Launch KS Client", ID: "launch", Enabled: true})
+        if automaticUpdate{launch(true)}
 	}()
 	_ = w.Run()
 }

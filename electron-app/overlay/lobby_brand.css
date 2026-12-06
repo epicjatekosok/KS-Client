@@ -1,0 +1,6 @@
+/* Replace only the original lobby emblem. Keep Kirka's size and placement. */
+#app > .interface:has(> #left-icons):has(> #lobby-group):has(> #play) > img#logo[src*="/__logo__."] {
+  content: var(--ks-lobby-logo);
+  aspect-ratio: 220 / 127;
+  object-fit: contain;
+}

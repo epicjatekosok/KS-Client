@@ -1,5 +1,5 @@
 'use strict';
-// KS Client Beta 1.0.54: real Electron host. No WebView2 dependency.
+// KS Client Beta 1.0.55: real Electron host. No WebView2 dependency.
 const { app, BrowserWindow, ipcMain, screen, dialog, session, shell } = require('electron');
 const {execFile,spawn}=require('node:child_process');
 const fs = require('node:fs');
@@ -12,7 +12,7 @@ if (probeArg) {
   graphicsHost.runProbe(app,BrowserWindow,probeArg.slice('--ks-probe-angle='.length));
   return;
 }
-const APP_VERSION = 'Beta 1.0.54';
+const APP_VERSION = 'Beta 1.0.55';
 const GAME = 'https://kirka.io/';
 const STATS = 'https://kirka-stats.lovable.app/';
 const CLANS = 'https://kirka-clan-tracker-notpro9.lovable.app/';
@@ -22,7 +22,7 @@ const ROOT = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppDa
 const PROFILE = path.join(ROOT,'ElectronProfile');
 const PREFS_FILE = path.join(ROOT, 'browser-settings.json');
 const UPDATE_PREFS_FILE = path.join(ROOT, 'updater-preferences.json');
-const LOG_FILE = path.join(ROOT, 'electron-1.0.54.log');
+const LOG_FILE = path.join(ROOT, 'electron-1.0.55.log');
 fs.mkdirSync(ROOT,{recursive:true});
 fs.mkdirSync(PROFILE,{recursive:true});
 app.setPath('userData', PROFILE);
@@ -43,6 +43,9 @@ const plazaWebP = fs.readFileSync(path.join(__dirname,'assets','lobby-plaza.webp
 const lobbyThemeCSS = fs.readFileSync(path.join(__dirname,'overlay','lobby_theme.css'),'utf8') +
   `
 #app > .interface { --ks-lobby-plaza: url("data:image/webp;base64,${plazaWebP}"); }`;
+const lobbyLogoWebP=fs.readFileSync(path.join(__dirname,'assets','ks-lobby-logo.webp')).toString('base64');
+const lobbyBrandCSS=fs.readFileSync(path.join(__dirname,'overlay','lobby_brand.css'),'utf8')+
+  `\n#app > .interface { --ks-lobby-logo:url("data:image/webp;base64,${lobbyLogoWebP}"); }`;
 const kirkaMenuScopeJS = fs.readFileSync(path.join(__dirname,'overlay','kirka_menu_scope.js'),'utf8');
 const extrasJS = fs.readFileSync(path.join(__dirname,'overlay','game_extras.js'),'utf8');
 const statsService=require('./kirka-stats.cjs').createService(undefined,undefined,withInventoryReader);
@@ -157,6 +160,7 @@ function savePrefs(p){
 function log(message) {try{fs.appendFileSync(LOG_FILE,new Date().toISOString()+' '+String(message).slice(0,400)+'\n')}catch(_){}}
 const selfTest = process.argv.includes('--ks-self-test');
 const safeMode = process.argv.includes('--ks-browser-safe-mode');
+const skipStartupUpdate = process.argv.includes('--ks-skip-startup-update');
 const tokenArg = process.argv.find(a=>a.startsWith('--ks-switch-token='));
 const tokenValue = tokenArg ? tokenArg.slice('--ks-switch-token='.length) : '';
 const switchToken = /^[a-f0-9]{32}$/i.test(tokenValue) ? tokenValue : '';
@@ -165,19 +169,22 @@ function readUpdatePreferences(){
   try{
     const raw=JSON.parse(fs.readFileSync(UPDATE_PREFS_FILE,'utf8'));
     if(!raw || typeof raw!=='object')throw Error('Invalid updater preferences');
-    return {automatic:raw.automatic!==false,autoDownload:raw.autoDownload!==false,prioritizeMatchInput:raw.prioritizeMatchInput!==false,
+    return {automatic:raw.automatic!==false,autoDownload:raw.autoDownload!==false,autoInstall:raw.autoInstall!==false,prioritizeMatchInput:raw.prioritizeMatchInput!==false,
       channel:['alpha','beta','stable'].includes(raw.channel)?raw.channel:'beta'};
-  }catch(_){return {automatic:true,autoDownload:true,prioritizeMatchInput:true,channel:'beta'};}
+  }catch(_){return {automatic:true,autoDownload:true,autoInstall:true,prioritizeMatchInput:true,channel:'beta'};}
 }
 let nativeUpdatePreferences=readUpdatePreferences();
 function saveUpdatePreferences(raw){
-  const previousChannel=nativeUpdatePreferences.channel;
-  nativeUpdatePreferences={automatic:raw.automatic===true,autoDownload:raw.autoDownload===true,prioritizeMatchInput:raw.prioritizeMatchInput!==false,
+  const previous=nativeUpdatePreferences;
+  nativeUpdatePreferences={automatic:raw.automatic===true,autoDownload:raw.autoDownload===true,autoInstall:raw.autoInstall!==false,prioritizeMatchInput:raw.prioritizeMatchInput!==false,
     channel:['alpha','beta','stable'].includes(raw.channel)?raw.channel:'beta'};
-  if(!nativeUpdatePreferences.automatic || !nativeUpdatePreferences.autoDownload || previousChannel!==nativeUpdatePreferences.channel)prefetch.clear();
-  prefetch.setBlocked(matchBusy && nativeUpdatePreferences.prioritizeMatchInput);
+  const changed=['automatic','autoDownload','autoInstall','channel','prioritizeMatchInput']
+    .some(key=>previous[key]!==nativeUpdatePreferences[key]);
+  if(changed)prefetch.clear();
+  refreshUpdateBlocking();
   try{fs.writeFileSync(UPDATE_PREFS_FILE,JSON.stringify(nativeUpdatePreferences),{encoding:'utf8',mode:0o600});}
   catch(e){log('Updater preference save failed: '+String(e.message||e).slice(0,80))}
+  if(changed)queueStartupUpdate(lastNativeUpdateStatus);
 }
 let lastNativeUpdateStatus=null;
 let lastAutoUpdateCheck=0;
@@ -189,13 +196,14 @@ function updateSplashStatus(status){
   if(!splash||splash.isDestroyed())return;
   const label=status.state==='checking'?'CHECKING UPDATES…':
     status.state==='available'?'UPDATE '+String(status.version||'')+' AVAILABLE':
+    status.state==='installing'?'INSTALLING VERIFIED UPDATE…':
     status.state==='current'?'CLIENT UP TO DATE':'LOADING KS CLIENT';
   splash.webContents.executeJavaScript(`document.getElementById('startup-update-status')?.replaceChildren(document.createTextNode(${JSON.stringify(label)}));`,true).catch(()=>{});
 }
 function emitUpdateStatus(payload){
   if(!payload || typeof payload!=='object'||Array.isArray(payload))return;
   const safe={state:String(payload.state||'error').slice(0,40),
-      current:String(payload.current||'1.0.54').slice(0,40),
+      current:String(payload.current||'1.0.55').slice(0,40),
       version:String(payload.version||'').slice(0,40),
       channel:String(payload.channel||nativeUpdatePreferences.channel).slice(0,12),
       message:String(payload.message||'').slice(0,380),
@@ -225,21 +233,61 @@ function execUpdater(args,callback){
     catch(e){callback(new Error('Updater returned invalid JSON: '+e.message),null)}
   });
 }
-let matchBusy=false;
-const prefetch=require('./update-prefetch.cjs')((channel,finished)=>{
+let matchBusy=false, manualInstallPending=false, automaticInstallCommitted=false;
+const startupUpdatesAllowed=()=>!skipStartupUpdate&&!safeMode&&!switchProbe;
+function automaticDownloadEnabled(channel){
+  const prefs=nativeUpdatePreferences;
+  return startupUpdatesAllowed()&&prefs.automatic&&prefs.autoDownload&&prefs.channel===channel;
+}
+const prefetch=require('./update-prefetch.cjs')((channel,finished,isCurrent)=>{
   const file=updaterPath();
-  const worker=execFile(file,['--ks-update-prefetch-managed','--channel='+channel],
+  const autoInstall=nativeUpdatePreferences.autoInstall;
+  const mode=autoInstall?'--ks-update-auto-managed':'--ks-update-prefetch-managed';
+  const worker=execFile(file,[mode,'--channel='+channel],
     {cwd:path.dirname(file),windowsHide:true,maxBuffer:65536},(error,stdout)=>{
       let ok=false;
       try{ok=!error && JSON.parse(stdout).state==='cached';}catch{}
       finished(ok);
     });
   worker.stdin.on('error',()=>{});
+  if(autoInstall){
+    let output='';
+    worker.stdout.setEncoding('utf8');
+    worker.stdout.on('data',chunk=>{
+      output+=chunk;
+      if(output.length>65536){worker.stdin.end();return;}
+      if(!output.includes('\n')||worker.stdin.writableEnded)return;
+      let status;
+      try{status=JSON.parse(output.slice(0,output.indexOf('\n')));}catch{return;}
+      if(status.state!=='ready-to-install')return;
+      if(!isCurrent()||!automaticDownloadEnabled(channel)||!nativeUpdatePreferences.autoInstall||manualInstallPending||!win||win.isDestroyed()){
+        worker.stdin.end();
+        return;
+      }
+      worker.stdin.write('install\n',error=>{
+        worker.stdin.end();
+        if(error)return;
+        // A route change can finish while the pipe write is pending.
+        if(!isCurrent()||manualInstallPending||!win||win.isDestroyed())return;
+        automaticInstallCommitted=true;
+        emitUpdateStatus({...status,state:'installing',message:'Installing a verified update and restarting KS Client…'});
+        app.quit();
+      });
+    });
+  }
   return ()=>worker.stdin.end();
 });
+function queueStartupUpdate(result){
+  if(result?.state!=='available'||manualInstallPending||automaticInstallCommitted||!automaticDownloadEnabled(result.channel))return;
+  if(result.cached&&!nativeUpdatePreferences.autoInstall)return;
+  prefetch.queue(result.channel,()=>emitUpdateStatus({...result,cached:true,message:'Verified update downloaded.'}));
+}
+function refreshUpdateBlocking(){
+  prefetch.setBlocked(manualInstallPending || (matchBusy && (nativeUpdatePreferences.autoInstall||nativeUpdatePreferences.prioritizeMatchInput)));
+}
 function setMatchBusy(playing){
   matchBusy=playing;
-  prefetch.setBlocked(playing && nativeUpdatePreferences.prioritizeMatchInput);
+  refreshUpdateBlocking();
 }
 function checkKSUpdate(channel,automatic,autoDownload){
   if(updateCheckInProgress){emitUpdateStatus({state:'checking',message:'A GitHub release check is already in progress…'});return;}
@@ -251,23 +299,27 @@ function checkKSUpdate(channel,automatic,autoDownload){
     updateCheckInProgress=false;
     if(err){emitUpdateStatus({state:'error',message:err.message});return;}
     emitUpdateStatus(result);
-    if(automatic&&autoDownload&&nativeUpdatePreferences.automatic&&nativeUpdatePreferences.autoDownload&&
-       channel===nativeUpdatePreferences.channel&&result.state==='available'&&!result.cached)
-      prefetch.queue(channel,()=>emitUpdateStatus({...result,cached:true,message:'Verified update downloaded.'}));
+    if(automatic&&autoDownload)queueStartupUpdate({...result,channel});
   });
 }
 async function installKSUpdate(channel,language){
-  if(!win)return;
+  if(!win||manualInstallPending||automaticInstallCommitted)return;
+  manualInstallPending=true;
+  refreshUpdateBlocking();
   const catalog=typeof language==='string' && Object.hasOwn(bundledLocales,language)?bundledLocales[language]:null;
   const tr=message=>catalog?.[message]||message;
   const decision=await dialog.showMessageBox(win,{type:'question',title:tr('KS Client Update'),
     message:tr('Download and install a verified KS Client update?'),
     detail:tr('The current game will close. Your settings, browser profiles and Workshop data are preserved.'),
     buttons:[tr('Install & Close Game'),tr('Cancel')],defaultId:1,cancelId:1,noLink:true});
-  if(decision.response!==0)return;
+  if(decision.response!==0){manualInstallPending=false;refreshUpdateBlocking();return;}
+  prefetch.clear();
   emitUpdateStatus({state:'downloading',message:'Starting verified update worker…'});
   execUpdater(['--ks-update-install','--channel='+channel],(error,result)=>{
-    if(error||result?.state!=='started'){emitUpdateStatus({state:'error',message:error?.message||result?.message||'Could not start update'});return;}
+    if(error||result?.state!=='started'){
+      manualInstallPending=false;refreshUpdateBlocking();
+      emitUpdateStatus({state:'error',message:error?.message||result?.message||'Could not start update'});return;
+    }
     app.quit();
   });
 }
@@ -527,12 +579,13 @@ function createWindow(){
     if(switchProbe)return;
     if(!validURL(win.webContents.getURL()))return;
     // Frame pacer is also installed at document start by preload where possible.
-    // The overlay runs after the page DOM exists, retaining its 1.0.54 settings UI.
+    // The overlay runs after the page DOM exists, retaining its 1.0.55 settings UI.
     try{
       // Let Kirka's original email/password and OAuth buttons handle their
       // own events without any injected KS listeners or render hooks.
       // Dawn's native sign-in approach uses the site's own login UI.
       if(validURL(win.webContents.getURL(),true)){
+        await win.webContents.insertCSS(lobbyBrandCSS);
         await win.webContents.executeJavaScript(nativeLoginGateJS,true);
         const authenticated=await win.webContents.executeJavaScript(
           "(()=>{try{return !!localStorage.getItem('token')}catch(_){return false}})()",true);
@@ -580,7 +633,7 @@ function createWindow(){
     startSplash();
     // Start the native lookup now: do not wait for Kirka's page/overlay to load.
     // A slow/offline GitHub never blocks gameplay or the engine-switch handshake.
-    if(nativeUpdatePreferences.automatic)
+    if(startupUpdatesAllowed() && nativeUpdatePreferences.automatic)
       checkKSUpdate(nativeUpdatePreferences.channel,true,nativeUpdatePreferences.autoDownload);
   }
   // A completed BrowserWindow creation is a native engine startup, even if
@@ -743,7 +796,7 @@ function receiveMessage(event, raw){
     case 'update-config': {
       saveUpdatePreferences(raw);
       if(lastNativeUpdateStatus)emitUpdateStatus(lastNativeUpdateStatus);
-      else if(!updateCheckInProgress && nativeUpdatePreferences.automatic && lastAutoUpdateCheck===0)
+      else if(!updateCheckInProgress && startupUpdatesAllowed() && nativeUpdatePreferences.automatic && lastAutoUpdateCheck===0)
         checkKSUpdate(nativeUpdatePreferences.channel,true,nativeUpdatePreferences.autoDownload);
       break;
     }
@@ -782,7 +835,7 @@ function receiveMessage(event, raw){
     }
     case 'browser-restart':{
       if(win){
-        app.relaunch({args:process.argv.slice(1).filter(a=>a!=='--ks-browser-safe-mode')});
+        app.relaunch({args:process.argv.slice(1).filter(a=>!['--ks-browser-safe-mode','--ks-skip-startup-update'].includes(a))});
         void Promise.resolve(presence.stop()).then(()=>app.exit(0));
       }
       break;

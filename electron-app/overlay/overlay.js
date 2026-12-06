@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.54 – Electron unified game overlay. */
+/* KS Client Beta 1.0.55 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.54';
+  const CLIENT_VERSION='1.0.55';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -103,7 +103,7 @@
     gameKeystrokes: false, gameStats: true, gameListFilters: true, gameScreenshotKey: false,
     gameAutoMouseCapture: true, gameQuickJoin: true, lookInputMode:'game',
     gameKeysPosition:'bottom-left', gameKeysScale:100,
-    autoCheckUpdates: true, autoDownloadUpdates: true, updateChannel: 'beta'
+    autoCheckUpdates: true, autoDownloadUpdates: true, autoInstallUpdates: true, updateChannel: 'beta'
   });
 
   function stored() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) { return {}; } }
@@ -259,6 +259,40 @@
     {label:'Bold themes',names:['Inferno','Blood Moon','Tiger','Alloy','Toxic Waste','Blackout'],
       effects:{themeSurface:'Neon',themePattern:'Stripes',themeGlow:29,themeRadius:7}}
   ];
+  // Each effect uses a style supported by its game renderer and its own
+  // palette-derived colors. Typography and visibility stay readable in play.
+  const themeCombatLooks={
+    amber:['Burst','Classic','Fire','Fire Trail','Glow','Classic','Burn'],
+    ice:['Diamond','Diamond','Ice','Ice Trail','Outline','Triangle','Ice'],
+    natural:['Ripple','Ring','Energy','Gradient Trail','Solid','Arrow','Cracked'],
+    soft:['Ripple','Heart','Pulse','Gradient Trail','Gradient','Pulse','Classic'],
+    cosmic:['Diamond','Star','Cosmic','Cosmic Trail','Gradient','Arrow','Plasma'],
+    electric:['Burst','Neon','Electric','Electric Trail','Neon','Neon','Electric'],
+    plasma:['Burst','Double Cross','Plasma','Plasma Trail','Neon','Warning','Plasma'],
+    dark:['Diamond','Thin Cross','Classic','Solid','Minimal','Minimal','Dark'],
+    alloy:['Diamond','Square','Laser','Laser Beam','Outline','Screen Edge','Classic']
+  };
+  const combatThemeGroups={
+    amber:['Amber','Ember','Copper','Inferno','Tiger','Blood Moon'],
+    ice:['Ice','Alloy'],
+    natural:['Forest','Moss','Parchment','Sand','Dune'],
+    soft:['Rose','Crimson','Sakura','Lavender','Sea Glass','Twilight'],
+    cosmic:['Violet','Midnight','Ultraviolet','Aurora'],
+    electric:['Cyber','Acid','Volt','Circuit','Toxic Waste'],
+    plasma:['Plasma','Synthwave','Ocean'],
+    dark:['Monochrome','Obsidian','Graphite','Ink','Blackout'],
+    alloy:['Silver Mist']
+  };
+  function themeCombatSettings(name,palette){
+    const group=Object.keys(combatThemeGroups).find(key=>combatThemeGroups[key].includes(name));
+    const [killStyle,markerStyle,shotStyle,trailStyle,damageStyle,indicatorStyle,holeStyle]=themeCombatLooks[group||'amber'];
+    const accent=palette.accent;
+    const pale=blendColors(accent,palette.text,.52),deep=blendColors(accent,palette.bg,.22);
+    return {killStyle,markerStyle,shotStyle,trailStyle,damageStyle,indicatorStyle,holeStyle,
+      killColor:accent,markerColor:pale,shotColor:pale,shotSecondColor:accent,
+      trailColor:accent,trailSecondColor:pale,damageColor:pale,damageSecondColor:accent,
+      damageOutlineColor:palette.bg,indicatorColor:accent,holeColor:deep};
+  }
   const themeColors = Object.freeze({...Object.fromEntries(Object.entries(themePalettes).map(([k,v])=>[k,v.accent])),Custom:null});
   const assetKeys = ['menuBackground', 'uiImage', 'menuSound', 'localFont'];
   const assets = Object.create(null);
@@ -355,7 +389,7 @@
   let lastSentUpdatePreferences='';
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} syncUpdatePreferences(); }
   function syncUpdatePreferences() {
-    const prefs={automatic:state.autoCheckUpdates===true,autoDownload:state.autoDownloadUpdates===true,
+    const prefs={automatic:state.autoCheckUpdates===true,autoDownload:state.autoDownloadUpdates===true,autoInstall:state.autoInstallUpdates!==false,
       prioritizeMatchInput:state.prioritizeMatchInput!==false,
       channel:['alpha','beta','stable'].includes(state.updateChannel)?state.updateChannel:'beta'};
     const fingerprint=JSON.stringify(prefs);
@@ -1147,7 +1181,7 @@
       #ks-language {min-height:32px;}
     }
     @media(max-width:1250px){
-      #ks-panel {width:calc((100vw - 20px)/var(--ks-ui-scale,1));height:calc((100vh - 20px)/var(--ks-ui-scale,1));}
+      #ks-panel {width:min(calc(100vw - 20px),calc((100vw - 20px)/var(--ks-ui-scale,1)));height:min(calc(100vh - 20px),calc((100vh - 20px)/var(--ks-ui-scale,1)));}
       #ks-top {height:94px;padding:12px 24px;}
       #ks-brand-icon {width:52px!important;height:52px!important;}
       #ks-brand-rule {height:52px;}
@@ -1174,7 +1208,7 @@
       #ks-autosave-status {display:none;}
     }
     @media(max-width:650px){
-      #ks-panel {width:calc((100vw - 12px)/var(--ks-ui-scale,1));height:calc((100vh - 12px)/var(--ks-ui-scale,1));}
+      #ks-panel {width:min(calc(100vw - 12px),calc((100vw - 12px)/var(--ks-ui-scale,1)));height:min(calc(100vh - 12px),calc((100vh - 12px)/var(--ks-ui-scale,1)));}
       #ks-top {height:69px;padding:8px 13px;}
       #ks-brand {gap:10px;}
       #ks-brand-icon {width:37px!important;height:37px!important;}
@@ -2462,6 +2496,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.55',en:['Automatic startup updates, matching Effects for built-in themes, smaller Settings zoom, and the KS lobby logo.'],hu:['Automatikus frissítés indításkor, témához illő effektek, kisebb beállítási menü és KS-logó a lobbyban.']},
     {v:'Beta 1.0.54',en:['Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.'],hu:['Képes célkeresztválasztó, több középső forma, leltárérték a játékosprofilon és jobb Shift a beállításokhoz.']},
     {v:'Beta 1.0.53',en:['Separate Effects editors for hit feedback, custom tracers and impact marks.'],hu:['Külön effektbeállítások a találatjelzéshez, a lövedékcsíkhoz és a becsapódásnyomokhoz.']},
     {v:'Beta 1.0.52',en:['Match-only FPS, kill animations, hitmarker editor, bullet trails and damage fonts.'],hu:['Meccs közbeni FPS, ölésanimációk, találatjelző, lövedéknyomok és sebzésszámok.']},
@@ -3089,8 +3124,9 @@
         return title('Software Updates','Update through GitHub Releases without losing your existing KS Client settings.')+
           '<div class="ks-card">'+
           '<div class="ks-row"><div><div class="ks-label">Current version</div><div class="ks-desc">KS Client '+esc(CLIENT_LABEL)+'</div></div><span class="ks-pill">● INSTALLED</span></div>'+
-          toggleRow('Automatically check for updates','Check once per day when the client opens. Never automatically install.','autoCheckUpdates')+
-          toggleRow('Download updates automatically','Download verified packages quietly when available. Installation always asks permission.','autoDownloadUpdates')+
+          toggleRow('Automatically check for updates','Look for a newer verified release when KS Client starts.','autoCheckUpdates')+
+          toggleRow('Download updates automatically','Download verified packages in the background when a new release is found.','autoDownloadUpdates')+
+          toggleRow('Install updates automatically','Install verified downloads and restart KS Client outside a match. Requires automatic checking and downloading.','autoInstallUpdates')+
           selectRow('Update channel','Beta is recommended. Beta includes Beta and Stable releases; Alpha also includes older experimental builds.','updateChannel',[
             {value:'beta',label:'Beta (recommended)'},{value:'stable',label:'Stable only'},{value:'alpha',label:'Alpha + Beta + Stable'}])+
           '<div class="ks-row"><div><div class="ks-label">Update status</div><div class="ks-desc" id="ks-update-status">'+esc(updateStateText())+'</div></div></div>'+
@@ -3147,7 +3183,7 @@
             { value: '1440', label: '2560 × 1440 (1440p)' },
             { value: '2160', label: '3840 × 2160 (4K)' }
           ]) +
-          rangeRow('Settings menu scale', 'uiScale', 100, 160, '%') +
+          rangeRow('Settings menu scale', 'uiScale', 60, 160, '%') +
           `<p class="ks-hint">Scale updates only when you release the slider to avoid repeated repaints.</p>` +
           toggleRow('Show FPS counter', 'Measured page animation callback rate, not presented GPU FPS.', 'showFPS') +
           selectRow('FPS indicator source','Choose the browser callback counter or use the in-game counter supplied by Kirka.io.','fpsSource',[
@@ -3346,7 +3382,8 @@
         const palette=resolvedPalette();
         return title('Appearance & Themes','Customize the appearance of KS Client and Kirka menus.') +
           `<div class="ks-grid"><div class="ks-card"><h3 class="ks-section-heading">Ready-made color palettes</h3>`+
-          styleImporter() + paletteTiles() + communityCard() +
+          styleImporter() + paletteTiles() +
+          `<p class="ks-hint">${esc(L('Presets set matching styles and colors for all seven Effects. Restart KS Client to apply all effect changes.'))}</p>`+ communityCard() +
           selectRow('Client theme','Apply a complete palette or keep custom colors','themePreset',Object.keys(themePalettes).map(name=>({value:name,label:name})).concat([{value:'Custom',label:'Custom colors'}])) +
           toggleRow('Apply theme to game HTML menus','Share the palette, textures and corner styling with Kirka menus.','gameThemeEnabled') +
           `</div><div class="ks-card"><h3 class="ks-section-heading">Colors & Theme</h3>` + colorRows(baseColors,palette) +
@@ -4261,7 +4298,7 @@
     $('ks-dimmer').style.background=state.limitSettingsFPS?'#08090b':'rgba(0,0,0,.92)';
     $('ks-screen').classList.toggle('no-motion', low || !state.uiAnimations || state.lowLatency || state.reduceMotion || state.comfortStillMenus);
     $('ks-screen').classList.toggle('comfort-reading',state.comfortReading);
-    const scale = Math.max(1, Math.min(1.6, Number(state.uiScale)/100 || 1));
+    const scale = bound(state.uiScale,60,160,100)/100;
     $('ks-panel').style.setProperty('--ks-ui-scale', String(scale));
 
     const palette=resolvedPalette();
@@ -4519,9 +4556,13 @@
   let settingsSnapshot=null,priorFocus=null;
   function restoreSettingsSnapshot(keepEffects=false) {
     if(!settingsSnapshot)return;
-    const savedEffects={};
-    if(keepEffects)for(const keys of Object.values(effectFields))for(const key of keys)savedEffects[key]=state[key];
-    state={...defaults,...settingsSnapshot.state,...savedEffects};
+    const saved={};
+    if(keepEffects){
+      const fields=[...Object.values(effectFields).flat(),'uiScale','autoCheckUpdates','autoDownloadUpdates','autoInstallUpdates','updateChannel'];
+      if(settingsSnapshot.themeSelected)fields.push('themePreset','themeSurface','themePattern','themeGlow','themeRadius',...Object.keys(colorSettings));
+      for(const field of fields)saved[field]=state[field];
+    }
+    state={...defaults,...settingsSnapshot.state,...saved};
     browserPrefs={...settingsSnapshot.browser};
     save();
     applyGameTarget();
@@ -4600,7 +4641,8 @@
         const classicEffects=previous?.effects?{
           themeSurface:defaults.themeSurface,themePattern:defaults.themePattern,themeGlow:defaults.themeGlow,themeRadius:defaults.themeRadius
         }:null;
-        Object.assign(state,family?.effects||classicEffects,{...extraColorDefaults,customAccent:palette.accent,
+        if(settingsSnapshot)settingsSnapshot.themeSelected=true;
+        Object.assign(state,family?.effects||classicEffects,themeCombatSettings(value,palette),{...extraColorDefaults,customAccent:palette.accent,
           customBackground:palette.bg,customPanel:palette.panel,customText:palette.text,customMuted:palette.muted});
       }
     }
@@ -4621,7 +4663,7 @@
     }
     if(k==='fpsLimit') { value=Number(value); if ((!Number.isInteger(value)||value<0||value>2000))return; }
     if(k==='uiScale') {
-      value=Math.max(100,Math.min(160,Math.round(Number(value)||100)));
+      value=Math.round(bound(value,60,160,100));
       state.uiScale=value;save();
       $('ks-panel').style.setProperty('--ks-ui-scale', String(value/100));
       return; // No full redraw on the resize slider.
@@ -4798,6 +4840,7 @@
     if(['color','centerDotColor','centerDotOutlineColor','outlineColor','shadowColor'].includes(key) && !isHexColor(value))return undefined;
     if(key==='fontFamily'&&!fonts.includes(value))return undefined;
     if(key==='language' && !Object.hasOwn(languageNames,value))return undefined;
+    if(key==='uiScale')return Math.round(bound(value,60,160,100));
     if(key==='fpsLimit' && (!Number.isInteger(value)||value<0||value>2000))return undefined;
     if(key==='gameResolution' && !['native','adaptive','720','1080','1440','2160'].includes(value))return undefined;
     if(key==='menuResolution' && !['native','720','1080','1440','2160'].includes(value))return undefined;
