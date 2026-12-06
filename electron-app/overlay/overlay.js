@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.55 – Electron unified game overlay. */
+/* KS Client Beta 1.0.56 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.55';
+  const CLIENT_VERSION='1.0.56';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -350,6 +350,11 @@
     'Damage Indicator':['indicatorStyle','indicatorColor','indicatorSize','indicatorWidth','indicatorOpacity','indicatorOutline','indicatorGlow','indicatorMotion','indicatorDuration'],
     'Bullet Holes':['holeStyle','holeColor','holeSize','holeOpacity','holeTexture','holeOutline','holeGlow']
   };
+  const startupEffects=Object.fromEntries(Object.values(effectFields).flat().map(key=>[key,state[key]]));
+  let themeRestartPending=false;
+  function showThemeRestartNotice(){
+    $('ks-theme-restart').hidden=!themeRestartPending;
+  }
   const resetSections = Object.freeze({
     ...effectFields, General: [],
     Display: ['smoothGameEdges','menuResolution','gameResolution','uiScale','showFPS','fpsSource','fpsPosition'],
@@ -764,6 +769,8 @@
     .ks-center-grid button {width:100%;height:auto;min-height:34px;display:flex;justify-content:flex-start;gap:6px;text-align:start;padding:4px 6px;}
     .ks-center-grid button svg {width:20px;height:20px;flex:none;}
     .ks-reticle-grid svg {width:100%;height:100%;pointer-events:none;color:#ffffff;}
+    #ks-theme-restart {margin:0;padding:9px 16px;flex:none;border-radius:0;}
+    #ks-theme-restart[hidden] {display:none;}
     .ks-effects-restart {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-inline-start:4px solid var(--ks-accent,#ffad37);font-weight:600;}
     .ks-crosshair-controls { display:grid;gap:12px;min-width:0; }
     .ks-crosshair-preview-column { position:sticky;top:8px;align-self:start;min-width:0; }
@@ -1380,6 +1387,11 @@
       <div id="ks-top">
         <div id="ks-brand"><img id="ks-brand-icon" alt="KS Client Logo"><span id="ks-brand-rule"></span><div id="ks-brand-copy"><div id="ks-brand-main">Settings</div><div id="ks-brand-sub">Customize your game experience</div></div></div>
         <div class="ks-stack"><button id="ks-discord-menu" class="ks-top-discord" type="button" aria-label="Open KS Client Discord in default browser">KS Discord</button><button id="ks-close" aria-label="Close Settings">✕</button></div>
+      </div>
+      <div id="ks-theme-restart" class="ks-note ks-effects-restart" hidden>
+        <span id="ks-theme-restart-text" role="status"></span>
+        <div class="ks-stack"><button type="button" class="ks-btn primary" id="ks-theme-restart-now"></button>
+        <button type="button" class="ks-btn" id="ks-theme-restart-later"></button></div>
       </div>
       <div id="ks-main"><div id="ks-nav"><div id="ks-sidebar-content"></div><div id="ks-sidebar-bottom"></div></div>
       <div id="ks-body"></div></div>
@@ -2496,6 +2508,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.56',en:['Kirka Stats lobby button, inventory sorting and filters, and a theme restart notice.'],hu:['Kirka Stats gomb a lobbyban, leltárrendezés és szűrők, valamint újraindítási jelzés témaváltáskor.']},
     {v:'Beta 1.0.55',en:['Automatic startup updates, matching Effects for built-in themes, smaller Settings zoom, and the KS lobby logo.'],hu:['Automatikus frissítés indításkor, témához illő effektek, kisebb beállítási menü és KS-logó a lobbyban.']},
     {v:'Beta 1.0.54',en:['Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.'],hu:['Képes célkeresztválasztó, több középső forma, leltárérték a játékosprofilon és jobb Shift a beállításokhoz.']},
     {v:'Beta 1.0.53',en:['Separate Effects editors for hit feedback, custom tracers and impact marks.'],hu:['Külön effektbeállítások a találatjelzéshez, a lövedékcsíkhoz és a becsapódásnyomokhoz.']},
@@ -2589,6 +2602,9 @@
     $('ks-gear').setAttribute('aria-label',L('Open KS Client settings'));
     $('ks-panel').lang=Object.hasOwn(languageNames,state.language)?state.language:'en';
     $('ks-panel').setAttribute('aria-label',L('KS Client Settings'));
+    $('ks-theme-restart-text').textContent=L('Theme effects changed. Restart KS Client to apply them all.');
+    $('ks-theme-restart-now').textContent=L('Restart KS Client now');
+    $('ks-theme-restart-later').textContent=L('Later');
     $('ks-close').setAttribute('aria-label',L('Close Settings'));
     $('ks-brand-main').textContent=L('Settings');
     $('ks-brand-sub').textContent=L('Customize your game experience');
@@ -4556,6 +4572,7 @@
   let settingsSnapshot=null,priorFocus=null;
   function restoreSettingsSnapshot(keepEffects=false) {
     if(!settingsSnapshot)return;
+    if(!keepEffects){themeRestartPending=settingsSnapshot.themeRestartPending;showThemeRestartNotice();}
     const saved={};
     if(keepEffects){
       const fields=[...Object.values(effectFields).flat(),'uiScale','autoCheckUpdates','autoDownloadUpdates','autoInstallUpdates','updateChannel'];
@@ -4576,7 +4593,7 @@
   }
   function show(toggle) {
     const next=typeof toggle==='boolean'?toggle:!open;
-    if(next && !open)settingsSnapshot={state:JSON.parse(JSON.stringify(state)),browser:{...browserPrefs}};
+    if(next && !open)settingsSnapshot={state:JSON.parse(JSON.stringify(state)),browser:{...browserPrefs},themeRestartPending};
     const opening=next&&!open,closing=!next&&open;
     if(opening){priorFocus=document.activeElement;styleMessage='';}
     open=next;
@@ -4641,8 +4658,13 @@
         const classicEffects=previous?.effects?{
           themeSurface:defaults.themeSurface,themePattern:defaults.themePattern,themeGlow:defaults.themeGlow,themeRadius:defaults.themeRadius
         }:null;
+        const combat=themeCombatSettings(value,palette);
+        if(Object.keys(combat).some(key=>state[key]!==combat[key])){
+          themeRestartPending=Object.keys(combat).some(key=>startupEffects[key]!==combat[key]);
+          showThemeRestartNotice();
+        }
         if(settingsSnapshot)settingsSnapshot.themeSelected=true;
-        Object.assign(state,family?.effects||classicEffects,themeCombatSettings(value,palette),{...extraColorDefaults,customAccent:palette.accent,
+        Object.assign(state,family?.effects||classicEffects,combat,{...extraColorDefaults,customAccent:palette.accent,
           customBackground:palette.bg,customPanel:palette.panel,customText:palette.text,customMuted:palette.muted});
       }
     }
@@ -4943,6 +4965,13 @@
     else if(e.key==='End'){e.preventDefault();opts[opts.length-1]?.focus();}
   },true);
   $('ks-body').addEventListener('scroll',()=>{if(activePopup)closeCustomSelect();},{passive:true});
+  function requestBrowserRestart(){
+    if(confirm(L('Restart and apply changes?')))notify('browser-restart');
+  }
+  $('ks-theme-restart-now').addEventListener('click',requestBrowserRestart);
+  $('ks-theme-restart-later').addEventListener('click',()=>{
+    themeRestartPending=false;showThemeRestartNotice();
+  });
   $('ks-close').addEventListener('click', () => {restoreSettingsSnapshot(true);show(false);});
   $('ks-cancel').addEventListener('click', () => {restoreSettingsSnapshot();show(false);});
   $('ks-apply').addEventListener('click', () => {settingsSnapshot=null;save();show(false);});
@@ -5206,7 +5235,7 @@
     if (a === 'update-install' && updateStatus.state==='available') {
       notify('update-install',{channel:state.updateChannel,language:state.language});
     }
-    if (a === 'browser-restart' && confirm(L('Restart and apply changes?'))) notify('browser-restart');
+    if (a === 'browser-restart')requestBrowserRestart();
     if (a === 'browser-reset' && confirm(L('Reset only the settings in this browser section?'))) notify('browser-reset',{section:el.dataset.browserSection});
     if(a==='import-profile')$('ks-profile-file')?.click();
     if(a==='export-profile'){
@@ -5585,7 +5614,11 @@
     },
     galleryAction(kind,name,author){
       if(kind==='theme-manager'||kind==='plugin-manager'||kind==='weapon-studio'){show(true);navigateSettingsTab({'theme-manager':'Appearance','plugin-manager':'Plugins','weapon-studio':'Weapon Studio'}[kind]);return true;}
-      if(kind==='builtin'&&Object.hasOwn(themePalettes,name)){setSetting('themePreset',name);return true;}
+      if(kind==='builtin'&&Object.hasOwn(themePalettes,name)){
+        setSetting('themePreset',name);
+        if(themeRestartPending&&!open){show(true);navigateSettingsTab('Appearance');}
+        return true;
+      }
       if(kind==='shared'){
         const t=(state.communityThemes||[]).map(parseTheme).find(t=>t?.name===name&&t.author===author);
         if(!t)return false;Object.assign(state,t.colors,{themePreset:'Custom'});save();apply();return true;

@@ -12,6 +12,11 @@ with sync_playwright() as p:
         .profile-page{height:80px;padding-top:34px}
         .scrolling{height:63px;width:210px;overflow:auto}
       </style>
+      <div id="app"><div class="interface"><div id="left-icons"></div><div id="lobby-group"></div><div id="play"></div>
+        <div id="right-interface"><div class="settings-and-socicons">
+          <div class="soc-group" title="Reddit"></div><div class="soc-group" title="Client download"></div><button class="settings">Game settings</button>
+        </div></div>
+      </div></div>
       <div class="clans"><div class="champions-list"><div class="lists"><div class="items"><div class="item">Alpha<div class="stats">123</div></div></div></div></div></div>
       <div class="trade-window"><button class="offer-item"><span class="oi-name">Ice</span></button>
       <div class="inventory-item"><span class="ii-name">Fire</span></div></div>
@@ -23,18 +28,30 @@ with sync_playwright() as p:
       <div class="profile-page"><span class="nickname">Bravo</span><span class="short-id">ID: #ABC123</span></div>
       <div class="servers">Servers</div><div class="leaderboard-cont">Leaderboard</div>"""))
     page.goto('https://kirka.io/')
-    page.evaluate("""()=>{window.reads=[];window.nativeClicks=0;
+    page.evaluate("""()=>{window.reads=[];window.nativeClicks=0;window.__KS_CLIENT__={open(){},translate:label=>label};
       document.querySelector('.offer-item').addEventListener('click',()=>++nativeClicks);
       window.__KS_PUBLIC_STATS__={get:async(k,a)=>{
       reads.push([k,a]);const data={clan:{name:'Alpha',members:[{name:'Bravo',shortId:'ABC123',level:5}]},
       player:{name:'Bravo',shortId:'ABC123',kills:10,deaths:5},
-      inventory:[{name:'Ice',type:'LAR',rarity:'L',amount:3,average:300},{name:'Unpriced',type:'LAR',amount:1,average:null}],
+      inventory:[{name:'Ice',type:'LAR',category:'weapon',rarity:'L',amount:3,average:300},
+      {name:'Fire',type:'LAR',category:'weapon',rarity:'E',amount:1,average:100,equipped:true},
+      {name:'Onyx',type:'Character',category:'character',rarity:'R',amount:1,average:650},
+      {name:'Unpriced',type:'Spray',category:'other',amount:1,average:null}],
       market:[{name:'Ice',type:'LAR',average:300,fate:350},{name:'Fire',type:'LAR',average:100,fate:150},
       {name:'Echo',type:'AR9',average:50},{name:'Echo',type:'LAR',average:450},
       {name:'Onyx',type:'LAR',average:900}]};
       return {source:'test',stamp:1,data:data[k]}}}}""")
     page.add_script_tag(path=str(source))
+    page.add_script_tag(path=str(source.parent/'lobby_controls.js'))
     dialog=page.get_by_role('dialog')
+    launcher=page.get_by_role('button',name='Open Kirka Stats',exact=True)
+    expect(launcher).to_be_visible()
+    launcher.click()
+    expect(dialog.get_by_role('heading',name='Players')).to_be_visible()
+    assert page.url=='https://kirka.io/'
+    page.keyboard.press('Escape')
+    expect(dialog).to_be_hidden()
+    expect(launcher).to_be_focused()
     def anchored(button, selector):
         bounds=page.locator(selector).bounding_box()
         action=button.bounding_box()
@@ -55,10 +72,21 @@ with sync_playwright() as p:
     expect(dialog.get_by_role('heading',name='Bravo  #ABC123')).to_be_visible()
     expect(dialog.get_by_text('Estimated inventory value',exact=True)).to_be_visible()
     expect(dialog.get_by_role('row',name='Ice LAR Legendary 3 300 900')).to_be_visible()
-    expect(dialog.get_by_role('row',name='Unpriced LAR — 1 Unavailable Unavailable')).to_be_visible()
+    expect(dialog.get_by_role('row',name='Unpriced Spray — 1 Unavailable Unavailable')).to_be_visible()
+    names=dialog.locator('tbody tr td:first-child')
+    expect(names).to_have_text(['Ice','Onyx','Fire','Unpriced'])
+    expect(dialog.get_by_role('combobox',name='Sort',exact=True)).to_have_value('value-desc')
+    dialog.get_by_role('combobox',name='Sort',exact=True).select_option('price-desc')
+    expect(names).to_have_text(['Onyx','Ice','Fire','Unpriced'])
+    dialog.get_by_role('combobox',name='Item category',exact=True).select_option('weapon')
+    expect(names).to_have_text(['Ice','Fire'])
+    dialog.get_by_role('combobox',name='Rarity',exact=True).select_option('E')
+    expect(names).to_have_text(['Fire'])
+    dialog.get_by_role('combobox',name='Rarity',exact=True).select_option('')
+    dialog.get_by_role('combobox',name='Item category',exact=True).select_option('all')
     dialog.get_by_role('searchbox',name='Filter inventory').fill('Unpriced')
     expect(dialog.get_by_role('row',name='Ice LAR Legendary 3 300 900')).to_have_count(0)
-    expect(dialog.locator('dd').get_by_text('900',exact=True)).to_be_visible()
+    expect(dialog.locator('dd').get_by_text('1,650',exact=True)).to_be_visible()
     dialog.get_by_role('button',name='Unpriced').click()
     expect(dialog.get_by_role('heading',name='Skin details')).to_be_visible()
     page.keyboard.press('Escape')
