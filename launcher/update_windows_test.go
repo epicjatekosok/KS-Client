@@ -12,8 +12,20 @@ import (
  "os"
  "path/filepath"
  "strings"
+ "syscall"
  "testing"
 )
+
+func TestMain(m *testing.M) {
+ if marker:=os.Getenv("KS_TEST_STARTUP_HANDOFF_PATH");marker!=""{
+  if err:=os.WriteFile(marker,[]byte(strings.Join(os.Args[1:],"\n")),0600);err!=nil{os.Exit(2)}
+  for deadline:=time.Now().Add(10*time.Second);time.Now().Before(deadline);time.Sleep(20*time.Millisecond){
+   if _,err:=os.Stat(marker+".done");err==nil{os.Exit(0)}
+  }
+  os.Exit(3)
+ }
+ os.Exit(m.Run())
+}
 func makeAsset(tag string)updateAsset{
  v,ok:=parseVersion(tag)
  if !ok{panic("invalid test release: "+tag)}
@@ -128,7 +140,7 @@ func TestUpdateOriginSurvivesCacheRename(t *testing.T) {
   staged:=filepath.Join(dir,"download.part")
   cached:=filepath.Join(dir,"Setup.exe")
   if err:=os.WriteFile(staged,[]byte("fixture"),0600);err!=nil { t.Fatal(err) }
-  source:=makeAsset("v1.0.57-beta").URL
+  source:=makeAsset("v1.0.58-beta").URL
   if err:=markUpdateOrigin(staged,source);err!=nil { t.Fatal(err) }
   if err:=os.Rename(staged,cached);err!=nil { t.Fatal(err) }
   data,err:=os.ReadFile(cached+":Zone.Identifier")
@@ -153,4 +165,52 @@ func TestMatchCancelsPrefetch(t *testing.T) {
  if !errors.Is(err,context.Canceled){t.Fatalf("expected cancelled transfer, got %v",err)}
  entries,err:=os.ReadDir(filepath.Dir(updateCachePath(choice)))
  if err!=nil || len(entries)!=0{t.Fatalf("partial cache after match started: %v %v",entries,err)}
+}
+
+func TestStartupUpdateLockExcludesAnotherLaunch(t *testing.T) {
+ t.Setenv("LOCALAPPDATA",t.TempDir())
+ target:=t.TempDir()
+ handle,err:=lockStartupUpdate(target)
+ if err!=nil{t.Fatal(err)}
+ defer func(){if handle!=0{syscall.CloseHandle(handle)}}()
+ if got,err:=lockStartupUpdate(target);!errors.Is(err,syscall.Errno(32)){
+  if err==nil{syscall.CloseHandle(got)}
+  t.Fatalf("another startup acquired the same installation lock: %v",err)
+ }
+ syscall.CloseHandle(handle)
+ handle,err=lockStartupUpdate(target)
+ if err!=nil{t.Fatal("installation lock did not release:",err)}
+}
+
+func TestVerifiedStartupSetupInheritsTheUpdateLock(t *testing.T) {
+ t.Setenv("LOCALAPPDATA",t.TempDir())
+ target:=t.TempDir()
+ lock,err:=lockStartupUpdate(target)
+ if err!=nil{t.Fatal(err)}
+ defer func(){if lock!=0{syscall.CloseHandle(lock)}}()
+ self,err:=os.Executable()
+ if err!=nil{t.Fatal(err)}
+ binary,err:=os.ReadFile(self)
+ if err!=nil{t.Fatal(err)}
+ setup:=filepath.Join(target,"TestSetup.exe")
+ if err=os.WriteFile(setup,binary,0600);err!=nil{t.Fatal(err)}
+ marker:=filepath.Join(target,"setup-args.txt")
+ t.Setenv("KS_TEST_STARTUP_HANDOFF_PATH",marker)
+ asset:=updateAsset{Size:int64(len(binary)),Digest:fmt.Sprintf("sha256:%x",sha256.Sum256(binary))}
+ cmd,err:=startVerifiedSetup(setup,target,asset,true,os.Getpid(),lock)
+ if err!=nil{t.Fatal(err)}
+ defer func(){_ = cmd.Process.Kill();_ = cmd.Wait()}()
+ syscall.CloseHandle(lock)
+ lock=0
+ var args []byte
+ for deadline:=time.Now().Add(5*time.Second);time.Now().Before(deadline);time.Sleep(20*time.Millisecond){
+  if args,err=os.ReadFile(marker);err==nil&&len(args)>0{break}
+ }
+ if !strings.Contains(string(args),fmt.Sprintf("--ks-update-wait-pid=%d",os.Getpid())){t.Fatalf("setup did not receive the verified handoff: %q",args)}
+ if other,err:=lockStartupUpdate(target);!errors.Is(err,syscall.Errno(32)){
+  if err==nil{syscall.CloseHandle(other)}
+  t.Fatalf("another startup could enter while setup held the inherited lock: %v",err)
+ }
+ if err=os.WriteFile(marker+".done",nil,0600);err!=nil{t.Fatal(err)}
+ if err=cmd.Wait();err!=nil{t.Fatal(err)}
 }

@@ -46,6 +46,16 @@ with sync_playwright() as p:
     dialog=page.get_by_role('dialog')
     launcher=page.get_by_role('button',name='Open Kirka Stats',exact=True)
     expect(launcher).to_be_visible()
+    settings=page.get_by_role('button',name='Open KS Client settings',exact=True)
+    page.locator('.settings-and-socicons').evaluate('el=>el.style.display="flex"')
+    for width in (1280,800,285):
+        page.set_viewport_size({'width':width,'height':650})
+        bounds=settings.bounding_box()
+        label=settings.locator('.ks-control-label').bounding_box()
+        assert bounds['x']+bounds['width']<=launcher.bounding_box()['x']
+        assert bounds['x']<=label['x']<label['x']+label['width']<=bounds['x']+bounds['width']
+        assert label['y']+label['height']<=bounds['y']+bounds['height']
+    page.set_viewport_size({'width':1280,'height':800})
     launcher.click()
     expect(dialog.get_by_role('heading',name='Players')).to_be_visible()
     assert page.url=='https://kirka.io/'

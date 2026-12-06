@@ -1,5 +1,5 @@
 'use strict';
-// KS Client Beta 1.0.57: real Electron host. No WebView2 dependency.
+// KS Client Beta 1.0.58: real Electron host. No WebView2 dependency.
 const { app, BrowserWindow, ipcMain, screen, dialog, session, shell } = require('electron');
 const {execFile,spawn}=require('node:child_process');
 const fs = require('node:fs');
@@ -12,7 +12,7 @@ if (probeArg) {
   graphicsHost.runProbe(app,BrowserWindow,probeArg.slice('--ks-probe-angle='.length));
   return;
 }
-const APP_VERSION = 'Beta 1.0.57';
+const APP_VERSION = 'Beta 1.0.58';
 const GAME = 'https://kirka.io/';
 const STATS = 'https://kirka-stats.lovable.app/';
 const CLANS = 'https://kirka-clan-tracker-notpro9.lovable.app/';
@@ -22,7 +22,7 @@ const ROOT = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppDa
 const PROFILE = path.join(ROOT,'ElectronProfile');
 const PREFS_FILE = path.join(ROOT, 'browser-settings.json');
 const UPDATE_PREFS_FILE = path.join(ROOT, 'updater-preferences.json');
-const LOG_FILE = path.join(ROOT, 'electron-1.0.57.log');
+const LOG_FILE = path.join(ROOT, 'electron-1.0.58.log');
 fs.mkdirSync(ROOT,{recursive:true});
 fs.mkdirSync(PROFILE,{recursive:true});
 app.setPath('userData', PROFILE);
@@ -165,6 +165,7 @@ const tokenArg = process.argv.find(a=>a.startsWith('--ks-switch-token='));
 const tokenValue = tokenArg ? tokenArg.slice('--ks-switch-token='.length) : '';
 const switchToken = /^[a-f0-9]{32}$/i.test(tokenValue) ? tokenValue : '';
 const switchProbe = process.argv.includes('--ks-switch-probe') && Boolean(switchToken);
+if(!selfTest&&!switchToken&&!app.requestSingleInstanceLock()){app.exit(0);return;}
 function readUpdatePreferences(){
   try{
     const raw=JSON.parse(fs.readFileSync(UPDATE_PREFS_FILE,'utf8'));
@@ -184,7 +185,7 @@ function saveUpdatePreferences(raw){
   refreshUpdateBlocking();
   try{fs.writeFileSync(UPDATE_PREFS_FILE,JSON.stringify(nativeUpdatePreferences),{encoding:'utf8',mode:0o600});}
   catch(e){log('Updater preference save failed: '+String(e.message||e).slice(0,80))}
-  if(changed)queueStartupUpdate(lastNativeUpdateStatus);
+  if(changed)queueBackgroundDownload(lastNativeUpdateStatus);
 }
 let lastNativeUpdateStatus=null;
 let lastAutoUpdateCheck=0;
@@ -196,6 +197,7 @@ function updateSplashStatus(status){
   if(!splash||splash.isDestroyed())return;
   const label=status.state==='checking'?'CHECKING UPDATES…':
     status.state==='available'?'UPDATE '+String(status.version||'')+' AVAILABLE':
+    status.state==='downloading'?'DOWNLOADING VERIFIED UPDATE…':
     status.state==='installing'?'INSTALLING VERIFIED UPDATE…':
     status.state==='current'?'CLIENT UP TO DATE':'LOADING KS CLIENT';
   splash.webContents.executeJavaScript(`document.getElementById('startup-update-status')?.replaceChildren(document.createTextNode(${JSON.stringify(label)}));`,true).catch(()=>{});
@@ -203,7 +205,7 @@ function updateSplashStatus(status){
 function emitUpdateStatus(payload){
   if(!payload || typeof payload!=='object'||Array.isArray(payload))return;
   const safe={state:String(payload.state||'error').slice(0,40),
-      current:String(payload.current||'1.0.57').slice(0,40),
+      current:String(payload.current||'1.0.58').slice(0,40),
       version:String(payload.version||'').slice(0,40),
       channel:String(payload.channel||nativeUpdatePreferences.channel).slice(0,12),
       message:String(payload.message||'').slice(0,380),
@@ -214,76 +216,93 @@ function emitUpdateStatus(payload){
   updateSplashStatus(safe);
   jsCall('setUpdateStatus',safe);
 }
-function execUpdater(args,callback){
+function execUpdater(args,callback,onProgress){
   const file=updaterPath();
   if(!fs.existsSync(file)){callback(new Error('KS Client launcher is missing'),null);return;}
   // A GitHub API timeout and a bounded retry may require up to 37 seconds.
   // The old 20s process deadline killed the updater before it could report
   // its own result, leaving Settings stuck on a generic timeout message.
   const lookup=args.includes('--ks-update-check');
-  execFile(file,args,{cwd:path.dirname(file),windowsHide:true,
-    timeout:lookup?48000:20000,maxBuffer:65536},(error,stdout)=>{
+  const timeout=lookup?48000:onProgress?31*60*1000:20000;
+  const worker=execFile(file,args,{cwd:path.dirname(file),windowsHide:true,timeout,maxBuffer:65536},(error,stdout)=>{
     if(error){
       if(error.killed || error.code==='ETIMEDOUT') {
         callback(new Error('GitHub update lookup took too long. Try again or use Open GitHub Releases.'),null);return;
       }
       callback(error,null);return;
     }
-    try{const value=JSON.parse(stdout);callback(null,value)}
-    catch(e){callback(new Error('Updater returned invalid JSON: '+e.message),null)}
+    let value;
+    try{
+      value=JSON.parse(onProgress?stdout.trimEnd().split('\n').at(-1):stdout);
+      if(typeof value?.state!=='string')throw Error('Missing update status');
+    }catch(e){callback(new Error('Updater returned invalid JSON: '+e.message),null);return;}
+    callback(null,value);
   });
+  if(onProgress){
+    let pending='';
+    worker.stdout.setEncoding('utf8');
+    worker.stdout.on('data',chunk=>{
+      pending+=chunk;
+      const lines=pending.split('\n');pending=lines.pop();
+      for(const line of lines){
+        let status;try{status=JSON.parse(line);}catch{continue;}
+        if(status.state==='downloading')onProgress(status);
+      }
+    });
+  }
+  return worker;
 }
-let matchBusy=false, manualInstallPending=false, automaticInstallCommitted=false;
-const startupUpdatesAllowed=()=>!skipStartupUpdate&&!safeMode&&!switchProbe;
+let matchBusy=false, manualInstallPending=false, startupWorker=null;
+const startupUpdatesAllowed=()=>!skipStartupUpdate&&!safeMode&&!switchToken;
 function automaticDownloadEnabled(channel){
   const prefs=nativeUpdatePreferences;
   return startupUpdatesAllowed()&&prefs.automatic&&prefs.autoDownload&&prefs.channel===channel;
 }
-const prefetch=require('./update-prefetch.cjs')((channel,finished,isCurrent)=>{
+const prefetch=require('./update-prefetch.cjs')((channel,finished)=>{
   const file=updaterPath();
-  const autoInstall=nativeUpdatePreferences.autoInstall;
-  const mode=autoInstall?'--ks-update-auto-managed':'--ks-update-prefetch-managed';
-  const worker=execFile(file,[mode,'--channel='+channel],
+  const worker=execFile(file,['--ks-update-prefetch-managed','--channel='+channel],
     {cwd:path.dirname(file),windowsHide:true,maxBuffer:65536},(error,stdout)=>{
       let ok=false;
       try{ok=!error && JSON.parse(stdout).state==='cached';}catch{}
       finished(ok);
     });
   worker.stdin.on('error',()=>{});
-  if(autoInstall){
-    let output='';
-    worker.stdout.setEncoding('utf8');
-    worker.stdout.on('data',chunk=>{
-      output+=chunk;
-      if(output.length>65536){worker.stdin.end();return;}
-      if(!output.includes('\n')||worker.stdin.writableEnded)return;
-      let status;
-      try{status=JSON.parse(output.slice(0,output.indexOf('\n')));}catch{return;}
-      if(status.state!=='ready-to-install')return;
-      if(!isCurrent()||!automaticDownloadEnabled(channel)||!nativeUpdatePreferences.autoInstall||manualInstallPending||!win||win.isDestroyed()){
-        worker.stdin.end();
-        return;
-      }
-      worker.stdin.write('install\n',error=>{
-        worker.stdin.end();
-        if(error)return;
-        // A route change can finish while the pipe write is pending.
-        if(!isCurrent()||manualInstallPending||!win||win.isDestroyed())return;
-        automaticInstallCommitted=true;
-        emitUpdateStatus({...status,state:'installing',message:'Installing a verified update and restarting KS Client…'});
-        app.quit();
-      });
-    });
-  }
   return ()=>worker.stdin.end();
 });
-function queueStartupUpdate(result){
-  if(result?.state!=='available'||manualInstallPending||automaticInstallCommitted||!automaticDownloadEnabled(result.channel))return;
-  if(result.cached&&!nativeUpdatePreferences.autoInstall)return;
+function queueBackgroundDownload(result){
+  if(result?.state!=='available'||result.cached||manualInstallPending||!automaticDownloadEnabled(result.channel))return;
   prefetch.queue(result.channel,()=>emitUpdateStatus({...result,cached:true,message:'Verified update downloaded.'}));
 }
 function refreshUpdateBlocking(){
-  prefetch.setBlocked(manualInstallPending || (matchBusy && (nativeUpdatePreferences.autoInstall||nativeUpdatePreferences.prioritizeMatchInput)));
+  prefetch.setBlocked(manualInstallPending || (matchBusy && nativeUpdatePreferences.prioritizeMatchInput));
+}
+// Hold the game window until the verified installer has actually started.
+// A failed lookup can still open the current version. A failed installation
+// attempt for a known update needs the user's decision before launch.
+async function checkBeforeOpeningGame(){
+  if(!startupUpdatesAllowed()||!nativeUpdatePreferences.automatic)return true;
+  const {channel,autoDownload,autoInstall}=nativeUpdatePreferences;
+  const install=autoDownload&&autoInstall;
+  startSplash(true);
+  while(true){
+    lastAutoUpdateCheck=Date.now();
+    emitUpdateStatus({state:'checking',message:'Checking GitHub for updates…'});
+    let downloadStarted=false;
+    const result=await new Promise(resolve=>{
+      const worker=execUpdater([install?'--ks-update-startup':'--ks-update-check','--channel='+channel],
+        (error,value)=>{startupWorker=null;resolve(error?{state:downloadStarted?'error':'unavailable',message:error.message}:value);},
+        install?status=>{downloadStarted=true;emitUpdateStatus(status);}:undefined);
+      startupWorker=worker||null;
+    });
+    emitUpdateStatus(result);
+    log('Startup update: '+result.state+(result.message?' '+result.message:''));
+    if(result.state==='started'||result.state==='busy')return false;
+    if(!install||result.state!=='error')return true;
+    const options={type:'warning',title:'KS Client Update',message:'The update could not be installed.',
+      detail:String(result.message||''),buttons:['Retry','Open current version','Exit'],defaultId:0,cancelId:2,noLink:true};
+    const answer=await (splash&&!splash.isDestroyed()?dialog.showMessageBox(splash,options):dialog.showMessageBox(options));
+    if(answer.response!==0)return answer.response===1;
+  }
 }
 function setMatchBusy(playing){
   matchBusy=playing;
@@ -299,11 +318,11 @@ function checkKSUpdate(channel,automatic,autoDownload){
     updateCheckInProgress=false;
     if(err){emitUpdateStatus({state:'error',message:err.message});return;}
     emitUpdateStatus(result);
-    if(automatic&&autoDownload)queueStartupUpdate({...result,channel});
+    if(automatic&&autoDownload)queueBackgroundDownload({...result,channel});
   });
 }
 async function installKSUpdate(channel,language){
-  if(!win||manualInstallPending||automaticInstallCommitted)return;
+  if(!win||manualInstallPending)return;
   manualInstallPending=true;
   refreshUpdateBlocking();
   const catalog=typeof language==='string' && Object.hasOwn(bundledLocales,language)?bundledLocales[language]:null;
@@ -476,18 +495,24 @@ function closeSplash(){
   if(splash&&!splash.isDestroyed())splash.close();
   splash=null;
 }
-function startSplash(){
-  if(switchProbe||!win||win.isDestroyed())return;
-  splash=new BrowserWindow({
-    title:'KS Client — Loading',width:490,height:390,minWidth:490,minHeight:390,frame:false,resizable:false,
-    autoHideMenuBar:true,skipTaskbar:true,show:false,parent:win,modal:false,
-    backgroundColor:'#0d1015',
-    webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true,webSecurity:true}
-  });
-  splash.setMenu(null);
-  splash.webContents.setWindowOpenHandler(()=>({action:'deny'}));
-  splash.loadFile(path.join(__dirname,'assets','loading.html')).catch(e=>log('Splash asset: '+e.message));
-  splash.webContents.once('did-finish-load',()=>{if(lastNativeUpdateStatus)updateSplashStatus(lastNativeUpdateStatus);});
+function startSplash(startup=false){
+  if(switchProbe||(!startup&&(!win||win.isDestroyed())))return;
+  if(!splash||splash.isDestroyed()){
+    splash=new BrowserWindow({
+      title:'KS Client — Loading',width:490,height:390,minWidth:490,minHeight:390,frame:false,resizable:false,
+      autoHideMenuBar:true,skipTaskbar:!startup,show:false,modal:false,
+      backgroundColor:'#0d1015',
+      webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true,webSecurity:true}
+    });
+    splash.setMenu(null);
+    splash.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+    splash.webContents.once('did-finish-load',()=>{if(lastNativeUpdateStatus)updateSplashStatus(lastNativeUpdateStatus);});
+    splash.loadFile(path.join(__dirname,'assets','loading.html')).catch(e=>log('Splash asset: '+e.message));
+    splash.showInactive();
+  }
+  if(startup)return;
+  splash.setParentWindow(win);
+  splash.setSkipTaskbar(true);
   const positionSplash=()=>{
     if(!splash||splash.isDestroyed()||!win||win.isDestroyed())return;
     const bounds=win.getBounds(),s=splash.getBounds();
@@ -579,7 +604,7 @@ function createWindow(){
     if(switchProbe)return;
     if(!validURL(win.webContents.getURL()))return;
     // Frame pacer is also installed at document start by preload where possible.
-    // The overlay runs after the page DOM exists, retaining its 1.0.57 settings UI.
+    // The overlay runs after the page DOM exists, retaining its 1.0.58 settings UI.
     try{
       // Let Kirka's original email/password and OAuth buttons handle their
       // own events without any injected KS listeners or render hooks.
@@ -631,10 +656,6 @@ function createWindow(){
   // It closes at DOM readiness and never overlays an active match.
   if(!switchProbe){
     startSplash();
-    // Start the native lookup now: do not wait for Kirka's page/overlay to load.
-    // A slow/offline GitHub never blocks gameplay or the engine-switch handshake.
-    if(startupUpdatesAllowed() && nativeUpdatePreferences.automatic)
-      checkKSUpdate(nativeUpdatePreferences.channel,true,nativeUpdatePreferences.autoDownload);
   }
   // A completed BrowserWindow creation is a native engine startup, even if
   // Kirka.io is offline. The old engine closes only after the launcher confirms.
@@ -969,12 +990,13 @@ ipcMain.on('ks:early-pacer',(event)=>{
   const source=event.senderFrame?.url||'';
   event.returnValue=(win && event.sender===win.webContents && validURL(source,true))?frameJS:'';
 });
-app.whenReady().then(()=>{
+app.whenReady().then(async()=>{
   if(selfTest){
     log('Electron runtime self-test: PASS (app.ready)');
     app.exit(0);
     return;
   }
+  if(!await checkBeforeOpeningGame()){app.quit();return;}
   // Use the browser permissions necessary for an FPS game, deny unrelated access.
   const allowGamePermission=(wc,permission,origin)=>{
     const isGame=validURL(origin||wc?.getURL?.()||'',true);
@@ -1009,11 +1031,20 @@ app.whenReady().then(()=>{
   }));
   createWindow();
   if(!switchProbe){
+    queueBackgroundDownload(lastNativeUpdateStatus);
     watchActivityPreference();
     applyActivity();
   }
 }).catch(e=>{log(e.stack||e);dialog.showErrorBox('KS Client Electron',String(e.message||e));app.exit(1)});
+app.on('second-instance',()=>{
+  const activeWindow=win||splash;
+  if(activeWindow&&!activeWindow.isDestroyed()){
+    if(activeWindow.isMinimized())activeWindow.restore();
+    activeWindow.focus();
+  }
+});
 app.on('will-quit',event=>{
+  startupWorker?.kill();
   prefetch.clear();
   const cleanup=presence.stop();
   if(cleanup){

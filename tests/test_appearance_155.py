@@ -35,21 +35,27 @@ with sync_playwright() as pw:
         expect(scale).to_have_value('60')
         assert panel.bounding_box()['width'] < before * .65
         page.locator('#ks-nav [data-group="Interface"]').click()
-        page.locator('[data-palette="Ice"]').click()
         read = "JSON.parse(localStorage.getItem('ksclient.settings.alpha'))"
-        current=page.evaluate(read)
-        assert [current[x] for x in ('killStyle','markerStyle','shotStyle','trailStyle','damageStyle','indicatorStyle','holeStyle')]==[
-            'Diamond','Diamond','Ice','Ice Trail','Outline','Triangle','Ice']
-        assert current['trailColor']=='#74cce8'
+        effect_keys=('killStyle','markerStyle','shotStyle','trailStyle','damageStyle','indicatorStyle','holeStyle','trailColor')
+        def effects():
+            state=page.evaluate(read)
+            return [state[key] for key in effect_keys]
+        original=effects()
+        page.locator('[data-palette="Ice"]').click()
+        assert page.evaluate(read)['themePreset']=='Ice'
+        assert effects()==original
         prompt=page.locator('#ks-theme-restart')
         expect(prompt).to_be_visible()
-        expect(prompt).to_contain_text('Theme effects changed')
-        prompt.get_by_role('button',name='Later').click()
+        expect(prompt).to_contain_text('Apply the selected theme’s effects')
+        prompt.get_by_role('button',name='Keep my effects').click()
         expect(prompt).to_be_hidden()
-        page.locator('[data-palette="Volt"]').click()
+        assert effects()==original and page.evaluate('restartMessages.length')==0
+        page.locator('#ks-close').click()
+        assert page.evaluate(read)['themePreset']=='Ice'
+        page.evaluate("__KS_CLIENT__.galleryAction('builtin','Volt','KS Client')")
         expect(prompt).to_be_visible()
-        page.once('dialog',lambda d:d.accept())
-        prompt.get_by_role('button',name='Restart KS Client now').click()
+        assert effects()==original
+        prompt.get_by_role('button',name='Yes, apply and restart').click()
         assert page.evaluate('restartMessages.length')==1
         page.locator('#ks-close').click()
         current=page.evaluate(read)

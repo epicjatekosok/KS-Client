@@ -59,7 +59,7 @@ jobs:
         with:
           go-version: '1.27.4'
           cache: false
-      - name: Cross-compile 1.0.57 Windows launcher and updater
+      - name: Cross-compile 1.0.58 Windows launcher and updater
         shell: bash
         run: |
           cd launcher
@@ -84,6 +84,7 @@ jobs:
           node --check electron-app/overlay/freeze_guard.js
           node --check electron-app/swapper.cjs
           node tests/test_update_prefetch.cjs
+          node tests/test_startup_update.cjs
           node tests/test_kirka_stats.cjs
           node --check electron-app/overlay/kirka_stats.js
           node tests/test_workshop_128.cjs
@@ -264,7 +265,7 @@ jobs:
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') ||
           (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.57'))
+          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.58'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -18,7 +18,9 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -26,7 +28,7 @@ var installationVersion string // supplied by the embedded tested installer payl
 const uninstallKey = "KSClientTwoEngine"
 const oldUninstallKey = "KSClient"
 
-//go:embed KS-Client-beta-1.0.57-Portable.zip
+//go:embed KS-Client-beta-1.0.58-Portable.zip
 var archive []byte
 
 // Read the version actually present in the embedded, smoke-tested offline
@@ -475,6 +477,12 @@ func makeShortcuts(folder string) string {
 	}
 	return strings.Join(warnings, "\n")
 }
+func openUpdateParent(pid uint32)(syscall.Handle,error){
+ handle,err:=syscall.OpenProcess(0x00100000,false,pid) // SYNCHRONIZE
+ if err==syscall.Errno(87){return 0,nil} // Already exited (ERROR_INVALID_PARAMETER).
+ return handle,err
+}
+
 func main() {
   // Never show a misleading version or modify files for a mismatched payload.
   var versionError error
@@ -482,8 +490,16 @@ func main() {
   if versionError!=nil{message("KS Client Setup - Error","Cannot verify the installer version: "+versionError.Error(),0);return}
   releaseLabel:="Beta "+installationVersion
  automaticUpdate:=false
+ var waitPID uint32
  for _,arg:=range os.Args[1:] {
   if arg=="--ks-auto-update" {automaticUpdate=true}
+  if strings.HasPrefix(arg,"--ks-update-wait-pid="){
+   value,err:=strconv.ParseUint(strings.TrimPrefix(arg,"--ks-update-wait-pid="),10,32)
+   if err!=nil||value==0||value==uint64(os.Getpid()){
+    message("KS Client Update - Error","Invalid process handoff for this update.",0);return
+   }
+   waitPID=uint32(value)
+  }
   if strings.HasPrefix(arg,"--ks-update-target=") {
    candidate:=strings.TrimPrefix(arg,"--ks-update-target=")
    if !safeUpdateTarget(candidate) {message("KS Client Update - Error","Update path does not contain a safe, complete KS Client installation.",0);return}
@@ -493,6 +509,13 @@ func main() {
  if automaticUpdate && updateTargetDir=="" {
   message("KS Client Update - Error","Automatic updates require an existing KS Client folder.",0)
   return
+ }
+ var parent syscall.Handle
+ if automaticUpdate&&waitPID>0{
+  var err error
+  parent,err=openUpdateParent(waitPID)
+  if err!=nil{message("KS Client Update - Error","Could not verify that KS Client has closed: "+err.Error(),0);return}
+  if parent!=0{defer syscall.CloseHandle(parent)}
  }
  selected, err := selectInstallDir()
 	if err != nil {
@@ -555,6 +578,15 @@ func main() {
 			w.Update("PACKAGE ERROR", "Could not verify the installation package.", 0)
 			failed()
 			return
+		}
+		if parent!=0{
+			writeLog("Waiting for the previous client process before replacement")
+			w.Update("WAITING", "Waiting for KS Client to close before replacing its files…", .28)
+			result,waitErr:=syscall.WaitForSingleObject(parent,120000)
+			if waitErr!=nil||result!=syscall.WAIT_OBJECT_0{
+				w.Update("INSTALLATION FAILED","Could not confirm that KS Client had closed. Relaunch the client to retry.",0)
+				failed();return
+			}
 		}
 		// Existing runtimes/profiles remain untouched. installFiles rolls back on failure.
 		for attempt := 0; attempt < 2; attempt++ {
