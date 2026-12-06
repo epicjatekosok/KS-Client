@@ -59,7 +59,7 @@ jobs:
         with:
           go-version: '1.27.4'
           cache: false
-      - name: Cross-compile 1.0.56 Windows launcher and updater
+      - name: Cross-compile 1.0.57 Windows launcher and updater
         shell: bash
         run: |
           cd launcher
@@ -264,7 +264,7 @@ jobs:
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') ||
           (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.56'))
+          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.57'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
