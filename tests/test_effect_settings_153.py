@@ -77,6 +77,13 @@ with sync_playwright() as pw:
     for section, label in [('Bullet','Effects → Bullets'),('Bullet Trail','Effects → Bullets'),('Bullet Holes','Effects → Holes')]:
         page.locator('#ks-body [data-tab="'+section+'"]').click()
         expect(page.locator('#ks-body [role=status]').first).to_contain_text(label)
+    for tab,total,choice in [('Bullet',14,'Laser'),('Bullet Trail',15,'Gradient Trail'),('Bullet Holes',12,'Cracked')]:
+        page.locator('#ks-body [data-tab="'+tab+'"]').click()
+        assert page.locator('#ks-body [data-effect-choice]').count()==total
+        page.locator('[data-effect-choice="'+choice+'"]').click()
+    page.locator('#ks-close').click()
+    assert [page.evaluate(read_pref,key) for key in ('shotStyle','trailStyle','holeStyle')]==['Laser','Gradient Trail','Cracked']
+    page.evaluate('window.__KS_CLIENT__.open()')
     page.locator('#ks-body [data-tab="Damage numbers"]').click()
     expect(page.locator('[data-digit-tile]')).to_have_count(10)
     page.locator('[data-effect-choice="Gradient"]').click()

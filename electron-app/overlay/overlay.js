@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.52 – Electron unified game overlay. */
+/* KS Client Beta 1.0.53 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.52';
+  const CLIENT_VERSION='1.0.53';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -63,7 +63,9 @@
     indicatorOutline:false, indicatorGlow:0, indicatorMotion:'Instant', indicatorDuration:400,
     markerOpacity:100, markerRotation:0, markerOutline:false, markerOutlineColor:'#000000',
     markerOutlineWidth:1, markerMotion:'Instant', markerDuration:220, markerSize:28, markerWidth:3, markerGap:4, shotStyle:'Game', shotColor:'#ffffff',
-    trailColor:'#00cbff', damageStyle:'Game', damageFont:'Impact', damageColor:'#ffb839', damageSize:166,
+    holeStyle:'Game', holeColor:'#ed803c', holeSize:90, holeOpacity:100, holeTexture:'Solid', holeOutline:0, holeGlow:0,
+    shotSecondColor:'#ff8b38', shotBrightness:100, shotGlow:0, shotSize:100, shotOpacity:100, shotAnimation:100,
+    trailStyle:'Game', trailColor:'#00cbff', trailSecondColor:'#9b7aff', trailGradient:0, trailWidth:100, trailLength:100, trailOpacity:100, trailGlow:0, trailFade:15, trailAnimation:100, damageStyle:'Game', damageFont:'Impact', damageColor:'#ffb839', damageSize:166,
     damageWeight:700, damageOutlineColor:'#161616', damageOutlineWidth:0, damageShadow:0, damageGlow:0, damageOpacity:100, damageSecondColor:'#ffffff',
     fpsSource: 'browser',
     showHUD: true,
@@ -116,6 +118,9 @@
   const performanceNames=['Automatic','Low-End PC','Balanced','High Performance','Maximum FPS','Stable Competitive','Energy Saving','Custom'];
   const previousSettings=stored();
   let state={...defaults,...previousSettings};
+  if(previousSettings.trailStyle==null && ['Fire','Laser','Neon','Pulse','Spark'].includes(state.shotStyle)){
+    state.trailStyle=state.shotStyle==='Laser'?'Laser Beam':state.shotStyle+' Trail';
+  }
   try {
     if(localStorage.getItem('ksclient.menu-pacing-1046')!=='1'){
       // Upgrade the old automatic lobby defaults; retain explicit performance profiles.
@@ -279,11 +284,11 @@
   const effectFields = {
     'Kill Animation':['killStyle','killColor','killSize','killDuration'],
     Hitmarker:['markerStyle','markerColor','markerSize','markerWidth','markerGap','markerOpacity','markerRotation','markerOutline','markerOutlineColor','markerOutlineWidth','markerMotion','markerDuration'],
-    Bullet:['shotStyle','shotColor'],
-    'Bullet Trail':['trailColor'],
+    Bullet:['shotStyle','shotColor','shotSecondColor','shotBrightness','shotGlow','shotSize','shotOpacity','shotAnimation'],
+    'Bullet Trail':['trailStyle','trailColor','trailSecondColor','trailGradient','trailWidth','trailLength','trailOpacity','trailGlow','trailFade','trailAnimation'],
     'Damage numbers':['damageStyle','damageFont','damageSize','damageColor','damageWeight','damageOutlineColor','damageOutlineWidth','damageShadow','damageGlow','damageOpacity','damageSecondColor'],
     'Damage Indicator':['indicatorStyle','indicatorColor','indicatorSize','indicatorWidth','indicatorOpacity','indicatorOutline','indicatorGlow','indicatorMotion','indicatorDuration'],
-    'Bullet Holes':[]
+    'Bullet Holes':['holeStyle','holeColor','holeSize','holeOpacity','holeTexture','holeOutline','holeGlow']
   };
   const resetSections = Object.freeze({
     ...effectFields, General: [],
@@ -2427,6 +2432,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.53',en:['Separate Effects editors for hit feedback, custom tracers and impact marks.'],hu:['Külön effektbeállítások a találatjelzéshez, a lövedékcsíkhoz és a becsapódásnyomokhoz.']},
     {v:'Beta 1.0.52',en:['Match-only FPS, kill animations, hitmarker editor, bullet trails and damage fonts.'],hu:['Meccs közbeni FPS, ölésanimációk, találatjelző, lövedéknyomok és sebzésszámok.']},
     {v:'Beta 1.0.51',en:['Lighter match HUD updates and camera capture. Match input priority uses adaptive frame timing and defers automatic installer downloads during play.'],hu:['Kevesebb kliensoldali munka HUD-frissítéskor és egérrögzítéskor. A meccsprioritás a mért képkockaidőkhöz igazítja az ütemezést, és elhalasztja az automatikus telepítőletöltést.']},
     {v:'Beta 1.0.50',en:['Automatic Discord Rich Presence shows the KS Client logo and elapsed session time.'],hu:['Az automatikus Discord-aktivitás a KS Client logóját és a kliens indítása óta eltelt időt mutatja.']},
@@ -2610,7 +2616,7 @@
     let status=enabled===null?'Unknown':enabled?'On':'Off';
     let detail='';
     if(section==='Hitmarker' && enabled && !confirmedMarkersEnabled())detail=' · '+L('Disable hit prediction in Kirka to use a confirmed hitmarker.');
-    const resource=section==='Damage numbers'?'damage':section==='Bullet'||section==='Bullet Trail'?'shot':null;
+    const resource=section==='Damage numbers'?'damage':section==='Bullet'?'shot':section==='Bullet Trail'?'trail':section==='Bullet Holes'?'hole':null;
     if(resource && enabled){
       const stage=window.__KS_COMBAT_GRAPHICS__?.status?.(resource,state,defaults) || 'Unknown';
       detail+=' · '+L(stage);
@@ -2809,6 +2815,82 @@
     }
     paint(canvas,['7','32','105'],state.damageStyle);
     for(const tile of $('ks-body').querySelectorAll('[data-digit-tile]'))paint(tile,['8'],tile.dataset.digitTile);
+  }
+  const projectileLooks={
+    Game:'↺',Classic:'●',Laser:'━',Fire:'♨',Neon:'◎',Plasma:'◉',Energy:'✦',Electric:'ϟ',
+    Ice:'❄',Pulse:'∿',Spark:'✴',Rainbow:'🌈',Cosmic:'✧',Pixel:'▪',Solid:'━',Gradient:'▒'
+  };
+  const trailLookNames=['Game','Solid','Laser Beam','Fire Trail','Neon Trail','Plasma Trail','Electric Trail','Ice Trail','Energy Trail','Spark Trail','Rainbow Trail','Gradient Trail','Pixel Trail','Cosmic Trail','Pulse Trail'];
+  function shortLook(style){
+    return style==='Laser Beam'?'Laser':style.replace(/ Trail$/,'');
+  }
+  function projectileEditor(group){
+    const isShot=group==='shot', key=group+'Style';
+    const choices=isShot?Object.keys(projectileLooks).filter(x=>x!=='Solid' && x!=='Gradient'):trailLookNames;
+    const tiles=choices.map(style=>effectTile(key,style,projectileLooks[shortLook(style)])).join('');
+    return tileGrid(tiles)+'<div class="ks-preview" style="height:78px;display:grid;place-items:center;overflow:hidden"><span id="ks-projectile-preview" aria-hidden="true"></span></div>'+
+      effectColor('Color',group+'Color')+effectColor('Secondary color',group+'SecondColor')+
+      (isShot?rangeRow('Brightness','shotBrightness',20,180,'%')+rangeRow('Size','shotSize',35,100,'%'):
+        rangeRow('Gradient','trailGradient',0,100,'%')+rangeRow('Thickness','trailWidth',25,100,'%')+
+        rangeRow('Length','trailLength',10,100,'%')+rangeRow('Fade','trailFade',0,100,'%'))+
+      rangeRow('Opacity',group+'Opacity',0,100,'%')+rangeRow('Glow',group+'Glow',0,100,'%')+
+      rangeRow('Animation',group+'Animation',0,150,'%');
+  }
+  function updateProjectilePreview(){
+    const el=$('ks-projectile-preview');
+    if(!el)return;
+    const shot=selectedTab==='Bullet',group=shot?'shot':'trail';
+    const style=shortLook(state[group+'Style']),native=style==='Game';
+    const color=native?'#ffffff':themeColor(state[group+'Color'],'#ffffff');
+    const second=themeColor(state[group+'SecondColor'],'#ffffff');
+    const size=native?1:bound(state[shot?'shotSize':'trailWidth'],25,100,100)/100;
+    el.style.cssText='display:block;text-align:center;border-radius:4px;line-height:1;';
+    el.style.color=color;
+    el.style.opacity=native?'.65':String(bound(state[group+'Opacity'],0,100,100)/100);
+    el.style.filter='brightness('+(shot&&!native?bound(state.shotBrightness,20,180,100):100)+'%)';
+    const glow=native?0:bound(state[group+'Glow'],0,100,0)/9;
+    if(shot){
+      el.style.fontSize=32*size+'px';el.style.textShadow='1px 0 '+second+', 0 0 '+glow+'px '+color;
+      el.textContent=native?'•':projectileLooks[style];
+    }else{
+      el.textContent='';
+      el.style.width=(native?100:bound(state.trailLength,10,100,100)*1.8)+'px';
+      el.style.height=Math.max(2,7*size)+'px';el.style.boxShadow='0 0 '+glow+'px '+color;
+      const start=native?color:'color-mix(in srgb,'+color+' '+(100-bound(state.trailGradient,0,100,0))+'%,'+second+')';
+      el.style.background=style==='Rainbow'?'linear-gradient(90deg,red,gold,lime,cyan,violet)':
+        'linear-gradient(90deg,'+start+', '+color+')';
+      if(!native)el.style.maskImage='linear-gradient(90deg,rgba(0,0,0,'+(1-bound(state.trailFade,0,100,15)/100)+'),#000)';
+    }
+    el.getAnimations().forEach(x=>x.cancel());
+    const strength=native?0:bound(state[group+'Animation'],0,150,100);
+    if(strength)el.animate([{transform:'translateX(-12px)'},{transform:'translateX(12px)'}],{duration:90000/strength,iterations:2,direction:'alternate'});
+  }
+  const holeLooks={Game:'↺',Classic:'●',Dark:'⬤',Burn:'◉',Neon:'◎',Energy:'✦',Plasma:'✺',Ice:'❄',Electric:'ϟ',Cracked:'✴',Pixel:'▪',Minimal:'•'};
+  function holeEditor(){
+    return tileGrid(Object.entries(holeLooks).map(([style,art])=>effectTile('holeStyle',style,art)).join(''))+
+      '<div class="ks-preview" style="height:84px;display:grid;place-items:center"><span id="ks-hole-preview" aria-hidden="true"></span></div>'+
+      effectColor('Color','holeColor')+selectRow('Texture','','holeTexture',optionNames(['Solid','Grain','Grid','Rings']))+
+      rangeRow('Size','holeSize',25,100,'%')+rangeRow('Opacity','holeOpacity',0,100,'%')+
+      rangeRow('Outline','holeOutline',0,100,'%')+rangeRow('Glow','holeGlow',0,100,'%');
+  }
+  function updateHolePreview(){
+    const el=$('ks-hole-preview');if(!el)return;
+    const native=state.holeStyle==='Game', color=native?'#161616':themeColor(state.holeColor,'#ed803c');
+    el.style.cssText='display:grid;place-items:center;line-height:1;';
+    el.textContent=native?'':holeLooks[state.holeStyle];
+    const side=native?30:bound(state.holeSize,25,100,90)*.46;
+    el.style.width=el.style.height=el.style.fontSize=side+'px';el.style.color=color;
+    if(native)el.style.background=color;
+    else{
+      el.style.opacity=String(bound(state.holeOpacity,0,100,100)/100);
+      el.style.webkitTextStroke=(bound(state.holeOutline,0,100,0)/40)+'px #161616';
+      el.style.textShadow='0 0 '+bound(state.holeGlow,0,100,0)/9+'px '+color;
+      const pattern={Grid:'repeating-linear-gradient(45deg,transparent 0 3px,#0007 3px 4px)',Rings:'repeating-radial-gradient(transparent 0 2px,#0007 2px 3px)',Grain:'repeating-conic-gradient(#0006 0 25%,transparent 0 50%)'};
+      if(Object.hasOwn(pattern,state.holeTexture)){
+        el.style.backgroundImage=pattern[state.holeTexture];el.style.backgroundColor=color;el.style.backgroundClip='text';el.style.color='transparent';
+        if(state.holeTexture==='Grain')el.style.backgroundSize='4px 4px';
+      }
+    }
   }
   function killEditor() {
     return tileGrid(Object.entries(killSymbols).map(([style,symbol])=>effectTile('killStyle',style,symbol)).join(''))+
@@ -3179,9 +3261,9 @@
       case 'Hitmarker': return markerEditor();
       case 'Kill Animation': return killEditor();
       case 'Damage Indicator': return indicatorEditor();
-      case 'Bullet': return selectRow('Bullet and trail','Reload required','shotStyle',optionNames(['Game','Laser','Fire','Neon','Pulse','Spark']))+effectColor('Projectile color','shotColor');
-      case 'Bullet Trail': return effectColor('Trail color','trailColor')+`<p class="ks-hint">${L('Bullet and trail')} · ${L(state.shotStyle)} · ${L('Reload required')}</p>`;
-      case 'Bullet Holes': return `<p class="ks-hint">${L('Game')} · Kirka → Graphics → Effects → Holes</p>`;
+      case 'Bullet': return projectileEditor('shot');
+      case 'Bullet Trail': return projectileEditor('trail');
+      case 'Bullet Holes': return holeEditor();
       case 'Damage numbers': return damageEditor();
       case 'Crosshair':
         return title('Custom Crosshair', 'Create a fully customized visual overlay. No aim assistance or gameplay automation.') +
@@ -3814,7 +3896,7 @@
     updateDiagnosticsUI();
     updateStabilityDiagnostics();
     updateComfortPreview();
-    updateMarkerPreview();updateIndicatorPreview();updateKillPreview();updateDamagePreview();
+    updateMarkerPreview();updateIndicatorPreview();updateKillPreview();updateDamagePreview();updateProjectilePreview();updateHolePreview();
     paintGraphs();
   }
 
@@ -4522,11 +4604,13 @@
     if(k==='fpsLimit'){state.smoothPreset='Native';state.fpsMode='fixed';}
     if(k==='language' && !Object.hasOwn(languageNames,value))return;
     state[k] = value;
-    if(effectFields.Bullet.includes(k)||effectFields['Bullet Trail'].includes(k)||effectFields['Damage numbers'].includes(k)){
+    if(effectFields['Bullet Holes'].includes(k)||effectFields.Bullet.includes(k)||effectFields['Bullet Trail'].includes(k)||effectFields['Damage numbers'].includes(k)){
       save();
       const status=$('ks-body').querySelector('.ks-note[role="status"]');
       if(status && nativeEffects[selectedTab])status.outerHTML=nativeEffectStatus(selectedTab);
+      if(selectedTab==='Bullet Holes')updateHolePreview();
       if(selectedTab==='Damage numbers')updateDamagePreview();
+      if(selectedTab==='Bullet'||selectedTab==='Bullet Trail')updateProjectilePreview();
       return;
     }
     if(effectFields['Damage Indicator'].includes(k)){
@@ -4744,6 +4828,8 @@
       const {effectKey:key,effectChoice:choice}=tile.dataset;
       if(key==='indicatorStyle' && indicatorStyles.includes(choice)){setSetting(key,choice);renderTab();updateIndicatorPreview(true);}
       if(key==='damageStyle' && digitStyles.includes(choice)){setSetting(key,choice);renderTab();}
+      if((key==='shotStyle' && Object.hasOwn(projectileLooks,choice)) || (key==='trailStyle' && trailLookNames.includes(choice))){setSetting(key,choice);renderTab();}
+      if(key==='holeStyle' && Object.hasOwn(holeLooks,choice)){setSetting(key,choice);renderTab();}
       if(key==='killStyle' && Object.hasOwn(killSymbols,choice)){setSetting(key,choice);renderTab();updateKillPreview(true);}
     }
     const bearing=event.target.closest('[data-bearing]');

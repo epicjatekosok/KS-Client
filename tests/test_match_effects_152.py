@@ -11,7 +11,7 @@ with sync_playwright() as pw:
     page.goto('https://kirka.io/')
     page.evaluate("""localStorage.setItem('ksclient.settings.alpha', JSON.stringify({
         showFPS:true, killStyle:'Ripple', killSize:56, killDuration:920, markerStyle:'Diamond', shotStyle:'Fire',
-        damageStyle:'Solid', damageColor:'#00ff00', damageFont:'Georgia', damageSize:166, damageWeight:700,
+        trailStyle:'Solid', trailColor:'#00cbff', damageStyle:'Solid', damageColor:'#00ff00', damageFont:'Georgia', damageSize:166, damageWeight:700,
         damageOutlineColor:'#161616', damageOutlineWidth:0, damageShadow:0, damageGlow:0, damageOpacity:100, damageSecondColor:'#ffffff'
     }));window.__KS_NATIVE__={post:()=>{}}""")
     page.evaluate("""localStorage.setItem('SETTINGS___SETTING/HITMARKER___SETTING/HITMARKER_ENABLED___SETTING','1');
@@ -76,7 +76,7 @@ with sync_playwright() as pw:
         varying float vAlpha;
         void alignXToDir(){}
         void main(){float age=0.06;float t=point.x*0.5+0.5;float s=1.0;float trailFade=1.0;float lifeAlpha=1.0;
-        gl_Position=vec4(point,0.,1.);vAlpha=lifeAlpha * 0.035 * s * trailFade;}"""
+        gl_Position=vec4(point*4.0,0.,4.0);vAlpha=lifeAlpha * 0.035 * s * trailFade;}"""
     fragment="""precision mediump float;varying float vAlpha;
         void main(){gl_FragColor = vec4(1.0, 1.0, 1.0, vAlpha);}"""
     assert page.evaluate("""([vs,fs])=>{
