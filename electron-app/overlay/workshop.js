@@ -636,7 +636,7 @@
    pluginCSS?.remove();pluginCSS=null;
  }
  function runPlugin(plugin,ui){
-   if(lowMode())return;
+   if(lowMode()||(visualsOff()&&plugin.kind==='css'))return;
    if(plugin.enabled===false)return;
    if(plugin.kind==='css'){
      stopPlugin();const css=scopedCSS(plugin.code);if(!css||!plugin.permissions.includes('scoped-colors'))return;
@@ -669,7 +669,7 @@
        status='Plugin message: '+trim(e.data.text,140);
        const node=ui.getElementById('ks-wk-status');if(node)node.textContent=window.__KS_CLIENT__?.translate(status) ?? status;
      }
-     if(plugin.permissions.includes('panel')&&e.data.action==='tint'&&Object.hasOwn(presets,e.data.target)){
+     if(!visualsOff()&&plugin.permissions.includes('panel')&&e.data.action==='tint'&&Object.hasOwn(presets,e.data.target)){
        const value=color(e.data.color,'');
        if(!value)return;
        if(!pluginCSS){pluginCSS=document.createElement('style');pluginCSS.id='ks-workshop-plugin-style';document.head.appendChild(pluginCSS);}
@@ -686,9 +686,10 @@
  let style=null,lastUpdate=0;
  const decorated=new Map();
  const lowMode=()=>document.documentElement.hasAttribute('data-ks-ultra-low');
+ const visualsOff=()=>document.documentElement.hasAttribute('data-ks-visuals-off');
  function refresh(){
    if(!document.body)return;
-   const low=lowMode();
+   const low=lowMode()||visualsOff();
    if(!style){style=document.createElement('style');style.id='ks-workshop-cosmetics';document.head.appendChild(style);}
    const panel=document.getElementById('ks-client-root')?.shadowRoot;
    const market=panel?.getElementById('ks-live-market');
@@ -767,8 +768,8 @@
  function syncWork(tab){
    if(tab==='Resource Swapper'&&activeTab!==tab)window.__KS_NATIVE__?.post?.({type:'resource-packs',command:'list'});
    activeTab=tab;
-   const needed=!lowMode()&&!document.hidden&&(tab==='Inventory & Market'||tab==='Friends & Profiles'||cfg.weapon.enabled||
-     cfg.friends.length||cfg.inventory.some(x=>x.favorite));
+   const needsCosmetics=!visualsOff()&&(cfg.weapon.enabled||cfg.friends.length||cfg.inventory.some(x=>x.favorite));
+   const needed=!lowMode()&&!document.hidden&&(tab==='Inventory & Market'||tab==='Friends & Profiles'||needsCosmetics);
    if(needed&&!offRefresh&&!fallbackTimer){
      if(window.__KS_GAME_RUNTIME__?.on)offRefresh=window.__KS_GAME_RUNTIME__.on('refresh',refresh);
      else fallbackTimer=setInterval(refresh,1200);
@@ -776,6 +777,7 @@
  }
  window.addEventListener('ks-performance-mode',()=>{
    if(lowMode()){stopPlugin();watchFriend=null;}
+   else if(pluginCSS)pluginCSS.disabled=visualsOff();
    refresh();syncWork(activeTab);
  });
  document.addEventListener('visibilitychange',()=>syncWork(activeTab));

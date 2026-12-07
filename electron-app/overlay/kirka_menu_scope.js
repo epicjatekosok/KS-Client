@@ -9,10 +9,11 @@
     'news', 'terms', 'settings', 'leaderboard', 'profile', 'player', 'trade', 'trades', 'daily-streak', 'experiments'
   ]);
   const root = document.documentElement;
+  const cosmeticsOff=()=>root.matches('[data-ks-ultra-low],[data-ks-visuals-off]');
   const clanPanels = '.clans,.my-clan,.champions-list,.champions-container,.list-top:has(.clan-name)';
   const rosterLists = '.items,.list,.clan-list,.clan-members,.member-list,.members-list,.members,[role="list"],ul';
   const skinLists = '.subjects,.items,.item-list,.skins,.skin-list,.skin-grid,.inventory-grid,.inventory-list,.inventory-items,.inv-list';
-  const gearGroups = '.inventory > .left > .bottom,.equipped-weapons,.equipped-items,.weapon-slots,.selected-weapons,.loadout,.equipment,.inventory-equipment,.equipped,.weapons';
+  const gearGroups = '.equipped-weapons,.equipped-items,.weapon-slots,.selected-weapons,.loadout,.equipment,.inventory-equipment,.equipped,.weapons';
   function write(el,key,value) {
     if (el.style.getPropertyValue(key) !== value) el.style.setProperty(key,value);
   }
@@ -91,7 +92,7 @@
   }
   function fitInventory() {
     const inventory=document.querySelector('#app .inventory');
-    if (!inventory) return;
+    if (!inventory || inventory.querySelector(':scope > .left > .bottom > .gun')) return;
     const cards='.inv-item,.item-card,.name-skin,.item-name,.subject';
     const skins=[...inventory.querySelectorAll(skinLists)].find(el=>
       el.querySelector(cards)&&el.getBoundingClientRect().width);
@@ -119,14 +120,14 @@
   }
   function layoutKind() {
     const path=location.pathname.toLowerCase();
-    if (root.hasAttribute('data-ks-ultra-low')) return;
+    if (cosmeticsOff()) return;
     if (path==='/') return 'lobby';
     if (path==='/hub' || /^\/(?:hub\/clans|clans)(?:\/|$)/.test(path)) return 'clans';
     if (/^\/inventory(?:\/|$)/.test(path)) return 'inventory';
   }
   function layout() {
     const kind=layoutKind();
-    if(!root.hasAttribute('data-ks-ultra-low')){
+    if(!cosmeticsOff()){
       if(kind==='lobby'||kind==='clans'||background)findLobbyFloor();
     }else if(background){
       lobbySize.disconnect();
@@ -154,7 +155,7 @@
   function refresh() {
     const path=location.pathname.toLowerCase();
     const isMenu=menuRoutes.has(path.split('/')[1]);
-    root.toggleAttribute('data-ks-kirka-menu',isMenu&&!root.hasAttribute('data-ks-ultra-low'));
+    root.toggleAttribute('data-ks-kirka-menu',isMenu&&!cosmeticsOff());
     const kind=layoutKind();
     const app=kind?document.getElementById('app'):null;
     if(observedApp!==app || observedLayout!==kind) {

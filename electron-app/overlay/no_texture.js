@@ -6,20 +6,21 @@
   const renderKey=prefix+'RENDER_TEXTURE___SETTING';
   const urlKey=prefix+'TEXTURE_URL___SETTING';
   const backupKey='ksclient.no-texture.backup';
+  const suspendedKey='ksclient.no-texture.suspended';
   const appliedUrl=JSON.stringify(asset.textureUrl);
   const writable=()=>!document.pointerLockElement&&!/^\/games(?:\/|$)/.test(location.pathname)&&
     !['match','results'].includes(window.__KS_GAME_RUNTIME__?.scene);
   const ownsTexture=()=>localStorage.getItem(urlKey)===appliedUrl;
   const enabled=()=>{
-    try{return ownsTexture();}
+    try{return ownsTexture()||localStorage.getItem(suspendedKey)==='1';}
     catch{return false;}
   };
   function write(key,value){
     if(value===null)localStorage.removeItem(key);
     else localStorage.setItem(key,value);
   }
-  function storeTexture(enable){
-    const before=[renderKey,urlKey,backupKey].map(key=>[key,localStorage.getItem(key)]);
+  function storeTexture(enable,suspend=false){
+    const before=[renderKey,urlKey,backupKey,suspendedKey].map(key=>[key,localStorage.getItem(key)]);
     try{
       if(enable){
         if(!ownsTexture())localStorage.setItem(backupKey,JSON.stringify(before.slice(0,2).map(([,value])=>value)));
@@ -35,6 +36,7 @@
         }
         localStorage.removeItem(backupKey);
       }
+      write(suspendedKey,suspend?'1':null);
     }catch(error){
       for(const [key,value] of before){
         try{write(key,value);}catch{}
@@ -48,5 +50,10 @@
     location.reload();
     return true;
   }
-  window.__KS_NO_TEXTURE__=Object.freeze({enabled,change,writable,reset:()=>storeTexture(false)});
+  function setVisuals(active){
+    if(!active&&ownsTexture())return storeTexture(false,true);
+    if(active&&localStorage.getItem(suspendedKey)==='1')return storeTexture(true);
+    return true;
+  }
+  window.__KS_NO_TEXTURE__=Object.freeze({enabled,change,writable,setVisuals,reset:()=>storeTexture(false)});
 })(window.__KS_NO_TEXTURE_ASSET__);
