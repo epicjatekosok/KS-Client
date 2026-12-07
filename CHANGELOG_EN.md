@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.62
+
+Fixed the inventory loadout and added a master custom visuals switch. [Release notes](RELEASE_BETA_162_EN.md)
+
 ## Beta 1.0.61
 
 Reorganized KS Client Settings and moved the full reset below the language selector. [Release notes](RELEASE_BETA_161_EN.md)

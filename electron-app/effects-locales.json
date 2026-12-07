@@ -115,7 +115,12 @@
     "Yes": "Igen",
     "No": "Nem",
     "Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.": "A csomagolt képet használja a Kirka Mods → Map → Custom Texture mezőjében. A módosítás újratölti a játékoldalt.",
-    "Change No Texture from the lobby.": "A No Texture módot a lobbyban állíthatod át."
+    "Change No Texture from the lobby.": "A No Texture módot a lobbyban állíthatod át.",
+    "Custom visuals": "Egyedi megjelenés",
+    "Apply KS themes, crosshair, effects and cosmetic resources. Your visual settings are saved when this is off.": "A KS témáit, célkeresztjét, effektjeit és vizuális erőforrásait alkalmazza. Kikapcsoláskor megőrzi a megjelenési beállításaidat.",
+    "Reload Kirka from the lobby to apply texture and WebGL changes.": "A textúrák és a WebGL-effektek módosításához töltsd újra a Kirkát a lobbyból.",
+    "Reload Kirka": "Kirka újratöltése",
+    "Enable custom visuals to change No Texture.": "A No Texture módosításához kapcsold be az egyedi megjelenést."
   },
   "de": {
     "Effects": "Effekte",

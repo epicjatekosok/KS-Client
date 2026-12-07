@@ -15,7 +15,10 @@ function* liveRecords(){
 }
 const defaults={enabled:false,assetURL:'',skinURL:'',hue:0,saturation:100,brightness:100,scale:100,offsetX:0,offsetY:0,offsetZ:0,matrixSignature:''};
 function lowMode(){
- try{return JSON.parse(localStorage.getItem('ksclient.settings.alpha')||'{}')?.qualityProfile==='Ultra Low';}
+ try{
+   const settings=JSON.parse(localStorage.getItem('ksclient.settings.alpha')||'{}');
+   return settings?.qualityProfile==='Ultra Low'||settings?.customVisualsEnabled===false;
+ }
  catch(_){return false;}
 }
 let cfg={...defaults}, diagnostic='', draws=0, textures=0, transforms=0, contexts=0, missed=0, scanCount=0, candidates=new Map();
@@ -100,7 +103,7 @@ function syncTexture(r){
 function updateTextureHooks(){for(const r of liveRecords())syncTexture(r);}
 
 function matchVisiblePreview(){
- if(lowMode())return 'Ultra Low is active.';
+ if(lowMode())return 'Custom WebGL visuals are suspended.';
  const url=previewURL();
  clearTimeout(probeTimeout);
  if(!url){previewProbe=null;updateTextureHooks();return 'Open a single visible weapon preview to identify its image.';}

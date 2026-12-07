@@ -4,6 +4,7 @@
   if (!['kirka.io','www.kirka.io'].includes(location.hostname) || location.protocol !== 'https:' || window.__KS_COMBAT_GRAPHICS__) return;
   let prefs;
   try { prefs=JSON.parse(localStorage.getItem('ksclient.settings.alpha')) || {}; } catch { return; }
+  if(prefs.customVisualsEnabled===false)return;
   if(prefs.trailStyle==null && ['Fire','Laser','Neon','Pulse','Spark'].includes(prefs.shotStyle)){
     prefs.trailStyle=prefs.shotStyle==='Laser'?'Laser Beam':prefs.shotStyle+' Trail';
   }

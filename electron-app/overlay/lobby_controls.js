@@ -6,18 +6,18 @@
   const style = document.createElement('style');
   style.id = 'ks-lobby-controls-style';
   style.textContent = `
-    html:not([data-ks-ultra-low]) .settings-and-socicons [data-ks-native-slot] {display:none!important}
-    html[data-ks-ultra-low] .ks-lobby-control {display:none!important}
-    html:not([data-ks-ultra-low]) .settings-and-socicons:has(> .ks-settings-control) {
+    html:not([data-ks-ultra-low],[data-ks-visuals-off]) .settings-and-socicons [data-ks-native-slot] {display:none!important}
+    html:is([data-ks-ultra-low],[data-ks-visuals-off]) .ks-lobby-control {display:none!important}
+    html:not([data-ks-ultra-low],[data-ks-visuals-off]) .settings-and-socicons:has(> .ks-settings-control) {
       --ks-tile:clamp(34px,14vw,62px);
       display:grid;grid-template-columns:var(--ks-tile) minmax(0,1fr) var(--ks-tile);
       inline-size:min(379px,100vw);gap:8px;align-items:stretch;
     }
-    html:not([data-ks-ultra-low]) .settings-and-socicons:has(> .ks-settings-control):has(> .ks-stats-control) {
+    html:not([data-ks-ultra-low],[data-ks-visuals-off]) .settings-and-socicons:has(> .ks-settings-control):has(> .ks-stats-control) {
       grid-template-columns:var(--ks-tile) minmax(0,1fr) repeat(2,var(--ks-tile));
     }
     .settings-and-socicons > .ks-lobby-control,
-    html:not([data-ks-ultra-low]) #settings-and-socicons:has(> .ks-settings-control) > :is(.settings,a:has(.settings),button:has(.settings)) {
+    html:not([data-ks-ultra-low],[data-ks-visuals-off]) #settings-and-socicons:has(> .ks-settings-control) > :is(.settings,a:has(.settings),button:has(.settings)) {
       display:grid;place-items:center;min-inline-size:0;inline-size:100%;block-size:var(--ks-tile,52px);
       box-sizing:border-box;margin:0;padding:0;cursor:pointer;
       overflow:hidden;
@@ -35,7 +35,7 @@
     }
     .ks-settings-control .ks-control-label small {display:block;font:inherit}
     .ks-lobby-control svg {width:26px;height:26px;flex:none}
-    html:not([data-ks-ultra-low]) #settings-and-socicons:has(> .ks-settings-control) .settings-icon {width:27px;height:27px}
+    html:not([data-ks-ultra-low],[data-ks-visuals-off]) #settings-and-socicons:has(> .ks-settings-control) .settings-icon {width:27px;height:27px}
     @media (max-width:310px) {
       .ks-settings-control svg {display:none}
       .ks-settings-control .ks-control-label {font-size:12px}

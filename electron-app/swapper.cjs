@@ -17,15 +17,31 @@ const ALLOWED=Object.freeze({img:new Set(['.png','.jpg','.jpeg','.webp','.gif','
 const packTools=require('./resource-packs.cjs');
 let store=null;
 function packs(){return store??=packTools.createStore(path.join(ROOT,'resource-packs'));}
-let cachedEnabled=false,readAfter=0;
+let cachedPreferences,readAfter=0;
 const counts={served:0,unmatched:0,failed:0};
 function settings(){
- if(Date.now()<readAfter)return cachedEnabled;
- try{cachedEnabled=JSON.parse(fs.readFileSync(SETTINGS,'utf8')).enabled===true;}catch(_){cachedEnabled=false;}
+ if(Date.now()<readAfter)return cachedPreferences;
+ let value;
+ try{value=JSON.parse(fs.readFileSync(SETTINGS,'utf8'));}catch{}
+ cachedPreferences={enabled:value?.enabled===true,visuals:value?.visuals!==false};
  readAfter=Date.now()+1000;
- return cachedEnabled;
+ return cachedPreferences;
 }
-function setEnabled(enabled){fs.mkdirSync(ROOT,{recursive:true});fs.writeFileSync(SETTINGS,JSON.stringify({enabled:enabled===true}),{mode:0o600});readAfter=0;return settings()}
+function savePreferences(changes){
+ const next={...settings(),...changes};
+ fs.mkdirSync(ROOT,{recursive:true});
+ fs.writeFileSync(SETTINGS,JSON.stringify(next),{mode:0o600});
+ readAfter=0;
+ return settings();
+}
+function setEnabled(enabled){return savePreferences({enabled:enabled===true}).enabled;}
+function setVisuals(enabled){
+ if(settings().visuals!==enabled)savePreferences({visuals:enabled});
+}
+function swappingActive(){
+ const {enabled,visuals}=settings();
+ return enabled&&visuals;
+}
 function folder(){for(const sub of Object.keys(ALLOWED))fs.mkdirSync(path.join(FOLDER,sub),{recursive:true});return FOLDER}
 function resolve(request){
  try{
@@ -65,7 +81,7 @@ function scan(){
    else if(f.isFile()&&Object.hasOwn(TYPES,path.extname(p).toLowerCase())){count++;bytes+=fs.statSync(p).size}
   }
  }
- walk(FOLDER,0);return {count,bytes,folder:FOLDER,enabled:settings(),...counts};
+ walk(FOLDER,0);return {count,bytes,folder:FOLDER,enabled:settings().enabled,...counts};
 }
 function registerSchemes(){
  protocol.registerSchemesAsPrivileged([{scheme:'ksclient-asset',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:false,stream:true}}]);
@@ -74,7 +90,7 @@ function install(log=()=>{}){
  folder();
  protocol.handle('ksclient-asset',async(request)=>{
   const original=new URL(request.url).searchParams.get('origin');
-  const mapped=original&&settings()?resolve(original):null;
+  const mapped=original&&swappingActive()?resolve(original):null;
   if(!mapped)return new Response('Not found',{status:404});
   try{
    const bytes=await fs.promises.readFile(mapped.file);counts.served++;
@@ -86,7 +102,7 @@ function install(log=()=>{}){
  session.defaultSession.webRequest.onBeforeRequest({
   urls:['https://kirka.io/assets/*','https://www.kirka.io/assets/*']
  },(details,done)=>{
-  if(!settings()||!['image','media','stylesheet','font','xhr','other'].includes(details.resourceType))return done({});
+  if(!swappingActive()||!['image','media','stylesheet','font','xhr','other'].includes(details.resourceType))return done({});
   const match=resolve(details.url);
   if(!match){counts.unmatched++;return done({});}
   const next='ksclient-asset://asset.local/?origin='+encodeURIComponent(details.url);
@@ -94,4 +110,4 @@ function install(log=()=>{}){
  });
  log('KS resource swapper ready; '+scan().count+' local files');
 }
-module.exports={packs,fromFolder:packTools.fromFolder,install,folder,scan,setEnabled,registerSchemes,resolve};
+module.exports={packs,fromFolder:packTools.fromFolder,install,folder,scan,setEnabled,setVisuals,registerSchemes,resolve};

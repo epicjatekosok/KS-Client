@@ -45,7 +45,7 @@ html[data-ks-game-theme] {
 }
 
 /* Use Kirka's existing menu controls, layout and player canvas. */
-@scope (html:not([data-ks-ultra-low]) #app > .interface:has(> #left-icons):has(> #lobby-group):has(> #play)) {
+@scope (html:not([data-ks-ultra-low],[data-ks-visuals-off]) #app > .interface:has(> #left-icons):has(> #lobby-group):has(> #play)) {
   :scope {
     --ks-lobby-feet: 84%;
     --ks-lobby-player-offset: 110px;
@@ -317,12 +317,12 @@ html[data-ks-game-theme] {
 }
 
 /* The original Kirka gear opens Settings, where the KS Client tab is available. */
-html:not([data-ks-ultra-low]) body:has(#app > .interface > #lobby-group) #ks-client-root {
+html:not([data-ks-ultra-low],[data-ks-visuals-off]) body:has(#app > .interface > #lobby-group) #ks-client-root {
   --ks-lobby-quick-display: none;
 }
 
 /* Repaint the native backdrop elements as well as exposed body and app areas. */
-html[data-ks-kirka-menu]:not([data-ks-ultra-low]):not(:has(.desktop-game-interface,.game-interface canvas#game)) {
+html[data-ks-kirka-menu]:not([data-ks-ultra-low],[data-ks-visuals-off]):not(:has(.desktop-game-interface,.game-interface canvas#game)) {
   --ks-menu-backdrop: var(--ks-game-pattern,none) 0 0 / var(--ks-game-pattern-size,auto),
     radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--ks-game-accent,#8d4a20) 18%,transparent),transparent 55%),
     repeating-linear-gradient(137deg,#ffffff06 0 1px,transparent 1px 5px),
@@ -341,6 +341,35 @@ html[data-ks-kirka-menu]:not([data-ks-ultra-low]):not(:has(.desktop-game-interfa
   ) {
     background: none !important;
   }
+}
+
+/* Keep all three native loadout cards on the same row at any inventory width. */
+#app > #view .inventory > .left:has(> .bottom > .gun) {
+  position:relative;
+  min-inline-size:0;
+  overflow:hidden;
+}
+#app > #view .inventory > .left > .bottom:has(> .gun) {
+  inset-inline:0;
+  inline-size:100%;
+  display:grid;
+  grid-template-columns:minmax(0,8fr) minmax(0,7fr) minmax(0,5fr);
+  box-sizing:border-box;
+}
+#app > #view .inventory > .left > .bottom > .gun {
+  inline-size:auto;
+  min-inline-size:0;
+  margin-inline:0;
+  overflow:hidden;
+}
+#app > #view .inventory > .left > .bottom > .gun > .gun-img {
+  max-inline-size:90%;
+  object-fit:contain;
+}
+#app > #view .inventory > .left > .bottom > .gun > .name-gun {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
 }
 
 /* Route panels keep the lobby mounted behind a separate blue .container. */
@@ -363,19 +392,31 @@ html[data-ks-kirka-menu]:not([data-ks-ultra-low]):not(:has(.desktop-game-interfa
     border-color:var(--ks-game-border);
     color:var(--ks-game-text);
   }
-  :scope :is(.inventory .avatar,.inventory .subjects,.clans .champions-list,
+  :scope .inventory > .left:has(> .bottom > .gun) {
+    background:var(--ks-native-content) !important;
+  }
+  :scope .inventory > .left > .avatar { background:transparent !important; }
+  :scope .inventory > .left > .bottom { background:var(--ks-game-bar) !important; }
+  :scope .inventory > .left > .bottom > .gun {
+    background:var(--ks-native-toolbar) !important;
+    border-color:var(--ks-game-border) !important;
+    color:var(--ks-game-text);
+  }
+  :scope .inventory > .left > .bottom > .gun:hover { background:var(--ks-game-hover) !important; }
+  :scope .inventory > .left > .bottom .name-gun { color:var(--ks-game-text); }
+  :scope :is(.inventory .subjects,.clans .champions-list,
     .leaderboard-cont .info-awards,.leaderboard-cont .list-players,.leaderboard-cont .top-items,
     .clans .awards-cont .card,.servers .list,.quests .subjects,.friends .allo,.news .stream-list) {
     background-color:var(--ks-game-panel) !important;
     border-color:var(--ks-game-border);
   }
-  :scope :is(.inventory .subjects > .subject,.inventory .bottom > .gun,.clans .champions-list .item,
+  :scope :is(.inventory .subjects > .subject,.clans .champions-list .item,
     .leaderboard-cont .list-players .item,.servers .list .server,.quests .subjects > .subject,
     .friends .friend,.news .card .info,.news .stream-list .list > *) {
     background-color:var(--ks-game-card) !important;
     border-color:var(--ks-game-border);
   }
-  :scope :is(.inventory .subjects > .subject,.inventory .bottom > .gun,.clans .champions-list .item,
+  :scope :is(.inventory .subjects > .subject,.clans .champions-list .item,
     .leaderboard-cont .list-players .item,.servers .list .server,.friends .friend):hover {
     background-color:var(--ks-game-hover) !important;
   }
@@ -701,10 +742,10 @@ html[data-ks-game-theme] .game-interface .weapons-container .weapon-cont:is(.act
 /* These dialogs can be mounted on their own or teleported outside the lobby. */
 html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
 
-@scope (:is(html[data-ks-kirka-menu]:not([data-ks-ultra-low]) #app:not(:has(.desktop-game-interface,.game-interface canvas#game)),
-  html:not([data-ks-ultra-low]) #app > .interface:has(> #lobby-group):has(> #play) > :is(#lobby-group,#play),
+@scope (:is(html[data-ks-kirka-menu]:not([data-ks-ultra-low],[data-ks-visuals-off]) #app:not(:has(.desktop-game-interface,.game-interface canvas#game)),
+  html:not([data-ks-ultra-low],[data-ks-visuals-off]) #app > .interface:has(> #lobby-group):has(> #play) > :is(#lobby-group,#play),
   html[data-ks-game-theme] :is(#app > #view,.vm--modal,.game-interface :is(.pause-menu,.esc-menu,.game-menu,.weapon-select,.weapon-selection,.select-weapon,.select-weapons,.choose-weapon,.loadout-selection,.weapons-container)),
-  html:not([data-ks-ultra-low]) :is(.settings-holder,#join-modal-modal,.create-modal,.create-room,.create-game,
+  html:not([data-ks-ultra-low],[data-ks-visuals-off]) :is(.settings-holder,#join-modal-modal,.create-modal,.create-room,.create-game,
     .invite-modal,.party-modal,.play-settings-modal,.user-experiments-modal,.custom-modes-modal,
     #app > .interface:has(> #lobby-group) :is(.modal,dialog,[role="dialog"])))) {
   :scope {

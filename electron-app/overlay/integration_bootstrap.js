@@ -10,6 +10,7 @@
   const original = proto.getContext;
   let saved={};
   try{saved=JSON.parse(localStorage.getItem('ksclient.settings.alpha')||'{}')||{};}catch(_){}
+  document.documentElement?.toggleAttribute('data-ks-visuals-off',saved.customVisualsEnabled===false);
   let lookMode=saved.lookInputMode||'game';
   const powerPreference=['high-performance','low-power'].includes(saved.gpuPreference)?saved.gpuPreference:null;
   const filterLevels={Medium:2,High:4,Ultra:8};
