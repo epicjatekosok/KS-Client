@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.60
+
+Restored theme coverage in native menus, reduced inventory and clan UI work, and added a reversible No Texture mode. [Release notes](RELEASE_BETA_160_EN.md)
+
 ## Beta 1.0.59
 
 Simplified lobby shortcuts and a confirmation dialog for theme effects. [Release notes](RELEASE_BETA_159_EN.md)

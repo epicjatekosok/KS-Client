@@ -357,6 +357,56 @@ html[data-ks-kirka-menu]:not([data-ks-ultra-low]):not(:has(.desktop-game-interfa
     color:var(--ks-game-text);
     scrollbar-color:var(--ks-game-border) var(--ks-game-input);
   }
+  :scope :is(.hub-container > .tabs,.inventory .tab-bar,.clans > .pages-nav,.ranked > .pages-nav,
+    .quests-container > .tabs,.inventory .filters,.servers .filters,.quests .filters,.friends .tabs) {
+    background:var(--ks-native-toolbar) !important;
+    border-color:var(--ks-game-border);
+    color:var(--ks-game-text);
+  }
+  :scope :is(.inventory .avatar,.inventory .subjects,.clans .champions-list,
+    .leaderboard-cont .info-awards,.leaderboard-cont .list-players,.leaderboard-cont .top-items,
+    .clans .awards-cont .card,.servers .list,.quests .subjects,.friends .allo,.news .stream-list) {
+    background-color:var(--ks-game-panel) !important;
+    border-color:var(--ks-game-border);
+  }
+  :scope :is(.inventory .subjects > .subject,.inventory .bottom > .gun,.clans .champions-list .item,
+    .leaderboard-cont .list-players .item,.servers .list .server,.quests .subjects > .subject,
+    .friends .friend,.news .card .info,.news .stream-list .list > *) {
+    background-color:var(--ks-game-card) !important;
+    border-color:var(--ks-game-border);
+  }
+  :scope :is(.inventory .subjects > .subject,.inventory .bottom > .gun,.clans .champions-list .item,
+    .leaderboard-cont .list-players .item,.servers .list .server,.friends .friend):hover {
+    background-color:var(--ks-game-hover) !important;
+  }
+  :scope :is(.inventory .bottom-subj .count,.inventory .bottom-subj .price,.clans .champions-list .right-cont,
+    .servers .available-rooms,.news .stream-list > .head,.friends .limit) {
+    background-color:var(--ks-game-input) !important;
+    border-color:var(--ks-game-border);
+  }
+  :scope .inventory .subject .selected { color:var(--ks-game-link); }
+  :scope .clans .pages-nav > .nav.active,
+  :scope :is(.clans .list-labels,.leaderboard-cont .head-list) .label {
+    color:var(--ks-game-link);
+  }
+  :scope .champions-container > .background {
+    background-color:var(--ks-game-panel) !important;
+  }
+  :scope .champions-container > .background .img-grad {
+    /* Tint the decorative ribbon independently of the loot and character art. */
+    opacity:.2;
+  }
+  :scope :is(.store .long-card,.store .mini-card,.store .slider-loading,.ranked .no-season) {
+    background-color:var(--ks-game-card) !important;
+    border-color:var(--ks-game-border);
+  }
+  :scope :is(.store .long-card,.store .mini-card) > :is(.title,.bottom) {
+    background-color:var(--ks-game-panel) !important;
+    border-color:var(--ks-game-border);
+  }
+  :scope :is(.inventory .subjects,.clans .champions-list,.leaderboard-cont .list-players,.servers .list,.news .card-list) {
+    scrollbar-color:var(--ks-game-border) var(--ks-game-input);
+  }
   :scope .top-bar,
   :scope :is(.servers,.friends,.clans,.inventory,.hub) :is(.tabs,.chat-head,.head-text) {
     background:var(--ks-native-toolbar) !important;
@@ -681,6 +731,12 @@ html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
     --WNMmwnWw-4: var(--ks-game-hover,#343640);
     --WNMmwnWw-5: var(--ks-game-card,#292b34);
     --WNMmwnWw-6: var(--ks-game-bg,#15161c);
+    --WNWmwnMw-1: var(--ks-game-card,#262830);
+    --WNWmwnMw-2: var(--ks-game-control,#333643);
+    --WNWmwnMw-3: var(--ks-game-panel,#181a20);
+    --WNWmwnMw-4: var(--ks-game-hover,#343640);
+    --WNWmwnMw-5: var(--ks-game-card,#292b34);
+    --WNWmwnMw-6: var(--ks-game-bg,#15161c);
     scrollbar-color: var(--ks-game-border,#746456) var(--ks-game-input,#181920);
   }
 

@@ -11,8 +11,8 @@
   const root = document.documentElement;
   const clanPanels = '.clans,.my-clan,.champions-list,.champions-container,.list-top:has(.clan-name)';
   const rosterLists = '.items,.list,.clan-list,.clan-members,.member-list,.members-list,.members,[role="list"],ul';
-  const skinLists = '.items,.item-list,.skins,.skin-list,.skin-grid,.inventory-grid,.inventory-list,.inventory-items,.inv-list';
-  const gearGroups = '.equipped-weapons,.equipped-items,.weapon-slots,.selected-weapons,.loadout,.equipment,.inventory-equipment,.equipped,.weapons';
+  const skinLists = '.subjects,.items,.item-list,.skins,.skin-list,.skin-grid,.inventory-grid,.inventory-list,.inventory-items,.inv-list';
+  const gearGroups = '.inventory > .left > .bottom,.equipped-weapons,.equipped-items,.weapon-slots,.selected-weapons,.loadout,.equipment,.inventory-equipment,.equipped,.weapons';
   function write(el,key,value) {
     if (el.style.getPropertyValue(key) !== value) el.style.setProperty(key,value);
   }
@@ -119,7 +119,8 @@
   }
   function layoutKind() {
     const path=location.pathname.toLowerCase();
-    if (path==='/') return root.hasAttribute('data-ks-ultra-low')?'':'lobby';
+    if (root.hasAttribute('data-ks-ultra-low')) return;
+    if (path==='/') return 'lobby';
     if (path==='/hub' || /^\/(?:hub\/clans|clans)(?:\/|$)/.test(path)) return 'clans';
     if (/^\/inventory(?:\/|$)/.test(path)) return 'inventory';
   }
@@ -135,17 +136,19 @@
     if (kind==='clans') fitRosters();
     if (kind==='inventory') fitInventory();
   }
-  let layoutFrame;
+  let layoutTimer;
   const lobbyNodes='.interface,.background,#lobby-group,#team-section,#players-lobby';
+  const fitNodes='#view,.inventory,.clans,.my-clan,.champions-list,.items-container,.inventory .subjects,.inventory > .left > .bottom';
   const observer = new MutationObserver(records=>{
-    if(layoutFrame)return;
-    if(observedLayout==='lobby' && !records.some(({target,addedNodes,removedNodes})=>
-      target.matches?.(lobbyNodes) || [...addedNodes,...removedNodes].some(node=>
-        node.nodeType===1 && (node.matches(lobbyNodes)||node.querySelector(lobbyNodes)))))return;
-    layoutFrame=requestAnimationFrame(()=>{
-      layoutFrame=0;
-      layout();
-    });
+    if(layoutTimer||document.hidden)return;
+    const selector=observedLayout==='lobby'?lobbyNodes:fitNodes;
+    if(!records.some(({target,addedNodes,removedNodes})=>
+      target.matches?.(selector) || [...addedNodes,...removedNodes].some(node=>
+        node.nodeType===1 && (node.matches(selector)||node.querySelector(selector)))))return;
+    layoutTimer=setTimeout(()=>{
+      layoutTimer=0;
+      if(!document.hidden)layout();
+    },150);
   });
   let observedApp, observedLayout;
   function refresh() {
@@ -156,8 +159,13 @@
     const app=kind?document.getElementById('app'):null;
     if(observedApp!==app || observedLayout!==kind) {
       observer.disconnect();
-      if(app)observer.observe(app,kind==='lobby'?{childList:true,subtree:true}:
-        {childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
+      clearTimeout(layoutTimer);layoutTimer=0;
+      if(app)observer.observe(app,{childList:true,subtree:true});
+      if(!kind){
+        for(const node of document.querySelectorAll('[data-ks-fit-roster],[data-ks-fit-equipment],[data-ks-stacked-equipment],[data-ks-inventory-clearance]')){
+          for(const attribute of ['data-ks-fit-roster','data-ks-fit-equipment','data-ks-stacked-equipment','data-ks-inventory-clearance'])node.removeAttribute(attribute);
+        }
+      }
       observedApp=app;
       observedLayout=kind;
     }

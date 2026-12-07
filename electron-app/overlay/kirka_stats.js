@@ -644,10 +644,22 @@
   document.head.append(shortcutStyle);
   let pickedDetail=null,actionSignature='',anchorSerial=0;
   const attached=new Map();
+  const itemVisibilityThreshold=0.99;
   const cardVisibility=new IntersectionObserver(entries=>{
     for(const entry of entries){
       const record=attached.get(entry.target);
-      if(record)record.button.hidden=!entry.isIntersecting;
+      if(!record)continue;
+      if(entry.isIntersecting&&entry.intersectionRatio>=itemVisibilityThreshold){
+        showCardButton(entry.target,record);
+      }else hideCardButton(entry.target,record);
+    }
+  },{threshold:itemVisibilityThreshold});
+  const profileVisibility=new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      const record=attached.get(entry.target);
+      if(!record)continue;
+      if(entry.isIntersecting)showCardButton(entry.target,record);
+      else hideCardButton(entry.target,record);
     }
   });
   shortcuts.append(actions);document.body.append(shortcuts,cardActions);
@@ -657,11 +669,8 @@
     return !!node?.getClientRects().length&&getComputedStyle(node).visibility==='visible';
   }
   function inMatch(){
-    if(document.pointerLockElement||/^\/games(?:\/|$)/.test(location.pathname))return true;
-    if(window.__KS_GAME_RUNTIME__?.scene!=='match')return false;
-    // The ranked landing page can keep an inactive game canvas mounted.
-    return !/^\/hub\/ranked(?:\/|$)/.test(location.pathname)||
-      [...document.querySelectorAll('.desktop-game-interface,.game-interface canvas#game')].some(visibleNode);
+    return !!document.pointerLockElement||/^\/games(?:\/|$)/.test(location.pathname)||
+      window.__KS_GAME_RUNTIME__?.scene==='match';
   }
   function setActionsVisibility(){
     shortcuts.hidden=cardActions.hidden=!host.hidden||!controlsVisible();
@@ -721,35 +730,59 @@
     return visibleId||readPublicId(path?.[1]);
   }
   function skinData(card,selector){
-    const label=[...card.querySelectorAll(skinNames)].find(label=>label.closest(selector)===card&&visibleNode(label));
+    const label=[...card.querySelectorAll(skinNames)].find(label=>label.closest(selector)===card);
     const spray=card.dataset.sprayName||label?.dataset.sprayName;
     const name=spray||card.dataset.skinName||card.dataset.itemName||label?.dataset.skinName||label?.dataset.itemName||label?.textContent;
     const type=spray||card.matches('.spray-card,.spray-item')?'Spray':
       card.dataset.weaponType||card.dataset.skinType||card.querySelector('.weapon-type,.skin-type,.item-type')?.textContent||'';
     return {name:name?.trim(),type:type.trim()};
   }
+  function labelCardButton(record){
+    if(record.button&&record.button.title!==record.label){
+      record.button.title=record.label;
+      record.button.setAttribute('aria-label',record.label);
+    }
+  }
+  function showCardButton(card,record){
+    if(record.button||!card.isConnected)return;
+    const anchor='--ks-stat-'+(++anchorSerial);
+    record.previous=card.style.getPropertyValue('anchor-name');
+    record.priority=card.style.getPropertyPriority('anchor-name');
+    const button=btn('',()=>open(...record.args));
+    button.dataset.ksPublicAction=record.action;
+    if(record.action==='item')button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h16M6 17v-5m6 5V8m6 9V4"/></svg>';
+    else button.textContent='Kirka Stats';
+    button.style.setProperty('position-anchor',anchor);
+    record.anchorValue=record.previous&&record.previous!=='none'?record.previous+', '+anchor:anchor;
+    card.style.setProperty('anchor-name',record.anchorValue,record.priority);
+    record.button=button;
+    labelCardButton(record);
+    cardActions.append(button);
+  }
+  function hideCardButton(card,record){
+    if(!record.button)return;
+    record.button.remove();
+    record.button=null;
+    if(card.style.getPropertyValue('anchor-name')!==record.anchorValue)return;
+    if(record.previous)card.style.setProperty('anchor-name',record.previous,record.priority);
+    else card.style.removeProperty('anchor-name');
+  }
+  function removeCard(card,record){
+    record.observer.unobserve(card);
+    hideCardButton(card,record);
+    attached.delete(card);
+  }
   function attachCardButton(card,action,args,label,used){
     used.add(card);
     let record=attached.get(card);
     if(!record){
-      const anchor='--ks-stat-'+(++anchorSerial);
-      const previous=card.style.getPropertyValue('anchor-name');
-      const button=btn('',()=>open(...record.args));
-      button.dataset.ksPublicAction=action;
-      button.hidden=true;
-      if(action==='item')button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h16M6 17v-5m6 5V8m6 9V4"/></svg>';
-      else button.textContent='Kirka Stats';
-      button.style.setProperty('position-anchor',anchor);
-      card.style.setProperty('anchor-name',previous&&previous!=='none'?previous+', '+anchor:anchor);
-      cardActions.append(button);
-      record={button,previous};attached.set(card,record);
-      cardVisibility.observe(card);
+      const observer=action==='item'?cardVisibility:profileVisibility;
+      record={action,observer};attached.set(card,record);
+      observer.observe(card);
     }
     record.args=args;
-    if(record.button.title!==label){
-      record.button.title=label;
-      record.button.setAttribute('aria-label',label);
-    }
+    record.label=label;
+    labelCardButton(record);
   }
   function updateCardActions(route){
     const used=new Set();
@@ -762,18 +795,10 @@
     }
     const selector=skinSurfaces.test(route)?skinCards+','+routeCards:skinCards;
     for(const card of document.querySelectorAll(selector)){
-      if(!visibleNode(card))continue;
       const {name,type}=skinData(card,selector);
       if(name)attachCardButton(card,'item',['skin',JSON.stringify([name,type])],t('Skin details')+' · '+name,used);
     }
-    for(const [card,record] of attached){
-      if(used.has(card))continue;
-      cardVisibility.unobserve(card);
-      record.button.remove();
-      if(record.previous)card.style.setProperty('anchor-name',record.previous);
-      else card.style.removeProperty('anchor-name');
-      attached.delete(card);
-    }
+    for(const [card,record] of attached)if(!used.has(card))removeCard(card,record);
   }
   function nativeLinks(){
     setActionsVisibility();
@@ -806,7 +831,9 @@
     }
     for(const row of document.querySelectorAll(nativeRank)){
       const name=clanAtRank(row);if(!name||name==='~')continue;
-      row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-label',t('Clan details')+' · '+name);row.style.cursor='pointer';
+      const label=t('Clan details')+' · '+name;
+      if(row.getAttribute('aria-label')===label)continue;
+      row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-label',label);row.style.cursor='pointer';
     }
   }
   function offerContext(event){
@@ -830,12 +857,21 @@
     if(scheduled||document.hidden||document.pointerLockElement)return;
     scheduled=true;setTimeout(()=>{scheduled=false;nativeLinks();},100);
   }
+  const discoverySurfaces=surfaces.map(([selector])=>selector).concat(profilePanels,clanPanels).join(',');
+  const changedRoots=['#view',discoverySurfaces,routeCards].join(',');
   const watch=new MutationObserver(changes=>{
     if(scheduled)return;
-    if(changes.some(({target})=>{
+    if(changes.some(({type,target,addedNodes,removedNodes,attributeName})=>{
       const element=target.nodeType===1?target:target.parentElement;
-      return element&&!element.closest('#right-interface,#lobby-group')&&
-        !shortcuts.contains(element)&&!cardActions.contains(element);
+      if(!element||element.closest('#right-interface,#lobby-group,#ks-public-card-actions,#ks-public-shortcuts'))return false;
+      if(type==='characterData')return !!element.closest(skinNames+','+nativeRank+','+profilePanels+','+clanNames);
+      if(type==='attributes')return element.matches(changedRoots)||
+        (attributeName.startsWith('data-')&&!!element.closest(discoverySurfaces));
+      if(element.closest(discoverySurfaces)&&element.matches(skinNames+','+nativeRank))return true;
+      return [...addedNodes,...removedNodes].some(node=>node.nodeType===1&&(
+        node.matches(changedRoots+','+skinCards+','+nativeRank+','+skinNames)||
+        !!node.querySelector(changedRoots+','+nativeRank+','+skinNames)
+      ));
     }))schedule();
   });
   let observing=false;
@@ -853,13 +889,7 @@
       }
     }
     if(!needed && (lowMode()||inMatch())){
-      cardVisibility.disconnect();
-      for(const [card,record] of attached){
-        record.button.remove();
-        if(record.previous)card.style.setProperty('anchor-name',record.previous);
-        else card.style.removeProperty('anchor-name');
-      }
-      attached.clear();
+      for(const [card,record] of attached)removeCard(card,record);
       lobbyButton?.remove();lobbyButton=null;
     }
     if(needed)schedule();

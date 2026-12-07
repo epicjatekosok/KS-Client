@@ -113,7 +113,9 @@
     "Could not save settings. Try again.": "A beállítások mentése sikertelen. Próbáld újra.",
     "Install a verified update before opening the game. Requires automatic checking and downloading.": "Az ellenőrzött frissítés telepítése a játék megnyitása előtt. Automatikus ellenőrzés és letöltés szükséges.",
     "Yes": "Igen",
-    "No": "Nem"
+    "No": "Nem",
+    "Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.": "A csomagolt képet használja a Kirka Mods → Map → Custom Texture mezőjében. A módosítás újratölti a játékoldalt.",
+    "Change No Texture from the lobby.": "A No Texture módot a lobbyban állíthatod át."
   },
   "de": {
     "Effects": "Effekte",
@@ -229,7 +231,9 @@
     "Could not save settings. Try again.": "Einstellungen konnten nicht gespeichert werden. Versuche es erneut.",
     "Install a verified update before opening the game. Requires automatic checking and downloading.": "Ein verifiziertes Update vor dem Öffnen des Spiels installieren. Erfordert automatische Prüfung und Downloads.",
     "Yes": "Ja",
-    "No": "Nein"
+    "No": "Nein",
+    "Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.": "Verwendet das mitgelieferte Bild in Kirka Mods → Map → Custom Texture. Eine Änderung lädt die Spielseite neu.",
+    "Change No Texture from the lobby.": "Ändere No Texture in der Lobby."
   },
   "fr": {
     "Effects": "Effets",
@@ -340,7 +344,9 @@
     "Apply the selected theme’s effects and restart KS Client?": "Appliquer les effets du thème sélectionné et redémarrer KS Client ?",
     "Could not save settings. Try again.": "Impossible d’enregistrer les paramètres. Réessaie.",
     "Yes": "Oui",
-    "No": "Non"
+    "No": "Non",
+    "Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.": "Utilise l’image incluse dans Kirka Mods → Map → Custom Texture. Toute modification recharge la page du jeu.",
+    "Change No Texture from the lobby.": "Modifie No Texture depuis le lobby."
   },
   "es": {
     "Effects": "Efectos",
@@ -451,7 +457,9 @@
     "Apply the selected theme’s effects and restart KS Client?": "¿Aplicar los efectos del tema elegido y reiniciar KS Client?",
     "Could not save settings. Try again.": "No se pudieron guardar los ajustes. Inténtalo de nuevo.",
     "Yes": "Sí",
-    "No": "No"
+    "No": "No",
+    "Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.": "Usa la imagen incluida en Kirka Mods → Map → Custom Texture. Al cambiarlo se recarga la página del juego.",
+    "Change No Texture from the lobby.": "Cambia No Texture desde la sala de espera."
   },
   "pt": {
     "Effects": "Efeitos",
@@ -562,7 +570,9 @@
     "Apply the selected theme’s effects and restart KS Client?": "Aplicar os efeitos do tema escolhido e reiniciar o KS Client?",
     "Could not save settings. Try again.": "Não foi possível guardar as definições. Tenta novamente.",
     "Yes": "Sim",
-    "No": "Não"
+    "No": "Não",
+    "Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.": "Usa a imagem incluída em Kirka Mods → Map → Custom Texture. A alteração recarrega a página do jogo.",
+    "Change No Texture from the lobby.": "Altera o modo No Texture no lobby."
   },
   "it": {
     "Effects": "Effetti",
@@ -673,7 +683,9 @@
     "Apply the selected theme’s effects and restart KS Client?": "Applicare gli effetti del tema scelto e riavviare KS Client?",
     "Could not save settings. Try again.": "Impossibile salvare le impostazioni. Riprova.",
     "Yes": "Sì",
-    "No": "No"
+    "No": "No",
+    "Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.": "Usa l’immagine inclusa in Kirka Mods → Map → Custom Texture. La modifica ricarica la pagina di gioco.",
+    "Change No Texture from the lobby.": "Modifica No Texture dalla lobby."
   },
   "ru": {
     "Effects": "Эффекты",
@@ -784,7 +796,9 @@
     "Apply the selected theme’s effects and restart KS Client?": "Применить эффекты выбранной темы и перезапустить KS Client?",
     "Could not save settings. Try again.": "Не удалось сохранить настройки. Попробуйте ещё раз.",
     "Yes": "Да",
-    "No": "Нет"
+    "No": "Нет",
+    "Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.": "Использует встроенное изображение в Kirka Mods → Map → Custom Texture. При изменении страница игры перезагрузится.",
+    "Change No Texture from the lobby.": "Переключайте режим No Texture в лобби."
   },
   "zh": {
     "Effects": "特效",
@@ -895,7 +909,9 @@
     "Apply the selected theme’s effects and restart KS Client?": "应用所选主题的特效并重启 KS Client？",
     "Could not save settings. Try again.": "无法保存设置，请重试。",
     "Yes": "是",
-    "No": "否"
+    "No": "否",
+    "Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.": "在 Kirka Mods → Map → Custom Texture 中使用随附的图片。更改此设置会重新加载游戏页面。",
+    "Change No Texture from the lobby.": "请在大厅更改 No Texture 设置。"
   },
   "ja": {
     "Effects": "エフェクト",
@@ -1006,7 +1022,9 @@
     "Apply the selected theme’s effects and restart KS Client?": "選択したテーマのエフェクトを適用して KS Client を再起動しますか？",
     "Could not save settings. Try again.": "設定を保存できませんでした。もう一度お試しください。",
     "Yes": "はい",
-    "No": "いいえ"
+    "No": "いいえ",
+    "Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.": "Kirka の Mods → Map → Custom Texture で同梱画像を使用します。変更するとゲームページが再読み込みされます。",
+    "Change No Texture from the lobby.": "No Texture はロビーで変更してください。"
   },
   "hi": {
     "Effects": "प्रभाव",
@@ -1117,7 +1135,9 @@
     "Apply the selected theme’s effects and restart KS Client?": "चुनी गई थीम के इफ़ेक्ट लागू करके KS Client को दोबारा शुरू करें?",
     "Could not save settings. Try again.": "सेटिंग्स सेव नहीं हो सकीं। दोबारा कोशिश करें।",
     "Yes": "हाँ",
-    "No": "नहीं"
+    "No": "नहीं",
+    "Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.": "Kirka Mods → Map → Custom Texture में शामिल चित्र का उपयोग करता है। बदलाव से गेम का पेज फिर लोड होगा।",
+    "Change No Texture from the lobby.": "No Texture की सेटिंग लॉबी से बदलें।"
   },
   "bn": {
     "Effects": "ইফেক্ট",
@@ -1228,7 +1248,9 @@
     "Apply the selected theme’s effects and restart KS Client?": "নির্বাচিত থিমের ইফেক্ট প্রয়োগ করে KS Client আবার চালু করবেন?",
     "Could not save settings. Try again.": "সেটিংস সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
     "Yes": "হ্যাঁ",
-    "No": "না"
+    "No": "না",
+    "Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.": "Kirka Mods → Map → Custom Texture-এ সঙ্গে দেওয়া ছবিটি ব্যবহার করে। এটি বদলালে গেমের পেজ আবার লোড হবে।",
+    "Change No Texture from the lobby.": "লবি থেকে No Texture বদলান।"
   },
   "id": {
     "Effects": "Efek",
@@ -1339,7 +1361,9 @@
     "Apply the selected theme’s effects and restart KS Client?": "Terapkan efek tema yang dipilih dan mulai ulang KS Client?",
     "Could not save settings. Try again.": "Pengaturan tidak dapat disimpan. Coba lagi.",
     "Yes": "Ya",
-    "No": "Tidak"
+    "No": "Tidak",
+    "Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.": "Menggunakan gambar bawaan di Kirka Mods → Map → Custom Texture. Mengubah pengaturan ini memuat ulang halaman game.",
+    "Change No Texture from the lobby.": "Ubah No Texture dari lobi."
   },
   "ko": {
     "Effects": "효과",
@@ -1450,7 +1474,9 @@
     "Apply the selected theme’s effects and restart KS Client?": "선택한 테마의 효과를 적용하고 KS Client를 다시 시작할까요?",
     "Could not save settings. Try again.": "설정을 저장하지 못했습니다. 다시 시도하세요.",
     "Yes": "예",
-    "No": "아니요"
+    "No": "아니요",
+    "Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.": "Kirka Mods → Map → Custom Texture에서 함께 제공되는 이미지를 사용합니다. 변경하면 게임 페이지가 다시 로드됩니다.",
+    "Change No Texture from the lobby.": "No Texture 설정은 로비에서 변경하세요."
   },
   "tr": {
     "Effects": "Efektler",
@@ -1561,6 +1587,8 @@
     "Apply the selected theme’s effects and restart KS Client?": "Seçili temanın efektleri uygulansın ve KS Client yeniden başlatılsın mı?",
     "Could not save settings. Try again.": "Ayarlar kaydedilemedi. Tekrar deneyin.",
     "Yes": "Evet",
-    "No": "Hayır"
+    "No": "Hayır",
+    "Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.": "Kirka Mods → Map → Custom Texture bölümünde paketle gelen görseli kullanır. Değişiklik oyun sayfasını yeniden yükler.",
+    "Change No Texture from the lobby.": "No Texture ayarını lobiden değiştir."
   }
 }
