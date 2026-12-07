@@ -1,0 +1,76 @@
+name: Finalize the verified Beta 1.0.61 draft
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/recover-beta-1.0.61.yml']
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  publish-draft:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/recover-beta-1.0.61'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      KS_PUBLIC_RELEASE_TOKEN: ${{ secrets.KS_PUBLIC_RELEASE_TOKEN }}
+    steps:
+      - name: Compare uploaded files to the verified build and finalize the same draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v1.0.61-beta
+          source_repo=epicjatekosok/KS-Client
+          updates_repo=epicjatekosok/KS-Client-Updates
+          draft_endpoint=repos/$updates_repo/releases/471965712
+          source_commit=c78d2e9e52af099365589f9610a6d83d92b7309f
+          mkdir -p "$RUNNER_TEMP/ks-draft-recovery"
+          cd "$RUNNER_TEMP/ks-draft-recovery"
+
+          gh api "repos/$source_repo/releases/tags/$tag" > source.json
+          jq -e --arg tag "$tag" '.tag_name==$tag and .draft==false and .prerelease' source.json >/dev/null
+          gh release download "$tag" --repo "$source_repo" --pattern RELEASE-MANIFEST.json
+          mv RELEASE-MANIFEST.json manifest.json
+          jq -e --arg commit "$source_commit" '.source_commit==$commit and .version=="1.0.61"' manifest.json >/dev/null
+          jq -e --slurpfile manifest manifest.json '
+            .assets as $assets
+            | all($manifest[0].files[]; . as $entry
+                | any($assets[]; .name==$entry.name and .size==$entry.bytes and .digest==("sha256:"+$entry.sha256)))
+          ' source.json >/dev/null
+          jq -e --arg hash "sha256:$(sha256sum manifest.json | cut -d ' ' -f1)" '
+            any(.assets[]; .name=="RELEASE-MANIFEST.json" and .digest==$hash)
+          ' source.json >/dev/null
+
+          verify_draft_files() {
+            local fp='[.assets[] | select(.state=="uploaded") | {name,size,digest}] | sort_by(.name)'
+            diff <(jq -S "$fp" source.json) <(jq -S "$fp" "$1")
+            test "$(jq '[.assets[] | select(.state!="uploaded")] | length' "$1")" -eq 0
+          }
+
+          export GH_TOKEN="$KS_PUBLIC_RELEASE_TOKEN"
+          unset KS_PUBLIC_RELEASE_TOKEN
+          gh api "repos/$updates_repo" --jq .private | grep -Fx false
+          gh api "$draft_endpoint" > update.json
+          jq -e --arg tag "$tag" '.tag_name==$tag and .prerelease and .id==471965712' update.json >/dev/null
+          verify_draft_files update.json
+          for attempt in 1 2 3 4 5; do
+            if jq -e '.draft==false' update.json >/dev/null; then break; fi
+            gh api "$draft_endpoint" --method PATCH -F draft=false >/dev/null || true
+            gh api "$draft_endpoint" > update.json
+            if jq -e '.draft==false' update.json >/dev/null; then break; fi
+            sleep "$((attempt * 3))"
+          done
+          jq -e '.draft==false' update.json >/dev/null
+          verify_draft_files update.json
+          for attempt in 1 2 3; do
+            if curl --silent --show-error --fail                 "https://api.github.com/repos/$updates_repo/releases/tags/$tag?run=$GITHUB_RUN_ID&attempt=$attempt" > anonymous.json; then
+              break
+            fi
+            sleep 3
+          done
+          jq -e --arg tag "$tag" '.tag_name==$tag and .draft==false and .prerelease and .id==471965712' anonymous.json >/dev/null
+          verify_draft_files anonymous.json
+          echo "Verified original CI artifacts now publicly available at https://github.com/$updates_repo/releases/tag/$tag"
