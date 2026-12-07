@@ -985,26 +985,26 @@
       font:500 12px 'Segoe UI',Arial,sans-serif;
     }
     #ks-menu-search:focus {border-color:color-mix(in srgb,var(--ks-accent) 80%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--ks-accent) 11%,transparent);}
-    #ks-sidebar-groups {display:flex;flex-direction:column;gap:2px;padding-right:7px;}
+    #ks-sidebar-groups {display:flex;flex-direction:column;gap:1px;padding-right:7px;}
     #ks-panel .ks-tab {
-      position:relative;display:flex;align-items:center;gap:21px;
-      width:100%;min-height:59px;flex:none;padding:11px 15px;
+      position:relative;display:flex;align-items:center;gap:12px;
+      width:100%;min-height:34px;flex:none;padding:5px 11px;
       background:transparent;border:1px solid transparent;border-bottom-color:rgba(255,255,255,.065);
       border-radius:0;color:#f0f0f4;font-size:15px;font-weight:700;letter-spacing:-.1px;
       transition:background .12s,color .12s,transform .12s;white-space:nowrap;
     }
-    #ks-panel .ks-tab-icon {width:26px;flex:0 0 26px;display:grid;place-items:center;opacity:1;}
-    #ks-panel .ks-tab-icon svg {width:25px;height:25px;stroke:currentColor;}
+    #ks-panel .ks-tab-icon {width:20px;flex:0 0 20px;display:grid;place-items:center;opacity:1;}
+    #ks-panel .ks-tab-icon svg {width:18px;height:18px;stroke:currentColor;}
     #ks-panel .ks-tab:hover:not(.active) {
       background:rgba(255,255,255,.075);color:#fff;border-color:rgba(255,255,255,.10);border-radius:11px;
     }
     #ks-panel .ks-tab.active {
-      transform:translateX(-5px);width:calc(100% + 12px);min-height:61px;
+      transform:translateX(-4px);width:calc(100% + 9px);min-height:34px;
       background:linear-gradient(107deg,var(--ks-accent) 5%,var(--ks-accent) 67%,var(--ks-accent) 100%);
       border:1px solid color-mix(in srgb,var(--ks-accent) 90%,transparent);border-radius:12px;
       clip-path:polygon(0 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,0 100%);
       color:#fff;font-weight:830;box-shadow:inset 0 1px 2px rgba(255,255,255,.45);
-      padding-left:21px;
+      padding-left:15px;
     }
     #ks-panel .ks-tab.active .ks-tab-icon {color:#fff;}
     #ks-nav .ks-sidebar-foot {
@@ -1200,10 +1200,10 @@
     }
     #ks-community-status[hidden] {display:none!important;}
     #ks-panel #ks-nav {overflow:hidden;}
-    #ks-sidebar-content {min-height:0;overflow:auto;scrollbar-width:thin;padding:0 5px;}
+    #ks-sidebar-content {min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--ks-visual-border,#72573f) transparent;padding:0 5px;}
     #ks-sidebar-bottom {flex:none;margin-top:auto;padding:9px 9px 0;min-width:0;}
-    #ks-sidebar-bottom .ks-sidebar-foot {padding-left:0;padding-right:0;}
-    .ks-sidebar-language {display:grid;gap:5px;padding-bottom:10px;}
+    #ks-sidebar-bottom .ks-sidebar-foot {padding:8px 0 0;}
+    .ks-sidebar-language {display:grid;gap:4px;padding-bottom:4px;}
     .ks-sidebar-language label {color:var(--ks-muted,#a3a5b2);font-size:12px;font-weight:650;}
     #ks-language {width:100%;min-width:0;min-height:36px;color-scheme:dark;}
     @media(max-width:650px){
@@ -1219,7 +1219,7 @@
       #ks-brand-main {font-size:28px;}
       #ks-main {grid-template-columns:229px minmax(0,1fr);}
       #ks-nav {padding:12px 10px 12px 14px;}
-      #ks-panel .ks-tab {font-size:13px;min-height:51px;gap:12px;}
+      #ks-panel .ks-tab {font-size:13px;min-height:34px;}
       #ks-body {padding:9px 24px 25px;}
       #ks-body .ks-settings-columns {grid-template-columns:repeat(2,minmax(0,1fr));}
       #ks-foot {padding:12px 24px;}
@@ -1227,9 +1227,9 @@
     @media(max-width:900px){
       #ks-main {display:grid;grid-template-columns:183px minmax(0,1fr);}
       #ks-nav {display:flex;flex-direction:column;max-height:none;overflow-y:auto;padding:10px 7px;}
-      #ks-panel .ks-tab {gap:9px;min-height:44px;padding:8px 9px;font-size:12px;}
-      #ks-panel .ks-tab-icon {width:22px;flex-basis:22px;}
-      #ks-panel .ks-tab-icon svg {width:20px;height:20px;}
+      #ks-panel .ks-tab {gap:8px;min-height:34px;padding:5px 7px;font-size:12px;}
+      #ks-panel .ks-tab-icon {width:18px;flex-basis:18px;}
+      #ks-panel .ks-tab-icon svg {width:17px;height:17px;}
       #ks-body .ks-settings-columns,#ks-body .ks-grid,#ks-body .ks-comfort-grid {grid-template-columns:1fr;}
       #ks-body .ks-graphic-preset-grid {gap:8px;}
       #ks-body .ks-graphic-preset {min-height:112px;}
@@ -4028,6 +4028,7 @@
       `<div id="ks-sidebar-groups">`+
       groups.map(g=>`<button class="ks-tab ${group.key===g.key?'active':''}" data-group="${esc(g.key)}" aria-current="${group.key===g.key?'page':'false'}"><span class="ks-tab-icon" aria-hidden="true">${groupIcon(g.key)}</span><span>${esc(L(g.key))}</span>${g.key==='Workshop'?`<span class="ks-experimental-badge">${esc(L('EXPERIMENTAL'))}</span>`:''}</button>`).join('')+
       `</div>`;
+    $('ks-sidebar-groups').querySelector('.ks-tab.active')?.scrollIntoView({block:'nearest',inline:'nearest'});
     updateSidebarLanguage();
     $('ks-body').innerHTML = `<nav class="ks-subtabs" aria-label="Settings section">`+
       group.items.map(t=>`<button class="ks-subtab ${selectedTab===t?'active':''}" data-tab="${esc(t)}" aria-current="${selectedTab===t?'page':'false'}">${translateTab(t)}</button>`).join('')+
