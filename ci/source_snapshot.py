@@ -24,7 +24,8 @@ REQUIRED = {
     "electron-app/main.cjs", "electron-app/preload.cjs", "electron-app/package.json",
     "electron-app/overlay/lobby_theme.css", "electron-app/overlay/kirka_menu_scope.js",
     "electron-app/assets/lobby-plaza.webp", "electron-app/assets/ks-lobby-logo.webp",
-    "electron-app/overlay/lobby_brand.css",
+    "electron-app/overlay/lobby_brand.css", "electron-app/overlay/no_texture.js",
+    "electron-app/assets/no-texture.webp",
     "tools/nvidia_frame_limit.cpp", "ci/Build-DriverLimit.ps1",
     "installer/go.mod", "launcher/go.mod", "uninstaller/go.mod", "ksui/go.mod",
     "ci/Build-Setup.ps1", "ci/Prepare-Electron.ps1", "ci/source_snapshot.py",
@@ -33,6 +34,7 @@ REQUIRED = {
 # These are the only reviewed binary assets in the source. Replace fingerprints
 # after inspecting new images and their metadata.
 REVIEWED_IMAGES = {
+    "no-texture.webp": "725444061b9b04437b9f097dca33bb6d4245624a8dfc8090449271c3609572be",
     "ks-lobby-logo.webp": "0b776497ef98c17ddf036e2a6d1b270043de270db9efcb5f6686bd5aa65dee61",
     "lobby-plaza.webp": "8cc1624bbdb94c99c1bdb9aef07d77b8bf8ba6708a2d28d2f226cdedbe34e5dd",
     "ks-logo.png": "ca7cd61c2c0b14347f8db2ee1f8af4b6ab3372c7399a5d1b5783c97600993cbd",

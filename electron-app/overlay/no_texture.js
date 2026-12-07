@@ -1,0 +1,49 @@
+/* Kirka's Mods → Map settings are read when the game page starts. */
+((asset)=>{
+  'use strict';
+  if(!['https://kirka.io','https://www.kirka.io'].includes(location.origin)||window.__KS_NO_TEXTURE__)return;
+  const prefix='SETTINGS___SETTING/BLOCKS___SETTING/';
+  const renderKey=prefix+'RENDER_TEXTURE___SETTING';
+  const urlKey=prefix+'TEXTURE_URL___SETTING';
+  const backupKey='ksclient.no-texture.backup';
+  const appliedUrl=JSON.stringify(asset.textureUrl);
+  const writable=()=>!document.pointerLockElement&&!/^\/games(?:\/|$)/.test(location.pathname)&&
+    !['match','results'].includes(window.__KS_GAME_RUNTIME__?.scene);
+  const ownsTexture=()=>localStorage.getItem(urlKey)===appliedUrl;
+  const enabled=()=>{
+    try{return ownsTexture();}
+    catch{return false;}
+  };
+  function write(key,value){
+    if(value===null)localStorage.removeItem(key);
+    else localStorage.setItem(key,value);
+  }
+  function change(enable){
+    if(!writable())return false;
+    const before=[renderKey,urlKey,backupKey].map(key=>[key,localStorage.getItem(key)]);
+    try{
+      if(enable){
+        if(!ownsTexture())localStorage.setItem(backupKey,JSON.stringify(before.slice(0,2).map(([,value])=>value)));
+        localStorage.setItem(urlKey,appliedUrl);
+        localStorage.setItem(renderKey,'1');
+      }else{
+        if(ownsTexture()){
+          const backup=JSON.parse(localStorage.getItem(backupKey)||'[null,null]');
+          if(!Array.isArray(backup)||backup.length!==2||backup.some(value=>value!==null&&typeof value!=='string'))return false;
+          write(urlKey,backup[1]);
+          // Keep the player's newer native setting if they changed it while KS owned the URL.
+          if(localStorage.getItem(renderKey)==='1')write(renderKey,backup[0]);
+        }
+        localStorage.removeItem(backupKey);
+      }
+    }catch(error){
+      for(const [key,value] of before){
+        try{write(key,value);}catch{}
+      }
+      throw error;
+    }
+    location.reload();
+    return true;
+  }
+  window.__KS_NO_TEXTURE__=Object.freeze({enabled,change,writable});
+})(window.__KS_NO_TEXTURE_ASSET__);

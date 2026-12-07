@@ -18,7 +18,7 @@
     profile:['.profile-cont','.card-profile','.profile-page'],
     inventory:['.inventory .item-card','.inventory-item','.inventory'],
     servers:['.servers .list','.server-item'],
-    market:['.market','.marketplace'],
+    market:['.hub-container .inventory','.market','.marketplace'],
     join:['#join-btn','#join-modal-modal']
   });
   const safe=s=>String(s??'').replace(/\s+/g,' ').trim().slice(0,160);
@@ -43,6 +43,14 @@
     if((matchRoute||/^\/hub\/ranked(?:\/|$)/.test(location.pathname)) && resultDialog())return 'results';
     if(document.pointerLockElement?.id==='game')return 'match';
     if(matchRoute && visible(['.interface #join-btn','.interface .custom-modes-btn']))return 'lobby';
+    if(!matchRoute&&visible(['#app > #view > .background > .container'])){
+      const section=location.pathname.split('/')[1];
+      if(section==='inventory')return 'inventory';
+      if(section==='market'||/^\/hub\/market(?:\/|$)/.test(location.pathname))return 'market';
+      if(['store','hub','ranked','leaderboard','clans','quests','crafting','shop','news','terms','experiments','daily-streak'].includes(section))return 'menu';
+      if(['servers','friends','profile'].includes(section))return section;
+      if(section==='player')return 'profile';
+    }
     if(visible(['.desktop-game-interface','.game-interface']))return 'match';
     if(matchRoute)return visible(['canvas#game'])?'match':'loading';
     for(const [name,selectors] of [

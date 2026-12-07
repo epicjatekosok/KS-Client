@@ -192,12 +192,12 @@ async function scanFriends(){
  return rows.size+' friends read from this Kirka tab. '+(completed?'Reached the end of its loaded list.':'Partial scan.');
 }
 function inventorySnapshot(){
- const rows=[...document.querySelectorAll('.inventory .item-card,.inventory-item,.inventory .item')].slice(0,150);
+ const rows=[...document.querySelectorAll('.inventory .item-card,.inventory-item,.inventory .item,.inventory .subjects > .subject')].slice(0,150);
  const items=[],entries=[];
  for(const row of rows){
   if(!shown(row))continue;
   const img=row.querySelector('img');
-  const name=trim(row.querySelector('.name,.item-name')?.textContent||img?.alt||row.getAttribute('title'),70);
+  const name=trim(row.querySelector('.name,.item-name,.name-skin,.subj-title,.subject-name')?.textContent||img?.alt||row.getAttribute('title'),70);
   if(!name)continue;
   const src=img?.currentSrc||img?.src||'';
   let image=null;try{const u=new URL(src);if(u.origin===location.origin&&u.pathname.startsWith('/assets/'))image=u.href;}catch{}
@@ -211,7 +211,7 @@ function marketSnapshot(){
  const listings=[];
  for(const row of rows){
   if(!shown(row))continue;
-  const item=trim(row.querySelector('.name,.item-name')?.textContent||row.querySelector('img')?.alt||row.getAttribute('title'),70);
+  const item=trim(row.querySelector('.name,.item-name,.name-skin,.subj-title,.subject-name')?.textContent||row.querySelector('img')?.alt||row.getAttribute('title'),70);
   const price=trim(row.querySelector('.price,.item-price,.cost')?.textContent,55);
   const unitNode=row.querySelector('.price img,.item-price img,.cost img');
   const unit=trim(unitNode?.alt||unitNode?.title,32);
@@ -298,8 +298,9 @@ function addInventoryCount(){
   document.body.append(inventoryCountNote);
  }
  const note=inventoryCountNote;
- note.hidden=false;
- const count=inventorySnapshot().visibleCount;const label=window.__KS_CLIENT__?.translate?.('KS Client: {0} visible inventory items (not account total)',count)
+ const count=inventorySnapshot().visibleCount;
+ note.hidden=!count;
+ const label=window.__KS_CLIENT__?.translate?.('KS Client: {0} visible inventory items (not account total)',count)
    ?? ('KS Client: '+count+' visible inventory items (not account total)');
  if(note.textContent!==label)note.textContent=label;
 }

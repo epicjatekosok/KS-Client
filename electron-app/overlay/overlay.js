@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.59 – Electron unified game overlay. */
+/* KS Client Beta 1.0.60 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.59';
+  const CLIENT_VERSION='1.0.60';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -2531,6 +2531,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.60',en:['Restored native menu themes and clipped inventory Stats buttons to visible cards. Added a reversible No Texture mode.'],hu:['Javított menütémák és a látható leltárkártyákhoz igazított Stats-gombok. Visszaállítható No Texture mód.']},
     {v:'Beta 1.0.59',en:['Simplified lobby controls and a confirmation dialog for theme effects.'],hu:['Letisztult lobbygombok és külön jóváhagyó ablak a téma effektjeihez.']},
     {v:'Beta 1.0.58',en:['Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.'],hu:['Frissítés a játék megnyitása előtt, tágasabb lobbygombok és jóváhagyás a témához illő effektekhez.']},
     {v:'Beta 1.0.57',en:['Larger crosshair thumbnails, matching pause controls, and theme colors on the match HUD and results.'],hu:['Nagyobb célkereszt-ikonok, egységes ESC-menü és témához illő játékbeli HUD és eredményképernyő.']},
@@ -3268,6 +3269,12 @@
           [...Object.keys(graphicsProfiles),'Custom'].map(name=>`<button type="button" class="ks-graphic-preset ${state.qualityProfile===name?'active':''}" data-action="quality-preset" data-preset="${name}" aria-pressed="${state.qualityProfile===name}"><span class="ks-preset-landscape"></span><span class="ks-preset-name">${name}</span><span class="ks-preset-check">✓</span></button>`).join('')+
           '</div><p class="ks-hint">Quality presets keep your game resolution. Native uses Kirka’s own filtering. Medium, High and Ultra add up to 2×, 4× and 8× texture filtering. Reload the game to apply WebGL changes.</p>'+
           '<p class="ks-hint">Ultra Low suspends custom game styles, extra HUDs, cosmetics and background integrations. Choose another quality preset to restore those features.</p></div>'+
+          (window.__KS_NO_TEXTURE__ ? `<div class="ks-card"><label class="ks-row">
+            <span><span class="ks-label">${esc(L('No Texture'))}</span>
+            <span class="ks-desc">${esc(L('Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.'))}</span>
+            </span>
+            <input type="checkbox" data-map-no-texture ${window.__KS_NO_TEXTURE__.enabled()?'checked':''} ${window.__KS_NO_TEXTURE__.writable()?'':'disabled'}>
+            </label><p class="ks-hint" data-map-texture-status role="status">${window.__KS_NO_TEXTURE__.writable()?'':esc(L('Change No Texture from the lobby.'))}</p></div>` : '')+
           '<div class="ks-card">'+
           selectRow('FPS Limiter','In-game limit. Each delivered callback uses a Chromium animation frame. Changes to the Chromium startup policy require a restart.','fpsLimit',[
             {value:0,label:'Native / normal sync'},{value:'unlimited',label:'Unlimited FPS'},{value:'monitor',label:'Monitor Refresh Rate'},
@@ -5048,6 +5055,18 @@
   $('ks-gear').addEventListener('click', () => show(true));
   $('ks-dimmer').addEventListener('click', e => { if (e.target === $('ks-dimmer')) show(false); });
 
+  $('ks-body').addEventListener('change',e=>{
+    if(!e.target.matches('input[data-map-no-texture]'))return;
+    const setting=window.__KS_NO_TEXTURE__;
+    try{
+      if(setting?.change(e.target.checked))return;
+    }catch{}
+    e.target.checked=!!setting?.enabled();
+    e.target.disabled=!setting?.writable();
+    const status=$('ks-body').querySelector('[data-map-texture-status]');
+    status.textContent=L(e.target.disabled?'Change No Texture from the lobby.':'Could not save settings. Try again.');
+  });
+
   $('ks-body').addEventListener('change', async e => {
     const input = e.target.closest('input[data-asset]');
     if (!input || !input.files?.length) return;
@@ -5534,7 +5553,7 @@
   function syncActivityLimit(){
     const scene=window.__KS_GAME_RUNTIME__?.scene;
     // A generic app root can also contain account or loading UI.
-    const menuScene=['lobby','servers','friends','profile','market','inventory','room-creation','results'].includes(scene);
+    const menuScene=['lobby','menu','servers','friends','profile','market','inventory','room-creation','results'].includes(scene);
     const matchRoute=/^\/games(?:\/|$)/.test(location.pathname);
     const playing=matchRoute || scene==='match' || !!document.pointerLockElement;
     if(isGamePage && playing!==reportedMatch && notify('match-activity',{playing}))reportedMatch=playing;
