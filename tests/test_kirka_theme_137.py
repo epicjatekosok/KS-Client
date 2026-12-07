@@ -389,7 +389,9 @@ with sync_playwright() as pw:
     page.evaluate("__KS_CLIENT__.galleryAction('builtin','Ice','KS Client')")
     changed=page.evaluate(paint)
     assert all(a!=b for a,b in zip(amber,changed)),changed
+    page.get_by_role('alertdialog').get_by_role('button',name='No',exact=True).click()
     page.evaluate("__KS_CLIENT__.galleryAction('builtin','Amber','KS Client')")
+    page.get_by_role('alertdialog').get_by_role('button',name='No',exact=True).click()
     page.locator('#ks-close').click()
     page.locator('#continue').evaluate('el=>el.click()')
     page.locator('.next-vote .choice').evaluate('el=>el.click()')

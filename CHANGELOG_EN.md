@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.59
+
+Simplified lobby shortcuts and a confirmation dialog for theme effects. [Release notes](RELEASE_BETA_159_EN.md)
+
 ## Beta 1.0.58
 
 Startup updates, lobby control layout, and optional themed effects. [Release notes](RELEASE_BETA_158_EN.md)

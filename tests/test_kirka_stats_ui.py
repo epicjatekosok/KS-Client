@@ -13,7 +13,7 @@ with sync_playwright() as p:
         .scrolling{height:63px;width:210px;overflow:auto}
       </style>
       <div id="app"><div class="interface"><div id="left-icons"></div><div id="lobby-group"></div><div id="play"></div>
-        <div id="right-interface"><div class="settings-and-socicons">
+        <div id="right-interface"><div id="settings-and-socicons" class="settings-and-socicons">
           <div class="soc-group" title="Reddit"></div><div class="soc-group" title="Client download"></div><button class="settings">Game settings</button>
         </div></div>
       </div></div>
@@ -47,12 +47,16 @@ with sync_playwright() as p:
     launcher=page.get_by_role('button',name='Open Kirka Stats',exact=True)
     expect(launcher).to_be_visible()
     settings=page.get_by_role('button',name='Open KS Client settings',exact=True)
-    page.locator('.settings-and-socicons').evaluate('el=>el.style.display="flex"')
+    assert launcher.inner_text()==''
+    assert page.get_by_role('button',name='Kirka Stats Discord').inner_text()==''
     for width in (1280,800,285):
         page.set_viewport_size({'width':width,'height':650})
         bounds=settings.bounding_box()
         label=settings.locator('.ks-control-label').bounding_box()
-        assert bounds['x']+bounds['width']<=launcher.bounding_box()['x']
+        stats=launcher.bounding_box()
+        assert bounds['x']+bounds['width']<=stats['x']
+        assert abs(stats['width']-stats['height'])<1
+        assert label['height']<bounds['height']
         assert bounds['x']<=label['x']<label['x']+label['width']<=bounds['x']+bounds['width']
         assert label['y']+label['height']<=bounds['y']+bounds['height']
     page.set_viewport_size({'width':1280,'height':800})
