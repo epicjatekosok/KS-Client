@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.63 – Electron unified game overlay. */
+/* KS Client Beta 1.0.64 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.63';
+  const CLIENT_VERSION='1.0.64';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -121,8 +121,8 @@
         collectMatchTiming:false,frametimeHUD:false,showFPS:false},
     },
     Balanced:{
-      description:'1080p and a monitor refresh rate cap, with edge smoothing and up to 4× texture filtering. Keeps the KS theme and simple combat effects. Lobby, Settings and background: 45, 30 and 30 FPS.',
-      settings:{gameResolution:'1080',fpsMode:'monitor',fpsLimit:0,smoothGameEdges:true,textureFiltering:4,
+      description:'Native resolution and a monitor refresh rate cap, with edge smoothing and up to 4× texture filtering. Keeps the KS theme and simple combat effects. Lobby, Settings and background: 45, 30 and 30 FPS.',
+      settings:{gameResolution:'native',fpsMode:'monitor',fpsLimit:0,smoothGameEdges:true,textureFiltering:4,
         customVisualsEnabled:true,gameThemeEnabled:true,gameFontEnabled:true,lowLatency:true,uiAnimations:false,
         lobbyCap:45,settingsCap:30,backgroundCap:30,killStyle:'Ripple',markerStyle:'Classic',shotStyle:'Game',
         trailStyle:'Game',damageStyle:'Game',indicatorStyle:'Game',holeStyle:'Game'},
@@ -188,6 +188,15 @@
     if(state.qualityProfile==='Ultra Low')state.customVisualsEnabled=false;
     state.textureFiltering=({Medium:2,High:4,Ultra:8})[state.qualityProfile] ?? defaults.textureFiltering;
     state.qualityProfile='Custom';
+    try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}
+  }
+  // Beta 1.0.63 stored a fixed resolution for Balanced. Manual resolutions
+  // are saved under Custom and are preserved.
+  function normalizeGraphicsProfile(prefs){
+    if(prefs.qualityProfile!=='Balanced'||prefs.gameResolution==='native')return false;
+    prefs.gameResolution='native';return true;
+  }
+  if(normalizeGraphicsProfile(state)){
     try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}
   }
   const ultraLow=()=>state.qualityProfile==='Performance';
@@ -2587,6 +2596,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.64',en:['Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.'],hu:['A Balanced natív felbontást használ. Javult a teljes képernyős indítás és az asztali parancsikon helye.']},
     {v:'Beta 1.0.63',en:['Improved No Texture sampling, completed more translations, and added four graphics profiles.'],hu:['Javult a No Texture mintavételezése, bővültek a fordítások, és négy grafikai profil választható.']},
     {v:'Beta 1.0.62',en:['Fixed the equipped inventory row and added a master custom visuals switch in Graphics.'],hu:['Javított felszereléssor a leltárban és közös kapcsoló az egyedi megjelenéshez a Grafika menüben.']},
     {v:'Beta 1.0.61',en:['Reorganized Settings and moved the full reset under the language selector.'],hu:['Átrendezett beállítások és teljes visszaállítás a nyelvválasztó alatt.']},
@@ -4989,6 +4999,7 @@
       for(const [key,old] of previous){if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old);}
       throw error;
     }finally{db.close();}
+    normalizeGraphicsProfile(restored);
     state=restored;wk.reloadProfile();
     for(const key of assetKeys){setAssetURL(key,media[key]);assetMeta[key]=media[key]?.name||'';}
     window.dispatchEvent(new Event('ks-webgl-settings'));
@@ -5060,6 +5071,7 @@
       if(checked!==undefined)safe[key]=checked;
     }
     state={...state,...safe,customCSSEnabled:false};
+    normalizeGraphicsProfile(state);
     save(); apply();
     applyGameTarget();
     applySelectedResolution();

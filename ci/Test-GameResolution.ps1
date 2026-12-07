@@ -1,4 +1,4 @@
-param([ValidateSet('resolution','gallery','stats','discord','match')][string]$Test = 'resolution')
+param([ValidateSet('resolution','gallery','stats','discord','match','fullscreen')][string]$Test = 'resolution')
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
 $runtime=Join-Path $repo 'runtime/Electron'
@@ -12,6 +12,7 @@ try {
     if ($Test -ne 'resolution') {
         $entry = switch ($Test) {
             'match' { 'match-performance.cjs' }
+            'fullscreen' { 'startup-fullscreen-client.cjs' }
             'stats' { 'kirka-stats-client.cjs' }
             'discord' { 'discord-presence-client.cjs' }
             default { 'gallery-windows.cjs' }
@@ -20,6 +21,9 @@ try {
         New-Item -ItemType Directory "$appFolder/tests" | Out-Null
         Copy-Item "$repo/tests/$entry" "$appFolder/tests"
         Copy-Item $original "$appFolder/electron-app" -Recurse
+        if ($Test -eq 'fullscreen') {
+            Copy-Item "$repo/tests/check-fullscreen-taskbar.ps1" "$appFolder/tests"
+        }
         if ($Test -eq 'match') {
             Copy-Item "$repo/tests/motion-input-windows.py" "$appFolder/tests"
             $baseline='f0ad30d6edbee7bca66836da5c470f42e74876b7'

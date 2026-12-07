@@ -102,7 +102,7 @@ with sync_playwright() as pw, pw.chromium.launch() as browser:
     assert left.evaluate("el=>getComputedStyle(el).background") == themed_left
     assert loadout.locator(".gun").first.evaluate("el=>getComputedStyle(el).background") == themed_gun
     assert page.evaluate("keys=>keys.map(key=>localStorage.getItem(key))", keys) == ["1", json.dumps(texture)]
-    assert page.evaluate("sent.at(-1).type==='resource-visuals' && sent.at(-1).enabled")
+    assert page.evaluate("sent.filter(message=>message.type==='resource-visuals').at(-1)?.enabled===true")
 
     master.uncheck()
     with page.expect_navigation():

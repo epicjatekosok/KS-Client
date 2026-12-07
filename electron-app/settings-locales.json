@@ -53,7 +53,8 @@
     "Effects → Bullets": "Effektek → Lövedékek",
     "Effects → Holes": "Effektek → Lövedéknyomok",
     "Renderer:": "Renderelő:",
-    "Status:": "Állapot:"
+    "Status:": "Állapot:",
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "A Balanced natív felbontást használ. Javult a teljes képernyős indítás és az asztali parancsikon helye."
   },
   "de": {
     "Custom visuals": "Eigene Darstellung",
@@ -109,7 +110,8 @@
     "Effects → Bullets": "Effekte → Geschosse",
     "Effects → Holes": "Effekte → Einschusslöcher",
     "Renderer:": "Renderer:",
-    "Status:": "Status:"
+    "Status:": "Status:",
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Ausgewogen nutzt die native Auflösung. Der Vollbildstart und die Platzierung der Desktop-Verknüpfung wurden korrigiert."
   },
   "fr": {
     "Custom visuals": "Visuels personnalisés",
@@ -165,7 +167,8 @@
     "Effects → Bullets": "Effets → Balles",
     "Effects → Holes": "Effets → Impacts de balle",
     "Renderer:": "Moteur de rendu :",
-    "Status:": "État :"
+    "Status:": "État :",
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Le profil Équilibré utilise la résolution native. Le plein écran au démarrage et le raccourci Bureau ont été corrigés."
   },
   "es": {
     "Custom visuals": "Aspecto personalizado",
@@ -221,7 +224,8 @@
     "Effects → Bullets": "Efectos → Balas",
     "Effects → Holes": "Efectos → Orificios de bala",
     "Renderer:": "Renderizador:",
-    "Status:": "Estado:"
+    "Status:": "Estado:",
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Equilibrado usa la resolución nativa. Se corrigieron el inicio a pantalla completa y el acceso directo del escritorio."
   },
   "pt": {
     "Custom visuals": "Visuais personalizados",
@@ -277,7 +281,8 @@
     "Effects → Bullets": "Efeitos → Balas",
     "Effects → Holes": "Efeitos → Marcas de bala",
     "Renderer:": "Motor de renderização:",
-    "Status:": "Estado:"
+    "Status:": "Estado:",
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "O perfil Equilibrado usa a resolução nativa. Foram corrigidos o arranque em ecrã inteiro e o atalho no ambiente de trabalho."
   },
   "it": {
     "Custom visuals": "Aspetto personalizzato",
@@ -333,7 +338,8 @@
     "Effects → Bullets": "Effetti → Proiettili",
     "Effects → Holes": "Effetti → Fori di proiettile",
     "Renderer:": "Motore di rendering:",
-    "Status:": "Stato:"
+    "Status:": "Stato:",
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Bilanciato usa la risoluzione nativa. Corretti l’avvio a schermo intero e il collegamento sul desktop."
   },
   "ru": {
     "Custom visuals": "Своя графика",
@@ -389,7 +395,8 @@
     "Effects → Bullets": "Эффекты → Пули",
     "Effects → Holes": "Эффекты → Следы от пуль",
     "Renderer:": "Рендерер:",
-    "Status:": "Состояние:"
+    "Status:": "Состояние:",
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Сбалансированный профиль использует родное разрешение. Исправлены полноэкранный запуск и размещение ярлыка на рабочем столе."
   },
   "zh": {
     "Custom visuals": "自定义外观",
@@ -445,7 +452,8 @@
     "Effects → Bullets": "特效 → 子弹",
     "Effects → Holes": "特效 → 弹孔",
     "Renderer:": "渲染器：",
-    "Status:": "状态："
+    "Status:": "状态：",
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "均衡预设使用原生分辨率。修复了全屏启动和桌面快捷方式的位置。"
   },
   "ja": {
     "Custom visuals": "カスタム外観",
@@ -501,7 +509,8 @@
     "Effects → Bullets": "エフェクト → 弾丸",
     "Effects → Holes": "エフェクト → 弾痕",
     "Renderer:": "レンダラー：",
-    "Status:": "状態："
+    "Status:": "状態：",
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "バランス設定がネイティブ解像度を使用するようになりました。全画面起動とデスクトップショートカットの配置を修正しました。"
   },
   "ko": {
     "Custom visuals": "사용자 지정 외관",
@@ -557,7 +566,8 @@
     "Effects → Bullets": "효과 → 탄환",
     "Effects → Holes": "효과 → 탄흔",
     "Renderer:": "렌더러:",
-    "Status:": "상태:"
+    "Status:": "상태:",
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "균형 프로필이 기본 해상도를 사용합니다. 전체 화면 시작 및 바탕 화면 바로 가기 위치를 수정했습니다."
   },
   "tr": {
     "Custom visuals": "Özel görünüm",
@@ -613,7 +623,8 @@
     "Effects → Bullets": "Efektler → Mermiler",
     "Effects → Holes": "Efektler → Mermi delikleri",
     "Renderer:": "İşleyici:",
-    "Status:": "Durum:"
+    "Status:": "Durum:",
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Dengeli profil doğal çözünürlüğü kullanır. Tam ekran açılışı ve masaüstü kısayolu konumu düzeltildi."
   },
   "id": {
     "Custom visuals": "Tampilan khusus",
@@ -669,7 +680,8 @@
     "Effects → Bullets": "Efek → Peluru",
     "Effects → Holes": "Efek → Lubang peluru",
     "Renderer:": "Perender:",
-    "Status:": "Status:"
+    "Status:": "Status:",
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Profil Seimbang memakai resolusi asli. Pembukaan layar penuh dan lokasi pintasan desktop diperbaiki."
   },
   "hi": {
     "Custom visuals": "कस्टम दृश्य",
@@ -725,7 +737,8 @@
     "Effects → Bullets": "इफ़ेक्ट → गोलियाँ",
     "Effects → Holes": "इफ़ेक्ट → गोलियों के निशान",
     "Renderer:": "रेंडरर:",
-    "Status:": "स्थिति:"
+    "Status:": "स्थिति:",
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "संतुलित प्रोफ़ाइल मूल रिज़ॉल्यूशन इस्तेमाल करती है। फ़ुलस्क्रीन से शुरू होने और डेस्कटॉप शॉर्टकट की जगह में सुधार किया गया है।"
   },
   "bn": {
     "Custom visuals": "কাস্টম দৃশ্য",
@@ -781,6 +794,7 @@
     "Effects → Bullets": "ইফেক্ট → গুলি",
     "Effects → Holes": "ইফেক্ট → গুলির গর্ত",
     "Renderer:": "রেন্ডারার:",
-    "Status:": "অবস্থা:"
+    "Status:": "অবস্থা:",
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "ভারসাম্যপূর্ণ প্রোফাইল নেটিভ রেজোলিউশন ব্যবহার করে। পূর্ণপর্দায় চালু হওয়া এবং ডেস্কটপ শর্টকাটের অবস্থান ঠিক করা হয়েছে।"
   }
 }

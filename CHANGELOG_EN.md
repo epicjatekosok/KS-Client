@@ -1,5 +1,11 @@
 # KS Client
 
+## Beta 1.0.64
+
+- Balanced now follows the display’s native resolution, including existing Balanced profiles.
+- Startup enters native fullscreen after the loading window closes.
+- Setup creates the desktop shortcut in the Windows desktop folder, including redirected desktops.
+
 ## Beta 1.0.63
 
 - Keep the supplied No Texture WebP and reduce colored seams in Kirka’s map atlas sampling.

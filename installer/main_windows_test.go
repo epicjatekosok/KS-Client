@@ -126,6 +126,18 @@ func TestBundledVersionIsNotHardCoded(t *testing.T){
   }
 }
 
+func TestDesktopDirectory(t *testing.T) {
+  desktop,err:=ksui.DesktopDirectory()
+  if err!=nil { t.Fatal(err) }
+  output,err:=exec.Command("powershell.exe","-NoProfile","-NonInteractive","-Command",
+    "[Environment]::GetFolderPath('DesktopDirectory', 'DoNotVerify')").Output()
+  if err!=nil { t.Fatal(err) }
+  want:=strings.TrimSpace(string(output))
+  if want=="" || !strings.EqualFold(filepath.Clean(desktop),filepath.Clean(want)) {
+    t.Fatalf("Desktop mismatch: got %q, Windows shell reports %q",desktop,want)
+  }
+}
+
 func TestWindowsShortcut(t *testing.T) {
   target,err:=os.Executable()
   if err!=nil { t.Fatal(err) }

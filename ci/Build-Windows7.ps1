@@ -60,6 +60,8 @@ if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $setup)) { throw 'Win7 x64 
 $installed = Join-Path $env:LOCALAPPDATA 'Programs/KS Client Windows 7'
 $test = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru
 if ($test.ExitCode -ne 0) { throw "Legacy setup test failed: $($test.ExitCode)" }
+$link = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'KS Client Windows 7.lnk'
+if (!(Test-Path -LiteralPath $link -PathType Leaf)) { throw 'Legacy setup did not create its desktop shortcut' }
 $exe = Join-Path $installed 'KSClientGame.exe'
 if (!(Test-Path $exe) -or (Get-FileHash $exe).Hash -ne (Get-FileHash (Join-Path $payload 'KSClientGame.exe')).Hash) { throw 'Legacy setup did not extract the intended Electron binary' }
 foreach ($file in Get-ChildItem -LiteralPath $app -Recurse -File) {
@@ -75,5 +77,5 @@ try {
 } finally { $env:LOCALAPPDATA = Split-Path -Parent (Split-Path -Parent $installed) }
 $uninstaller = Join-Path $installed 'Uninstall-KS-Client-Win7.exe'
 $test = Start-Process -FilePath $uninstaller -ArgumentList @('/S',"_?=$installed") -Wait -PassThru
-if ($test.ExitCode -ne 0 -or (Test-Path $exe)) { throw 'Legacy uninstall test failed' }
+if ($test.ExitCode -ne 0 -or (Test-Path $exe) -or (Test-Path $link)) { throw 'Legacy uninstall test failed' }
 Write-Host 'PASS: separate x64 legacy installer extraction, Electron 22 startup and uninstall on Windows Server.'

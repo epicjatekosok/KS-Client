@@ -73,8 +73,8 @@ func removeShortcuts() {
 	if appdata := os.Getenv("APPDATA"); appdata != "" {
 		folders = append(folders, filepath.Join(appdata, "Microsoft", "Windows", "Start Menu", "Programs"))
 	}
-	if home := os.Getenv("USERPROFILE"); home != "" {
-		folders = append(folders, filepath.Join(home, "Desktop"))
+	if desktop, err := ksui.DesktopDirectory(); err == nil {
+		folders = append(folders, desktop)
 	}
 	for _, dir := range folders {
 		for _, name := range []string{"KS Client.lnk", "KS Client alpha 1.1.0.lnk", "KS Client alpha 1.1.1.lnk", "KS Client alpha 1.1.2.lnk", "KS Client alpha 1.1.3.lnk", "KS Client alpha 1.1.4.lnk", "KS Client alpha 1.1.12.lnk", "KS Client alpha 1.1.13.lnk", "KS Client alpha 1.1.14.lnk", "KS Client alpha 1.1.15.lnk", "KS Client alpha 1.1.16.lnk", "KS Client alpha 1.1.17.lnk", "KS Client alpha 1.1.18.lnk", "KS Client alpha 1.1.19.lnk", "KS Client alpha 1.1.20.lnk", "KS Client alpha 1.1.21.lnk", "KS Client alpha 1.1.22.lnk", "KS Client alpha 1.1.23.lnk", "KS Client Beta 1.0.0.lnk"} {
