@@ -8,7 +8,6 @@ if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
 $setup = Join-Path $root "KS-Client-beta-$version-Win7-x64-Setup.exe"
 $work = Join-Path $env:RUNNER_TEMP 'ks-win7-edition'
 $payload = Join-Path $work 'payload'
-$tools = Join-Path $work 'nsis'
 $electron = '22.3.27'
 $electronHash = 'ad723ed7dad32f9459f7a9de1fd6d718cf713c4809c2431503bea62ce8f786e6'
 
@@ -17,7 +16,7 @@ function Expand-VerifiedZip($url, $sha, $destination) {
     for ($attempt=1; $attempt -le 3; $attempt++) {
         try {
             Invoke-WebRequest -Uri $url -OutFile $zip -TimeoutSec 120
-            if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $sha) { throw 'Download checksum differs from the pinned upstream ZIP' }
+            if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $sha) { throw "Checksum mismatch: $url" }
             Expand-Archive -LiteralPath $zip -DestinationPath $destination
             return
         } catch { if ($attempt -eq 3) { throw }; Start-Sleep -Seconds (2*$attempt) }
@@ -26,7 +25,6 @@ function Expand-VerifiedZip($url, $sha, $destination) {
 }
 New-Item -ItemType Directory -Force $work | Out-Null
 Expand-VerifiedZip "https://github.com/electron/electron/releases/download/v$electron/electron-v$electron-win32-x64.zip" $electronHash $payload
-Expand-VerifiedZip 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip' 'ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8' $tools
 Rename-Item (Join-Path $payload 'electron.exe') 'KSClientGame.exe'
 $app = Join-Path $payload 'resources/app'
 Copy-Item (Join-Path $root 'electron-app') $app -Recurse
@@ -43,12 +41,18 @@ $lines += foreach ($dir in (Get-ChildItem -LiteralPath $payload -Recurse -Direct
     '  RMDir "$INSTDIR\' + [IO.Path]::GetRelativePath($payload, $dir.FullName) + '"'
 }
 Set-Content -LiteralPath $manifest -Value $lines -Encoding ascii
-$maker = Get-ChildItem -LiteralPath $tools -Recurse -Filter 'makensis.exe' | Where-Object {$_.Directory.Name -eq 'Bin'} | Select-Object -First 1
-if (!$maker) { throw 'Verified NSIS archive is missing the compiler' }
-$env:NSISDIR = $maker.Directory.Parent.FullName
+# The Windows Server 2022 runner includes NSIS. Use its standard install
+# path to avoid depending on a SourceForge mirror during release builds.
+$maker = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'NSIS/makensis.exe'
+if (!(Test-Path -LiteralPath $maker -PathType Leaf)) {
+    $maker = (Get-Command makensis.exe -ErrorAction Stop).Source
+}
+$nsisVersion = (& $maker /VERSION | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $nsisVersion -notmatch '^v?3\.\d+') { throw "Unexpected NSIS compiler version: $nsisVersion" }
+Write-Host "Building the compatibility installer with runner NSIS $nsisVersion"
 $icon = Get-ChildItem (Join-Path $root 'resources') -Recurse -Filter '*.ico' | Select-Object -First 1
 if (!$icon) { throw 'KS Client icon missing' }
-& $maker.FullName '/V2' "/DRELEASE_VERSION=$version" "/DSETUP_FILE=$setup" "/DPAYLOAD_DIRECTORY=$payload" "/DICON_FILE=$($icon.FullName)" "/DUNINSTALL_MANIFEST=$manifest" (Join-Path $PSScriptRoot 'Win7-Setup.nsi')
+& $maker '/V2' "/DRELEASE_VERSION=$version" "/DSETUP_FILE=$setup" "/DPAYLOAD_DIRECTORY=$payload" "/DICON_FILE=$($icon.FullName)" "/DUNINSTALL_MANIFEST=$manifest" (Join-Path $PSScriptRoot 'Win7-Setup.nsi')
 if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $setup)) { throw 'Win7 x64 setup build failed' }
 
 # Install and launch the actual compatibility download. The hosted runner is
