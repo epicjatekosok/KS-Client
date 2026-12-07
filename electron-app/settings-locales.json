@@ -54,7 +54,8 @@
     "Effects → Holes": "Effektek → Lövedéknyomok",
     "Renderer:": "Renderelő:",
     "Status:": "Állapot:",
-    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "A Balanced natív felbontást használ. Javult a teljes képernyős indítás és az asztali parancsikon helye."
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "A Balanced natív felbontást használ. Javult a teljes képernyős indítás és az asztali parancsikon helye.",
+    "Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.": "Kevesebb HUD-ellenőrzés és háttérkérés meccs közben. A játék Esc-menüjére is érvényes a beállítások FPS-korlátja."
   },
   "de": {
     "Custom visuals": "Eigene Darstellung",
@@ -111,7 +112,8 @@
     "Effects → Holes": "Effekte → Einschusslöcher",
     "Renderer:": "Renderer:",
     "Status:": "Status:",
-    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Ausgewogen nutzt die native Auflösung. Der Vollbildstart und die Platzierung der Desktop-Verknüpfung wurden korrigiert."
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Ausgewogen nutzt die native Auflösung. Der Vollbildstart und die Platzierung der Desktop-Verknüpfung wurden korrigiert.",
+    "Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.": "Im Spiel wird das HUD seltener geprüft. Netzwerkanfragen im Hintergrund werden verschoben. Das FPS-Limit für Menüs gilt auch für das Esc-Menü."
   },
   "fr": {
     "Custom visuals": "Visuels personnalisés",
@@ -168,7 +170,8 @@
     "Effects → Holes": "Effets → Impacts de balle",
     "Renderer:": "Moteur de rendu :",
     "Status:": "État :",
-    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Le profil Équilibré utilise la résolution native. Le plein écran au démarrage et le raccourci Bureau ont été corrigés."
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Le profil Équilibré utilise la résolution native. Le plein écran au démarrage et le raccourci Bureau ont été corrigés.",
+    "Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.": "Le HUD est vérifié moins souvent en partie. Les tâches réseau en arrière-plan sont différées et la limite de FPS des menus s’applique aussi au menu Échap."
   },
   "es": {
     "Custom visuals": "Aspecto personalizado",
@@ -225,7 +228,8 @@
     "Effects → Holes": "Efectos → Orificios de bala",
     "Renderer:": "Renderizador:",
     "Status:": "Estado:",
-    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Equilibrado usa la resolución nativa. Se corrigieron el inicio a pantalla completa y el acceso directo del escritorio."
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Equilibrado usa la resolución nativa. Se corrigieron el inicio a pantalla completa y el acceso directo del escritorio.",
+    "Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.": "Se comprueba el HUD con menos frecuencia durante la partida. Se aplazan las tareas de red en segundo plano y el límite de FPS de los menús también se aplica al menú Esc."
   },
   "pt": {
     "Custom visuals": "Visuais personalizados",
@@ -282,7 +286,8 @@
     "Effects → Holes": "Efeitos → Marcas de bala",
     "Renderer:": "Motor de renderização:",
     "Status:": "Estado:",
-    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "O perfil Equilibrado usa a resolução nativa. Foram corrigidos o arranque em ecrã inteiro e o atalho no ambiente de trabalho."
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "O perfil Equilibrado usa a resolução nativa. Foram corrigidos o arranque em ecrã inteiro e o atalho no ambiente de trabalho.",
+    "Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.": "Menos verificações do HUD durante as partidas. As tarefas de rede em segundo plano são adiadas e o limite de FPS dos menus também se aplica ao menu Esc."
   },
   "it": {
     "Custom visuals": "Aspetto personalizzato",
@@ -339,7 +344,8 @@
     "Effects → Holes": "Effetti → Fori di proiettile",
     "Renderer:": "Motore di rendering:",
     "Status:": "Stato:",
-    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Bilanciato usa la risoluzione nativa. Corretti l’avvio a schermo intero e il collegamento sul desktop."
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Bilanciato usa la risoluzione nativa. Corretti l’avvio a schermo intero e il collegamento sul desktop.",
+    "Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.": "Meno controlli dell’HUD durante le partite. Le attività di rete in background vengono posticipate e il limite FPS dei menu si applica anche al menu Esc."
   },
   "ru": {
     "Custom visuals": "Своя графика",
@@ -396,7 +402,8 @@
     "Effects → Holes": "Эффекты → Следы от пуль",
     "Renderer:": "Рендерер:",
     "Status:": "Состояние:",
-    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Сбалансированный профиль использует родное разрешение. Исправлены полноэкранный запуск и размещение ярлыка на рабочем столе."
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Сбалансированный профиль использует родное разрешение. Исправлены полноэкранный запуск и размещение ярлыка на рабочем столе.",
+    "Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.": "Во время матча интерфейс проверяется реже. Фоновые сетевые запросы откладываются, а ограничение FPS для меню действует и в меню Esc."
   },
   "zh": {
     "Custom visuals": "自定义外观",
@@ -453,7 +460,8 @@
     "Effects → Holes": "特效 → 弹孔",
     "Renderer:": "渲染器：",
     "Status:": "状态：",
-    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "均衡预设使用原生分辨率。修复了全屏启动和桌面快捷方式的位置。"
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "均衡预设使用原生分辨率。修复了全屏启动和桌面快捷方式的位置。",
+    "Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.": "对局中减少了 HUD 扫描，推迟了后台网络请求，并将菜单帧率限制应用于游戏的 Esc 菜单。"
   },
   "ja": {
     "Custom visuals": "カスタム外観",
@@ -510,7 +518,8 @@
     "Effects → Holes": "エフェクト → 弾痕",
     "Renderer:": "レンダラー：",
     "Status:": "状態：",
-    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "バランス設定がネイティブ解像度を使用するようになりました。全画面起動とデスクトップショートカットの配置を修正しました。"
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "バランス設定がネイティブ解像度を使用するようになりました。全画面起動とデスクトップショートカットの配置を修正しました。",
+    "Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.": "プレイ中の HUD の確認回数を減らし、バックグラウンドの通信を延期します。Esc メニューにもメニュー用の FPS 制限を適用します。"
   },
   "ko": {
     "Custom visuals": "사용자 지정 외관",
@@ -567,7 +576,8 @@
     "Effects → Holes": "효과 → 탄흔",
     "Renderer:": "렌더러:",
     "Status:": "상태:",
-    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "균형 프로필이 기본 해상도를 사용합니다. 전체 화면 시작 및 바탕 화면 바로 가기 위치를 수정했습니다."
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "균형 프로필이 기본 해상도를 사용합니다. 전체 화면 시작 및 바탕 화면 바로 가기 위치를 수정했습니다.",
+    "Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.": "플레이 중 HUD 검사 횟수를 줄이고 백그라운드 네트워크 작업을 연기합니다. 메뉴 FPS 제한이 게임의 Esc 메뉴에도 적용됩니다."
   },
   "tr": {
     "Custom visuals": "Özel görünüm",
@@ -624,7 +634,8 @@
     "Effects → Holes": "Efektler → Mermi delikleri",
     "Renderer:": "İşleyici:",
     "Status:": "Durum:",
-    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Dengeli profil doğal çözünürlüğü kullanır. Tam ekran açılışı ve masaüstü kısayolu konumu düzeltildi."
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Dengeli profil doğal çözünürlüğü kullanır. Tam ekran açılışı ve masaüstü kısayolu konumu düzeltildi.",
+    "Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.": "Maç sırasında HUD daha seyrek taranır ve arka plan ağ işlemleri ertelenir. Menü FPS sınırı oyunun Esc menüsünde de geçerlidir."
   },
   "id": {
     "Custom visuals": "Tampilan khusus",
@@ -681,7 +692,8 @@
     "Effects → Holes": "Efek → Lubang peluru",
     "Renderer:": "Perender:",
     "Status:": "Status:",
-    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Profil Seimbang memakai resolusi asli. Pembukaan layar penuh dan lokasi pintasan desktop diperbaiki."
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "Profil Seimbang memakai resolusi asli. Pembukaan layar penuh dan lokasi pintasan desktop diperbaiki.",
+    "Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.": "Pemindaian HUD selama pertandingan dikurangi dan aktivitas jaringan latar belakang ditunda. Batas FPS menu kini juga berlaku pada menu Esc."
   },
   "hi": {
     "Custom visuals": "कस्टम दृश्य",
@@ -738,7 +750,8 @@
     "Effects → Holes": "इफ़ेक्ट → गोलियों के निशान",
     "Renderer:": "रेंडरर:",
     "Status:": "स्थिति:",
-    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "संतुलित प्रोफ़ाइल मूल रिज़ॉल्यूशन इस्तेमाल करती है। फ़ुलस्क्रीन से शुरू होने और डेस्कटॉप शॉर्टकट की जगह में सुधार किया गया है।"
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "संतुलित प्रोफ़ाइल मूल रिज़ॉल्यूशन इस्तेमाल करती है। फ़ुलस्क्रीन से शुरू होने और डेस्कटॉप शॉर्टकट की जगह में सुधार किया गया है।",
+    "Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.": "मैच के दौरान HUD की जाँच कम होती है और बैकग्राउंड नेटवर्क कार्य टाल दिए जाते हैं। मेन्यू की FPS सीमा अब गेम के Esc मेन्यू पर भी लागू होती है।"
   },
   "bn": {
     "Custom visuals": "কাস্টম দৃশ্য",
@@ -795,6 +808,7 @@
     "Effects → Holes": "ইফেক্ট → গুলির গর্ত",
     "Renderer:": "রেন্ডারার:",
     "Status:": "অবস্থা:",
-    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "ভারসাম্যপূর্ণ প্রোফাইল নেটিভ রেজোলিউশন ব্যবহার করে। পূর্ণপর্দায় চালু হওয়া এবং ডেস্কটপ শর্টকাটের অবস্থান ঠিক করা হয়েছে।"
+    "Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.": "ভারসাম্যপূর্ণ প্রোফাইল নেটিভ রেজোলিউশন ব্যবহার করে। পূর্ণপর্দায় চালু হওয়া এবং ডেস্কটপ শর্টকাটের অবস্থান ঠিক করা হয়েছে।",
+    "Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.": "ম্যাচ চলাকালে HUD কমবার পরীক্ষা করা হয় এবং পটভূমির নেটওয়ার্ক কাজ স্থগিত থাকে। মেনুর FPS সীমা এখন গেমের Esc মেনুতেও প্রযোজ্য।"
   }
 }

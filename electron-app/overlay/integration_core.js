@@ -249,15 +249,15 @@
   function start(){
     if(status.started||!document.body)return;
     status.started=true;
-    observer=new MutationObserver(schedule);
-    // Only watch top-level page children. A deep body observer fires on
-    // nearly every gameplay HUD update and can harm FPS.
-    observer.observe(document.body,{subtree:false,childList:true});
     window.addEventListener('ks-performance-mode',refresh);
     window.addEventListener('popstate',schedule);
     window.addEventListener('hashchange',schedule);
     unsubscribeRuntime=window.__KS_GAME_RUNTIME__?.on?.('refresh',schedule)||null;
-    if(!unsubscribeRuntime)timer=setInterval(refresh,1200);
+    if(!unsubscribeRuntime){
+      observer=new MutationObserver(schedule);
+      observer.observe(document.body,{subtree:false,childList:true});
+      timer=setInterval(refresh,1200);
+    }
     refresh();
   }
   function stop(){

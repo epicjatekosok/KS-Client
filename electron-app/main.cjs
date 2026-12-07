@@ -1,5 +1,5 @@
 'use strict';
-// KS Client Beta 1.0.64: real Electron host. No WebView2 dependency.
+// KS Client Beta 1.0.65: real Electron host. No WebView2 dependency.
 const { app, BrowserWindow, ipcMain, screen, dialog, session, shell } = require('electron');
 const {execFile,spawn}=require('node:child_process');
 const fs = require('node:fs');
@@ -12,7 +12,7 @@ if (probeArg) {
   graphicsHost.runProbe(app,BrowserWindow,probeArg.slice('--ks-probe-angle='.length));
   return;
 }
-const APP_VERSION = 'Beta 1.0.64';
+const APP_VERSION = 'Beta 1.0.65';
 const GAME = 'https://kirka.io/';
 const STATS = 'https://kirka-stats.lovable.app/';
 const CLANS = 'https://kirka-clan-tracker-notpro9.lovable.app/';
@@ -23,7 +23,7 @@ const ROOT = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppDa
 const PROFILE = path.join(ROOT,'ElectronProfile');
 const PREFS_FILE = path.join(ROOT, 'browser-settings.json');
 const UPDATE_PREFS_FILE = path.join(ROOT, 'updater-preferences.json');
-const LOG_FILE = path.join(ROOT, 'electron-1.0.64.log');
+const LOG_FILE = path.join(ROOT, 'electron-1.0.65.log');
 fs.mkdirSync(ROOT,{recursive:true});
 fs.mkdirSync(PROFILE,{recursive:true});
 app.setPath('userData', PROFILE);
@@ -191,10 +191,11 @@ function saveUpdatePreferences(raw){
   try{fs.writeFileSync(UPDATE_PREFS_FILE,JSON.stringify(nativeUpdatePreferences),{encoding:'utf8',mode:0o600});}
   catch(e){log('Updater preference save failed: '+String(e.message||e).slice(0,80))}
   if(changed)queueBackgroundDownload(lastNativeUpdateStatus);
+  resumeAutoCheck();
 }
 let lastNativeUpdateStatus=null;
 let lastAutoUpdateCheck=0;
-let updateCheckInProgress=false;
+let updateCheckInProgress=false, deferredAutoCheck=false;
 function updaterPath(){
   return path.resolve(__dirname,'..','..','..','..','KS-Client.exe');
 }
@@ -210,7 +211,7 @@ function updateSplashStatus(status){
 function emitUpdateStatus(payload){
   if(!payload || typeof payload!=='object'||Array.isArray(payload))return;
   const safe={state:String(payload.state||'error').slice(0,40),
-      current:String(payload.current||'1.0.64').slice(0,40),
+      current:String(payload.current||'1.0.65').slice(0,40),
       version:String(payload.version||'').slice(0,40),
       channel:String(payload.channel||nativeUpdatePreferences.channel).slice(0,12),
       message:String(payload.message||'').slice(0,380),
@@ -312,11 +313,19 @@ async function checkBeforeOpeningGame(){
 function setMatchBusy(playing){
   matchBusy=playing;
   refreshUpdateBlocking();
+  resumeAutoCheck();
+}
+function resumeAutoCheck(){
+  if(!deferredAutoCheck || (matchBusy && nativeUpdatePreferences.prioritizeMatchInput))return;
+  deferredAutoCheck=false;
+  if(nativeUpdatePreferences.automatic)
+    checkKSUpdate(nativeUpdatePreferences.channel,true,nativeUpdatePreferences.autoDownload);
 }
 function checkKSUpdate(channel,automatic,autoDownload){
   if(legacyWindows)return;
   if(updateCheckInProgress){emitUpdateStatus({state:'checking',message:'A GitHub release check is already in progress…'});return;}
   if(automatic && Date.now()-lastAutoUpdateCheck<24*60*60*1000)return;
+  if(automatic && matchBusy && nativeUpdatePreferences.prioritizeMatchInput){deferredAutoCheck=true;return;}
   if(automatic)lastAutoUpdateCheck=Date.now();
   updateCheckInProgress=true;
   emitUpdateStatus({state:'checking',message:'Checking GitHub for updates…'});
@@ -627,7 +636,7 @@ function createWindow(){
     if(switchProbe)return;
     if(!validURL(win.webContents.getURL()))return;
     // Frame pacer is also installed at document start by preload where possible.
-    // The overlay runs after the page DOM exists, retaining its 1.0.64 settings UI.
+    // The overlay runs after the page DOM exists, retaining its 1.0.65 settings UI.
     try{
       // Let Kirka's original email/password and OAuth buttons handle their
       // own events without any injected KS listeners or render hooks.

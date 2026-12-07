@@ -107,17 +107,44 @@
   }
   // The ESC panel and teleported modal roots mount immediately below a few
   // stable containers. Avoid observing live HUD text or level updates.
-  const settingsObserver=new MutationObserver(observeSettingsRoots);
   const settingsContainers='#app,.game-interface,.esc-interface,.esc-interface .right-container,.esc-interface .settings-cont,.vm--container';
+  const panelSelector='.esc-interface,'+settingsRoot;
+  let panelOpen=false, watchedPanels=[];
+  function setPanelOpen(value){
+    if(value===panelOpen)return;
+    panelOpen=value;
+    document.documentElement.toggleAttribute('data-ks-native-menu-open',value);
+    window.dispatchEvent(new Event('ks-native-menu-visibility'));
+  }
+  const panelVisibility=new MutationObserver(observeSettingsRoots);
+  const settingsObserver=new MutationObserver(records=>{
+    const markers=settingsContainers+','+panelSelector+',.tab-header,.settings-tabs,[role="tablist"],.tab,[role="tab"],button';
+    const relevant=node=>node.nodeType===1 && !node.hasAttribute('data-ks-entry') &&
+      (node.matches(markers) || (node.childElementCount && node.querySelector(markers)));
+    if(records.some(r=>Array.from(r.addedNodes).some(relevant) ||
+      Array.from(r.removedNodes).some(relevant)))observeSettingsRoots();
+  });
   function observeSettingsRoots(){
     settingsObserver.disconnect();
+    panelVisibility.disconnect();
+    if(document.pointerLockElement||document.hidden){setPanelOpen(false);return;}
     settingsObserver.observe(document.body,{childList:true});
-    for(const root of document.querySelectorAll(settingsContainers))
-      settingsObserver.observe(root,{childList:true,subtree:root.matches('.vm--container,.settings-cont')});
+    const panels=document.querySelectorAll(panelSelector);
+    watchedPanels=Array.from(panels);
+    const visibilityRoots=new Set();
+    for(const panel of panels)for(let el=panel;el&&el!==document.body;el=el.parentElement)
+      visibilityRoots.add(el);
+    const containers=new Set(document.querySelectorAll(settingsContainers));
+    for(const root of new Set([...containers,...panels]))
+      settingsObserver.observe(root,{childList:true,subtree:root.matches('.vm--container,.settings-cont,'+settingsRoot)});
+    for(const root of visibilityRoots)
+      panelVisibility.observe(root,{attributes:true,attributeFilter:['class','hidden','style']});
+    setPanelOpen(Array.from(panels).some(el=>el.getClientRects().length && getComputedStyle(el).visibility==='visible'));
     refreshSettings();
   }
   window.navigation?.addEventListener('currententrychange',observeSettingsRoots);
-  document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)observeSettingsRoots();});
+  document.addEventListener('pointerlockchange',observeSettingsRoots);
+  document.addEventListener('visibilitychange',observeSettingsRoots);
   observeSettingsRoots();
   function bindSlot(bar, source, kind) {
     let b=bar.querySelector('[data-ks-entry="'+kind+'"]');
@@ -167,7 +194,14 @@
     }
   }
   refresh();
-  window.__KS_GAME_RUNTIME__?.on('refresh',event=>{if(event.detail?.scene!=='match'&&!document.documentElement.hasAttribute('data-ks-ultra-low'))refresh();});
+  window.__KS_GAME_RUNTIME__?.on('refresh',event=>{
+    if(!document.pointerLockElement && !document.hidden){
+      // A Vue route can replace a wrapper deeper than the observed containers.
+      const panels=document.querySelectorAll(panelSelector);
+      if(panels.length!==watchedPanels.length || watchedPanels.some((el,i)=>el!==panels[i]))observeSettingsRoots();
+    }
+    if(event.detail?.scene!=='match'&&!document.documentElement.hasAttribute('data-ks-ultra-low'))refresh();
+  });
   window.addEventListener('ks-language-changed',refresh);
   window.addEventListener('ks-performance-mode',refresh);
 })();

@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.64 – Electron unified game overlay. */
+/* KS Client Beta 1.0.65 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.64';
+  const CLIENT_VERSION='1.0.65';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -2596,6 +2596,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.65',en:['Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.'],hu:['Kevesebb HUD-ellenőrzés és háttérkérés meccs közben. A játék Esc-menüjére is érvényes a beállítások FPS-korlátja.']},
     {v:'Beta 1.0.64',en:['Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.'],hu:['A Balanced natív felbontást használ. Javult a teljes képernyős indítás és az asztali parancsikon helye.']},
     {v:'Beta 1.0.63',en:['Improved No Texture sampling, completed more translations, and added four graphics profiles.'],hu:['Javult a No Texture mintavételezése, bővültek a fordítások, és négy grafikai profil választható.']},
     {v:'Beta 1.0.62',en:['Fixed the equipped inventory row and added a master custom visuals switch in Graphics.'],hu:['Javított felszereléssor a leltárban és közös kapcsoló az egyedi megjelenéshez a Grafika menüben.']},
@@ -4080,18 +4081,32 @@
     $('ks-sidebar-shortcuts').textContent=[keys().Settings,L('Right Shift')].filter(Boolean).join(' / ')+' · '+L('Settings')+'   '+(keys().HUD||'—')+' · HUD';
   }
 
+  let sidebarLanguage;
   function renderTab() {
     window.__KS_WORKSHOP__?.stopPreview?.();
     syncMeasurement();
     closeCustomSelect();
     const group=currentGroup();
-    $('ks-sidebar-content').innerHTML = `<div class="ks-sidebar-caption">${L('SETTINGS')}</div>`+
-      `<div id="ks-menu-search-wrap"><input id="ks-menu-search" type="search" autocomplete="off" spellcheck="false" aria-label="${L('Search settings')}" placeholder="${esc(L('Search settings'))}"></div>`+
-      `<div id="ks-search-results" role="group" hidden></div>`+
-      `<div id="ks-sidebar-groups">`+
-      groups.map(g=>`<button class="ks-tab ${group.key===g.key?'active':''}" data-group="${esc(g.key)}" aria-current="${group.key===g.key?'page':'false'}"><span class="ks-tab-icon" aria-hidden="true">${groupIcon(g.key)}</span><span>${esc(L(g.key))}</span>${g.key==='Workshop'?`<span class="ks-experimental-badge">${esc(L('EXPERIMENTAL'))}</span>`:''}</button>`).join('')+
-      `</div>`;
-    $('ks-sidebar-groups').querySelector('.ks-tab.active')?.scrollIntoView({block:'nearest',inline:'nearest'});
+    const rebuildSidebar=sidebarLanguage!==state.language || !$('ks-sidebar-groups');
+    if(rebuildSidebar){
+      sidebarLanguage=state.language;
+      $('ks-sidebar-content').innerHTML = `<div class="ks-sidebar-caption">${L('SETTINGS')}</div>`+
+        `<div id="ks-menu-search-wrap"><input id="ks-menu-search" type="search" autocomplete="off" spellcheck="false" aria-label="${L('Search settings')}" placeholder="${esc(L('Search settings'))}"></div>`+
+        `<div id="ks-search-results" role="group" hidden></div>`+
+        `<div id="ks-sidebar-groups">`+
+        groups.map(g=>`<button class="ks-tab ${group.key===g.key?'active':''}" data-group="${esc(g.key)}" aria-current="${group.key===g.key?'page':'false'}"><span class="ks-tab-icon" aria-hidden="true">${groupIcon(g.key)}</span><span>${esc(L(g.key))}</span>${g.key==='Workshop'?`<span class="ks-experimental-badge">${esc(L('EXPERIMENTAL'))}</span>`:''}</button>`).join('')+
+        `</div>`;
+    }
+    const sidebarGroup=$('ks-sidebar-groups').querySelector('[data-group="'+group.key+'"]');
+    if(rebuildSidebar || !sidebarGroup?.classList.contains('active')){
+      for(const button of $('ks-sidebar-groups').children){
+        const active=button===sidebarGroup;
+        button.classList.toggle('active',active);
+        button.setAttribute('aria-current',active?'page':'false');
+      }
+      sidebarGroup?.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+    if($('ks-menu-search').value){$('ks-menu-search').value='';updateSettingsSearch('');}
     updateSidebarLanguage();
     $('ks-body').innerHTML = `<nav class="ks-subtabs" aria-label="Settings section">`+
       group.items.map(t=>`<button class="ks-subtab ${selectedTab===t?'active':''}" data-tab="${esc(t)}" aria-current="${selectedTab===t?'page':'false'}">${translateTab(t)}</button>`).join('')+
@@ -4600,7 +4615,7 @@
     }
     const visualExtras=$('ks-visual-extras')||document.createElement('style');
     visualExtras.id='ks-visual-extras';
-    visualExtras.textContent=`
+    const extrasCSS=`
       #ks-screen #ks-panel {
         border-radius:${radius+6}px!important;
         box-shadow:0 22px 76px rgba(0,0,0,.50),0 0 ${glowBlur}px rgba(0,0,0,.16)!important;
@@ -4631,6 +4646,7 @@
       }
       ${surface==='Neon'? '#ks-screen #ks-panel .ks-card{border-color:var(--ks-accent)!important;}':''}
     `;
+    if(visualExtras.textContent!==extrasCSS)visualExtras.textContent=extrasCSS;
     if(!visualExtras.isConnected)shadow.appendChild(visualExtras);
     const panel = $('ks-panel');
     panel.style.background = gameVisuals && state.menuImageEnabled && assetURLs.menuBackground
@@ -5752,9 +5768,12 @@
     const lobby=(ultraLow()||state.limitLobbyFPS||(state.protectUnlockedMenus&&browserActive.uncapFps)) &&
       ((menuScene && verifiedMenu)||window.__KS_KIRKA_STATS__?.isOpen?.()) &&
       (!matchRoute||scene==='results') && !document.pointerLockElement;
+    const nativeMenu=!document.pointerLockElement && document.documentElement.hasAttribute('data-ks-native-menu-open');
+    const nativeCap=nativeMenu && (ultraLow() || state.limitSettingsFPS!==false)
+      ? (ultraLow()?Math.min(state.settingsCap,20):state.settingsCap) : 0;
     const unfocused=state.limitUnfocusedFPS && (document.hidden || !document.hasFocus());
-    window.__KS_FRAME_PACER__?.setActivityLimit?.(unfocused?state.backgroundCap:lobby&&!open?
-      (ultraLow()?Math.min(state.lobbyCap,30):state.lobbyCap):0);
+    window.__KS_FRAME_PACER__?.setActivityLimit?.(unfocused?Math.min(state.backgroundCap,nativeCap||Infinity):nativeCap|| (lobby&&!open?
+      (ultraLow()?Math.min(state.lobbyCap,30):state.lobbyCap):0));
   }
   let collectingMatch=false;
   function syncTimingCapture(){
@@ -5789,6 +5808,7 @@
     notify('frame-policy',{enabled:fixed,aboveRefresh:above});
   }
   document.addEventListener('visibilitychange',syncMeasurement);
+  window.addEventListener('ks-native-menu-visibility',syncActivityLimit);
   window.addEventListener('ks-stats-visibility',syncActivityLimit);
   window.navigation?.addEventListener('currententrychange',syncActivityLimit);
   window.addEventListener('popstate',syncActivityLimit);

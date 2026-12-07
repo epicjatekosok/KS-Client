@@ -110,7 +110,7 @@ function install(log=()=>{}){
   void readAsset(request).then(reply,()=>reply({statusCode:404,data:Buffer.alloc(0)}));
  });
  session.defaultSession.webRequest.onBeforeRequest({
-  urls:['https://kirka.io/assets/*','https://www.kirka.io/assets/*']
+  urls:['kirka.io','www.kirka.io'].flatMap(host=>Object.keys(ALLOWED).map(dir=>'https://'+host+'/assets/'+dir+'/*'))
  },(details,done)=>{
   if(!swappingActive()||!['image','media','stylesheet','font','xhr','other'].includes(details.resourceType))return done({});
   const match=resolve(details.url);

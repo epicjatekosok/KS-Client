@@ -13,7 +13,7 @@ with sync_playwright() as pw:
       localStorage.setItem('ksclient.settings.alpha',JSON.stringify({fpsLimit:180,showFPS:true,crosshairEnabled:true,lobbyCap:60,limitLobbyFPS:false,settingsCap:30,performancePreset:'Automatic',buttonSounds:true}));
       window.__KS_NATIVE__={post:()=>{}};
     }""")
-    for filename in ['frame_pacer.js', 'game_runtime.js', 'overlay.js']:
+    for filename in ['frame_pacer.js', 'game_runtime.js', 'overlay.js', 'lobby_controls.js']:
         page.add_script_tag(content=(scripts / filename).read_text())
     page.evaluate("""() => {
       const gl=document.querySelector('canvas#game').getContext('webgl');
@@ -82,6 +82,23 @@ with sync_playwright() as pw:
     }""")
     assert page.evaluate('window.__KS_FRAME_PACER__.getStats().effectiveLimit') == 180
     assert page.evaluate('window.__KS_FRAME_PACER__.getStats().nativeWakes') > 0
+    page.evaluate("""() => {
+      const esc=document.createElement('section');
+      esc.className='esc-interface';
+      esc.innerHTML='<div class="settings-holder">Settings</div>';
+      document.body.append(esc);
+    }""")
+    cap='window.__KS_FRAME_PACER__.getStats().effectiveLimit'
+    page.wait_for_function(cap+'===20')
+    native_menu=sample()
+    assert 0 < native_menu <= 22, native_menu
+    page.evaluate("document.querySelector('.esc-interface').hidden=true")
+    page.wait_for_function(cap+'===180')
+    page.evaluate("document.querySelector('.esc-interface').hidden=false")
+    page.wait_for_function(cap+'===20')
+    page.evaluate("document.querySelector('.esc-interface').remove()")
+    page.wait_for_function(cap+'===180')
+    print(f'Observed game draws/s: lobby {lobby:.1f}, KS Settings {menu:.1f}, native settings {native_menu:.1f}')
     assert cross.is_visible()
     assert not page.locator(".crosshair-dot").is_visible()
     assert cross.locator('svg path').count()==8

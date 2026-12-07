@@ -71,10 +71,9 @@ with sync_playwright() as pw, pw.chromium.launch() as browser:
             if tab in cards:
                 assert page.locator('#ks-body .ks-section-heading').all_text_contents() == cards[tab], tab
             if tab == 'Version History':
-                expect(page.locator('.ks-release').first).to_contain_text('1.0.64')
-                expect(page.locator('.ks-release').nth(1)).to_contain_text('1.0.63')
-                expect(page.locator('.ks-release').nth(2)).to_contain_text('1.0.62')
-                expect(page.locator('.ks-release').nth(3)).to_contain_text('1.0.61')
+                expect(page.locator('.ks-release').first).to_contain_text('1.0.65')
+                for index, version in enumerate(['1.0.64', '1.0.63', '1.0.62', '1.0.61'], start=1):
+                    expect(page.locator('.ks-release').nth(index)).to_contain_text(version)
             expect(page.locator('[data-setting="gameStats"],[data-action^="wk-room-"],[data-action="wk-regions"]')).to_have_count(0)
     page.locator('#ks-sidebar-groups [data-group="Graphics"]').click()
     expect(page.locator('[data-map-no-texture]')).to_be_checked()

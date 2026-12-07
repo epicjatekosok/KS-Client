@@ -43,15 +43,16 @@
     if((matchRoute||/^\/hub\/ranked(?:\/|$)/.test(location.pathname)) && resultDialog())return 'results';
     if(document.pointerLockElement?.id==='game')return 'match';
     if(matchRoute && visible(['.interface #join-btn','.interface .custom-modes-btn']))return 'lobby';
-    if(!matchRoute&&visible(['#app > #view > .background > .container'])){
+    const gameUI=()=>visible(['.desktop-game-interface','.game-interface']);
+    if(!matchRoute && (visible(['#app > #view > .background > .container']) || (document.getElementById('app')&&!gameUI()))){
       const section=location.pathname.split('/')[1];
       if(section==='inventory')return 'inventory';
       if(section==='market'||/^\/hub\/market(?:\/|$)/.test(location.pathname))return 'market';
-      if(['store','hub','ranked','leaderboard','clans','quests','crafting','shop','news','terms','experiments','daily-streak'].includes(section))return 'menu';
+      if(['store','hub','ranked','leaderboard','clans','quests','crafting','shop','news','terms','experiments','daily-streak','settings','trade','trades','kirkatv','kirka-tv','live','my-clan','clan-war','clan-wars','today'].includes(section))return 'menu';
       if(['servers','friends','profile'].includes(section))return section;
       if(section==='player')return 'profile';
     }
-    if(visible(['.desktop-game-interface','.game-interface']))return 'match';
+    if(gameUI())return 'match';
     if(matchRoute)return visible(['canvas#game'])?'match':'loading';
     for(const [name,selectors] of [
       ['room-creation',['.create-modal','.create-room','.create-game']],
@@ -171,10 +172,13 @@
   function detachFeeds(){for(const {observer:o} of observerRoots.values())o.disconnect();observerRoots.clear();}
   function start(){
     if(started||!document.body)return;started=true;
-    observer=new MutationObserver(()=>{
+    observer=new MutationObserver(records=>{
       // Body-level particles and transient notifications can change every frame.
       // Route events and scoped HUD observers still deliver independently.
-      if(queued!==null)return;
+      if(queued!==null || document.pointerLockElement)return;
+      const roots='#app,#view,.interface,.desktop-game-interface,.game-interface,canvas#game,.end-modal,dialog,[role="dialog"]';
+      const relevant=node=>node.nodeType===1 && (node.matches(roots) || (node.childElementCount && node.querySelector(roots)));
+      if(!records.some(record=>Array.from(record.addedNodes).some(relevant) || Array.from(record.removedNodes).some(relevant)))return;
       queued=setTimeout(()=>{queued=null;if(started&&!document.hidden)update();},scene==='match'?120:0);
     });
     window.navigation?.addEventListener('currententrychange',update);
@@ -199,11 +203,13 @@
       observer?.disconnect();
       return;
     }
-    observer?.observe(document.body,{childList:true,subtree:false});
+    if(!document.pointerLockElement)observer?.observe(document.body,{childList:true,subtree:false});
     update();
     timer=setInterval(update,1100);
   }
-  function inputChange(){emit('input',{locked:!!document.pointerLockElement,source:'native DOM pointerlockchange'});}
+  function inputChange(){
+    if(!document.hidden){observer?.disconnect();if(!document.pointerLockElement)observer?.observe(document.body,{childList:true});update();}
+    emit('input',{locked:!!document.pointerLockElement,source:'native DOM pointerlockchange'});}
   function inputError(){emit('input-error',{locked:false,source:'native DOM pointerlockerror'});}
   function stop(){
     document.removeEventListener('visibilitychange',onVisible);

@@ -57,3 +57,18 @@ function start(preferences = {}) {
   assert.equal(await failed.opening, true, 'explicit request to use the current build');
   console.log('PASS startup checks, verified handoff, automatic settings and failure recovery');
 })().catch(error => { console.error(error); process.exitCode = 1; });
+
+{
+  const workers=[];
+  const controls={matchBusy:true,deferredAutoCheck:false,legacyWindows:false,updateCheckInProgress:false,lastAutoUpdateCheck:0,
+    nativeUpdatePreferences:{automatic:true,prioritizeMatchInput:true,channel:'beta',autoDownload:true},
+    refreshUpdateBlocking(){},emitUpdateStatus(){},execUpdater:args=>workers.push(args)};
+  runInNewContext(main.slice(main.indexOf('function setMatchBusy'),main.indexOf('async function installKSUpdate')),controls);
+  controls.checkKSUpdate('beta',true,true);
+  controls.checkKSUpdate('beta',true,true);
+  assert.equal(workers.length,0);
+  controls.setMatchBusy(false);
+  assert.equal(workers.length,1);
+  controls.setMatchBusy(false);
+  assert.equal(workers.length,1);
+}

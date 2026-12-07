@@ -547,7 +547,7 @@
     }
   }
   async function reload(){
-    if(busy||host.hidden||document.hidden)return;
+    if(busy||host.hidden||document.hidden||inMatch())return;
     busy=true;const version=generation,view=state,k=view.kind;
     clearTimeout(timer);if(!view.payload)status.textContent=t('Loading')+'…';
     try{
@@ -876,6 +876,7 @@
   });
   let observing=false;
   function syncDiscovery(){
+    if(inMatch()&&!host.hidden){close();return;}
     setActionsVisibility();
     const needed=host.hidden&&controlsVisible();
     if(needed!==observing){
