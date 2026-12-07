@@ -1,5 +1,5 @@
 'use strict';
-// KS Client Beta 1.0.62: real Electron host. No WebView2 dependency.
+// KS Client Beta 1.0.63: real Electron host. No WebView2 dependency.
 const { app, BrowserWindow, ipcMain, screen, dialog, session, shell } = require('electron');
 const {execFile,spawn}=require('node:child_process');
 const fs = require('node:fs');
@@ -12,17 +12,18 @@ if (probeArg) {
   graphicsHost.runProbe(app,BrowserWindow,probeArg.slice('--ks-probe-angle='.length));
   return;
 }
-const APP_VERSION = 'Beta 1.0.62';
+const APP_VERSION = 'Beta 1.0.63';
 const GAME = 'https://kirka.io/';
 const STATS = 'https://kirka-stats.lovable.app/';
 const CLANS = 'https://kirka-clan-tracker-notpro9.lovable.app/';
 const ALLOWED = new Set(['kirka.io','www.kirka.io','kirka-stats.lovable.app','kirka-clan-tracker-notpro9.lovable.app']);
 const GAME_HOSTS = new Set(['kirka.io','www.kirka.io']);
-const ROOT = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppData','Local'), 'KSClient');
+const legacyWindows=fs.existsSync(path.join(__dirname,'windows7-legacy'));
+const ROOT = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppData','Local'), legacyWindows?'KSClientWindows7':'KSClient');
 const PROFILE = path.join(ROOT,'ElectronProfile');
 const PREFS_FILE = path.join(ROOT, 'browser-settings.json');
 const UPDATE_PREFS_FILE = path.join(ROOT, 'updater-preferences.json');
-const LOG_FILE = path.join(ROOT, 'electron-1.0.62.log');
+const LOG_FILE = path.join(ROOT, 'electron-1.0.63.log');
 fs.mkdirSync(ROOT,{recursive:true});
 fs.mkdirSync(PROFILE,{recursive:true});
 app.setPath('userData', PROFILE);
@@ -30,7 +31,7 @@ const localeDirectory = path.join(__dirname,'locales');
 const bundledLocales = Object.fromEntries(fs.readdirSync(localeDirectory)
   .filter(file=>/^[a-z]{2}\.json$/.test(file))
   .map(file=>[path.basename(file,'.json'),JSON.parse(fs.readFileSync(path.join(localeDirectory,file),'utf8'))]));
-for(const file of ['workshop-locales.json','stats-locales.json','effects-locales.json']){
+for(const file of ['workshop-locales.json','stats-locales.json','effects-locales.json','settings-locales.json']){
   const catalog=JSON.parse(fs.readFileSync(path.join(__dirname,file),'utf8'));
   for(const [code,messages] of Object.entries(catalog))Object.assign(bundledLocales[code],messages);
 }
@@ -38,7 +39,7 @@ const noTextureWebP = fs.readFileSync(path.join(__dirname,'assets','no-texture.w
 const noTextureJS = 'window.__KS_NO_TEXTURE_ASSET__=' + JSON.stringify({textureUrl:'data:image/webp;base64,'+noTextureWebP}) + ';\n' +
   fs.readFileSync(path.join(__dirname,'overlay','no_texture.js'),'utf8') +
   '\ndelete window.__KS_NO_TEXTURE_ASSET__;\n';
-const overlayJS = 'window.__KS_LOCALES__=' + JSON.stringify(bundledLocales) + ';\n' + noTextureJS +
+const overlayJS = (legacyWindows?'window.__KS_LEGACY_WINDOWS__=true;\n':'')+'window.__KS_LOCALES__=' + JSON.stringify(bundledLocales) + ';\n' + noTextureJS +
   fs.readFileSync(path.join(__dirname,'overlay','overlay.js'),'utf8');
 const nativeLoginGateJS = fs.readFileSync(path.join(__dirname,'overlay','native_login_gate.js'),'utf8');
 const frameJS = fs.readFileSync(path.join(__dirname,'overlay','frame_pacer.js'),'utf8');
@@ -116,7 +117,7 @@ const graphicsJS=fs.readFileSync(path.join(__dirname,'overlay','webgl_cosmetics.
 const advancedJS=fs.readFileSync(path.join(__dirname,'overlay','advanced_integration.js'),'utf8');
 const freezeJS=fs.readFileSync(path.join(__dirname,'overlay','freeze_guard.js'),'utf8');
 // One atomic main-world evaluation, in dependency order, before Kirka page scripts.
-const earlyGameJS=[frameJS,integrationBootJS,drawTelemetryJS,graphicsJS,freezeJS,gameRuntimeJS].join('\n;\n');
+const earlyGameJS=[noTextureJS,frameJS,integrationBootJS,drawTelemetryJS,graphicsJS,freezeJS,gameRuntimeJS].join('\n;\n');
 const SWAPPER=require('./swapper.cjs');
 SWAPPER.registerSchemes();
 const DEFAULT_PREFS = Object.freeze({gpu:'enabled',angle:'default',devTools:false,contextMenu:false,uncapFps:false,fullscreenOnStartup:true});
@@ -209,7 +210,7 @@ function updateSplashStatus(status){
 function emitUpdateStatus(payload){
   if(!payload || typeof payload!=='object'||Array.isArray(payload))return;
   const safe={state:String(payload.state||'error').slice(0,40),
-      current:String(payload.current||'1.0.62').slice(0,40),
+      current:String(payload.current||'1.0.63').slice(0,40),
       version:String(payload.version||'').slice(0,40),
       channel:String(payload.channel||nativeUpdatePreferences.channel).slice(0,12),
       message:String(payload.message||'').slice(0,380),
@@ -257,7 +258,7 @@ function execUpdater(args,callback,onProgress){
   return worker;
 }
 let matchBusy=false, manualInstallPending=false, startupWorker=null;
-const startupUpdatesAllowed=()=>!skipStartupUpdate&&!safeMode&&!switchToken;
+const startupUpdatesAllowed=()=>!legacyWindows&&!skipStartupUpdate&&!safeMode&&!switchToken;
 function automaticDownloadEnabled(channel){
   const prefs=nativeUpdatePreferences;
   return startupUpdatesAllowed()&&prefs.automatic&&prefs.autoDownload&&prefs.channel===channel;
@@ -313,6 +314,7 @@ function setMatchBusy(playing){
   refreshUpdateBlocking();
 }
 function checkKSUpdate(channel,automatic,autoDownload){
+  if(legacyWindows)return;
   if(updateCheckInProgress){emitUpdateStatus({state:'checking',message:'A GitHub release check is already in progress…'});return;}
   if(automatic && Date.now()-lastAutoUpdateCheck<24*60*60*1000)return;
   if(automatic)lastAutoUpdateCheck=Date.now();
@@ -326,7 +328,7 @@ function checkKSUpdate(channel,automatic,autoDownload){
   });
 }
 async function installKSUpdate(channel,language){
-  if(!win||manualInstallPending)return;
+  if(legacyWindows||!win||manualInstallPending)return;
   manualInstallPending=true;
   refreshUpdateBlocking();
   const catalog=typeof language==='string' && Object.hasOwn(bundledLocales,language)?bundledLocales[language]:null;
@@ -608,7 +610,7 @@ function createWindow(){
     if(switchProbe)return;
     if(!validURL(win.webContents.getURL()))return;
     // Frame pacer is also installed at document start by preload where possible.
-    // The overlay runs after the page DOM exists, retaining its 1.0.62 settings UI.
+    // The overlay runs after the page DOM exists, retaining its 1.0.63 settings UI.
     try{
       // Let Kirka's original email/password and OAuth buttons handle their
       // own events without any injected KS listeners or render hooks.
@@ -1002,6 +1004,21 @@ ipcMain.on('ks:early-pacer',(event)=>{
 });
 app.whenReady().then(async()=>{
   if(selfTest){
+    if(legacyWindows){
+      if(!process.versions.electron.startsWith('22.'))throw Error('Legacy setup requires Electron 22');
+      SWAPPER.install(log);
+      const testWindow=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
+      await testWindow.loadURL('data:text/html,<html><body></body></html>');
+      await testWindow.webContents.executeJavaScript(overlayJS);
+      const passed=await testWindow.webContents.executeJavaScript(`(() => {
+        if(typeof require!=='undefined'||!window.__KS_CLIENT__)return false;
+        window.__KS_CLIENT__.open();
+        return !!document.querySelector('#ks-client-root')?.shadowRoot?.querySelector('#ks-panel');
+      })()`);
+      testWindow.destroy();
+      if(!passed)throw Error('Legacy sandboxed Settings smoke test failed');
+      log('Legacy Electron self-test: PASS (sandboxed Settings)');
+    }
     log('Electron runtime self-test: PASS (app.ready)');
     app.exit(0);
     return;

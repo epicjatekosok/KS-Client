@@ -4,9 +4,10 @@
 const {app,session,protocol,shell} = require('electron');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {pathToFileURL}=require('node:url');
-const ROOT=path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),'AppData','Local'),'KSClient');
+const edition=fs.existsSync(path.join(__dirname,'windows7-legacy'))?'KSClientWindows7':'KSClient';
+const ROOT=path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),'AppData','Local'),edition);
 const SETTINGS=path.join(ROOT,'resource-swap.json');
-const FOLDER=path.join(app.getPath('documents'),'KSClient','Swapper','assets');
+const FOLDER=path.join(app.getPath('documents'),edition,'Swapper','assets');
 const TYPES=Object.freeze({'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif',
  '.svg':'image/svg+xml','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf','.otf':'font/otf','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.css':'text/css'});
 const ALLOWED=Object.freeze({img:new Set(['.png','.jpg','.jpeg','.webp','.gif','.svg']),
@@ -88,16 +89,25 @@ function registerSchemes(){
 }
 function install(log=()=>{}){
  folder();
- protocol.handle('ksclient-asset',async(request)=>{
+ async function readAsset(request){
   const original=new URL(request.url).searchParams.get('origin');
   const mapped=original&&swappingActive()?resolve(original):null;
-  if(!mapped)return new Response('Not found',{status:404});
-  try{
-   const bytes=await fs.promises.readFile(mapped.file);counts.served++;
-   return new Response(bytes,{status:200,headers:{
+  if(mapped){
+   try{
+    const data=await fs.promises.readFile(mapped.file);counts.served++;
+    return {data,statusCode:200,mimeType:mapped.mime,headers:{
      'Content-Type':mapped.mime,'Access-Control-Allow-Origin':'https://kirka.io','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"
-   }});
-  }catch(e){counts.failed++;log('Local asset failed: '+e.message);return new Response('Not found',{status:404})}
+    }};
+   }catch(e){counts.failed++;log('Local asset failed: '+e.message);}
+  }
+  return {data:Buffer.from('Not found'),statusCode:404,mimeType:'text/plain'};
+ }
+ if(typeof protocol.handle==='function')protocol.handle('ksclient-asset',async request=>{
+  const result=await readAsset(request);
+  return new Response(result.data,{status:result.statusCode,headers:result.headers});
+ });
+ else protocol.registerBufferProtocol('ksclient-asset',(request,reply)=>{
+  void readAsset(request).then(reply,()=>reply({statusCode:404,data:Buffer.alloc(0)}));
  });
  session.defaultSession.webRequest.onBeforeRequest({
   urls:['https://kirka.io/assets/*','https://www.kirka.io/assets/*']

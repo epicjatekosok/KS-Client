@@ -20,6 +20,8 @@ with sync_playwright() as p:
   }""")
   js=(r/('electron-app/overlay/overlay.js')).read_text()
   locales={p.stem:json.loads(p.read_text(encoding='utf8')) for p in (r/'electron-app/locales').glob('*.json')}
+  for code, messages in json.loads((r/'electron-app/settings-locales.json').read_text(encoding='utf8')).items():
+   locales[code].update(messages)
   page.evaluate("catalogs => {window.__KS_LOCALES__=catalogs}",locales)
   page.add_script_tag(content=js.replace("  'use strict';","  'use strict'; const location=window.__KS_TEST_LOCATION__;",1))
   page.wait_for_function("!!window.__KS_CLIENT__")
@@ -36,27 +38,38 @@ with sync_playwright() as p:
   assert info['icons']==info['groups'] and info['presets']==0 and info['width']>1100,info
   assert info['bg']=='rgb(9, 10, 15)',info
   page.locator('[data-group="Graphics"]').click()
-  for preset,smooth in [('Ultra Low',False),('Low',False),('Medium',True),('High',True),('Ultra',True),('Native',False)]:
+  assert page.locator('[data-action="quality-preset"]').count()==4
+  for preset, resolution, smooth, filtering, custom in [
+    ('Performance','720',False,0,False),('Balanced','1080',True,4,True),('High','native',True,8,True),
+  ]:
    page.evaluate('window.__out.length=0')
    page.locator(f'[data-preset="{preset}"]').click()
    saved=page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha'))")
-   assert (saved['gameResolution'],saved['smoothGameEdges'],saved['fpsLimit'])==('native',smooth,0),saved
-   assert not page.evaluate("__out.some(m=>m.type==='game-resolution')")
-   assert page.locator("html").evaluate("el=>el.hasAttribute('data-ks-ultra-low')")==(preset=='Ultra Low')
-  page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('[data-preset="Low"]').click()""")
-  assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).qualityProfile")=='Low'
-  page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-cancel').click()""")
+   assert (saved['gameResolution'],saved['smoothGameEdges'],saved['textureFiltering'],saved['customVisualsEnabled'])==(resolution,smooth,filtering,custom),saved
+   assert page.evaluate("__out.some(m=>m.type==='game-resolution')")
+   assert page.locator("html").evaluate("el=>el.hasAttribute('data-ks-ultra-low')")== (preset=='Performance')
+   if preset=='Balanced':
+    assert saved['killStyle']=='Ripple' and saved['shotStyle']=='Game' and saved['lobbyCap']==45
+   if preset=='High':
+    assert saved['crosshairEnabled'] and all(saved[k]!='Game' for k in ('killStyle','markerStyle','shotStyle','trailStyle','damageStyle','indicatorStyle','holeStyle'))
+  page.locator('[data-preset="Custom"]').click()
+  saved=page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha'))")
+  assert (saved['qualityProfile'],saved['gameResolution'],saved['customVisualsEnabled'])==('Custom','native',True)
+  page.locator('[data-preset="Performance"]').click()
+  page.locator('#ks-cancel').click()
   assert not page.evaluate("window.__KS_CLIENT__.isSettingsOpen()")
-  assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).qualityProfile")=='Native'
+  assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).qualityProfile")=='Custom'
   page.evaluate('window.__KS_CLIENT__.open()')
-  page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('[data-preset="High"]').click()""")
-  page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-apply').click()""")
+  page.locator('[data-preset="High"]').click()
+  page.locator('#ks-apply').click()
   assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).qualityProfile")=='High'
   page.evaluate('window.__KS_CLIENT__.open()')
   page.locator('[data-group="Display"]').click()
   page.locator('select[data-setting="gameResolution"]').evaluate('el => {el.value="1440"; el.dispatchEvent(new Event("change",{bubbles:true}));}')
   page.locator('[data-group="Graphics"]').click()
-  page.locator('[data-preset="Ultra Low"]').click()
+  page.locator('[data-preset="Performance"]').click()
+  assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).gameResolution")=='720'
+  page.locator('[data-preset="Custom"]').click()
   assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).gameResolution")=='1440'
   page.locator('#ks-cancel').click()
   page.evaluate('window.__KS_CLIENT__.open()')
@@ -102,6 +115,16 @@ with sync_playwright() as p:
    language.select_option(code)
    assert page.locator('#ks-brand-main').text_content()==label
    assert page.locator('#ks-panel').get_attribute('lang')==code
+   page.locator('[data-group="Graphics"]').click()
+   description=page.locator('[data-preset="Performance"] .ks-preset-detail').inner_text()
+   key=next(key for key in locales[code] if key.startswith('720p, uncapped match FPS'))
+   assert description==locales[code][key] and description!=key, code
+   page.locator('[data-group="Updates"]').click()
+   page.locator('[data-tab="Version History"]').click()
+   history=page.locator('.ks-release').first
+   history.locator('summary').click()
+   message='Improved No Texture sampling, completed more translations, and added four graphics profiles.'
+   assert history.locator('li').first.text_content()==locales[code][message], code
   page.locator('button[data-group="Display"]').click()
   assert 'yeniden başlat' in page.locator('#ks-unlimited-restart-note').text_content()
   page.locator('button[data-group="UI"]').click()

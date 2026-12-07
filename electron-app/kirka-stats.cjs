@@ -147,12 +147,28 @@ function rooms(rows) {
   });
 }
 async function download(url, body, extraHeaders={}) {
-  const response=await fetch(url,{method:body?'POST':'GET',redirect:'error',credentials:'omit',
-    signal:AbortSignal.timeout(12000),headers:{...(body?{'Content-Type':'application/json'}:{}),...extraHeaders},
-    body:body?JSON.stringify(body):undefined});
-  required(response.ok);
+  const headers={...(body?{'Content-Type':'application/json'}:{}),...extraHeaders};
+  const method=body?'POST':'GET';
+  const payload=body?JSON.stringify(body):undefined;
+  const signal=AbortSignal.timeout(12000);
+  let response;
+  if(typeof fetch==='function'){
+    const result=await fetch(url,{method,headers,body:payload,signal,redirect:'error',credentials:'omit'});
+    required(result.ok);
+    response=result.body;
+  }else{
+    // Electron 22 embeds Node 16, where fetch is disabled by default.
+    response=await new Promise((resolve,reject)=>{
+      const request=require('node:https').request(url,{method,headers,signal},reply=>{
+        if(reply.statusCode>=200&&reply.statusCode<300)resolve(reply);
+        else{reply.resume();reject(Error('Public statistics request failed'));}
+      });
+      request.once('error',reject);
+      request.end(payload);
+    });
+  }
   const parts=[];let size=0;
-  for await(const chunk of response.body){size+=chunk.length;required(size<=8*1024*1024);parts.push(chunk);}
+  for await(const chunk of response){size+=chunk.length;required(size<=8*1024*1024);parts.push(chunk);}
   return Buffer.concat(parts).toString('utf8');
 }
 function createService(read=download,now=Date.now,withInventoryReader=async use=>use(read)) {

@@ -43,7 +43,7 @@ assert "ks:early-bundle" in electron_host
 preload=(root/'electron-app/preload.cjs').read_text()
 assert "ks:early-bundle" in preload
 assert "executeJavaScriptInIsolatedWorld(0" in preload
-assert "earlyGameJS=[frameJS,integrationBootJS,drawTelemetryJS,graphicsJS,freezeJS,gameRuntimeJS]" in electron_host
+assert "earlyGameJS=[noTextureJS,frameJS,integrationBootJS,drawTelemetryJS,graphicsJS,freezeJS,gameRuntimeJS]" in electron_host
 observer=(root/'electron-app/overlay/integration_bootstrap.js').read_text()
 graphics=(root/'electron-app/overlay/webgl_cosmetics.js').read_text()
 assert "onContext: callback" in observer
@@ -96,3 +96,11 @@ for code in language_codes:
         assert isinstance(value, str) and value.strip(), (code, key)
         assert sorted(re.findall(r'\{\d+\}', value)) == sorted(re.findall(r'\{\d+\}', key)), (code, key)
 print('PASS: packaged language catalogs have matching messages and placeholders')
+
+settings_catalogs = json.loads((root / 'electron-app/settings-locales.json').read_text(encoding='utf-8'))
+assert set(settings_catalogs) == language_codes
+settings_reference = settings_catalogs['hu']
+assert len(settings_reference) >= 48
+for code, catalog in settings_catalogs.items():
+    assert catalog.keys() == settings_reference.keys(), (code, 'Settings catalog coverage differs')
+    assert all(v.strip() and v != k for k, v in catalog.items()), code

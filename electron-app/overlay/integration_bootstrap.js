@@ -14,12 +14,13 @@
   let lookMode=saved.lookInputMode||'game';
   const powerPreference=['high-performance','low-power'].includes(saved.gpuPreference)?saved.gpuPreference:null;
   const filterLevels={Medium:2,High:4,Ultra:8};
-  function qualityLevel(profile,smooth){
-    if(['Native','Ultra Low','Low'].includes(profile)||smooth!==true)return 0;
-    return Object.hasOwn(filterLevels,profile)?filterLevels[profile]:8;
+  function qualityLevel(profile,smooth,filtering){
+    if(smooth!==true||['Native','Ultra Low','Low','Performance'].includes(profile))return 0;
+    return [0,2,4,8].includes(filtering)?filtering:(filterLevels[profile]??8);
   }
-  let filterLevel=qualityLevel(saved.qualityProfile,saved.smoothGameEdges);
-  let forceNoAA=['Ultra Low','Low'].includes(saved.qualityProfile)||
+  let enableAA=saved.smoothGameEdges===true;
+  let filterLevel=qualityLevel(saved.qualityProfile,enableAA,saved.textureFiltering);
+  let forceNoAA=['Ultra Low','Low','Performance'].includes(saved.qualityProfile)||
     (!saved.qualityProfile&&saved.smoothGameEdges===false&&saved.performancePreset==='Low');
   const lockPrototype = window.Element?.prototype;
   const originalLock = lockPrototype?.requestPointerLock;
@@ -94,9 +95,10 @@
     gl.generateMipmap=generateMipmap;
     mipmapHooks.set(gl,{originalMipmap,generateMipmap});
   }
-  function setQuality(profile,smooth){
-    const next=qualityLevel(profile,smooth);
-    forceNoAA=profile==='Ultra Low'||profile==='Low';
+  function setQuality(profile,smooth,filtering){
+    const next=qualityLevel(profile,smooth,filtering);
+    enableAA=smooth===true;
+    forceNoAA=['Ultra Low','Low','Performance'].includes(profile);
     if(next===filterLevel)return;
     filterLevel=next;
     for(const [gl,{canvas}] of liveContexts()){
@@ -157,11 +159,11 @@
   }
   function wrappedGetContext(kind, ...args) {
     const gameGL=this.id==='game' && ['webgl','webgl2','experimental-webgl'].includes(kind);
-    const requestAA=gameGL && filterLevel>0 && args[0]?.antialias===false;
+    const requestAA=gameGL && !forceNoAA && enableAA && args[0]?.antialias===false;
     let options=args;
     if(gameGL && forceNoAA)options=[{...(args[0] || {}),antialias:false},...args.slice(1)];
-    if(requestAA)options=[Object.create(args[0],{antialias:{value:true,enumerable:true}}),...args.slice(1)];
-    if(gameGL && powerPreference)options=[Object.create(options[0]||null,{powerPreference:{value:powerPreference,enumerable:true}}),...options.slice(1)];
+    if(requestAA)options=[{...args[0],antialias:true},...args.slice(1)];
+    if(gameGL && powerPreference)options=[{...(options[0]||{}),powerPreference},...options.slice(1)];
     let gl=Reflect.apply(original,this,[kind,...options]);
     if(!gl && options!==args){options=args;gl=Reflect.apply(original,this,[kind,...args]);}
     if (kind === 'webgl' || kind === 'experimental-webgl' || kind === 'webgl2') {

@@ -1,5 +1,12 @@
 # KS Client
 
+## Beta 1.0.63
+
+- Keep the supplied No Texture WebP and reduce colored seams in Kirka’s map atlas sampling.
+- Add Performance, Balanced, High and Custom graphics profiles.
+- Fill in untranslated Settings text and release history across the 15 client languages.
+- Add a separate Windows 7 SP1 x64 legacy installer with a separate browser profile and manual updates.
+
 ## Beta 1.0.62
 
 Fixed the inventory loadout and added a master custom visuals switch. [Release notes](RELEASE_BETA_162_EN.md)
