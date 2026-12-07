@@ -103,4 +103,4 @@ settings_reference = settings_catalogs['hu']
 assert len(settings_reference) >= 48
 for code, catalog in settings_catalogs.items():
     assert catalog.keys() == settings_reference.keys(), (code, 'Settings catalog coverage differs')
-    assert all(v.strip() and v != k for k, v in catalog.items()), code
+    assert all(v.strip() and (v != k or k in {'Status:', 'Renderer:'}) for k, v in catalog.items()), code

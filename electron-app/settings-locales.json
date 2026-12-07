@@ -47,7 +47,13 @@
     "Simplified lobby controls and a confirmation dialog for theme effects.": "Egyszerűsített lobbygombok és megerősítő ablak a témaeffektekhez.",
     "Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.": "Témázható Kirka-panelek és meccsmenük, illeszkedő Beállítások gomb és 37 beépített téma.",
     "Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.": "Frissítés a játék megnyitása előtt, tágasabb lobbygombok és választható témaeffektek.",
-    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Képes célkeresztrács, több középpont, leltárérték a profilokon, valamint jobb Shift a Beállításokhoz."
+    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Képes célkeresztrács, több középpont, leltárérték a profilokon, valamint jobb Shift a Beállításokhoz.",
+    "Collecting data…": "Adatok gyűjtése…",
+    "Damage Numbers": "Sebzésszámok",
+    "Effects → Bullets": "Effektek → Lövedékek",
+    "Effects → Holes": "Effektek → Lövedéknyomok",
+    "Renderer:": "Renderelő:",
+    "Status:": "Állapot:"
   },
   "de": {
     "Custom visuals": "Eigene Darstellung",
@@ -97,7 +103,13 @@
     "Simplified lobby controls and a confirmation dialog for theme effects.": "Vereinfachte Lobbytasten und Bestätigungsdialog für Designeffekte.",
     "Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.": "Thematisierte Kirka-Panels und Spielmenüs, passende Einstellungstaste und 37 Vorlagen.",
     "Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.": "Updates vor Spielstart, mehr Platz für Lobbytasten und optionale Designeffekte.",
-    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Fadenkreuzraster, mehr Mittelpunkte, Inventarwerte im Profil und rechte Umschalttaste für Einstellungen."
+    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Fadenkreuzraster, mehr Mittelpunkte, Inventarwerte im Profil und rechte Umschalttaste für Einstellungen.",
+    "Collecting data…": "Daten werden erfasst…",
+    "Damage Numbers": "Schadenszahlen",
+    "Effects → Bullets": "Effekte → Geschosse",
+    "Effects → Holes": "Effekte → Einschusslöcher",
+    "Renderer:": "Renderer:",
+    "Status:": "Status:"
   },
   "fr": {
     "Custom visuals": "Visuels personnalisés",
@@ -147,7 +159,13 @@
     "Simplified lobby controls and a confirmation dialog for theme effects.": "Commandes du salon simplifiées et confirmation pour les effets du thème.",
     "Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.": "Panneaux Kirka et menus de partie thématisés, raccourci cohérent et 37 thèmes intégrés.",
     "Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.": "Mises à jour avant le jeu, plus de place dans le salon et effets de thème facultatifs.",
-    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Grille de viseurs, plus de points centraux, valeur de l’inventaire sur les profils et Maj droite pour les paramètres."
+    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Grille de viseurs, plus de points centraux, valeur de l’inventaire sur les profils et Maj droite pour les paramètres.",
+    "Collecting data…": "Collecte de données…",
+    "Damage Numbers": "Nombres de dégâts",
+    "Effects → Bullets": "Effets → Balles",
+    "Effects → Holes": "Effets → Impacts de balle",
+    "Renderer:": "Moteur de rendu :",
+    "Status:": "État :"
   },
   "es": {
     "Custom visuals": "Aspecto personalizado",
@@ -197,7 +215,13 @@
     "Simplified lobby controls and a confirmation dialog for theme effects.": "Controles de la sala simplificados y confirmación de los efectos del tema.",
     "Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.": "Paneles y menús de partida tematizados, acceso a ajustes acorde al juego y 37 temas integrados.",
     "Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.": "Actualización antes de jugar, más espacio en la sala y efectos del tema opcionales.",
-    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Rejilla de mirillas, más puntos centrales, valor del inventario en perfiles y Mayús derecha para abrir ajustes."
+    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Rejilla de mirillas, más puntos centrales, valor del inventario en perfiles y Mayús derecha para abrir ajustes.",
+    "Collecting data…": "Recopilando datos…",
+    "Damage Numbers": "Números de daño",
+    "Effects → Bullets": "Efectos → Balas",
+    "Effects → Holes": "Efectos → Orificios de bala",
+    "Renderer:": "Renderizador:",
+    "Status:": "Estado:"
   },
   "pt": {
     "Custom visuals": "Visuais personalizados",
@@ -247,7 +271,13 @@
     "Simplified lobby controls and a confirmation dialog for theme effects.": "Controlos da sala simplificados e confirmação dos efeitos do tema.",
     "Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.": "Painéis Kirka e menus de partida temáticos, atalho de definições integrado e 37 temas.",
     "Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.": "Atualizações antes de jogar, mais espaço na sala e efeitos de tema opcionais.",
-    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Grelha de miras, mais pontos centrais, valores de inventário nos perfis e Shift direito para Definições."
+    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Grelha de miras, mais pontos centrais, valores de inventário nos perfis e Shift direito para Definições.",
+    "Collecting data…": "A recolher dados…",
+    "Damage Numbers": "Números de dano",
+    "Effects → Bullets": "Efeitos → Balas",
+    "Effects → Holes": "Efeitos → Marcas de bala",
+    "Renderer:": "Motor de renderização:",
+    "Status:": "Estado:"
   },
   "it": {
     "Custom visuals": "Aspetto personalizzato",
@@ -297,7 +327,13 @@
     "Simplified lobby controls and a confirmation dialog for theme effects.": "Comandi della lobby semplificati e finestra di conferma degli effetti del tema.",
     "Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.": "Pannelli e menu partita Kirka coordinati, scorciatoia delle impostazioni integrata e 37 temi.",
     "Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.": "Aggiornamenti prima del gioco, più spazio nella lobby ed effetti tema facoltativi.",
-    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Griglia dei mirini, più punti centrali, valore inventario nei profili e Maiusc destro per le impostazioni."
+    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Griglia dei mirini, più punti centrali, valore inventario nei profili e Maiusc destro per le impostazioni.",
+    "Collecting data…": "Raccolta dati…",
+    "Damage Numbers": "Numeri dei danni",
+    "Effects → Bullets": "Effetti → Proiettili",
+    "Effects → Holes": "Effetti → Fori di proiettile",
+    "Renderer:": "Motore di rendering:",
+    "Status:": "Stato:"
   },
   "ru": {
     "Custom visuals": "Своя графика",
@@ -347,7 +383,13 @@
     "Simplified lobby controls and a confirmation dialog for theme effects.": "Упрощены кнопки лобби и добавлено подтверждение эффектов темы.",
     "Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.": "Темы для панелей и меню Kirka, подходящая кнопка настроек и 37 встроенных тем.",
     "Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.": "Обновление перед игрой, больше места для кнопок лобби и необязательные эффекты тем.",
-    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Сетка прицелов, новые центральные точки, стоимость инвентаря в профилях и правый Shift для настроек."
+    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Сетка прицелов, новые центральные точки, стоимость инвентаря в профилях и правый Shift для настроек.",
+    "Collecting data…": "Сбор данных…",
+    "Damage Numbers": "Числа урона",
+    "Effects → Bullets": "Эффекты → Пули",
+    "Effects → Holes": "Эффекты → Следы от пуль",
+    "Renderer:": "Рендерер:",
+    "Status:": "Состояние:"
   },
   "zh": {
     "Custom visuals": "自定义外观",
@@ -397,7 +439,13 @@
     "Simplified lobby controls and a confirmation dialog for theme effects.": "简化大厅控件，为主题特效加入确认窗口。",
     "Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.": "为 Kirka 面板和对局菜单应用主题，加入统一设置入口及 37 个内置主题。",
     "Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.": "游戏打开前更新、大厅控件留出更多空间以及可选的主题特效。",
-    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "准星图形网格、更多中心点、玩家档案中的物品价值和右 Shift 设置快捷键。"
+    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "准星图形网格、更多中心点、玩家档案中的物品价值和右 Shift 设置快捷键。",
+    "Collecting data…": "正在收集数据…",
+    "Damage Numbers": "伤害数字",
+    "Effects → Bullets": "特效 → 子弹",
+    "Effects → Holes": "特效 → 弹孔",
+    "Renderer:": "渲染器：",
+    "Status:": "状态："
   },
   "ja": {
     "Custom visuals": "カスタム外観",
@@ -447,7 +495,13 @@
     "Simplified lobby controls and a confirmation dialog for theme effects.": "ロビーボタンを簡潔にし、テーマエフェクトの確認を追加しました。",
     "Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.": "Kirka のパネルと対戦メニューをテーマ化し、外観を揃えた設定ボタンと37のテーマを追加しました。",
     "Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.": "ゲーム開始前の更新、ロビーのボタン領域拡大、選択式のテーマエフェクトを追加しました。",
-    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "照準のグリッド、多様なセンタードット、プロフィールのインベントリ価格、右 Shift の設定ショートカットを追加しました。"
+    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "照準のグリッド、多様なセンタードット、プロフィールのインベントリ価格、右 Shift の設定ショートカットを追加しました。",
+    "Collecting data…": "データを収集中…",
+    "Damage Numbers": "ダメージ数値",
+    "Effects → Bullets": "エフェクト → 弾丸",
+    "Effects → Holes": "エフェクト → 弾痕",
+    "Renderer:": "レンダラー：",
+    "Status:": "状態："
   },
   "ko": {
     "Custom visuals": "사용자 지정 외관",
@@ -497,7 +551,13 @@
     "Simplified lobby controls and a confirmation dialog for theme effects.": "로비 버튼을 단순화하고 테마 효과 확인 창을 추가했습니다.",
     "Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.": "Kirka 패널과 경기 메뉴에 테마를 적용하고 설정 단축 버튼과 37개 테마를 추가했습니다.",
     "Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.": "게임 시작 전 업데이트, 더 넓은 로비 버튼 영역 및 선택형 테마 효과를 추가했습니다.",
-    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "조준선 그리드, 중심점 추가, 프로필 인벤토리 가치, 오른쪽 Shift 설정 단축키를 추가했습니다."
+    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "조준선 그리드, 중심점 추가, 프로필 인벤토리 가치, 오른쪽 Shift 설정 단축키를 추가했습니다.",
+    "Collecting data…": "데이터 수집 중…",
+    "Damage Numbers": "피해 수치",
+    "Effects → Bullets": "효과 → 탄환",
+    "Effects → Holes": "효과 → 탄흔",
+    "Renderer:": "렌더러:",
+    "Status:": "상태:"
   },
   "tr": {
     "Custom visuals": "Özel görünüm",
@@ -547,7 +607,13 @@
     "Simplified lobby controls and a confirmation dialog for theme effects.": "Lobi düğmeleri sadeleştirildi ve tema efektlerine onay penceresi eklendi.",
     "Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.": "Temalı Kirka panelleri ve maç menüleri, uyumlu ayarlar kısayolu ve 37 hazır tema.",
     "Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.": "Oyun açılmadan güncelleme, lobi düğmelerine daha çok yer ve isteğe bağlı tema efektleri.",
-    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Nişangâh ızgarası, yeni merkez noktaları, profilde envanter değerleri ve ayarlar için sağ Shift."
+    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Nişangâh ızgarası, yeni merkez noktaları, profilde envanter değerleri ve ayarlar için sağ Shift.",
+    "Collecting data…": "Veri toplanıyor…",
+    "Damage Numbers": "Hasar sayıları",
+    "Effects → Bullets": "Efektler → Mermiler",
+    "Effects → Holes": "Efektler → Mermi delikleri",
+    "Renderer:": "İşleyici:",
+    "Status:": "Durum:"
   },
   "id": {
     "Custom visuals": "Tampilan khusus",
@@ -597,7 +663,13 @@
     "Simplified lobby controls and a confirmation dialog for theme effects.": "Kontrol lobi disederhanakan dan dialog konfirmasi efek tema ditambahkan.",
     "Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.": "Tema untuk panel Kirka dan menu pertandingan, pintasan pengaturan serasi, dan 37 tema bawaan.",
     "Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.": "Pembaruan sebelum gim dibuka, lebih banyak ruang untuk kontrol lobi, dan efek tema opsional.",
-    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Kisi bidikan, lebih banyak titik tengah, nilai inventaris di profil, dan Shift kanan untuk Pengaturan."
+    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "Kisi bidikan, lebih banyak titik tengah, nilai inventaris di profil, dan Shift kanan untuk Pengaturan.",
+    "Collecting data…": "Mengumpulkan data…",
+    "Damage Numbers": "Angka kerusakan",
+    "Effects → Bullets": "Efek → Peluru",
+    "Effects → Holes": "Efek → Lubang peluru",
+    "Renderer:": "Perender:",
+    "Status:": "Status:"
   },
   "hi": {
     "Custom visuals": "कस्टम दृश्य",
@@ -647,7 +719,13 @@
     "Simplified lobby controls and a confirmation dialog for theme effects.": "सरल लॉबी नियंत्रण और थीम इफ़ेक्ट की पुष्टि का संवाद।",
     "Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.": "थीम वाले Kirka पैनल व मैच मेनू, मेल खाता सेटिंग्स शॉर्टकट और 37 बनी-बनाई थीम।",
     "Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.": "गेम से पहले अपडेट, लॉबी बटनों के लिए ज़्यादा जगह और वैकल्पिक थीम इफ़ेक्ट।",
-    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "निशाने की ग्रिड, ज़्यादा केंद्र बिंदु, प्रोफ़ाइल में इन्वेंटरी का मूल्य और सेटिंग्स के लिए दायाँ Shift।"
+    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "निशाने की ग्रिड, ज़्यादा केंद्र बिंदु, प्रोफ़ाइल में इन्वेंटरी का मूल्य और सेटिंग्स के लिए दायाँ Shift।",
+    "Collecting data…": "डेटा एकत्र किया जा रहा है…",
+    "Damage Numbers": "नुकसान के अंक",
+    "Effects → Bullets": "इफ़ेक्ट → गोलियाँ",
+    "Effects → Holes": "इफ़ेक्ट → गोलियों के निशान",
+    "Renderer:": "रेंडरर:",
+    "Status:": "स्थिति:"
   },
   "bn": {
     "Custom visuals": "কাস্টম দৃশ্য",
@@ -697,6 +775,12 @@
     "Simplified lobby controls and a confirmation dialog for theme effects.": "লবির নিয়ন্ত্রণ সহজ করা হয়েছে ও থিম ইফেক্টের জন্য নিশ্চিতকরণ যোগ হয়েছে।",
     "Themed native Kirka panels and match menus, a native-looking Settings shortcut, and 37 built-in themes.": "Kirka প্যানেল ও ম্যাচ মেনুর থিম, মানানসই সেটিংস শর্টকাট ও 37টি তৈরি থিম।",
     "Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.": "গেমের আগে আপডেট, লবির বোতামে বেশি জায়গা ও ঐচ্ছিক থিম ইফেক্ট।",
-    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "নিশানার গ্রিড, আরও কেন্দ্রবিন্দু, প্রোফাইলে ইনভেন্টরির মূল্য এবং সেটিংসের জন্য ডান Shift।"
+    "Visual crosshair grids, more center points, inventory values on player profiles, and Right Shift for Settings.": "নিশানার গ্রিড, আরও কেন্দ্রবিন্দু, প্রোফাইলে ইনভেন্টরির মূল্য এবং সেটিংসের জন্য ডান Shift।",
+    "Collecting data…": "ডেটা সংগ্রহ করা হচ্ছে…",
+    "Damage Numbers": "ক্ষতির সংখ্যা",
+    "Effects → Bullets": "ইফেক্ট → গুলি",
+    "Effects → Holes": "ইফেক্ট → গুলির গর্ত",
+    "Renderer:": "রেন্ডারার:",
+    "Status:": "অবস্থা:"
   }
 }
