@@ -140,7 +140,7 @@ func TestUpdateOriginSurvivesCacheRename(t *testing.T) {
   staged:=filepath.Join(dir,"download.part")
   cached:=filepath.Join(dir,"Setup.exe")
   if err:=os.WriteFile(staged,[]byte("fixture"),0600);err!=nil { t.Fatal(err) }
-  source:=makeAsset("v1.0.65-beta").URL
+  source:=makeAsset("v1.0.66-beta").URL
   if err:=markUpdateOrigin(staged,source);err!=nil { t.Fatal(err) }
   if err:=os.Rename(staged,cached);err!=nil { t.Fatal(err) }
   data,err:=os.ReadFile(cached+":Zone.Identifier")

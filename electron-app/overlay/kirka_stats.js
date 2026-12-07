@@ -664,7 +664,7 @@
   });
   shortcuts.append(actions);document.body.append(shortcuts,cardActions);
   const lowMode=()=>document.documentElement.hasAttribute('data-ks-ultra-low');
-  const controlsVisible=()=>!document.hidden&&!lowMode()&&!inMatch()&&!document.documentElement.hasAttribute('data-ks-settings-open');
+  const controlsVisible=()=>!document.hidden&&!lowMode()&&!inMatch()&&!document.documentElement.matches('[data-ks-settings-open],[data-ks-native-menu-open]');
   function visibleNode(node){
     return !!node?.getClientRects().length&&getComputedStyle(node).visibility==='visible';
   }
@@ -677,6 +677,7 @@
   }
   window.addEventListener('ks-stats-visibility',syncDiscovery);
   window.addEventListener('ks-settings-visibility',syncDiscovery);
+  window.addEventListener('ks-native-menu-visibility',syncDiscovery);
   function routeChanged(){
     pickedDetail=null;
     syncDiscovery();
@@ -684,7 +685,7 @@
   window.__KS_GAME_RUNTIME__?.on?.('route',routeChanged);
   window.navigation?.addEventListener('currententrychange',routeChanged);
   window.addEventListener('popstate',routeChanged);
-  let lobbyButton=null,lobbyRegion='',nextCheck=0;
+  let lobbyButton=null,lobbyRegion='';
   async function lobbyLatency(manual=false){
     const rt=window.__KS_GAME_RUNTIME__;
     const target=rt?.scene==='lobby'&&controlsVisible()?document.querySelector('.select-region'):null;
@@ -692,14 +693,15 @@
     if(region==='oce')region='oceania';
     if(!['eu','na','sa','asia','india','oceania'].includes(region)){lobbyButton?.remove();lobbyButton=null;lobbyRegion='';return;}
     if(!lobbyButton?.isConnected||lobbyRegion!==region){
-      lobbyButton?.remove();lobbyRegion=region;nextCheck=0;
-      lobbyButton=btn('HTTP …',()=>lobbyLatency(true));lobbyButton.dataset.ksPublicAction='latency';
+      lobbyButton?.remove();lobbyRegion=region;
+      lobbyButton=btn('HTTP —',()=>lobbyLatency(true));lobbyButton.dataset.ksPublicAction='latency';
+      lobbyButton.title=t('Regional room-list HTTP response time.')+' '+t('Click to refresh (30-second cache).');
       target.after(lobbyButton);
     }
-    if(Date.now()<nextCheck&&!manual)return;
+    if(!manual)return;
     const button=lobbyButton;
     if(button.disabled)return;
-    nextCheck=Date.now()+60000;button.disabled=true;
+    button.disabled=true;
     try{
       const {data}=await api.get('latency',region);
       button.textContent=data.httpMs==null?'HTTP —':'HTTP '+data.httpMs+' ms';

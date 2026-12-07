@@ -28,7 +28,7 @@ var installationVersion string // supplied by the embedded tested installer payl
 const uninstallKey = "KSClientTwoEngine"
 const oldUninstallKey = "KSClient"
 
-//go:embed KS-Client-beta-1.0.65-Portable.zip
+//go:embed KS-Client-beta-1.0.66-Portable.zip
 var archive []byte
 
 // Read the version actually present in the embedded, smoke-tested offline

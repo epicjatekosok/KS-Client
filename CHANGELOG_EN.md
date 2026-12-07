@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.66
+
+Reduced periodic HUD discovery during play, made the lobby HTTP probe manual, and reduced DOM work in native and KS settings. [Release notes](RELEASE_BETA_166_EN.md)
+
 ## Beta 1.0.65
 
 - Transient overlays during pointer-locked play no longer trigger full HUD discovery. Score and kill feed observers remain active.

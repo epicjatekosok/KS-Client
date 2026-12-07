@@ -115,8 +115,20 @@
     const signature=Object.entries(supported).map(([key,val])=>key+':'+(val?'1':'0')).join('|');
     return {signature,supported,missing,diagnostics:missing.map(x=>'Kirka UI selector absent: '+x)};
   }
+  let nextHudDiscovery=0;
+  function periodicUpdate(){
+    // The score and feed observers remain live while the pointer is locked.
+    // Keep subscribers ticking, but avoid rediscovering the whole HUD each second.
+    if(scene==='match' && document.pointerLockElement?.id==='game' && path===location.pathname &&
+       performance.now()<nextHudDiscovery && !hudTargets.some(([,el])=>el&&!el.isConnected)){
+      if(!document.hidden)emit('refresh',{scene});
+      return;
+    }
+    update();
+  }
   function update(){
     if(!document.body || document.hidden)return;
+    nextHudDiscovery=performance.now()+4000;
     checks++;
     const previous=snapshot, previousSignature=compatibility.signature;
     scene=current();path=location.pathname;
@@ -205,7 +217,7 @@
     }
     if(!document.pointerLockElement)observer?.observe(document.body,{childList:true,subtree:false});
     update();
-    timer=setInterval(update,1100);
+    timer=setInterval(periodicUpdate,1100);
   }
   function inputChange(){
     if(!document.hidden){observer?.disconnect();if(!document.pointerLockElement)observer?.observe(document.body,{childList:true});update();}

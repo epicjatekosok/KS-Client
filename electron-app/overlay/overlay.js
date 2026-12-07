@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.65 – Electron unified game overlay. */
+/* KS Client Beta 1.0.66 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.65';
+  const CLIENT_VERSION='1.0.66';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -2596,6 +2596,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.66',en:['Reduced periodic HUD and menu work. Click the regional HTTP button to measure latency.'],hu:['Ritkább teljes HUD-ellenőrzés és kevesebb menüfrissítés. A régió HTTP-válaszideje kattintásra mérhető.']},
     {v:'Beta 1.0.65',en:['Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.'],hu:['Kevesebb HUD-ellenőrzés és háttérkérés meccs közben. A játék Esc-menüjére is érvényes a beállítások FPS-korlátja.']},
     {v:'Beta 1.0.64',en:['Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.'],hu:['A Balanced natív felbontást használ. Javult a teljes képernyős indítás és az asztali parancsikon helye.']},
     {v:'Beta 1.0.63',en:['Improved No Texture sampling, completed more translations, and added four graphics profiles.'],hu:['Javult a No Texture mintavételezése, bővültek a fordítások, és négy grafikai profil választható.']},
@@ -5098,6 +5099,7 @@
 
   function navigateSettingsTab(name) {
     if (!tabs.includes(name))return;
+    if(selectedTab===name && !$('ks-menu-search')?.value){$('ks-body').scrollTop=0;return;}
     selectedTab=name;renderTab();$('ks-body').scrollTop=0;
     if(selectedTab==='Diagnostics'){notify('diagnostics-poll');notify('crash-status');}
   }
@@ -5922,9 +5924,9 @@
         cached:status.cached===true,
         bytes:Number(status.bytes)||0};
       if(updateStatus.state==='available')announceAvailableUpdate(updateStatus.version);
-      if(selectedTab==='Updates')renderTab();
+      if(open && selectedTab==='Updates')renderTab();
     },
-    setEngineInfo: name => {const n=String(name||'Unknown');if(activeEngine!==n){activeEngine=n;if(selectedTab==='General')renderTab();}},
+    setEngineInfo: name => {const n=String(name||'Unknown');if(activeEngine!==n){activeEngine=n;if(open && selectedTab==='General')renderTab();}},
     setEngineSwitchStatus: status => {
       engineSwitchAcknowledged=true;
       engineSwitchStatus=String(status||'').slice(0,360);

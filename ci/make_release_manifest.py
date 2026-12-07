@@ -11,11 +11,11 @@ from zipfile import ZipFile
 
 root=Path(__file__).resolve().parents[1]
 files=[
-    "KS-Client-beta-1.0.65-Portable.zip",
-    "KS-Client-beta-1.0.65-Setup.exe",
-    "KS-Client-beta-1.0.65-Win7-x64-Setup.exe",
-    "KS-Client-beta-1.0.65-Source.zip",
-    "KS-Client-beta-1.0.65-Source.sha256.txt",
+    "KS-Client-beta-1.0.66-Portable.zip",
+    "KS-Client-beta-1.0.66-Setup.exe",
+    "KS-Client-beta-1.0.66-Win7-x64-Setup.exe",
+    "KS-Client-beta-1.0.66-Source.zip",
+    "KS-Client-beta-1.0.66-Source.sha256.txt",
     "CI-TEST-RESULT.txt",
     "SIGNING-STATUS.txt",
 ]
@@ -37,7 +37,7 @@ with ZipFile(root/files[0]) as package:
             digest=hashlib.file_digest(stream,'sha256').hexdigest()
         components.append({"path":name,"bytes":package.getinfo(name).file_size,"sha256":digest})
 manifest={
-    "product":"KS Client","version":"1.0.65","release":"beta",
+    "product":"KS Client","version":"1.0.66","release":"beta",
     "source_repo":"epicjatekosok/KS-Client",
     "source_commit":os.getenv("GITHUB_SHA","unknown"),
     "github_run":os.getenv("GITHUB_RUN_ID","local"),

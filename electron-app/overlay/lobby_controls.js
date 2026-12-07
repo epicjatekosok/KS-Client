@@ -116,7 +116,10 @@
     document.documentElement.toggleAttribute('data-ks-native-menu-open',value);
     window.dispatchEvent(new Event('ks-native-menu-visibility'));
   }
-  const panelVisibility=new MutationObserver(observeSettingsRoots);
+  function updatePanelVisibility(){
+    setPanelOpen(watchedPanels.some(el=>el.getClientRects().length && getComputedStyle(el).visibility==='visible'));
+  }
+  const panelVisibility=new MutationObserver(updatePanelVisibility);
   const settingsObserver=new MutationObserver(records=>{
     const markers=settingsContainers+','+panelSelector+',.tab-header,.settings-tabs,[role="tablist"],.tab,[role="tab"],button';
     const relevant=node=>node.nodeType===1 && !node.hasAttribute('data-ks-entry') &&
@@ -139,7 +142,7 @@
       settingsObserver.observe(root,{childList:true,subtree:root.matches('.vm--container,.settings-cont,'+settingsRoot)});
     for(const root of visibilityRoots)
       panelVisibility.observe(root,{attributes:true,attributeFilter:['class','hidden','style']});
-    setPanelOpen(Array.from(panels).some(el=>el.getClientRects().length && getComputedStyle(el).visibility==='visible'));
+    updatePanelVisibility();
     refreshSettings();
   }
   window.navigation?.addEventListener('currententrychange',observeSettingsRoots);
@@ -150,7 +153,7 @@
     let b=bar.querySelector('[data-ks-entry="'+kind+'"]');
     if(!b)b=button(kind);
     // Keep Vue's own links in place so remounts and the stock gear remain intact.
-    source.dataset.ksNativeSlot=kind;
+    if(source.dataset.ksNativeSlot!==kind)source.dataset.ksNativeSlot=kind;
     if(source.previousElementSibling!==b)source.before(b);
     return b;
   }
