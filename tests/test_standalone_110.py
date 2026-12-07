@@ -15,8 +15,9 @@ for source in (sign,audit):
     assert '$setupName="KS-Client-beta-$releaseNumber-Setup.exe"' in source
     assert "KS-Client-beta-1.0.9-Setup.exe" not in source, 'Old installer must not block standalone release'
     assert "^[0-9]+[.][0-9]+[.][0-9]+-beta$" in source
-assert "'setup' { @(Join-Path $repo $setupName) }" in sign
-assert '$setupName)' in audit
+assert "'setup' { @((Join-Path $repo $setupName)" in sign
+assert "Win7-x64-Setup.exe" in sign
+assert '$setupName,' in audit and 'Win7-x64-Setup.exe' in audit
 assert 'Get-AuthenticodeSignature' in audit
 assert 'Fully Authenticode-signed:' in audit
 assert 'KS_SIGNING_PFX_BASE64' in audit

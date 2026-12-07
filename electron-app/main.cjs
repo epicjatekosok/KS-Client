@@ -1007,8 +1007,12 @@ app.whenReady().then(async()=>{
     if(legacyWindows){
       if(!process.versions.electron.startsWith('22.'))throw Error('Legacy setup requires Electron 22');
       SWAPPER.install(log);
-      const testWindow=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
-      await testWindow.loadURL('data:text/html,<html><body></body></html>');
+      const fixtureSession=session.fromPartition('ks-win7-startup-test');
+      fixtureSession.protocol.interceptStringProtocol('https',(_request,reply)=>{
+        reply({data:'<!doctype html><html><body></body></html>',mimeType:'text/html'});
+      });
+      const testWindow=new BrowserWindow({show:false,webPreferences:{session:fixtureSession,sandbox:true,contextIsolation:true,nodeIntegration:false}});
+      await testWindow.loadURL(GAME);
       await testWindow.webContents.executeJavaScript(overlayJS);
       const passed=await testWindow.webContents.executeJavaScript(`(() => {
         if(typeof require!=='undefined'||!window.__KS_CLIENT__)return false;
@@ -1062,7 +1066,7 @@ app.whenReady().then(async()=>{
     watchActivityPreference();
     applyActivity();
   }
-}).catch(e=>{log(e.stack||e);dialog.showErrorBox('KS Client Electron',String(e.message||e));app.exit(1)});
+}).catch(e=>{log(e.stack||e);if(!selfTest)dialog.showErrorBox('KS Client Electron',String(e.message||e));app.exit(1)});
 app.on('second-instance',()=>{
   const activeWindow=win||splash;
   if(activeWindow&&!activeWindow.isDestroyed()){
