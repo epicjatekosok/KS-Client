@@ -1,4 +1,4 @@
-"""KS alpha 1.0.60: partial diagnostics must never break the gear or settings."""
+"""KS alpha 1.0.61: partial diagnostics must never break the gear or settings."""
 from pathlib import Path
 import subprocess
 import sys
@@ -42,7 +42,7 @@ def run(browser,engine):
     page.evaluate("""() => {
       const s=document.querySelector('#ks-client-root').shadowRoot;
       s.querySelector('#ks-gear').click();
-      s.querySelector('[data-group="Advanced"]').click();
+      s.querySelector('[data-group="Diagnostics / Info"]').click();
       s.querySelector('[data-tab="Diagnostics"]').click();
     }""")
     numbers=page.evaluate("""() => {
@@ -79,8 +79,8 @@ def run(browser,engine):
     assert page.evaluate("window.__KS_CLIENT__.isSettingsOpen()")
     page.evaluate("""() => {
       const s=document.querySelector('#ks-client-root').shadowRoot;
-      s.querySelector('[data-group="Gameplay"]').click();
-      s.querySelector('[data-tab="Game Integration"]').click();
+      s.querySelector('[data-group="Controls"]').click();
+      s.querySelector('[data-tab="Controls"]').click();
     }""")
     controls=page.evaluate("""() => {
       const s=document.querySelector('#ks-client-root').shadowRoot;
@@ -91,15 +91,15 @@ def run(browser,engine):
         saved:JSON.parse(localStorage.getItem('ksclient.settings.alpha'))
       };
     }""")
-    assert controls['hits']==0 and controls['keystrokes'] and controls['stats'],controls
+    assert controls['hits']==0 and controls['keystrokes'] and not controls['stats'],controls
     assert controls['saved']['gameKeystrokes'] is True,controls
     assert 'gameHitmarker' not in controls['saved'] and 'gameKillfeedColors' not in controls['saved'],controls
     page.evaluate("""() => {
       const s=document.querySelector('#ks-client-root').shadowRoot;
-      s.querySelector('[data-group="Advanced"]').click();
+      s.querySelector('[data-group="Updates"]').click();
       s.querySelector('[data-tab="Updates"]').click();
       s.querySelector('[data-action="update-check"]').click();
-      window.__KS_CLIENT__.setUpdateStatus({state:'unavailable',message:'Public feed not published',current:'1.0.60'});
+      window.__KS_CLIENT__.setUpdateStatus({state:'unavailable',message:'Public feed not published',current:'1.0.61'});
       s.querySelector('[data-action="update-open-release"]').click();
     }""")
     assert page.evaluate("""() => window.__out.some(msg=>msg.type==='update-open-release')""")
@@ -121,7 +121,7 @@ def run(browser,engine):
     assert page.evaluate("__out.filter(m=>m.type==='browser-save').at(-1).browser.fullscreenOnStartup===false")
     assert not errors,errors
     page.close()
-    print('PASS: alpha 1.0.60 stable gear, diagnostics, profile migration, update UI',engine)
+    print('PASS: alpha 1.0.61 stable gear, diagnostics, profile migration, update UI',engine)
 
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True)

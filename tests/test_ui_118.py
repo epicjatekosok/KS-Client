@@ -1,4 +1,4 @@
-"""Mock browser regression: settings persist after SPA body replacement; optional HUD hides empty data."""
+"""Mock browser regression: settings persist after SPA body replacement; retired stats HUD stays absent."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 r=Path(__file__).resolve().parents[1]
@@ -33,11 +33,12 @@ def run(browser,engine):
   page.evaluate('window.__KS_CLIENT__.close()')
   page.wait_for_timeout(1650)
   empty=page.evaluate("""() => {const el=document.querySelector('#ks-game-extras')?.shadowRoot?.querySelector('#stats');return [el?.textContent,el?.style.display];}""")
-  assert empty==['','none'],empty
+  assert empty==[None,None],empty
   page.evaluate("""document.body.insertAdjacentHTML('beforeend','<div class="ui-cell kill"><span class="cell-value">4</span></div>')""")
   page.wait_for_timeout(1650)
   shown=page.evaluate("""() => {const el=document.querySelector('#ks-game-extras')?.shadowRoot?.querySelector('#stats');return [el?.textContent,el?.style.display];}""")
-  assert 'Kills: 4' in shown[0] and shown[1]=='block',shown
+  assert shown==[None,None],shown
+  assert page.locator('.ui-cell.kill .cell-value').inner_text()=='4'
   assert not errors,errors
   page.close()
   print('PASS: KS 1.0.0 mock Kirka UI',engine)

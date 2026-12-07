@@ -42,8 +42,7 @@ with sync_playwright() as playwright:
         window.__KS_INTEGRATION__.refresh();
     }""")
     page.wait_for_function("window.__KS_INTEGRATION__?.getStatus().scene === 'match'")
-    assert page.locator('[data-ks-integration="stats"]').count() == 1
-    assert "KS K: 3" in page.locator('[data-ks-integration="stats"]').inner_text()
+    assert page.locator('[data-ks-integration="stats"]').count() == 0
     page.evaluate("""() => {
         document.getElementById('app').innerHTML = '<div class="interface">Lobby</div>';
         window.__KS_INTEGRATION__.refresh();

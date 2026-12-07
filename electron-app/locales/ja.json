@@ -1292,5 +1292,11 @@
   "Cross with side ticks": "脇目盛り付き十字",
   "Box and cross": "四角と十字",
   "Corner brackets and plus": "四隅とプラス",
-  "Tactical double ring": "タクティカル二重リング"
+  "Tactical double ring": "タクティカル二重リング",
+  "Browser Settings": "ブラウザー設定",
+  "Configure mouse input, the keystroke overlay and client shortcuts.": "マウス入力、キー表示、クライアントのショートカットを設定します。",
+  "Diagnostics / Info": "診断 / 情報",
+  "This restores defaults across all sections. Saved presets, notes and files are kept. Some changes apply on restart.": "すべての項目を初期設定に戻します。保存済みのプリセット、メモ、ファイルは保持されます。一部の変更は再起動後に適用されます。",
+  "UI": "UI",
+  "Version History": "バージョン履歴"
 }

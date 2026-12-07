@@ -20,8 +20,8 @@ def test_engine(browser,engine):
   assert page.evaluate("""() => {
     const s=document.querySelector('#ks-client-root').shadowRoot;
     return [...s.querySelectorAll('#ks-sidebar-groups .ks-tab')].map(tab=>tab.dataset.group);
-  }""")==["Graphics","Display","Effects","Gameplay","Workshop","Controls","Interface","Advanced"]
-  assert page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-badge').textContent""")=='KS · 1.0.60'
+  }""")==["Display","Graphics","UI","Controls","Effects","Workshop","KS Client Settings","Updates","Diagnostics / Info","Other"]
+  assert page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-badge').textContent""")=='KS · 1.0.61'
   badge=page.evaluate("""() => {
     const b=document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-badge');
     const s=getComputedStyle(b);
@@ -34,10 +34,10 @@ def test_engine(browser,engine):
   }""")
   assert page.evaluate("""() => {
     const s=document.querySelector('#ks-client-root').shadowRoot;
-    return s.querySelector('#ks-search-results [data-tab="Game Integration"]')!==null && s.querySelector('#ks-sidebar-groups').hidden;
+    return s.querySelector('#ks-search-results [data-tab="Controls"]')!==null && s.querySelector('#ks-sidebar-groups').hidden;
   }""")
-  page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-search-results [data-tab="Game Integration"]').click()""")
-  assert page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('[data-tab="Game Integration"]').classList.contains('active')""")
+  page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-search-results [data-tab="Controls"]').click()""")
+  assert page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('[data-tab="Controls"]').classList.contains('active')""")
   page.evaluate('window.__KS_CLIENT__.close()')
   assert page.evaluate('window.__KS_CLIENT__.isSettingsOpen()') is False
   assert page.evaluate("getComputedStyle(document.querySelector('#ks-client-root')).pointerEvents")=='none'
@@ -50,7 +50,7 @@ def test_engine(browser,engine):
   assert len(out)==1,out
   assert page.evaluate("document.location.href")== 'about:blank'
   page.close()
-  print('PASS alpha 1.0.60 Chromium UI + Discord',engine)
+  print('PASS alpha 1.0.61 Chromium UI + Discord',engine)
 with sync_playwright() as p:
   browser=p.chromium.launch(headless=True)
   for engine in ('Electron',):test_engine(browser,engine)

@@ -16,8 +16,7 @@ with sync_playwright() as pw:
     for n in ['frame_pacer','game_runtime','overlay','advanced_integration','workshop','webgl_cosmetics']:
         p.add_script_tag(content=(base/(n+'.js')).read_text())
     p.evaluate('window.__KS_CLIENT__.open()')
-    p.locator('.ks-tab[data-group="Graphics"]').click()
-    p.locator('[data-tab="Performance"]').click()
+    p.locator('.ks-tab[data-group="Display"]').click()
     p.locator('[data-action="native-game-cap"]').click()
     assert p.locator('body > label select').input_value()=='180 FPS'
     p.locator('.ks-tab[data-group="Workshop"]').click()

@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     green.click();assert page.evaluate('__KS_CLIENT__.isSettingsOpen()')
     page.locator('#ks-close').click()
     page.locator('#stock').click();expect(page.locator('.ks-settings-entry')).to_be_visible()
-    page.locator('.ks-settings-entry').click();page.locator('.ks-tab[data-group="Interface"]').click()
+    page.locator('.ks-settings-entry').click();page.locator('.ks-tab[data-group="UI"]').click()
     page.locator('.ks-subtab[data-tab="Appearance"]').click()
     css='/*'+('x'*16000)+'*/ body { --ks130-color: orange; }'
     page.locator('#ks-style-file').set_input_files({'name':'style.css','mimeType':'text/css','buffer':css.encode()})

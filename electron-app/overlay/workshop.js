@@ -303,14 +303,6 @@
      card('Saved plugins',cfg.plugins.length?cfg.plugins.map((p,i)=>'<div class="ks-row"><div><strong>'+escape(p.name)+'</strong><div class="ks-desc">v'+escape(p.version)+' · API '+p.api+' · '+escape([p.author,p.category,p.kind].filter(Boolean).join(' / '))+'</div><small>'+escape(p.description)+'</small></div>'+(p.enabled?btn('plugin-run-'+i,'Run'):'')+btn('plugin-toggle-'+i,p.enabled?'Disable':'Enable')+btn('plugin-edit-'+i,'Edit')+btn('plugin-export-'+i,'Export')+btn('plugin-delete-'+i,'Delete')+'</div>').join(''):'<p class="ks-hint">No scripts saved.</p>')+
      card('CSS plugin format','<p>Use color, background-color or border-color with six-digit hex colors on these supported selectors: '+escape(cssTargets.join(', '))+'</p>')+
      card('Plugin preview','<div id="ks-wk-plugin-preview" class="ks-note">Choose Run to open an isolated preview.</div>'+btn('plugin-stop','Stop preview')+'<pre>'+escape(pluginLog.join('\n'))+'</pre>')+notice;
-   if(tab==='Lobby')return '<h2 class="ks-title">Lobby / Quick Join</h2><p class="ks-sub">Save join links, room notes and supported HTML lobby form values.</p>'+
-     card('Regional latency',btn('regions','Open regional latency and servers'))+
-     card('Save current room',input('room-name','Room name')+input('room-url','Kirka.io room URL',kirkaURL(location.href)||'')+
-       btn('room-save','Save room + visible form values')+' '+btn('room-capture','Capture current lobby options'))+
-     card('Favorite rooms',cfg.rooms.length?cfg.rooms.map((r,i)=>'<div class="ks-row"><span>'+escape(r.name)+'</span>'+
-       btn('room-use-'+i,'Apply preset')+btn('room-join-'+i,'Join')+btn('room-spectate-'+i,'Spectate')+btn('room-delete-'+i,'Remove')+'</div>').join(''):'<p class="ks-hint">No saved rooms.</p>')+
-     card('Recently joined',list(cfg.history.map(h=>({name:h.url,url:h.url})), 'history'))+
-     '<p class="ks-hint">Applying lobby settings changes only matching visible HTML controls, never hidden server configuration. Joining still follows Kirka.io permissions.</p>';
    if(tab==='Friends & Profiles')return '<h2 class="ks-title">Friends & Profiles</h2><p class="ks-sub">Local labels and notes for profiles you actually see. No access to private friend lists or invented spectate links.</p>'+
      lookControls()+card('Create local player annotation',input('friend-nick','Visible nickname / player ID')+input('friend-note','Personal note')+
        input('friend-tag','Player tag')+'<label class="ks-row">Favorite <input id="ks-wk-friend-favorite" type="checkbox"></label>'+input('friend-color','Tag color', '#f0aa35','color')+btn('friend-save','Save note'))+
@@ -330,75 +322,6 @@
      card('Observed price history','<div id="ks-price-history"></div>')+
      card('Saved collection',cfg.inventory.length?cfg.inventory.map((x,i)=>'<div class="ks-row"><div><strong>'+(x.favorite?'★ ':'')+escape(x.item)+'</strong><div class="ks-desc">'+escape(x.note)+' · Manual estimate: '+x.price+'</div></div>'+btn('item-delete-'+i,'Delete')+'</div>').join(''):'<p class="ks-hint">No saved items.</p>')+notice;
    return '';
- }
- function captureLobby(){
-   const obj={};
-   // Include Kirka's modal with custom game-mode, map and weapon selectors.
-   const area=document.querySelector('.create-modal,.general-content,.create-game,.create-room');
-   if(!area)return obj;
-   const inputs=Array.from(area.querySelectorAll('input,select')).slice(0,32);
-   for(const el of inputs){
-     if(!el.getClientRects().length || el.disabled)continue;
-     const wrap=el.closest('.element,.items,.setting,.form-group')||el.parentElement;
-     const name=trim(wrap?.querySelector('.label, label')?.textContent || el.getAttribute('aria-label')||el.name||el.id,80);
-     if(!name||el.type==='password'||el.type==='file'||el.type==='hidden')continue;
-     obj[name]=el.type==='checkbox'?String(el.checked):trim(el.value,100);
-   }
-   // Custom Kirka selectors are not standard input rows; preserve them by
-   // category and visible label, rather than guessing a private game state.
-   const groups={modes:'.mods .custom-checkbox',maps:'.maps .custom-checkbox',weapons:'.weapons-cont .custom-checkbox'};
-   for(const [group,selector] of Object.entries(groups)){
-     for(const item of Array.from(area.querySelectorAll(selector)).slice(0,64)){
-       const box=item.querySelector('input[type="checkbox"]');
-       const label=trim(item.querySelector('span,label')?.textContent||'',70);
-       if(box&&label)obj['ks-group:'+group+':'+label]=String(box.checked);
-     }
-   }
-   return obj;
- }
- function applyLobby(room){
-   const entries=Object.entries(room.settings||{});
-   if(!entries.length){status='Saved room has no HTML form settings; use Join to navigate.';return}
-   const container=document.querySelector('.create-modal,.general-content,.create-game,.create-room');
-   if(!container){status='Kirka.io lobby creation form is not visible.';return}
-   let applied=0;
-   for(const el of Array.from(container.querySelectorAll('input,select')).slice(0,80)){
-     const wrap=el.closest('.element,.items,.setting,.form-group')||el.parentElement;
-     const label=trim(wrap?.querySelector('.label,label')?.textContent||el.getAttribute('aria-label')||el.name||el.id,80);
-     if(!Object.prototype.hasOwnProperty.call(room.settings,label)||!['text','number','range','checkbox','select-one'].includes(el.type))continue;
-     if(el.disabled || !el.getClientRects().length)continue;
-     if(el.tagName==='SELECT' && !Array.from(el.options).some(opt=>!opt.disabled && opt.value===room.settings[label]))continue;
-     if(el.type==='checkbox')el.checked=room.settings[label]==='true';
-     else el.value=room.settings[label];
-     el.dispatchEvent(new Event('input',{bubbles:true}));
-     el.dispatchEvent(new Event('change',{bubbles:true}));applied++;
-   }
-   const groups={modes:'.mods .custom-checkbox',maps:'.maps .custom-checkbox',weapons:'.weapons-cont .custom-checkbox'};
-   for(const [group,selector] of Object.entries(groups)){
-     for(const item of Array.from(container.querySelectorAll(selector)).slice(0,64)){
-       const box=item.querySelector('input[type="checkbox"]');
-       const label=trim(item.querySelector('span,label')?.textContent||'',70);
-       const key='ks-group:'+group+':'+label;
-       if(!box||!label||!Object.prototype.hasOwnProperty.call(room.settings,key))continue;
-       const wanted=room.settings[key]==='true';
-       // A real user initiated the preset action. Let the game's own event
-       // handler process checkbox changes rather than silently changing state.
-       if(box.checked!==wanted){box.click();applied++;}
-     }
-   }
-   status=applied+' visible lobby fields (including supported mode/map/weapon choices) restored.';
- }
- function recordJoin(value){
-   const url=kirkaURL(value);if(!url)return false;
-   cfg.history=[{url,time:new Date().toISOString()},...cfg.history.filter(x=>x.url!==url)].slice(0,20);save();return true;
- }
- async function goRoom(url,notify,ui,spectate=false){
-   const safe=kirkaURL(url);if(!safe){status='Invalid Kirka.io link';return}
-   const deep=window.__KS_DEEP__;
-   const accepted=deep?await deep.join(safe,spectate):!spectate && /^\/(games\/|hub\/ranked|servers\/)/.test(new URL(safe).pathname) && notify('game-join',{url:safe});
-   if(accepted){recordJoin(safe);status=spectate?'Spectate requested.':'Room navigation requested.';}
-   else status=deep?.getStatus().lastError||'Room action unavailable.';
-   const node=ui.getElementById('ks-wk-status');if(node)node.textContent=window.__KS_CLIENT__?.translate(status) ?? status;
  }
  async function localSkin(file){
    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>1024*1024)throw Error('Choose a PNG, JPEG or WebP up to 1 MiB');
@@ -464,7 +387,6 @@
      const language=document.getElementById('ks-client-root')?.shadowRoot?.getElementById('ks-panel')?.lang;
      notify('workshop-gallery',{paths:observedAssets().slice(-12),language});return true;
    }
-   if(a==='regions'){window.__KS_KIRKA_STATS__?.open('servers');return true;}
    if(a==='clans'){window.__KS_KIRKA_STATS__?.open('clans');return true;}
    if(a.startsWith('pack-')){
      const [,command,index]=a.split('-'),id=packList[Number(index)]?.id;
@@ -590,22 +512,6 @@
      const p=cfg.plugins[Number(a.slice(11))];if(p)runPlugin(p,ui);
    }else if(a.startsWith('plugin-delete-')){const [p]=cfg.plugins.splice(Number(a.slice(14)),1);if(p){mailbox.delete(p.name);if(p.name===activePlugin)stopPlugin();}save();}
    else if(a==='plugin-stop'){stopPlugin();const wrap=ui.getElementById('ks-wk-plugin-preview');if(wrap)wrap.replaceChildren(document.createTextNode('Preview stopped.'));}
-   else if(a==='room-capture'){status='Captured '+Object.keys(captureLobby()).length+' editable native lobby controls; save a room to retain them.';}
-   else if(a==='room-save'){
-     const url=kirkaURL(val('room-url'));if(!url){status='Valid Kirka.io room link required.';return true}
-     const room={url,name:trim(val('room-name'),45)||'Favorite room',settings:captureLobby()};
-     cfg.rooms=[...cfg.rooms.filter(x=>x.url!==url),room].slice(-25);save();
-   }else if(a.startsWith('room-use-')){
-     const r=cfg.rooms[Number(a.slice(9))];if(r)applyLobby(r);
-   }else if(a.startsWith('room-join-')){
-     const r=cfg.rooms[Number(a.slice(10))];if(r)void goRoom(r.url,notify,ui);
-   }else if(a.startsWith('room-spectate-')){
-     const r=cfg.rooms[Number(a.slice('room-spectate-'.length))];
-     if(r&&window.__KS_DEEP__?.join)void goRoom(r.url,notify,ui,true);
-     else status='Spectate requires an available Kirka native join modal.';
-   }else if(a.startsWith('room-delete-')){cfg.rooms.splice(Number(a.slice(12)),1);save();}
-   else if(a.startsWith('history-use-')){const h=cfg.history[Number(a.slice(12))];if(h)void goRoom(h.url,notify,ui);}
-   else if(a.startsWith('history-delete-')){cfg.history.splice(Number(a.slice(15)),1);save();}
    else if(a==='friend-save'){
      const nick=trim(val('friend-nick'),55);if(!nick){status='A nickname is required.';return true}
      const entry={nick,tag:trim(val('friend-tag'),32),favorite:flag('friend-favorite'),note:trim(val('friend-note'),130),color:color(val('friend-color'),'#f0aa35')};
@@ -878,8 +784,14 @@
   toggleStyle(name,ui){
     const p=cfg.plugins.find(p=>p.kind==='css'&&p.name===name&&p.enabled);if(!p)return false;
     if(activePlugin===p.name)stopPlugin();else runPlugin(p,ui);return true;
-  },setPacks,render,action,refresh,syncWork,stopPlugin,stopPreview,cancelWatch:()=>{watchFriend=null;},recordJoin,normalizeWorkshop,reloadProfile:()=>{stopPlugin();mailbox.clear();cfg=read();refresh();syncWork(activeTab);},getStatus:()=>status,getConfig:()=>JSON.parse(JSON.stringify(cfg)),
-  setStatus:message=>{status=trim(message,400);},getRoom:idx=>cfg.rooms[idx]||null});
+  },defaultSettings(){
+   const defaults=normalizeWorkshop({});
+   return {...cfg,...defaults,
+     weapon:{...defaults.weapon,presets:cfg.weapon.presets},favoriteLooks:cfg.favoriteLooks,poses:cfg.poses,
+     rooms:cfg.rooms,history:cfg.history,friends:cfg.friends,inventory:cfg.inventory,
+     plugins:cfg.plugins.map(plugin=>({...plugin,enabled:false}))};
+ },setPacks,render,action,refresh,syncWork,stopPlugin,stopPreview,cancelWatch:()=>{watchFriend=null;},normalizeWorkshop,reloadProfile:()=>{stopPlugin();mailbox.clear();cfg=read();refresh();syncWork(activeTab);},getStatus:()=>status,getConfig:()=>JSON.parse(JSON.stringify(cfg)),
+  setStatus:message=>{status=trim(message,400);}});
  if(document.body){refresh();}else document.addEventListener('DOMContentLoaded',refresh,{once:true});
  syncWork(null);
 })();

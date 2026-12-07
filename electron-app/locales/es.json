@@ -1292,5 +1292,11 @@
   "Cross with side ticks": "Cruz con marcas laterales",
   "Box and cross": "Cuadro y cruz",
   "Corner brackets and plus": "Esquinas con signo más",
-  "Tactical double ring": "Anillo doble táctico"
+  "Tactical double ring": "Anillo doble táctico",
+  "Browser Settings": "Ajustes del navegador",
+  "Configure mouse input, the keystroke overlay and client shortcuts.": "Configura el ratón, la visualización de teclas y los atajos del cliente.",
+  "Diagnostics / Info": "Diagnóstico / Información",
+  "This restores defaults across all sections. Saved presets, notes and files are kept. Some changes apply on restart.": "Restaura los valores predeterminados en todas las secciones. Se conservan los ajustes guardados, las notas y los archivos. Algunos cambios se aplican al reiniciar.",
+  "UI": "Interfaz",
+  "Version History": "Historial de versiones"
 }

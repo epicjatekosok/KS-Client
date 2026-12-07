@@ -1292,5 +1292,11 @@
   "Cross with side ticks": "पार्श्व चिह्नों वाला क्रॉस",
   "Box and cross": "वर्ग और क्रॉस",
   "Corner brackets and plus": "कोने और प्लस",
-  "Tactical double ring": "रणनीतिक दोहरा छल्ला"
+  "Tactical double ring": "रणनीतिक दोहरा छल्ला",
+  "Browser Settings": "ब्राउज़र सेटिंग्स",
+  "Configure mouse input, the keystroke overlay and client shortcuts.": "माउस इनपुट, कुंजी प्रदर्शन और क्लाइंट शॉर्टकट सेट करें।",
+  "Diagnostics / Info": "निदान / जानकारी",
+  "This restores defaults across all sections. Saved presets, notes and files are kept. Some changes apply on restart.": "सभी अनुभागों में डिफ़ॉल्ट सेटिंग्स बहाल होंगी। सहेजे गए प्रीसेट, नोट और फ़ाइलें बनी रहेंगी। कुछ बदलाव दोबारा शुरू करने पर लागू होंगे।",
+  "UI": "इंटरफ़ेस",
+  "Version History": "संस्करण इतिहास"
 }

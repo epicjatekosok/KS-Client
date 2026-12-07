@@ -268,7 +268,7 @@ with sync_playwright() as pw:
     expect(page.locator('#settings-and-socicons .ks-lobby-control')).to_have_count(2)
 
     page.locator('.ks-settings-control').click()
-    page.locator('.ks-tab[data-group="Interface"]').click()
+    page.locator('.ks-tab[data-group="UI"]').click()
     page.locator('.ks-subtab[data-tab="Interface"]').click()
     assert page.locator('[data-setting="buttonSounds"]').count()==0
     assert not (overlay/'menu_hover.js').exists()
@@ -466,7 +466,7 @@ with sync_playwright() as pw:
         '<article><a href="#details">Details</a></article></main>';
       window.__KS_CLIENT__.open();
       const settings=document.querySelector('#ks-client-root').shadowRoot;
-      settings.querySelector('[data-group="Interface"]').click();
+      settings.querySelector('[data-group="UI"]').click();
       settings.querySelector('[data-tab="Appearance"]').click();
       settings.querySelector('[data-palette="Midnight"]').click();
       window.chooseAppearance=(name,value)=>{

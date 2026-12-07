@@ -13,7 +13,7 @@ with sync_playwright() as pw:
         page.add_script_tag(content=(scripts/name).read_text())
     page.on('dialog',lambda dialog:dialog.accept())
     page.evaluate('window.__KS_CLIENT__.open()')
-    page.locator('[data-group="Advanced"]').click()
+    page.locator('[data-group="KS Client Settings"]').click()
     page.locator('[data-tab="Sharing"].ks-subtab').click()
     with page.expect_download() as d:
         page.locator('[data-action="export-profile"]').click()
