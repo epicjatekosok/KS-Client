@@ -25,13 +25,13 @@ jobs:
           tag=v1.0.61-beta
           source_repo=epicjatekosok/KS-Client
           updates_repo=epicjatekosok/KS-Client-Updates
-          draft_endpoint=repos/$updates_repo/releases/471965712
           source_commit=c78d2e9e52af099365589f9610a6d83d92b7309f
           mkdir -p "$RUNNER_TEMP/ks-draft-recovery"
           cd "$RUNNER_TEMP/ks-draft-recovery"
 
           gh api "repos/$source_repo/releases/tags/$tag" > source.json
           jq -e --arg tag "$tag" '.tag_name==$tag and .draft==false and .prerelease' source.json >/dev/null
+          gh release view "$tag" --repo "$source_repo" --json body --jq .body > release-notes.md
           gh release download "$tag" --repo "$source_repo" --pattern RELEASE-MANIFEST.json
           mv RELEASE-MANIFEST.json manifest.json
           jq -e --arg commit "$source_commit" '.source_commit==$commit and .version=="1.0.61"' manifest.json >/dev/null
@@ -50,11 +50,31 @@ jobs:
             test "$(jq '[.assets[] | select(.state!="uploaded")] | length' "$1")" -eq 0
           }
 
+          source_token="$GH_TOKEN"
           export GH_TOKEN="$KS_PUBLIC_RELEASE_TOKEN"
           unset KS_PUBLIC_RELEASE_TOKEN
           gh api "repos/$updates_repo" --jq .private | grep -Fx false
+          release_id() {
+            gh api "repos/$updates_repo/releases?per_page=100" --paginate --jq ".[] | select(.tag_name==\"$tag\") | .id"
+          }
+          id="$(release_id)"
+          if [[ -z "$id" ]]; then
+            echo "GitHub removed the failed draft; staging the exact previously verified files."
+            mkdir release-files
+            GH_TOKEN="$source_token" gh release download "$tag" --repo "$source_repo" --dir release-files
+            while IFS=$'\t' read -r name bytes digest; do
+              [[ "$name" =~ ^[a-zA-Z0-9._-]+$ ]]
+              [[ "$(stat -c %s "release-files/$name")" == "$bytes" ]]
+              [[ "sha256:$(sha256sum "release-files/$name" | cut -d ' ' -f1)" == "$digest" ]]
+            done < <(jq -r '.assets[] | [.name,.size,.digest] | @tsv' source.json)
+            gh release create "$tag" release-files/* --repo "$updates_repo" --target main \
+              --title 'KS Client Beta 1.0.61 (Windows binaries)' --notes-file release-notes.md --draft --prerelease
+            id="$(release_id)"
+          fi
+          [[ "$id" =~ ^[0-9]+$ ]]
+          draft_endpoint="repos/$updates_repo/releases/$id"
           gh api "$draft_endpoint" > update.json
-          jq -e --arg tag "$tag" '.tag_name==$tag and .prerelease and .id==471965712' update.json >/dev/null
+          jq -e --arg tag "$tag" '.tag_name==$tag and .prerelease' update.json >/dev/null
           verify_draft_files update.json
           for attempt in 1 2 3 4 5; do
             if jq -e '.draft==false' update.json >/dev/null; then break; fi
@@ -71,6 +91,6 @@ jobs:
             fi
             sleep 3
           done
-          jq -e --arg tag "$tag" '.tag_name==$tag and .draft==false and .prerelease and .id==471965712' anonymous.json >/dev/null
+          jq -e --arg tag "$tag" --argjson id "$id" '.tag_name==$tag and .draft==false and .prerelease and .id==$id' anonymous.json >/dev/null
           verify_draft_files anonymous.json
           echo "Verified original CI artifacts now publicly available at https://github.com/$updates_repo/releases/tag/$tag"
