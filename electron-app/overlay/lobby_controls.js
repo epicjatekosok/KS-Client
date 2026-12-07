@@ -8,34 +8,38 @@
   style.textContent = `
     html:not([data-ks-ultra-low]) .settings-and-socicons [data-ks-native-slot] {display:none!important}
     html[data-ks-ultra-low] .ks-lobby-control {display:none!important}
-    .settings-and-socicons .ks-lobby-control {
-      font:760 calc(16px * var(--ks-visual-scale,1))/1.1 var(--ks-visual-font,'Segoe UI',Arial,sans-serif);cursor:pointer;color:var(--ks-visual-text,#f8f8fb);
-      background:var(--ks-visual-control,#26272d);border:1px solid var(--ks-visual-border,#ff9a3266);border-radius:var(--ks-visual-radius,11px);display:inline-flex;
-      justify-content:center;align-items:center;gap:10px;padding:8px 13px;min-width:0;
-      box-shadow:inset 0 1px #ffffff16,0 5px 16px #0005;
+    html:not([data-ks-ultra-low]) .settings-and-socicons:has(> .ks-settings-control) {
+      --ks-tile:clamp(34px,14vw,62px);
+      display:grid;grid-template-columns:var(--ks-tile) minmax(0,1fr) var(--ks-tile);
+      inline-size:min(379px,100vw);gap:8px;align-items:stretch;
     }
-    .settings-and-socicons .ks-lobby-control {align-self:stretch}
-    .settings-and-socicons .ks-settings-control {flex:1 1 auto;color:var(--ks-visual-accent-contrast,#15100b);
-      background:var(--ks-visual-accent,#ff9600);border-color:var(--ks-visual-accent,#ffbc26);
-      box-shadow:inset 0 1px #fff6,0 5px 17px color-mix(in srgb,var(--ks-visual-accent,#ff8f00) 23%,transparent)}
-    .settings-and-socicons .ks-stats-control {flex:0 0 auto;gap:6px;white-space:nowrap;font-size:14px;}
-    .settings-and-socicons .ks-stats-control svg {width:20px;height:20px}
-    .settings-and-socicons .ks-community-control {flex:0 0 73px;color:var(--ks-visual-text,#fff4de)}
-    .ks-settings-control .ks-control-label {min-inline-size:0;font-size:clamp(12px,calc(14px * var(--ks-visual-scale,1)),17px);line-height:1.04;text-align:left;overflow-wrap:anywhere}
-    .ks-settings-control .ks-control-label small {display:block;font-size:.74em;font-weight:600}
-    html:not([data-ks-ultra-low]) .settings-and-socicons:has(> .ks-stats-control) {
-      inline-size:min(379px,100vw);container-type:inline-size;gap:6px;
+    html:not([data-ks-ultra-low]) .settings-and-socicons:has(> .ks-settings-control):has(> .ks-stats-control) {
+      grid-template-columns:var(--ks-tile) minmax(0,1fr) repeat(2,var(--ks-tile));
     }
-    .settings-and-socicons:has(> .ks-stats-control) > .ks-lobby-control {padding-inline:9px;overflow:hidden}
-    .settings-and-socicons:has(> .ks-stats-control) > .ks-settings-control {flex:1 1 144px;gap:7px}
-    .settings-and-socicons:has(> .ks-stats-control) > .ks-community-control {flex:0 0 50px}
-    @container (max-width:330px) {
-      .ks-stats-control .ks-control-label {display:none}
+    .settings-and-socicons > .ks-lobby-control,
+    html:not([data-ks-ultra-low]) #settings-and-socicons:has(> .ks-settings-control) > :is(.settings,a:has(.settings),button:has(.settings)) {
+      display:grid;place-items:center;min-inline-size:0;inline-size:100%;block-size:var(--ks-tile,52px);
+      box-sizing:border-box;margin:0;padding:0;cursor:pointer;
+      overflow:hidden;
+      color:var(--ks-visual-text,#f8f8fb);background:var(--ks-visual-control,#23252a) !important;
+      border:1px solid var(--ks-visual-border,#42444d) !important;border-radius:12px;
+      box-shadow:inset 0 1px #ffffff10,0 2px 6px #0004;
     }
-    @container (max-width:220px) {
-      .ks-settings-control .ks-control-label {display:none}
+    .settings-and-socicons > .ks-settings-control {
+      display:flex;justify-content:center;align-items:center;gap:9px;padding-inline:8px;
+      color:var(--ks-visual-accent-contrast,#15100b);background:var(--ks-visual-accent,#ffad20) !important;
+      border-color:var(--ks-visual-accent-top,#ffbd55) !important;
     }
+    .ks-settings-control .ks-control-label {
+      font:800 14px/1.05 'Segoe UI',Arial,sans-serif;text-align:start;white-space:nowrap;letter-spacing:.015em;
+    }
+    .ks-settings-control .ks-control-label small {display:block;font:inherit}
     .ks-lobby-control svg {width:26px;height:26px;flex:none}
+    html:not([data-ks-ultra-low]) #settings-and-socicons:has(> .ks-settings-control) .settings-icon {width:27px;height:27px}
+    @media (max-width:310px) {
+      .ks-settings-control svg {display:none}
+      .ks-settings-control .ks-control-label {font-size:12px}
+    }
     .ks-settings-entry {cursor:pointer;white-space:nowrap}
     .ks-lobby-control:hover {filter:brightness(1.22)}
     .ks-lobby-control:focus-visible,.ks-settings-entry:focus-visible {outline:3px solid var(--ks-visual-accent,#ffbf54);outline-offset:-3px}
@@ -43,7 +47,7 @@
   document.head.append(style);
   // Discord's brand mark, distributed by Simple Icons.
   const icons = {
-    stats:'<path d="M4 20h16M6 17v-6m6 6V5m6 12V8"/>',
+    stats:'<path d="M3 21h18M5 18v-5h3v5M11 18V8h3v10M17 18V3h3v15"/>',
     settings:'<path d="M4 6h7m4 0h5M4 12h2m4 0h10M4 18h10m4 0h2"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>',
     community:'<path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/>'
   };
@@ -62,12 +66,6 @@
       const label=document.createElement('span');
       label.className='ks-control-label';
       label.append('KS CLIENT',document.createElement('small'));
-      b.append(label);
-    }
-    if(kind==='stats'){
-      const label=document.createElement('span');
-      label.className='ks-control-label';
-      label.textContent='Kirka Stats';
       b.append(label);
     }
     b.addEventListener('click',kind==='settings'?openSettings:event=>{

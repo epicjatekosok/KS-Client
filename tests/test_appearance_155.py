@@ -47,7 +47,15 @@ with sync_playwright() as pw:
         prompt=page.locator('#ks-theme-restart')
         expect(prompt).to_be_visible()
         expect(prompt).to_contain_text('Apply the selected theme’s effects')
-        prompt.get_by_role('button',name='Keep my effects').click()
+        expect(prompt).to_have_attribute('role','alertdialog')
+        expect(prompt.get_by_role('button',name='No',exact=True)).to_be_focused()
+        assert prompt.evaluate('el=>el.matches(":modal")')
+        page.keyboard.press('Escape')
+        expect(prompt).to_be_hidden()
+        expect(panel).to_be_visible()
+        page.locator('[data-palette="Ice"]').click()
+        expect(prompt).to_be_visible()
+        prompt.get_by_role('button',name='No',exact=True).click()
         expect(prompt).to_be_hidden()
         assert effects()==original and page.evaluate('restartMessages.length')==0
         page.locator('#ks-close').click()
@@ -55,7 +63,7 @@ with sync_playwright() as pw:
         page.evaluate("__KS_CLIENT__.galleryAction('builtin','Volt','KS Client')")
         expect(prompt).to_be_visible()
         assert effects()==original
-        prompt.get_by_role('button',name='Yes, apply and restart').click()
+        prompt.get_by_role('button',name='Yes',exact=True).click()
         assert page.evaluate('restartMessages.length')==1
         page.locator('#ks-close').click()
         current=page.evaluate(read)
