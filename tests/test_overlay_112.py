@@ -1,4 +1,4 @@
-"""Engine-independent KS Client 1.0.60 UI smoke test in local Chromium.
+"""Engine-independent KS Client 1.0.61 UI smoke test in local Chromium.
 Not a live test of Windows Electron, CEF, or FPS unlock.
 """
 from pathlib import Path
@@ -37,7 +37,7 @@ with sync_playwright() as play:
   page.evaluate("window.__KS_CLIENT__.setEngineSwitchStatus('Checking new engine startup')")
 
   page.evaluate('window.__KS_CLIENT__.open()')
-  page.locator('.ks-tab[data-group="Advanced"]').click()
+  page.locator('.ks-tab[data-group="KS Client Settings"]').click()
   page.locator('.ks-subtab[data-tab="General"]').click()
   body=page.locator('#ks-body').inner_text()
   assert 'Electron' in body,(width,body[:200])
@@ -54,6 +54,7 @@ with sync_playwright() as play:
   assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).prioritizeMatchInput===false")
   assert page.evaluate("window.__out.filter(m=>m.type==='update-config').at(-1).prioritizeMatchInput===false")
   priority.check()
+  page.locator('.ks-tab[data-group="Display"]').click()
   page.evaluate("""() => {
     const select=document.querySelector('#ks-client-root').shadowRoot.querySelector('[data-setting="fpsLimit"]');
     select.value='0'; select.dispatchEvent(new Event('change',{bubbles:true}));
@@ -73,7 +74,7 @@ with sync_playwright() as play:
   assert page.locator('#ks-fps-callback-diag').count()==1
 
 
-  page.locator('.ks-tab[data-group="Advanced"]').click()
+  page.locator('.ks-tab[data-group="KS Client Settings"]').click()
   page.locator('.ks-subtab[data-tab="General"]').click()
 
   assert page.get_by_role('button', name='Hamarosan érkezik a KS saját motorja').is_disabled()
@@ -82,23 +83,24 @@ with sync_playwright() as play:
   page.evaluate("window.__KS_CLIENT__.setEngineSwitchStatus('Native host reached')")
   assert 'Native host reached' in page.locator('#ks-body').inner_text()
 
-  page.locator('.ks-tab[data-group="Gameplay"]').click()
-  page.locator('.ks-subtab[data-tab="Game Integration"]').click()
+  page.locator('.ks-tab[data-group="Controls"]').click()
+  page.locator('.ks-subtab[data-tab="Controls"]').click()
   assert page.locator('#ks-pointer-status').is_visible()
   assert page.locator('[data-setting="gameKeystrokes"]').count()==1
   page.locator('[data-setting="gameKeystrokes"]').check()
   assert page.evaluate("window.__KS_GAME_EXTRAS__.getStatus().keystrokes")
-  assert page.locator('[data-setting="gameStats"]').count()==1
+  assert page.locator('[data-setting="gameStats"]').count()==0
   assert page.locator('[data-setting="gameHitmarker"]').count()==0
   assert page.locator('[data-setting="gameHitmarkerColor"]').count()==0
   assert page.locator('[data-setting="gameHitmarkerSize"]').count()==0
   assert page.locator('[data-setting="gameHitmarkerImage"]').count()==0
   assert page.locator('[data-setting="gameKillfeedColors"]').count()==0
+  page.locator('.ks-tab[data-group="Other"]').click()
   page.locator('[data-action="game-screenshot"]').click()
   assert page.evaluate("window.__out.some(m=>m.type==='game-screenshot')")
   page.locator('.ks-tab[data-group="Graphics"]').click()
   assert page.locator('.ks-subtab[data-tab="Performance"]').count()==1
-  assert page.locator('.ks-subtab[data-tab="Frame Stability"]').count()==1
+  assert page.locator('.ks-subtab[data-tab="Browser Graphics"]').count()==1
   page.locator('.ks-tab[data-group="Display"]').click()
   page.locator('.ks-subtab[data-tab="Eye Comfort"]').click()
   page.locator('[data-setting="comfortStillMenus"]').check()
@@ -132,12 +134,14 @@ with sync_playwright() as play:
 
   page.locator('.ks-subtab[data-tab="Eye Comfort"]').click()
   assert page.locator('[data-setting="eyeEnabled"]').is_checked()
+  page.locator('.ks-tab[data-group="UI"]').click()
   page.locator('.ks-subtab[data-tab="Crosshair"]').click()
   assert page.locator('[data-setting="crosshairEnabled"]').count()==1
-  page.locator('.ks-tab[data-group="Advanced"]').click()
-  page.locator('.ks-subtab[data-tab="General"]').click()
-  assert page.locator('.ks-release').first.inner_text().startswith('KS Client Beta 1.0.60')
+  page.locator('.ks-tab[data-group="KS Client Settings"]').click()
+  page.locator('.ks-tab[data-group="Updates"]').click()
+  page.locator('.ks-subtab[data-tab="Version History"]').click()
+  assert page.locator('.ks-release').first.inner_text().startswith('KS Client Beta 1.0.61')
   assert not errors,(width,errors)
-  print('PASS 1.0.60 engine UI',width,height)
+  print('PASS 1.0.61 engine UI',width,height)
   page.close()
  browser.close()

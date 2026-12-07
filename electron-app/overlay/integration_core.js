@@ -93,59 +93,6 @@
     return ()=>observer.disconnect();
   }
 
-  // Game HUD: augment the game's visible stats, do not spoof scores.
-  register('hud-stats',s=>s==='match' && settings.gameStats!==false,()=>{
-    const bar=document.querySelector('.script-ui .ui-row,.kill-death');
-    if(!bar)return;
-    let root=bar.querySelector('[data-ks-integration="stats"]');
-    if(root)return;
-    root=document.createElement('span');
-    root.dataset.ksIntegration='stats';
-    root.style.cssText='display:inline-flex;gap:8px;align-items:center;font:600 11px Segoe UI,Arial;color:#f0aa35;pointer-events:none;';
-    const kills=document.createElement('span');
-    const headshots=document.createElement('span');
-    root.append(kills,headshots);
-    bar.appendChild(root);
-    const runtime=window.__KS_GAME_RUNTIME__;
-    if(runtime){
-      let localHeadshots=0;
-      const update=()=>{
-        const values=runtime.getSnapshot().stats;
-        kills.textContent=values.kills===null?'':'KS K: '+values.kills;
-        headshots.textContent=values.headshotPercent!==null?'HS: '+values.headshotPercent+'%':localHeadshots?'Observed HS: '+localHeadshots:'';
-        root.style.display=kills.textContent||headshots.textContent?'inline-flex':'none';
-        emit('stats',{kills:values.kills,headshotPercent:values.headshotPercent});
-      };
-      update();
-      const off=runtime.on('stats',update);
-      const offFeed=runtime.on('killfeed',event=>{if(event.detail.localHeadshot){localHeadshots++;update();}});
-      const offRoute=runtime.on('route',()=>{localHeadshots=0;update();});
-      return ()=>{off();offFeed();offRoute();root.remove();};
-    }
-    let killsCount=0,headshotCount=0;
-    const seen=new WeakSet();
-    const update=()=>{
-      const killText=document.querySelector('.ui-cell.kill .cell-value,.kill-death .kill .cell-value')?.textContent?.trim();
-      const n=Number(killText);
-      if(Number.isFinite(n)&&n>=0)killsCount=n;
-      kills.textContent='KS K: '+killsCount;
-      headshots.textContent='HS: '+(killsCount?Math.round(100*headshotCount/killsCount):0)+'%';
-      emit('stats',{kills:killsCount,headshots:headshotCount});
-    };
-    const feed=document.querySelector('.kill-bar-cont');
-    const observer=feed?new MutationObserver(changes=>{
-      for(const change of changes)for(const node of change.addedNodes){
-        if(!(node instanceof Element)||seen.has(node))continue;seen.add(node);
-        const mine=String(document.querySelector('.team-section .nickname,.auth-user .username')?.textContent||'').trim();
-        if(mine&&String(node.querySelector('.killer-name')?.textContent||'').trim()===mine&&node.querySelector('.skull,.svg-icon--__skull__'))headshotCount++;
-      }
-      update();
-    }):null;
-    if(feed)observer.observe(feed,{childList:true,subtree:true});
-    update();
-    return ()=>{observer?.disconnect();root.remove()};
-  });
-
   // Room links can be dropped into the existing visible lobby.
   register('room-link-drop',s=>s==='lobby'||s==='servers',()=>{
     const target=document.querySelector('.interface,.servers');

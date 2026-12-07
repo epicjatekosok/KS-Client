@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.61
+
+Reorganized KS Client Settings and moved the full reset below the language selector. [Release notes](RELEASE_BETA_161_EN.md)
+
 ## Beta 1.0.60
 
 Restored theme coverage in native menus, reduced inventory and clan UI work, and added a reversible No Texture mode. [Release notes](RELEASE_BETA_160_EN.md)

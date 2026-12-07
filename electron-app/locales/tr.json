@@ -1292,5 +1292,11 @@
   "Cross with side ticks": "Yan çentikli artı",
   "Box and cross": "Kare ve artı",
   "Corner brackets and plus": "Köşeler ve artı",
-  "Tactical double ring": "Taktik çift halka"
+  "Tactical double ring": "Taktik çift halka",
+  "Browser Settings": "Tarayıcı Ayarları",
+  "Configure mouse input, the keystroke overlay and client shortcuts.": "Fare girişini, tuş göstergesini ve istemci kısayollarını ayarlayın.",
+  "Diagnostics / Info": "Tanılama / Bilgi",
+  "This restores defaults across all sections. Saved presets, notes and files are kept. Some changes apply on restart.": "Tüm bölümleri varsayılan ayarlara döndürür. Kayıtlı hazır ayarlar, notlar ve dosyalar korunur. Bazı değişiklikler yeniden başlatıldığında uygulanır.",
+  "UI": "Arayüz",
+  "Version History": "Sürüm Geçmişi"
 }

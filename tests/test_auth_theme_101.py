@@ -31,7 +31,7 @@ with sync_playwright() as p:
         page.evaluate('window.__KS_CLIENT__.open()')
         page.evaluate("""() => {
           const root=document.querySelector('#ks-client-root').shadowRoot;
-          root.querySelector('[data-group="Interface"]').click();
+          root.querySelector('[data-group="UI"]').click();
           root.querySelector('[data-tab="Appearance"]').click();
           const setColor=(key,value)=>{
             const el=root.querySelector('[data-setting="'+key+'"]');

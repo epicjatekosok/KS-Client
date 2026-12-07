@@ -18,8 +18,7 @@
     if(value===null)localStorage.removeItem(key);
     else localStorage.setItem(key,value);
   }
-  function change(enable){
-    if(!writable())return false;
+  function storeTexture(enable){
     const before=[renderKey,urlKey,backupKey].map(key=>[key,localStorage.getItem(key)]);
     try{
       if(enable){
@@ -42,8 +41,12 @@
       }
       throw error;
     }
+    return true;
+  }
+  function change(enable){
+    if(!writable()||!storeTexture(enable))return false;
     location.reload();
     return true;
   }
-  window.__KS_NO_TEXTURE__=Object.freeze({enabled,change,writable});
+  window.__KS_NO_TEXTURE__=Object.freeze({enabled,change,writable,reset:()=>storeTexture(false)});
 })(window.__KS_NO_TEXTURE_ASSET__);

@@ -47,11 +47,12 @@ with sync_playwright() as pw:
     page.locator('.interface').click()
     assert page.evaluate('window.__KS_FRAME_PACER__.getStats().effectiveLimit') == 30
     page.evaluate('window.__KS_CLIENT__.open()')
+    page.locator('.ks-tab[data-group="Diagnostics / Info"]').click()
     page.locator('.ks-subtab[data-tab="Frame Stability"]').click()
     assert page.evaluate('window.__KS_FRAME_PACER__.getStats().effectiveLimit') == 20
     menu = sample()
     assert 0 < menu <= 22, menu
-    page.locator('.ks-tab[data-group="Display"]').click()
+    page.locator('.ks-tab[data-group="UI"]').click()
     page.locator('.ks-subtab[data-tab="Crosshair"]').click()
     options=page.locator('[data-reticle-field="shape"]')
     assert options.count()==35

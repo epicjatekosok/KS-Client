@@ -1292,5 +1292,11 @@
   "Cross with side ticks": "带侧刻度的十字",
   "Box and cross": "方框与十字",
   "Corner brackets and plus": "四角边框与加号",
-  "Tactical double ring": "战术双环"
+  "Tactical double ring": "战术双环",
+  "Browser Settings": "浏览器设置",
+  "Configure mouse input, the keystroke overlay and client shortcuts.": "设置鼠标输入、按键显示和客户端快捷键。",
+  "Diagnostics / Info": "诊断 / 信息",
+  "This restores defaults across all sections. Saved presets, notes and files are kept. Some changes apply on restart.": "将所有页面的设置恢复为默认值。已保存的预设、笔记和文件会保留。部分更改在重启后生效。",
+  "UI": "界面",
+  "Version History": "版本历史"
 }

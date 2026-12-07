@@ -1292,5 +1292,11 @@
   "Cross with side ticks": "Крест с боковыми рисками",
   "Box and cross": "Квадрат и крест",
   "Corner brackets and plus": "Уголки и плюс",
-  "Tactical double ring": "Тактическое двойное кольцо"
+  "Tactical double ring": "Тактическое двойное кольцо",
+  "Browser Settings": "Настройки браузера",
+  "Configure mouse input, the keystroke overlay and client shortcuts.": "Настройте мышь, отображение клавиш и сочетания клавиш клиента.",
+  "Diagnostics / Info": "Диагностика / Информация",
+  "This restores defaults across all sections. Saved presets, notes and files are kept. Some changes apply on restart.": "Восстанавливает настройки по умолчанию во всех разделах. Сохранённые наборы, заметки и файлы останутся. Некоторые изменения применятся после перезапуска.",
+  "UI": "Интерфейс",
+  "Version History": "История версий"
 }

@@ -34,7 +34,8 @@ with sync_playwright() as pw:
         page.keyboard.press('F1')
         expect(scale).to_have_value('60')
         assert panel.bounding_box()['width'] < before * .65
-        page.locator('#ks-nav [data-group="Interface"]').click()
+        page.locator('#ks-nav [data-group="UI"]').click()
+        page.locator('#ks-body [data-tab="Appearance"]').click()
         read = "JSON.parse(localStorage.getItem('ksclient.settings.alpha'))"
         effect_keys=('killStyle','markerStyle','shotStyle','trailStyle','damageStyle','indicatorStyle','holeStyle','trailColor')
         def effects():
@@ -69,7 +70,7 @@ with sync_playwright() as pw:
         current=page.evaluate(read)
         assert current['themePreset']=='Volt' and current['shotStyle']=='Electric' and current['holeStyle']=='Electric'
         page.keyboard.press('F1')
-        page.locator('#ks-nav [data-group="Advanced"]').click()
+        page.locator('#ks-nav [data-group="Updates"]').click()
         page.locator('#ks-body [data-tab="Updates"]').click()
         auto=page.locator('input[data-setting="autoInstallUpdates"]')
         expect(auto).to_be_checked()

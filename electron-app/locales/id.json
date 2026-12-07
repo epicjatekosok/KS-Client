@@ -1292,5 +1292,11 @@
   "Cross with side ticks": "Salib dengan penanda samping",
   "Box and cross": "Kotak dan salib",
   "Corner brackets and plus": "Sudut dan tanda tambah",
-  "Tactical double ring": "Cincin ganda taktis"
+  "Tactical double ring": "Cincin ganda taktis",
+  "Browser Settings": "Pengaturan browser",
+  "Configure mouse input, the keystroke overlay and client shortcuts.": "Atur masukan mouse, tampilan penekanan tombol, dan pintasan klien.",
+  "Diagnostics / Info": "Diagnostik / Info",
+  "This restores defaults across all sections. Saved presets, notes and files are kept. Some changes apply on restart.": "Mengembalikan pengaturan bawaan di semua bagian. Preset, catatan, dan file yang disimpan tetap ada. Beberapa perubahan berlaku setelah dimulai ulang.",
+  "UI": "Antarmuka",
+  "Version History": "Riwayat versi"
 }

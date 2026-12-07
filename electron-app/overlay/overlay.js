@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.60 – Electron unified game overlay. */
+/* KS Client Beta 1.0.61 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.60';
+  const CLIENT_VERSION='1.0.61';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -100,7 +100,7 @@
     menuImageEnabled: true, menuSelector: '', uiImageSelector: '', menuSoundEnabled: false,
     minimalHUD: false, minimalSelectors: '', customCrosshairPresets: [],
     language: 'en', shortcuts: {}, communityThemes: [],
-    gameKeystrokes: false, gameStats: true, gameListFilters: true, gameScreenshotKey: false,
+    gameKeystrokes: false, gameListFilters: true, gameScreenshotKey: false,
     gameAutoMouseCapture: true, gameQuickJoin: true, lookInputMode:'game',
     gameKeysPosition:'bottom-left', gameKeysScale:100,
     autoCheckUpdates: true, autoDownloadUpdates: true, autoInstallUpdates: true, updateChannel: 'beta'
@@ -192,7 +192,8 @@
     for (const key of removedSettings) delete state[key];
     try { localStorage.setItem(KEY,JSON.stringify(state)); } catch (_) {}
   }
-  let selectedTab = 'Performance';
+  delete state.gameStats; // Retired match HUD preference from older profiles.
+  let selectedTab = 'Display';
   let open = false;
 
   let activeEngine = window.__KS_RUNTIME__?.engine ||
@@ -363,10 +364,11 @@
   }
   const resetSections = Object.freeze({
     ...effectFields, General: [],
-    Display: ['smoothGameEdges','menuResolution','gameResolution','uiScale','showFPS','fpsSource','fpsPosition'],
-    Performance: ['fpsLimit','fpsMode','lobbyCap','settingsCap','backgroundCap','qualityProfile','smoothPreset','limitSettingsFPS','limitLobbyFPS','protectUnlockedMenus','limitUnfocusedFPS','showGraph','lowLatency','prioritizeMatchInput','performancePreset','uiAnimations'],
-    'Frame Stability': [],
-    'Game Integration':['lookInputMode','gameKeystrokes','gameStats','gameKeysPosition','gameKeysScale','gameAutoMouseCapture','gameQuickJoin','gameListFilters','gameScreenshotKey'],
+    'Frame Stability': ['showGraph','collectMatchTiming'],
+    Display: ['smoothGameEdges','menuResolution','gameResolution','uiScale','showFPS','fpsSource','fpsPosition','frametimeHUD','fpsLimit','fpsMode'],
+    Performance: ['lobbyCap','settingsCap','backgroundCap','qualityProfile','smoothPreset','limitSettingsFPS','limitLobbyFPS','protectUnlockedMenus','limitUnfocusedFPS','lowLatency','prioritizeMatchInput','performancePreset','uiAnimations'],
+    Controls:['lookInputMode','gameKeystrokes','gameKeysPosition','gameKeysScale','gameAutoMouseCapture','shortcuts'],
+    Lobby:['gameQuickJoin','gameListFilters','gameScreenshotKey'],
     'Eye Comfort': ['eyeEnabled','eyePreset','eyeBrightness','eyeContrast','eyeSaturation','eyeWarmth','eyeSoftness','comfortStillMenus','comfortReading','breakReminderMinutes'],
     Crosshair: [...crosshairFields,'previewBackground','customCrosshairPresets'],
     Appearance: ['themePreset',...Object.keys(colorSettings),'themeSurface','themeGlow','themeRadius','themePattern','themeDensity','fontFamily','fontSize','uiAnimations','gameThemeEnabled','gameFontEnabled'],
@@ -392,7 +394,6 @@
     save(); renderTab(); apply();
   }
   function sectionResetMarkup() {
-    if (selectedTab === 'General') return ''; // General keeps the master Reset all control.
     if (!(resetSections[selectedTab] || []).length) return ''; // Informational-only sections have nothing to reset.
     return `<div class="ks-section-reset"><span>${L('This resets only the open settings section.')}</span><button class="ks-btn danger" data-action="reset-section">${L('Reset section settings')}</button></div>`;
   }
@@ -644,6 +645,7 @@
     .ks-metric-name { font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--ks-muted,#bbae91); }
     .ks-metric-value { font:800 23px 'Segoe UI',Arial,sans-serif;color:var(--ks-text,#f7e9cb);margin-top:4px; }
     .ks-stat-details { font-size:11px;color:var(--ks-muted,#c5b494);line-height:1.65;margin:12px 0; }
+    :is(#ks-graph-fps,#ks-graph-ms)[hidden] {display:none;}
     #ks-graph-fps,#ks-graph-ms { display:block;width:100%;height:145px;background:#060606;border:1px solid rgba(244,166,28,.23);border-radius:8px;margin:10px 0 16px; }
     .ks-section-heading { margin-top:18px;font-size:12px;letter-spacing:1.4px;color:var(--ks-accent, #f0aa35);font-weight:800;text-transform:uppercase; }
     #ks-screen.no-motion *, #ks-screen.no-motion *::before, #ks-screen.no-motion *::after { transition:none!important;animation:none!important; }
@@ -782,15 +784,15 @@
     .ks-center-grid button {width:100%;height:auto;min-height:34px;display:flex;justify-content:flex-start;gap:6px;text-align:start;padding:4px 6px;}
     .ks-center-grid button svg {width:20px;height:20px;flex:none;}
     .ks-reticle-grid svg {width:100%;height:100%;pointer-events:none;color:#ffffff;}
-    #ks-theme-restart {
+    :is(#ks-theme-restart,#ks-reset-dialog) {
       box-sizing:border-box;width:min(410px,calc(100vw - 32px));margin:auto;padding:20px;
       border:1px solid var(--ks-visual-border,#48495a);border-radius:14px;
       background:var(--ks-visual-panel,#1a1b22);color:var(--ks-visual-text,#f7f7fa);
       box-shadow:0 12px 40px #0009;
     }
-    #ks-theme-restart::backdrop {background:#08090bbd;}
-    #ks-theme-restart-text {margin:0 0 18px;font-size:17px;font-weight:700;line-height:1.35;}
-    #ks-theme-restart .ks-stack {justify-content:flex-end;}
+    :is(#ks-theme-restart,#ks-reset-dialog)::backdrop {background:#08090bbd;}
+    #ks-theme-restart-text,#ks-reset-dialog-text {margin:0 0 18px;font-size:17px;font-weight:700;line-height:1.35;}
+    :is(#ks-theme-restart,#ks-reset-dialog) .ks-stack {justify-content:flex-end;}
     #ks-theme-restart .ks-btn {min-width:78px;}
     #ks-theme-restart-error {margin:0 0 12px;}
     .ks-effects-restart {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-inline-start:4px solid var(--ks-accent,#ffad37);font-weight:600;}
@@ -983,26 +985,26 @@
       font:500 12px 'Segoe UI',Arial,sans-serif;
     }
     #ks-menu-search:focus {border-color:color-mix(in srgb,var(--ks-accent) 80%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--ks-accent) 11%,transparent);}
-    #ks-sidebar-groups {display:flex;flex-direction:column;gap:2px;padding-right:7px;}
+    #ks-sidebar-groups {display:flex;flex-direction:column;gap:1px;padding-right:7px;}
     #ks-panel .ks-tab {
-      position:relative;display:flex;align-items:center;gap:21px;
-      width:100%;min-height:59px;flex:none;padding:11px 15px;
+      position:relative;display:flex;align-items:center;gap:12px;
+      width:100%;min-height:34px;flex:none;padding:5px 11px;
       background:transparent;border:1px solid transparent;border-bottom-color:rgba(255,255,255,.065);
       border-radius:0;color:#f0f0f4;font-size:15px;font-weight:700;letter-spacing:-.1px;
       transition:background .12s,color .12s,transform .12s;white-space:nowrap;
     }
-    #ks-panel .ks-tab-icon {width:26px;flex:0 0 26px;display:grid;place-items:center;opacity:1;}
-    #ks-panel .ks-tab-icon svg {width:25px;height:25px;stroke:currentColor;}
+    #ks-panel .ks-tab-icon {width:20px;flex:0 0 20px;display:grid;place-items:center;opacity:1;}
+    #ks-panel .ks-tab-icon svg {width:18px;height:18px;stroke:currentColor;}
     #ks-panel .ks-tab:hover:not(.active) {
       background:rgba(255,255,255,.075);color:#fff;border-color:rgba(255,255,255,.10);border-radius:11px;
     }
     #ks-panel .ks-tab.active {
-      transform:translateX(-5px);width:calc(100% + 12px);min-height:61px;
+      transform:translateX(-4px);width:calc(100% + 9px);min-height:34px;
       background:linear-gradient(107deg,var(--ks-accent) 5%,var(--ks-accent) 67%,var(--ks-accent) 100%);
       border:1px solid color-mix(in srgb,var(--ks-accent) 90%,transparent);border-radius:12px;
       clip-path:polygon(0 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,0 100%);
       color:#fff;font-weight:830;box-shadow:inset 0 1px 2px rgba(255,255,255,.45);
-      padding-left:21px;
+      padding-left:15px;
     }
     #ks-panel .ks-tab.active .ks-tab-icon {color:#fff;}
     #ks-nav .ks-sidebar-foot {
@@ -1173,9 +1175,9 @@
       background:linear-gradient(180deg,rgba(13,14,19,.92),rgba(9,9,14,.98));
       border-top:1px solid rgba(255,255,255,.085);
     }
-    #ks-foot-actions {display:flex;align-items:center;gap:14px;}
+    #ks-foot-actions {display:flex;align-items:center;gap:14px;margin-inline-start:auto;}
     #ks-autosave-status {font-size:11px;color:#a0a2ae;margin-right:6px;}
-    #ks-panel #ks-reset-main {min-height:44px;background:linear-gradient(180deg,#292a30,#1d1e25);}
+    #ks-panel #ks-reset-main {width:100%;margin-top:7px;min-height:36px;white-space:normal;}
     #ks-panel #ks-cancel {min-width:150px;min-height:48px;font-size:14px;}
     #ks-panel #ks-apply {min-width:177px;min-height:48px;font-size:14px;}
     #ks-discord-quick {
@@ -1198,10 +1200,10 @@
     }
     #ks-community-status[hidden] {display:none!important;}
     #ks-panel #ks-nav {overflow:hidden;}
-    #ks-sidebar-content {min-height:0;overflow:auto;scrollbar-width:thin;padding:0 5px;}
+    #ks-sidebar-content {min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--ks-visual-border,#72573f) transparent;padding:0 5px;}
     #ks-sidebar-bottom {flex:none;margin-top:auto;padding:9px 9px 0;min-width:0;}
-    #ks-sidebar-bottom .ks-sidebar-foot {padding-left:0;padding-right:0;}
-    .ks-sidebar-language {display:grid;gap:5px;padding-bottom:10px;}
+    #ks-sidebar-bottom .ks-sidebar-foot {padding:8px 0 0;}
+    .ks-sidebar-language {display:grid;gap:4px;padding-bottom:4px;}
     .ks-sidebar-language label {color:var(--ks-muted,#a3a5b2);font-size:12px;font-weight:650;}
     #ks-language {width:100%;min-width:0;min-height:36px;color-scheme:dark;}
     @media(max-width:650px){
@@ -1217,7 +1219,7 @@
       #ks-brand-main {font-size:28px;}
       #ks-main {grid-template-columns:229px minmax(0,1fr);}
       #ks-nav {padding:12px 10px 12px 14px;}
-      #ks-panel .ks-tab {font-size:13px;min-height:51px;gap:12px;}
+      #ks-panel .ks-tab {font-size:13px;min-height:34px;}
       #ks-body {padding:9px 24px 25px;}
       #ks-body .ks-settings-columns {grid-template-columns:repeat(2,minmax(0,1fr));}
       #ks-foot {padding:12px 24px;}
@@ -1225,9 +1227,9 @@
     @media(max-width:900px){
       #ks-main {display:grid;grid-template-columns:183px minmax(0,1fr);}
       #ks-nav {display:flex;flex-direction:column;max-height:none;overflow-y:auto;padding:10px 7px;}
-      #ks-panel .ks-tab {gap:9px;min-height:44px;padding:8px 9px;font-size:12px;}
-      #ks-panel .ks-tab-icon {width:22px;flex-basis:22px;}
-      #ks-panel .ks-tab-icon svg {width:20px;height:20px;}
+      #ks-panel .ks-tab {gap:8px;min-height:34px;padding:5px 7px;font-size:12px;}
+      #ks-panel .ks-tab-icon {width:18px;flex-basis:18px;}
+      #ks-panel .ks-tab-icon svg {width:17px;height:17px;}
       #ks-body .ks-settings-columns,#ks-body .ks-grid,#ks-body .ks-comfort-grid {grid-template-columns:1fr;}
       #ks-body .ks-graphic-preset-grid {gap:8px;}
       #ks-body .ks-graphic-preset {min-height:112px;}
@@ -1416,9 +1418,14 @@
         <div class="ks-stack"><button type="button" class="ks-btn" id="ks-theme-restart-later" autofocus></button>
         <button type="button" class="ks-btn primary" id="ks-theme-restart-now"></button></div>
       </dialog>
+      <dialog id="ks-reset-dialog" role="alertdialog" aria-labelledby="ks-reset-dialog-text" aria-describedby="ks-reset-dialog-description">
+        <p id="ks-reset-dialog-text"></p><p id="ks-reset-dialog-description" class="ks-hint"></p>
+        <div class="ks-stack"><button type="button" class="ks-btn" id="ks-reset-cancel" autofocus></button>
+        <button type="button" class="ks-btn danger" id="ks-reset-confirm"></button></div>
+      </dialog>
       <div id="ks-main"><div id="ks-nav"><div id="ks-sidebar-content"></div><div id="ks-sidebar-bottom"></div></div>
       <div id="ks-body"></div></div>
-      <div id="ks-foot"><button type="button" id="ks-reset-main" class="ks-btn ks-reset-button">↺ &nbsp; Reset to Default</button><div id="ks-foot-actions"><span id="ks-autosave-status">Settings preview instantly</span><button type="button" id="ks-cancel" class="ks-btn">Cancel</button><button type="button" id="ks-apply" class="ks-btn primary">✓ &nbsp; Apply</button></div></div>
+      <div id="ks-foot"><div id="ks-foot-actions"><span id="ks-autosave-status">Settings preview instantly</span><button type="button" id="ks-cancel" class="ks-btn">Cancel</button><button type="button" id="ks-apply" class="ks-btn primary">✓ &nbsp; Apply</button></div></div>
     </div></div>
   </div>`;
 
@@ -1430,23 +1437,29 @@
     Effects:'<path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/>',
     Graphics:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
     Display:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m5 17 5-6 4 4 3-3 3 4"/><circle cx="8" cy="8" r="1"/>',
-    Gameplay:'<path d="M6 7h12l3 11-3 2-4-4h-4l-4 4-3-2L6 7Z"/><path d="M7 11h6M10 8v6"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="15.5" cy="13" r="1"/>',
+    Other:'<path d="M6 7h12l3 11-3 2-4-4h-4l-4 4-3-2L6 7Z"/><path d="M7 11h6M10 8v6"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="15.5" cy="13" r="1"/>',
     Workshop:'<path d="M15 4a5 5 0 0 0-6 6L3 16l5 5 6-6a5 5 0 0 0 6-6l-4 3-4-4 3-4Z"/>',
     Controls:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
-    Interface:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
-    Advanced:'<circle cx="12" cy="12" r="3.3"/><path d="m10 2-.6 2.1-2 1-2.1-.7-2 3.5 1.5 1.5v2.3L3.4 13l2 3.5 2.1-.7 2 1L10 19h4l.6-2.2 2-1 2.1.7 2-3.5-1.5-1.5V9.3L20.6 8l-2-3.5-2.1.7-2-1L14 2Z"/>'
+    UI:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    Updates:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+    'Diagnostics / Info':'<path d="M3 12h4l3-6 4 12 3-6h4"/>',
+    'KS Client Settings':'<circle cx="12" cy="12" r="3.3"/><path d="m10 2-.6 2.1-2 1-2.1-.7-2 3.5 1.5 1.5v2.3L3.4 13l2 3.5 2.1-.7 2 1L10 19h4l.6-2.2 2-1 2.1.7 2-3.5-1.5-1.5V9.3L20.6 8l-2-3.5-2.1.7-2-1L14 2Z"/>'
   });
   const groupIcon=key=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+navIcons[key]+'</svg>';
   const groups = [
-    {key:'Graphics', items:['Performance','Frame Stability','Browser Graphics','Browser GPU Info']},
-    {key:'Display', items:['Display','Eye Comfort','Crosshair']},
+    {key:'Display', items:['Display','Eye Comfort']},
+    {key:'Graphics', items:['Performance','Browser Graphics']},
+    {key:'UI', items:['Crosshair','Appearance','Interface','Resources','CSS Editor']},
+    {key:'Controls', items:['Controls']},
     {key:'Effects', items:Object.keys(effectFields)},
-    {key:'Gameplay', items:['Game Integration','Lobby','Friends & Profiles']},
     {key:'Workshop', items:['Weapon Studio','Resource Swapper','Plugins','Inventory & Market','KS Analytics']},
-    {key:'Controls', items:['Browser Controls']},
-    {key:'Interface', items:['Appearance','Interface','Resources','CSS Editor']},
-    {key:'Advanced', items:['General','Updates','Sharing','Diagnostics']}
+    {key:'KS Client Settings', items:['General','Sharing']},
+    {key:'Updates', items:['Updates','Version History']},
+    {key:'Diagnostics / Info', items:['Frame Stability','Browser GPU Info','Diagnostics']},
+    {key:'Other', items:['Lobby','Friends & Profiles','Other']}
   ];
+  const sectionLabels={'General':'Settings','Browser Graphics':'Browser Settings','Appearance':'Appearance & Themes'};
+  const workshopTabs=new Set(['Weapon Studio','Resource Swapper','Plugins','Friends & Profiles','Inventory & Market','KS Analytics']);
   const tabs = groups.flatMap(group=>group.items);
   const currentGroup = () => groups.find(group=>group.items.includes(selectedTab)) || groups[0];
   // Complete English/Hungarian KS Client interface translation. Internal
@@ -1491,7 +1504,7 @@
       ' · '+L('Saved setting:')+' '+L(x.requested?'ON':'OFF');
   }
   let browserWebGL = { webgl:'Not tested', webgl2:'Not tested', renderer:'Not checked', compositing:'Not accessible from WebGL' };
-  const browserGroups = new Set(['Browser Graphics','Browser Controls','Browser GPU Info']);
+  const browserGroups = new Set(['Browser Graphics','Browser GPU Info','Display']);
   function browserSelect(label, description, key, options) {
     return `<div class="ks-row"><div><div class="ks-label">${label}</div><div class="ks-desc">${description}</div></div><select class="ks-input" data-browser="${key}" ${!browserPrefsLoaded?'disabled':''}>${options.map(o=>`<option value="${esc(o.value)}" ${o.disabled?'disabled':''} ${browserPrefs[key]===o.value?'selected':''}>${o.label}</option>`).join('')}</select></div>`;
   }
@@ -2527,10 +2540,11 @@
       }
     }
   }
-  function translateTab(tab) {return L(tab);}
+  function translateTab(tab) {return L(sectionLabels[tab]||tab);}
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.61',en:['Reorganized Settings and moved the full reset under the language selector.'],hu:['Átrendezett beállítások és teljes visszaállítás a nyelvválasztó alatt.']},
     {v:'Beta 1.0.60',en:['Restored native menu themes and clipped inventory Stats buttons to visible cards. Added a reversible No Texture mode.'],hu:['Javított menütémák és a látható leltárkártyákhoz igazított Stats-gombok. Visszaállítható No Texture mód.']},
     {v:'Beta 1.0.59',en:['Simplified lobby controls and a confirmation dialog for theme effects.'],hu:['Letisztult lobbygombok és külön jóváhagyó ablak a téma effektjeihez.']},
     {v:'Beta 1.0.58',en:['Updates before the game opens, more room for lobby controls, and an opt-in for theme effects.'],hu:['Frissítés a játék megnyitása előtt, tágasabb lobbygombok és jóváhagyás a témához illő effektekhez.']},
@@ -2635,7 +2649,11 @@
     $('ks-close').setAttribute('aria-label',L('Close Settings'));
     $('ks-brand-main').textContent=L('Settings');
     $('ks-brand-sub').textContent=L('Customize your game experience');
-    $('ks-reset-main').textContent='↺  '+L('Reset to Default');
+    $('ks-reset-main').textContent=L('Reset all settings');
+    $('ks-reset-dialog-text').textContent=L('Reset all KS Client settings?');
+    $('ks-reset-dialog-description').textContent=L('This restores defaults across all sections. Saved presets, notes and files are kept. Some changes apply on restart.');
+    $('ks-reset-cancel').textContent=L('Cancel');
+    $('ks-reset-confirm').textContent=L('Reset all settings');
     $('ks-cancel').textContent=L('Cancel');
     $('ks-apply').textContent='✓  '+L('Apply');
     $('ks-autosave-status').textContent=L('Changes preview instantly');
@@ -3158,14 +3176,39 @@
     }catch(e){$('ks-theme-status').textContent=e.message;}
   }
 
+  const settingsCard=(heading,content)=>`<section class="ks-card"><h3 class="ks-section-heading">${heading}</h3>${content}</section>`;
+  function frameRateSettings(){
+    return selectRow('FPS Limiter','In-game limit. Each delivered callback uses a Chromium animation frame. Changes to the Chromium startup policy require a restart.','fpsLimit',[
+            {value:0,label:'Native / normal sync'},{value:'unlimited',label:'Unlimited FPS'},{value:'monitor',label:'Monitor Refresh Rate'},
+            ...capOptions,{value:'custom',label:'Custom FPS'}
+          ],state.fpsMode!=='fixed'?state.fpsMode:state.fpsLimit===0&&browserPrefs.uncapFps?'unlimited':fpsOptions.includes(state.fpsLimit)||!state.fpsLimit?state.fpsLimit:'custom')+
+          '<div class="ks-row"><div><div class="ks-label">NVIDIA · Max Frame Rate</div><div class="ks-desc">'+(state.language==='hu'?'A fenti értéket a KS videokártya-profiljába is beírja. Korlátlan értékkel visszaállítható. Utána indítsd újra a klienst.':'Apply the selected FPS to the KS driver profile. Apply Unlimited to restore the inherited limit. Restart afterwards.')+'</div></div><button class="ks-btn" data-action="driver-limit">'+(state.language==='hu'?'NVIDIA-profil beállítása':'Set NVIDIA profile')+'</button></div>' +
+          (nativeGameCap(gameTarget())?'<button class="ks-btn" data-action="native-game-cap">Apply to visible game FPS control</button>':'')+
+          `<label class="ks-row">Custom callback limit (1–2000, 0 = Unlimited)<input class="ks-input" type="number" min="0" max="2000" step="1" data-custom-cap value="${Number(state.fpsLimit)||0}"></label>` +
+          `<div class="ks-row"><div><div class="ks-label">Activate Unlimited FPS</div><div class="ks-desc">Requests Chromium FPS unlocking and removes the KS JavaScript callback cap.</div><div class="ks-desc" id="ks-unlimited-restart-note">${unlimitedRestartNote}</div></div><button class="ks-btn primary" data-action="enable-unlimited-fps" ${!browserPrefsLoaded?'disabled':''}>Enable experimental unlock</button></div>` +
+          `<div class="ks-row"><div><div class="ks-label">Experimental Unlimited FPS (Chromium)</div><div class="ks-desc">Uses Chromium startup settings to unlock FPS.</div></div><input type="checkbox" data-browser="uncapFps" ${browserPrefs.uncapFps?'checked':''} ${!browserPrefsLoaded?'disabled':''}></div>` +
+          `<div class="ks-row"><div><div class="ks-label">FPS unlock verification</div><div class="ks-desc">Reports native startup requests, NOT measured Kirka.io GPU FPS.</div></div><span class="ks-code" id="ks-fps-native-diag">${esc(fpsDiagnosticText())}</span></div>`+
+          `<div class="ks-row"><div class="ks-label">${state.language==='hu'?'Ezen a képernyőn érvényes cél':'Active target on this screen'}</div><span class="ks-code" id="ks-fps-effective">—</span></div>`+
+          `<div class="ks-row"><div><div class="ks-label">Observed browser animation rate</div><div class="ks-desc">JavaScript requestAnimationFrame callbacks; not necessarily the game's render rate.</div></div><span class="ks-code" id="ks-fps-callback-diag">Measuring…</span></div>`+
+          `<p class="ks-hint">For a 144 Hz display and a 180 target, compare the game counter, application presents and displayed frames separately.</p>`+
+          `<div class="ks-row"><div><div class="ks-label">Browser FPS unlock</div><div class="ks-desc">Your selected engine startup request</div></div><span class="ks-code">${browserActive.uncapFps ? L('Requested on startup') : L('Off / normal sync')}</span></div>`+
+          (browserPendingRestart ? `<p class="ks-hint">${L('Restart KS Client now')}</p><button class="ks-btn primary" data-action="browser-restart">${L('Restart KS Client now')}</button>` : '') +
+          `<p class="ks-hint">${state.language==='hu'?'Normál szinkron mellett a limiter a kijelző frissítéséhez igazítja a játék animációit. A képernyő frissítését és a GPU-fogyasztást külön mérd.':'With normal sync, fixed targets align game animation steps with repaints where possible. Display refresh and GPU power are separate measurements.'}</p>`+
+          `<div class="ks-row"><div><div class="ks-label">Measured callback rate</div><div class="ks-desc" id="ks-fps-source">${esc(measuredLabel)}</div></div><b class="ks-code" id="ks-current-gamefps">${displayedGameFPS} FPS</b></div>` +
+          `<div class="ks-row"><div class="ks-label">${state.language==='hu'?'Mért átlag az aktuális korláttal (rAF/s)':'Measured average under current limit (rAF/s)'}</div><b class="ks-code" id="ks-average-callback">—</b></div>` +
+          `<div class="ks-row"><div class="ks-label">Most recent callback interval</div><b class="ks-code" id="ks-current-ms">${displayedFrameMs.toFixed(1)} ms</b></div>` +
+          `<div class="ks-row"><div><div class="ks-label">Kirka HUD FPS value</div><div class="ks-desc">HTML HUD reading if exposed; otherwise use the game's own counter.</div></div><span class="ks-code" id="ks-kirka-fps-value">—</span></div>` +
+          `<p class="ks-hint">The FPS limit is a best-effort JavaScript frame pacing mechanism. The optional Chromium uncap may allow FPS above monitor Hz, but Electron may ignore it or introduce mouse/network stalls. Verify with the game's own FPS HUD.</p>`;
+  }
+
   function tabContent() {
-    if(["Weapon Studio","Resource Swapper","Plugins","Lobby","Friends & Profiles","Inventory & Market","KS Analytics"].includes(selectedTab)) {
+    if(workshopTabs.has(selectedTab)) {
       return window.__KS_WORKSHOP__?.render(selectedTab) || '<p class="ks-hint">Workshop module is loading. Close and reopen Settings.</p>';
     }
     switch (selectedTab) {
       case 'Updates':
         return title('Software Updates','Update through GitHub Releases without losing your existing KS Client settings.')+
-          '<div class="ks-card">'+
+          '<div class="ks-card"><h3 class="ks-section-heading">Software Updates</h3>'+
           '<div class="ks-row"><div><div class="ks-label">Current version</div><div class="ks-desc">KS Client '+esc(CLIENT_LABEL)+'</div></div><span class="ks-pill">● INSTALLED</span></div>'+
           toggleRow('Automatically check for updates','Look for a newer verified release when KS Client starts.','autoCheckUpdates')+
           toggleRow('Download updates automatically','Download verified packages in the background when a new release is found.','autoDownloadUpdates')+
@@ -3194,10 +3237,10 @@
           `<div class="ks-row"><div><div class="ks-label">Kirka account sign-in</div><div class="ks-desc">Sign-in windows for supported providers stay inside KS Client, sharing the game's browser session. Google can refuse authentication in embedded apps by its own policy; KS does not spoof the browser or send you away to play in Chrome. A Chrome login alone does not sign in this separate profile. If you already have a Kirka game session in Chrome, the optional local import below can transfer it into the client.</div></div><span class="ks-pill">IN CLIENT</span></div>` +
           `<div class="ks-row"><div style="min-width:0;flex:1"><div class="ks-label">Import Kirka.io session (advanced)</div><div class="ks-desc">First sign in to https://kirka.io/ in your regular browser. On that exact page, open Developer Tools Console and run <code>copy(localStorage.getItem('token'))</code>. Paste below. Treat this session token like a password: never share it, including in chat or support. It is saved only in this engine's Kirka.io local storage, not sent to KS Client servers. Kirka may reject or expire it.</div><input class="ks-input" id="ks-account-session-token" type="password" maxlength="8192" autocomplete="new-password" spellcheck="false" placeholder="Kirka.io token (keep secret)" aria-label="Kirka.io session token" style="width:100%;margin-top:8px"><label class="ks-desc" style="display:block;margin-top:8px"><input id="ks-account-session-consent" type="checkbox"> I understand that a session token grants access to my Kirka account.</label><div id="ks-account-session-status" class="ks-desc" role="status" aria-live="polite"></div></div><button class="ks-btn" data-action="auth-import-session">Import session locally</button></div>` +
           (engineSwitchStatus ? `<p class="ks-hint" id="ks-engine-switch-status">${esc(engineSwitchStatus)}</p>` : '') +
-          `<div class="ks-row"><div class="ks-label">Borderless fullscreen</div><button class="ks-btn" data-action="fullscreen">Toggle fullscreen · F11</button></div>` +
-          `<div class="ks-row"><div class="ks-label">Reset client settings</div><button class="ks-btn danger" data-action="reset">Reset all settings</button></div>` +
           `</div>` +
-          `<p class="ks-hint">This build uses the current KS Client build label. Game files and player data still come from Kirka.io.</p>` + historyHTML();
+          `<p class="ks-hint">This build uses the current KS Client build label. Game files and player data still come from Kirka.io.</p>`;
+      case 'Version History':
+        return historyHTML();
       case 'Sharing':
         return title('Settings Backup','Save and share your own KS Client preferences. JSON only; never import settings from an unknown person.') +
           `<div class="ks-card">` +
@@ -3208,7 +3251,7 @@
           `</div><p class="ks-hint">Export leaves out local image/audio/font files. Imported CSS stays disabled until you review and enable it.</p>`;
       case 'Display':
         return title('Display & Resolution', 'Separate presets for the KS Client menu area and the Kirka.io game rendering density.') +
-          `<div class="ks-card">` +
+          settingsCard('Window & Resolution',
           browserCheckbox('Start in fullscreen','Applies on the next launch. Use F11 to change the current window.','fullscreenOnStartup') +
           selectRow('Menu resolution preset', 'Auto-fit the current monitor work area, or select a fixed window size.', 'menuResolution', [
             { value: 'native', label: 'Match monitor / automatic' },
@@ -3228,17 +3271,19 @@
           ]) +
           rangeRow('Settings menu scale', 'uiScale', 60, 160, '%') +
           `<p class="ks-hint">Scale updates only when you release the slider to avoid repeated repaints.</p>` +
+`<div class="ks-row"><div class="ks-label">Borderless fullscreen</div><button class="ks-btn" data-action="fullscreen">Toggle fullscreen · F11</button></div>` +
+            `<p class="ks-hint">${state.language==='hu'?'A cél a játék képmagassága. A szélesség az ablak képarányát követi.':'The target sets the game image height. Width follows the window aspect ratio.'} <span id="ks-display-buffer"></span></p>`) +
+          settingsCard('Frame Rate & Browser',frameRateSettings()) +
+          settingsCard('FPS Counter & Overlay',
           toggleRow('Show FPS counter', 'Measured page animation callback rate, not presented GPU FPS.', 'showFPS') +
           selectRow('FPS indicator source','Choose the browser callback counter or use the in-game counter supplied by Kirka.io.','fpsSource',[
             {value:'browser',label:'KS Client browser FPS (rAF)'},{value:'kirka',label:'Kirka.io game FPS (native HUD)'},{value:'kirka-hud',label:'Kirka.io HUD FPS (HTML only, experimental)'}]) +
           `<p class="ks-hint">The Kirka.io FPS reader recognizes visible HTML text only, not FPS painted inside a WebGL canvas. If unavailable it shows no value; use the in-game counter.</p>` +
           `<div class="ks-row"><div class="ks-label">FPS position</div><select class="ks-input" data-setting="fpsPosition"><option value="top-left" ${state.fpsPosition === 'top-left' ? 'selected' : ''}>Top left</option><option value="top-right" ${state.fpsPosition === 'top-right' ? 'selected' : ''}>Top right</option><option value="bottom-right" ${state.fpsPosition === 'bottom-right' ? 'selected' : ''}>Bottom right</option></select></div>` +
-          `</div>` +
-          `<p class="ks-hint">${state.language==='hu'?'A cél a játék képmagassága. A szélesség az ablak képarányát követi.':'The target sets the game image height. Width follows the window aspect ratio.'} <span id="ks-display-buffer"></span></p>`;
-      case 'Game Integration':
-        return title('Kirka.io Game Integration','Optional browser-side game extras. All changes are visual/read-only, no gameplay automation.') +
-          shortcutCard()+toggleRow('Frametime HUD','Shows the recent frame interval history while the game is visible.','frametimeHUD')+
-          `<div class="ks-card"><h3 class="ks-section-heading">Mouse & keyboard</h3>`+
+            toggleRow('Frametime HUD','Shows the recent frame interval history while the game is visible.','frametimeHUD'));
+      case 'Controls':
+        return title('Controls','Configure mouse input, the keystroke overlay and client shortcuts.') +
+          settingsCard('Mouse & keyboard',
           `<div class="ks-row"><div><div class="ks-label">Pointer lock status</div><div class="ks-desc">The cursor disappears only after the game canvas receives real browser pointer lock.</div></div><span id="ks-pointer-status" class="ks-code">Checking…</span></div>`+
           selectRow('Mouse look input','Takes effect when you next click into the match.','lookInputMode',[
             {value:'game',label:'Game default'},{value:'raw',label:'Raw input (unaccelerated)'},{value:'standard',label:'Standard Windows input'}])+
@@ -3246,52 +3291,38 @@
           selectRow('Keystroke position','Where the keys appear on top of the game.','gameKeysPosition',[
             {value:'bottom-left',label:'Bottom left'},{value:'bottom-right',label:'Bottom right'},
             {value:'top-left',label:'Top left'},{value:'top-right',label:'Top right'}])+
-          rangeRow('Keystroke size','gameKeysScale',70,170,'%')+
-          `</div><div class="ks-card"><h3 class="ks-section-heading">Optional game HUD</h3>`+
-          toggleRow('Read-only game stats','Display kills, deaths, assists and headshot indicators where Kirka.io exposes them as HTML.','gameStats')+
-          `</div><div class="ks-card"><h3 class="ks-section-heading">Convenience tools</h3>`+
+          rangeRow('Keystroke size','gameKeysScale',70,170,'%')) +
+          shortcutCard();
+      case 'Lobby':
+        return settingsCard('Convenience tools',
           toggleRow('Search game lists','Show search controls inside the Kirka Friends and Servers lists.','gameListFilters')+
           toggleRow('F2 screenshot','Save a PNG while playing or browsing the lobby. Disabled while typing or using Settings.','gameScreenshotKey')+
           toggleRow('Quick join links','Allow joining a validated Kirka.io game link through the built-in navigator.','gameQuickJoin')+
           `<div class="ks-row"><div><div class="ks-label">Join a Kirka.io room URL</div><input id="ks-join-link" class="ks-input" placeholder="https://kirka.io/games/..." maxlength="400"><button class="ks-btn" data-action="quick-join">Join</button></div>`+
-          `<div class="ks-row"><div><div class="ks-label">Screenshot</div><div class="ks-desc">Save the browser surface as a PNG in Pictures/KSClient.</div></div><button class="ks-btn" data-action="game-screenshot">Save screenshot</button></div>`+
-          `<p class="ks-hint">Deep integration: ${esc(JSON.stringify(window.__KS_DEEP__?.getStatus?.()||{}).slice(0,360))}</p>`+
-          `<p class="ks-hint">KS Game Runtime 2.0 (shared scene + events): ${esc(JSON.stringify(window.__KS_GAME_RUNTIME__?.getStatus?.()||{}).slice(0,680))}</p>`+
-          `<p class="ks-hint">Kirka UI compatibility fingerprint (not an official game version): ${esc(window.__KS_GAME_RUNTIME__?.getStatus?.()?.compatibility?.signature||'Not available')}</p>`+
-          `<p class="ks-hint">Read-only WebGL draw telemetry: ${esc(JSON.stringify(window.__KS_RENDER_TELEMETRY__?.getStatus?.()||{}).slice(0,480))}</p>`+
-          `<p class="ks-hint">3D WebGL: ${esc(JSON.stringify(window.__KS_WEBGL_COSMETICS__?.getStatus?.()||{}).slice(0,480))} · Configure in Workshop > Weapon Studio.</p>`+
-          `<p class="ks-hint" id="ks-extra-status">Optional features are not game cheats or guaranteed cross-version Kirka.io selectors.</p>`+
-          `</div>`;
-      case 'Performance':
-        return title('Graphics', 'Choose a performance profile, frame pacing and browser graphics options.') +
-          selectRow('Performance profile','Controls pacing, menu activity and interface effects.','performancePreset',optionNames(performanceNames))+
-          '<div class="ks-graphic-presets"><div class="ks-graphic-presets-label">Graphics quality</div><div class="ks-graphic-preset-grid">'+
-          [...Object.keys(graphicsProfiles),'Custom'].map(name=>`<button type="button" class="ks-graphic-preset ${state.qualityProfile===name?'active':''}" data-action="quality-preset" data-preset="${name}" aria-pressed="${state.qualityProfile===name}"><span class="ks-preset-landscape"></span><span class="ks-preset-name">${name}</span><span class="ks-preset-check">✓</span></button>`).join('')+
-          '</div><p class="ks-hint">Quality presets keep your game resolution. Native uses Kirka’s own filtering. Medium, High and Ultra add up to 2×, 4× and 8× texture filtering. Reload the game to apply WebGL changes.</p>'+
-          '<p class="ks-hint">Ultra Low suspends custom game styles, extra HUDs, cosmetics and background integrations. Choose another quality preset to restore those features.</p></div>'+
-          (window.__KS_NO_TEXTURE__ ? `<div class="ks-card"><label class="ks-row">
+          `<div class="ks-row"><div><div class="ks-label">Screenshot</div><div class="ks-desc">Save the browser surface as a PNG in Pictures/KSClient.</div></div><button class="ks-btn" data-action="game-screenshot">Save screenshot</button></div>`);
+      case 'Other':
+        return (window.__KS_NO_TEXTURE__ ? `<div class="ks-card"><label class="ks-row">
             <span><span class="ks-label">${esc(L('No Texture'))}</span>
             <span class="ks-desc">${esc(L('Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.'))}</span>
             </span>
             <input type="checkbox" data-map-no-texture ${window.__KS_NO_TEXTURE__.enabled()?'checked':''} ${window.__KS_NO_TEXTURE__.writable()?'':'disabled'}>
             </label><p class="ks-hint" data-map-texture-status role="status">${window.__KS_NO_TEXTURE__.writable()?'':esc(L('Change No Texture from the lobby.'))}</p></div>` : '')+
-          '<div class="ks-card">'+
-          selectRow('FPS Limiter','In-game limit. Each delivered callback uses a Chromium animation frame. Changes to the Chromium startup policy require a restart.','fpsLimit',[
-            {value:0,label:'Native / normal sync'},{value:'unlimited',label:'Unlimited FPS'},{value:'monitor',label:'Monitor Refresh Rate'},
-            ...capOptions,{value:'custom',label:'Custom FPS'}
-          ],state.fpsMode!=='fixed'?state.fpsMode:state.fpsLimit===0&&browserPrefs.uncapFps?'unlimited':fpsOptions.includes(state.fpsLimit)||!state.fpsLimit?state.fpsLimit:'custom')+
-          '<div class="ks-row"><div><div class="ks-label">NVIDIA · Max Frame Rate</div><div class="ks-desc">'+(state.language==='hu'?'A fenti értéket a KS videokártya-profiljába is beírja. Korlátlan értékkel visszaállítható. Utána indítsd újra a klienst.':'Apply the selected FPS to the KS driver profile. Apply Unlimited to restore the inherited limit. Restart afterwards.')+'</div></div><button class="ks-btn" data-action="driver-limit">'+(state.language==='hu'?'NVIDIA-profil beállítása':'Set NVIDIA profile')+'</button></div>' +
-          (nativeGameCap(gameTarget())?'<button class="ks-btn" data-action="native-game-cap">Apply to visible game FPS control</button>':'')+
-          `<label class="ks-row">Custom callback limit (1–2000, 0 = Unlimited)<input class="ks-input" type="number" min="0" max="2000" step="1" data-custom-cap value="${Number(state.fpsLimit)||0}"></label>` +
-          `<div class="ks-row"><div><div class="ks-label">Activate Unlimited FPS</div><div class="ks-desc">Requests Chromium FPS unlocking and removes the KS JavaScript callback cap.</div><div class="ks-desc" id="ks-unlimited-restart-note">${unlimitedRestartNote}</div></div><button class="ks-btn primary" data-action="enable-unlimited-fps" ${!browserPrefsLoaded?'disabled':''}>Enable experimental unlock</button></div>` +
-          `<div class="ks-row"><div><div class="ks-label">Experimental Unlimited FPS (Chromium)</div><div class="ks-desc">Uses Chromium startup settings to unlock FPS.</div></div><input type="checkbox" data-browser="uncapFps" ${browserPrefs.uncapFps?'checked':''} ${!browserPrefsLoaded?'disabled':''}></div>` +
-          `<div class="ks-row"><div><div class="ks-label">FPS unlock verification</div><div class="ks-desc">Reports native startup requests, NOT measured Kirka.io GPU FPS.</div></div><span class="ks-code" id="ks-fps-native-diag">${esc(fpsDiagnosticText())}</span></div>`+
-          `<div class="ks-row"><div class="ks-label">${state.language==='hu'?'Ezen a képernyőn érvényes cél':'Active target on this screen'}</div><span class="ks-code" id="ks-fps-effective">—</span></div>`+
-          `<div class="ks-row"><div><div class="ks-label">Observed browser animation rate</div><div class="ks-desc">JavaScript requestAnimationFrame callbacks; not necessarily the game's render rate.</div></div><span class="ks-code" id="ks-fps-callback-diag">Measuring…</span></div>`+
-          `<p class="ks-hint">For a 144 Hz display and a 180 target, compare the game counter, application presents and displayed frames separately.</p>`+
-          `<div class="ks-row"><div><div class="ks-label">Browser FPS unlock</div><div class="ks-desc">Your selected engine startup request</div></div><span class="ks-code">${browserActive.uncapFps ? L('Requested on startup') : L('Off / normal sync')}</span></div>`+
-          (browserPendingRestart ? `<p class="ks-hint">${L('Restart KS Client now')}</p><button class="ks-btn primary" data-action="browser-restart">${L('Restart KS Client now')}</button>` : '') +
-          `<p class="ks-hint">${state.language==='hu'?'Normál szinkron mellett a limiter a kijelző frissítéséhez igazítja a játék animációit. A képernyő frissítését és a GPU-fogyasztást külön mérd.':'With normal sync, fixed targets align game animation steps with repaints where possible. Display refresh and GPU power are separate measurements.'}</p>`+
+          settingsCard('Kirka.io Game Integration',
+          `<p class="ks-hint">Deep integration: ${esc(JSON.stringify(window.__KS_DEEP__?.getStatus?.()||{}).slice(0,360))}</p>`+
+          `<p class="ks-hint">KS Game Runtime 2.0 (shared scene + events): ${esc(JSON.stringify(window.__KS_GAME_RUNTIME__?.getStatus?.()||{}).slice(0,680))}</p>`+
+          `<p class="ks-hint">Kirka UI compatibility fingerprint (not an official game version): ${esc(window.__KS_GAME_RUNTIME__?.getStatus?.()?.compatibility?.signature||'Not available')}</p>`+
+          `<p class="ks-hint">Read-only WebGL draw telemetry: ${esc(JSON.stringify(window.__KS_RENDER_TELEMETRY__?.getStatus?.()||{}).slice(0,480))}</p>`+
+          `<p class="ks-hint">3D WebGL: ${esc(JSON.stringify(window.__KS_WEBGL_COSMETICS__?.getStatus?.()||{}).slice(0,480))} · Configure in Workshop > Weapon Studio.</p>`+
+          `<p class="ks-hint" id="ks-extra-status">Optional features are not game cheats or guaranteed cross-version Kirka.io selectors.</p>`);
+      case 'Performance':
+        return settingsCard('Graphics',
+          selectRow('Performance profile','Controls pacing, menu activity and interface effects.','performancePreset',optionNames(performanceNames))) +
+          settingsCard('Graphics quality',
+          '<div class="ks-graphic-presets"><div class="ks-graphic-preset-grid">'+
+          [...Object.keys(graphicsProfiles),'Custom'].map(name=>`<button type="button" class="ks-graphic-preset ${state.qualityProfile===name?'active':''}" data-action="quality-preset" data-preset="${name}" aria-pressed="${state.qualityProfile===name}"><span class="ks-preset-landscape"></span><span class="ks-preset-name">${name}</span><span class="ks-preset-check">✓</span></button>`).join('')+
+          '</div><p class="ks-hint">Quality presets keep your game resolution. Native uses Kirka’s own filtering. Medium, High and Ultra add up to 2×, 4× and 8× texture filtering. Reload the game to apply WebGL changes.</p>'+
+          '<p class="ks-hint">Ultra Low suspends custom game styles, extra HUDs, cosmetics and background integrations. Choose another quality preset to restore those features.</p></div>') +
+          settingsCard('Smoothness & Visual Effects',
           selectRow('Smoothness profile','Choose a browser callback pacing target. It cannot guarantee the displayed GPU frame rate.','smoothPreset',[
             {value:'Native',label:'Native / no extra cap'},{value:'Steady90',label:'Steady – 90 FPS'},{value:'Comfort',label:'Comfort – 120 FPS'},{value:'Balanced',label:'Balanced – 144 FPS'},{value:'Smooth',label:'High Smoothness – 165 FPS'}]) +
           toggleRow('Prioritize match input and network', 'Reduce input delays and postpone automatic update downloads while playing.', 'prioritizeMatchInput') +
@@ -3303,16 +3334,7 @@
           toggleRow('Limit unfocused rendering', 'Use the background target when unfocused or minimized.', 'limitUnfocusedFPS') +
           selectRow('Lobby FPS limit','Used when lobby limiting or unlocked menu protection is enabled.','lobbyCap',capOptions)+
           selectRow('Settings FPS limit','Upper bound while Settings is open.','settingsCap',capOptions)+
-          selectRow('Background FPS limit','Chromium may further throttle a hidden window.','backgroundCap',capOptions)+
-          toggleRow('Real-time FPS & Frametime graphs', 'Show live sampled browser/game callback timing graphs while this tab is open.', 'showGraph') +
-          `<div class="ks-row"><div><div class="ks-label">Measured callback rate</div><div class="ks-desc" id="ks-fps-source">${esc(measuredLabel)}</div></div><b class="ks-code" id="ks-current-gamefps">${displayedGameFPS} FPS</b></div>` +
-          `<div class="ks-row"><div class="ks-label">${state.language==='hu'?'Mért átlag az aktuális korláttal (rAF/s)':'Measured average under current limit (rAF/s)'}</div><b class="ks-code" id="ks-average-callback">—</b></div>` +
-          `<div class="ks-row"><div class="ks-label">Most recent callback interval</div><b class="ks-code" id="ks-current-ms">${displayedFrameMs.toFixed(1)} ms</b></div>` +
-          `<div class="ks-row"><div><div class="ks-label">Kirka HUD FPS value</div><div class="ks-desc">HTML HUD reading if exposed; otherwise use the game's own counter.</div></div><span class="ks-code" id="ks-kirka-fps-value">—</span></div>` +
-          `</div>` +
-          `<div id="ks-graphs"><div class="ks-section-heading">FPS history (last ~60 samples)</div><canvas id="ks-graph-fps" aria-label="FPS graph"></canvas>` +
-          `<div class="ks-section-heading">Frametime history (milliseconds)</div><canvas id="ks-graph-ms" aria-label="Frametime graph"></canvas></div>` +
-          `<p class="ks-hint">The FPS limit is a best-effort JavaScript frame pacing mechanism. The optional Chromium uncap may allow FPS above monitor Hz, but Electron may ignore it or introduce mouse/network stalls. Verify with the game's own FPS HUD.</p>`;
+          selectRow('Background FPS limit','Chromium may further throttle a hidden window.','backgroundCap',capOptions));
       case 'Diagnostics':
         return title('Advanced Diagnostics', 'Live measurements of KS Client and its Chromium/Electron child processes. Refreshes every two seconds.') +
           `<div class="ks-metric-grid">` +
@@ -3339,7 +3361,13 @@
           `<div class="ks-card" style="margin-top:12px"><div class="ks-row"><div><div class="ks-label">Local Crash Reporter</div><div class="ks-desc">Logs app errors and identifies previously unclean shutdowns. Reports remain on your PC.</div></div><button class="ks-btn" data-action="open-logs">Open log folder</button></div><div class="ks-stat-details" id="ks-crash-status">${esc(crashStatus)}</div></div>` +
           `<p class="ks-hint">A visible WebGL renderer is not conclusive proof of full GPU acceleration. Fatal native crashes may not yield a full dump. Diagnostics are not uploaded.</p>`;
       case 'Frame Stability':
-        return title('Frame Stability Monitor', 'Measures browser animation intervals, not GPU presentation or Kirka.io engine frames.') +
+        return settingsCard('FPS history (last ~60 samples)',
+          toggleRow('Real-time FPS & Frametime graphs', 'Show live sampled browser/game callback timing graphs while this tab is open.', 'showGraph') +
+          '<canvas id="ks-graph-fps" aria-label="FPS graph"></canvas>') +
+          settingsCard('Frametime history (milliseconds)',
+          '<canvas id="ks-graph-ms" aria-label="Frametime graph"></canvas>') +
+          settingsCard('Frame Stability Monitor',
+          '<p class="ks-hint">Measures browser animation intervals, not GPU presentation or Kirka.io engine frames.</p>' +
           `<div class="ks-note" id="ks-stability-native-fps">${esc(fpsDiagnosticText())}</div>`+
           `<p class="ks-hint">Browser callbacks, native Chromium flag requests and Kirka.io GPU FPS are three different measurements.</p>`+
           toggleRow('Record match callback intervals','Keep the latest 4096 match intervals locally for inspection after opening Settings.','collectMatchTiming')+
@@ -3352,7 +3380,7 @@
             `<div class="ks-stability-stat"><div class="ks-metric-name">99th-percentile interval</div><div class="ks-metric-value" id="ks-stability-p99">—</div></div>`+
             `<div class="ks-stability-stat"><div class="ks-metric-name">Browser interval jitter</div><div class="ks-metric-value" id="ks-stability-jitter">—</div></div>`+
             `<div class="ks-stability-stat"><div class="ks-metric-name">Long intervals</div><div class="ks-metric-value" id="ks-stability-stutter">—</div></div>`+
-          `</div>`+
+          `</div>`)+
           `<div class="ks-comfort-grid"><div class="ks-card"><h3 class="ks-section-heading">Anti-aliasing / WebGL inspector</h3>`+
           `<div class="ks-row"><div class="ks-label">AA requested</div><span class="ks-code" id="ks-observed-aa-requested">—</span></div>`+
           `<div class="ks-row"><div class="ks-label">AA reported</div><span class="ks-code" id="ks-observed-aa-reported">—</span></div>`+
@@ -3508,14 +3536,11 @@
           browserStatusBox()+
           `<div class="ks-stack" style="flex-wrap:wrap"><button class="ks-btn primary" data-action="browser-restart" ${!browserPrefsLoaded?'disabled':''}>Restart KS Client now</button></div>`+
           browserResetButton('graphics')+
-          `<p class="ks-hint">Changes are stored per Windows user. GPU, ANGLE and Unlimited FPS changes can require a restart.</p>`;
-      case 'Browser Controls':
-        return title('Electron Browser Controls','These settings use the native Electron Settings API. Some changes become fully visible after reloading the page.')+
-          `<div class="ks-settings-columns"><div class="ks-card">`+
+          settingsCard('Electron Browser Controls',
           browserCheckbox('Context menu','Enable the native Electron right-click menu.','contextMenu')+
-          `</div><div class="ks-card">`+
-          browserCheckbox('Developer tools (F12)','Allow opening Chromium DevTools for debugging.','devTools')+
-          `</div></div>`+browserStatusBox()+browserResetButton('controls');
+          browserCheckbox('Developer tools (F12)','Allow opening Chromium DevTools for debugging.','devTools'))+
+          browserResetButton('controls')+
+          `<p class="ks-hint">Changes are stored per Windows user. GPU, ANGLE and Unlimited FPS changes can require a restart.</p>`;
       case 'Browser GPU Info':
         return title('Electron GPU Diagnostics','Run WebGL checks on this exact embedded browser process.')+
           `<div class="ks-card"><div class="ks-row"><div><div class="ks-label">Graphics engine</div><div class="ks-desc">WebGL / WebGL2 / renderer</div></div><button class="ks-btn primary" data-action="browser-check-gpu">Run GPU check</button></div>`+
@@ -3895,9 +3920,11 @@
 
   function paintGraphs() {
     if(!$('ks-frame-hud').hidden)drawLineGraph('ks-frame-hud',frameHistory,L('Frame interval'),Math.max(20,...frameHistory),'ms');
-    const graphs=$('ks-graphs');
-    if(graphs) graphs.style.display=state.showGraph?'block':'none';
-    if(!open || selectedTab!=='Performance' || !state.showGraph)return;
+    for(const id of ['ks-graph-fps','ks-graph-ms']){
+      const graph=$(id);
+      if(graph)graph.hidden=!state.showGraph;
+    }
+    if(!open || selectedTab!=='Frame Stability' || !state.showGraph)return;
     drawLineGraph('ks-graph-fps',fpsHistory,'FPS',Math.max(60,Number(state.fpsLimit)||0,...fpsHistory),'FPS');
     drawLineGraph('ks-graph-ms',frameHistory,L('Frame interval'),Math.max(20,...frameHistory),'ms');
   }
@@ -3932,10 +3959,10 @@
   // Find existing settings by section name and common option names; never
   // reconstruct or delete controls while searching.
   const settingsSearchTerms = {
-    Display:'resolution fullscreen scaling zoom monitor screen felbontas kepernyo kijelzo',
+    Display:'resolution fullscreen scaling zoom monitor screen fps limiter unlimited counter fps overlay felbontas kepernyo kijelzo korlatlan',
     Performance:'fps unlimited uncap limit low latency high performance renderer frame pacing cpu teljesitmeny sebesseg korlatlan',
     'Frame Stability':'stutter frametime jitter webgl antialiasing sync fps graph kepkocka stabilitas akadas',
-    'Game Integration':'stats keystrokes quick join mouse lock screenshot hud jatekintegracio billentyu statisztika talalat eger',
+    Controls:'keystrokes mouse lock raw input shortcuts mouse keyboard billentyu gyorsbillentyu eger',
     'Eye Comfort':'brightness contrast warmth saturation softness blue light break reminders szemkimelo szemkomfort fenyero szinhomerseklet',
     Crosshair:'crosshair dot color shape outline shadow thickness gap celkereszt szin korvonal arnyek',
     Appearance:'theme accent dark colors background text font megjelenes tema betutipus',
@@ -3946,13 +3973,14 @@
     Updates:'update auto download install version channel frissites letoltes telepites',
     Sharing:'export import backup restore settings megosztas biztonsagi mentes',
     Diagnostics:'logs memory cpu gpu crashes renderer diagnosztika naplo memoria',
-    'Browser Graphics':'gpu hardware acceleration angle directx opengl',
-    'Browser Controls':'devtools shortcuts context menu',
+    'Browser Graphics':'gpu hardware acceleration angle directx opengl devtools context menu',
     'Browser GPU Info':'gpu webgl diagnostics renderer',
     'Weapon Studio':'weapon skin link cosmetics color presets',
     'Resource Swapper':'resource swapping assets image audio css',
     Plugins:'javascript sandbox extensions bovitmeny',
-    Lobby:'quick join favorite rooms map modes weapon szoba csatlakozas palya jatekmod',
+    Lobby:'convenience tools quick join room link screenshot search room szoba csatlakozas kepernyokep',
+    Other:'no texture map custom texture textura textúra integration compatibility',
+    'Version History':'patch notes changelog versions kiadas verzio valtozas',
     'Friends & Profiles':'friend player spectate profile',
     'Inventory & Market':'inventory favorites market price items'
   };
@@ -3964,12 +3992,12 @@
     if(!query){results.hidden=true;results.innerHTML='';categories.hidden=false;return;}
     const matching=tabs.filter(name=>{
       const category=groups.find(g=>g.items.includes(name));
-      return [name,translateTab(name),category?.key||'',translateTab(category?.key||''),settingsSearchTerms[name]||'']
+      return [name,translateTab(name),category?.key||'',L(category?.key||''),settingsSearchTerms[name]||'']
         .some(text=>normalizeSettingsQuery(text).includes(query));
     });
     results.innerHTML=matching.length ? matching.map(name=>{
       const category=groups.find(g=>g.items.includes(name));
-      return `<button type="button" class="ks-search-result" data-tab="${esc(name)}"><span>${esc(translateTab(name))}</span><span class="ks-search-path">${esc(translateTab(category?.key||''))}</span></button>`;
+      return `<button type="button" class="ks-search-result" data-tab="${esc(name)}"><span>${esc(translateTab(name))}</span><span class="ks-search-path">${esc(L(category?.key||''))}</span></button>`;
     }).join('') : `<div class="ks-search-empty">${L('No matching settings. Try another term.')}</div>`;
     categories.hidden=true;results.hidden=false;
   }
@@ -3981,7 +4009,7 @@
         <label id="ks-language-label" for="ks-language"></label>
         <select class="ks-input" id="ks-language" data-setting="language">${Object.entries(languageNames).map(([value,label])=>
           `<option value="${value}" lang="${value}">${esc(label)}</option>`).join('')}</select>
-        </div><div class="ks-sidebar-foot">KS CLIENT <span>${esc(CLIENT_LABEL.toUpperCase())}</span>
+        </div><button type="button" id="ks-reset-main" class="ks-btn danger"></button><div class="ks-sidebar-foot">KS CLIENT <span>${esc(CLIENT_LABEL.toUpperCase())}</span>
         <div id="ks-sidebar-shortcuts" style="opacity:.7;margin-top:5px"></div></div>`;
     }
     $('ks-language-label').textContent=L('Display language');
@@ -3998,8 +4026,9 @@
       `<div id="ks-menu-search-wrap"><input id="ks-menu-search" type="search" autocomplete="off" spellcheck="false" aria-label="${L('Search settings')}" placeholder="${esc(L('Search settings'))}"></div>`+
       `<div id="ks-search-results" role="group" hidden></div>`+
       `<div id="ks-sidebar-groups">`+
-      groups.map(g=>`<button class="ks-tab ${group.key===g.key?'active':''}" data-group="${esc(g.key)}" aria-current="${group.key===g.key?'page':'false'}"><span class="ks-tab-icon" aria-hidden="true">${groupIcon(g.key)}</span><span>${translateTab(g.key)}</span>${g.key==='Workshop'?`<span class="ks-experimental-badge">${esc(L('EXPERIMENTAL'))}</span>`:''}</button>`).join('')+
+      groups.map(g=>`<button class="ks-tab ${group.key===g.key?'active':''}" data-group="${esc(g.key)}" aria-current="${group.key===g.key?'page':'false'}"><span class="ks-tab-icon" aria-hidden="true">${groupIcon(g.key)}</span><span>${esc(L(g.key))}</span>${g.key==='Workshop'?`<span class="ks-experimental-badge">${esc(L('EXPERIMENTAL'))}</span>`:''}</button>`).join('')+
       `</div>`;
+    $('ks-sidebar-groups').querySelector('.ks-tab.active')?.scrollIntoView({block:'nearest',inline:'nearest'});
     updateSidebarLanguage();
     $('ks-body').innerHTML = `<nav class="ks-subtabs" aria-label="Settings section">`+
       group.items.map(t=>`<button class="ks-subtab ${selectedTab===t?'active':''}" data-tab="${esc(t)}" aria-current="${selectedTab===t?'page':'false'}">${translateTab(t)}</button>`).join('')+
@@ -4007,7 +4036,7 @@
         <span>${esc(L('Restart KS Client to apply all effect changes.'))}</span>
         <button type="button" class="ks-btn primary" data-action="browser-restart">${esc(L('Restart KS Client now'))}</button>
       </div>`:'')+nativeEffectStatus(selectedTab)+tabContent()+sectionResetMarkup()+
-      (["Weapon Studio","Resource Swapper","Plugins","Lobby","Friends & Profiles","Inventory & Market","KS Analytics"].includes(selectedTab)
+      (workshopTabs.has(selectedTab)
         ? `<div class="ks-note" id="ks-wk-status">${esc(window.__KS_WORKSHOP__?.getStatus()||'Ready')}</div>`:'');
     if(group.key==='Workshop')$('ks-body').querySelector('.ks-subtabs')?.insertAdjacentHTML('afterend',
       '<div class="ks-workshop-experimental" role="note"><strong>EXPERIMENTAL · BETA</strong><span>Workshop features are still in testing. Back up your profiles before importing resources or running plugins.</span></div>');
@@ -4039,11 +4068,8 @@
     // middle. All nodes (including selects, descriptions and buttons) move
     // intact; event delegation continues working across both Chromium engines.
     const splits={
-      Display:['showFPS','Window & Resolution','FPS Counter & Overlay'],
-      Performance:['smoothPreset','Frame Rate & Browser','Smoothness & Visual Effects'],
       Interface:['reduceMotion','HUD & In-game Labels','Motion & Compact UI'],
       Appearance:['fontFamily','Colors & Theme','Fonts & Typography'],
-      General:['fullscreen','Browser Engine','Client & Maintenance']
     };
     const spec=splits[selectedTab];
     if(!spec)return;
@@ -4633,7 +4659,7 @@
     const opening=next&&!open,closing=!next&&open;
     if(opening){priorFocus=document.activeElement;styleMessage='';}
     open=next;
-    if(closing){themeEffectsOffer=null;updateThemeEffectsOffer();}
+    if(closing){themeEffectsOffer=null;updateThemeEffectsOffer();$('ks-reset-dialog').close();}
     if(opening||closing)window.dispatchEvent(new CustomEvent('ks-settings-visible',{detail:next}));
     if(!open){window.__KS_WORKSHOP__?.stopPreview?.();window.__KS_WORKSHOP__?.syncWork?.(null);}
     try {
@@ -5027,14 +5053,60 @@
   $('ks-close').addEventListener('click', () => {restoreSettingsSnapshot(true);show(false);});
   $('ks-cancel').addEventListener('click', () => {restoreSettingsSnapshot();show(false);});
   $('ks-apply').addEventListener('click', () => {settingsSnapshot=null;save();show(false);});
-  $('ks-reset-main').addEventListener('click',()=>{
-    if(!confirm(L('Reset all KS Client settings?')))return;
-    state={...defaults};save();
+  $('ks-sidebar-bottom').addEventListener('click',e=>{
+    if(e.target.closest('#ks-reset-main')){updateShellLanguage();$('ks-reset-dialog').showModal();}
+  });
+  $('ks-reset-cancel').addEventListener('click',()=>$('ks-reset-dialog').close());
+  $('ks-reset-confirm').addEventListener('click',()=>{
+    const workshop=window.__KS_WORKSHOP__;
+    const texture=window.__KS_NO_TEXTURE__;
+    const next={...defaults,customCrosshairPresets:state.customCrosshairPresets,communityThemes:state.communityThemes};
+    const changes=[[KEY,next]];
+    const previous=[];
+    try{
+      if(workshop){
+        let slots=[];
+        try{
+          const graphics=JSON.parse(localStorage.getItem(graphicsKey)||'{}');
+          if(Array.isArray(graphics?.slots))slots=graphics.slots;
+        }catch{}
+        changes.push([workshopKey,workshop.defaultSettings()],
+          [graphicsKey,{slots}],[advancedKey,{freezeGuard:false}]);
+      }
+      for(const [key,value] of changes){
+        previous.push([key,localStorage.getItem(key)]);
+        localStorage.setItem(key,JSON.stringify(value));
+      }
+      if(texture?.enabled()&&!texture.reset())throw Error('Could not restore the original map texture.');
+    }catch(error){
+      for(const [key,value] of previous){
+        try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);}catch{}
+      }
+      $('ks-reset-dialog-description').textContent=L('Could not save settings. Try again.');
+      notify('client-error',{message:String(error.message||error).slice(0,160)});
+      return;
+    }
+    state=next;
+    settingsSnapshot=null;
+    themeEffectsOffer=null;
+    updateThemeEffectsOffer();
+    visiblePlayMinutes=0;
+    lastMatchIntervals=[];
+    workshop?.reloadProfile();
+    window.dispatchEvent(new Event('ks-webgl-settings'));
+    save();
     notify('browser-reset',{section:'all'});
+    notify('resource-save',{enabled:false});
+    if(!discordActivity.enabled)notify('discord-activity-save',{enabled:true});
     applySelectedResolution();
     notify('menu-resolution',{preset:state.menuResolution});
     applyGameTarget();
+    window.__KS_INTEGRATION__?.refresh?.();
+    window.__KS_GAME_EXTRAS__?.refresh?.();
+    window.dispatchEvent(new Event('ks-language-changed'));
+    $('ks-reset-dialog').close();
     renderTab();apply();
+    $('ks-reset-main').focus({preventScroll:true});
   });
   let communityNoticeTimer=null;
   function showCommunityNotice(message,duration=4500) {
@@ -5253,7 +5325,6 @@
         if(u.username||u.password||u.port)throw Error('Invalid room address');
         const sent=window.__KS_DEEP__ ? await window.__KS_DEEP__.join(u.href,false) : notify('game-join',{url:u.href});
         if(!sent)throw Error(window.__KS_DEEP__?.getStatus().lastError||'Room action unavailable');
-        window.__KS_WORKSHOP__?.recordJoin(u.href);
         sharingStatus='Requested Kirka.io room join. Game page decides whether joining is allowed.';
       }catch(e){sharingStatus='Quick join: '+String(e.message||e);}
       const el=$('ks-extra-status');if(el)el.textContent=L(sharingStatus);
@@ -5314,14 +5385,6 @@
     if (a === 'game') { show(false); notify('game'); }
     if (a === 'hud') { state.showHUD = !state.showHUD; save(); renderTab(); apply(); }
     if (a === 'reset-section') resetCurrentSection();
-    if (a === 'reset' && confirm(L('Reset all KS Client settings?'))) {
-      state = { ...defaults }; save();
-      notify('browser-reset',{section:'all'});
-      applySelectedResolution();
-      notify('menu-resolution', { preset: state.menuResolution });
-      applyGameTarget();
-      renderTab(); apply();
-    }
   });
 
   const defaultKeys={Settings:'F1',HUD:'F10',Screenshot:'F2',FPS:'',Frametime:'',Keystrokes:'',Workshop:'','Quick Join':''};
@@ -5344,7 +5407,7 @@
   }
   function keys(){return {...defaultKeys,...cleanKeys(state.shortcuts)};}
   function shortcutCard(){
-    return '<div class="ks-card"><h3>Client shortcuts</h3><p>Choose a shortcut, then press a function key or a combination with Ctrl or Alt. Delete clears it. Escape cancels.</p>'+
+    return '<div class="ks-card"><h3 class="ks-section-heading">Client shortcuts</h3><p>Choose a shortcut, then press a function key or a combination with Ctrl or Alt. Delete clears it. Escape cancels.</p>'+
       Object.entries(keys()).map(([k,v])=>'<div class="ks-row"><span>'+k+(k==='Settings'?' · '+esc(L('Right Shift')):'')+'</span><button class="ks-btn" data-bind="'+k+'">'+esc(v||'Unassigned')+'</button></div>').join('')+
       '<button class="ks-btn" data-action="reset-shortcuts">Restore default shortcuts</button><p role="status" id="ks-bind-status"></p></div>';
   }
@@ -5352,6 +5415,10 @@
   $('ks-body').addEventListener('click',e=>{const b=e.target.closest('[data-bind]');if(b){recording=b; b.textContent='Press keys…';}});
   window.addEventListener('keydown',e=>{
     if(!e.isTrusted||e.isComposing||e.metaKey)return;
+    if($('ks-reset-dialog').open){
+      if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();$('ks-reset-dialog').close();}
+      return;
+    }
     if($('ks-theme-restart').open){
       if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();keepThemeEffects();}
       return;
@@ -5381,7 +5448,7 @@
     e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
     if(action==='Settings')show();
     else if(action==='Screenshot')notify('game-screenshot');
-    else if(action==='Workshop'||action==='Quick Join'){show(true);navigateSettingsTab(action==='Workshop'?'Weapon Studio':'Game Integration');if(action==='Quick Join')$('ks-join-link')?.focus();}
+    else if(action==='Workshop'||action==='Quick Join'){show(true);navigateSettingsTab(action==='Workshop'?'Weapon Studio':'Lobby');if(action==='Quick Join')$('ks-join-link')?.focus();}
     else {const key={HUD:'showHUD',FPS:'showFPS',Frametime:'frametimeHUD',Keystrokes:'gameKeystrokes'}[action];setSetting(key,!state[key]);}
   },true);
 
@@ -5474,7 +5541,7 @@
     queueMeasurement();
   }
   function queueMeasurement(){measurementHandle=setTimeout(sampleMeasurement,1000);}
-  function measuringTab(){return open && ['Performance','Frame Stability'].includes(selectedTab);}
+  function measuringTab(){return open && ['Display','Frame Stability'].includes(selectedTab);}
   function measureFrames(){
     return !ultraLow() && !document.hidden && (measuringTab() || (!open && isGamePage && state.showHUD && ((state.showFPS && matchVisible())||state.frametimeHUD) && !state.minimalHUD && state.fpsSource!=='kirka'));
   }
@@ -5745,7 +5812,7 @@
         syncFixedMode();syncActivityLimit();
       }
       browserStatus=status || 'Applied on browser startup';
-      if(browserGroups.has(selectedTab) || selectedTab==='Performance')renderTab();
+      if(open&&browserGroups.has(selectedTab))renderTab();
     },
     setResourcePacks: result=>window.__KS_WORKSHOP__?.setPacks?.(result),
     setWorkshopStatus: (response,requestId) => {

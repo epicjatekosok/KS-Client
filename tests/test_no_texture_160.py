@@ -32,7 +32,8 @@ with sync_playwright() as pw, pw.chromium.launch() as browser:
     original(previous)
     page.add_script_tag(path=app / "overlay/overlay.js")
     page.keyboard.press("F1")
-    page.locator('#ks-nav [data-group="Graphics"]').click()
+    page.locator('#ks-nav [data-group="Other"]').click()
+    page.locator('#ks-body [data-tab="Other"]').click()
     control = page.locator("input[data-map-no-texture]")
     expect(control).not_to_be_checked()
     with page.expect_navigation():

@@ -1292,5 +1292,11 @@
   "Cross with side ticks": "পাশে টিকসহ ক্রস",
   "Box and cross": "বর্গ ও ক্রস",
   "Corner brackets and plus": "কোণ বন্ধনী ও প্লাস",
-  "Tactical double ring": "কৌশলগত দ্বৈত রিং"
+  "Tactical double ring": "কৌশলগত দ্বৈত রিং",
+  "Browser Settings": "ব্রাউজার সেটিংস",
+  "Configure mouse input, the keystroke overlay and client shortcuts.": "মাউস ইনপুট, কী প্রদর্শন ও ক্লায়েন্ট শর্টকাট সেট করুন।",
+  "Diagnostics / Info": "ডায়াগনস্টিক / তথ্য",
+  "This restores defaults across all sections. Saved presets, notes and files are kept. Some changes apply on restart.": "সব বিভাগের সেটিংস ডিফল্টে ফিরবে। সংরক্ষিত প্রিসেট, নোট ও ফাইল থাকবে। কিছু পরিবর্তন পুনরায় চালু করার পর কার্যকর হবে।",
+  "UI": "ইন্টারফেস",
+  "Version History": "সংস্করণের ইতিহাস"
 }

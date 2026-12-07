@@ -1,4 +1,4 @@
-"""Beta 1.0.60 UI regression: complete palettes and advanced visual-only extras."""
+"""Beta 1.0.61 UI regression: complete palettes and advanced visual-only extras."""
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
@@ -31,7 +31,7 @@ with sync_playwright() as p:
   page.evaluate('window.__KS_CLIENT__.open()')
   page.evaluate("""() => {
     const root=document.querySelector('#ks-client-root').shadowRoot;
-    root.querySelector('[data-group="Interface"]').click();
+    root.querySelector('[data-group="UI"]').click();
     root.querySelector('[data-tab="Appearance"]').click();
   }""")
   def data():
@@ -45,11 +45,11 @@ with sync_playwright() as p:
       version:root.querySelector('#ks-badge').textContent};
    }""")
   before=data()
-  assert before['version']=='KS · 1.0.60',before
+  assert before['version']=='KS · 1.0.61',before
   assert before['paletteTiles']==palettes,before
   assert before['swatches']==17 and before['saved']['gameThemeEnabled'] and before['saved']['gameFontEnabled'],before
   original={key:before['saved'][key] for key in
-    ['gameStats','gameAutoMouseCapture','showFPS','fpsLimit','uiScale','gameQuickJoin']}
+    ['gameAutoMouseCapture','showFPS','fpsLimit','uiScale','gameQuickJoin']}
   page.evaluate("""() => {
     const root=document.querySelector('#ks-client-root').shadowRoot;
     root.querySelector('[data-palette="Ocean"]').click();
@@ -123,5 +123,5 @@ with sync_playwright() as p:
   expect(page.locator('#ks-cancel')).to_have_css('background-color','rgb(38, 62, 87)')
   assert not errors,(engine,errors)
   page.close()
-  print('PASS: Beta 1.0.60 37 palettes + extra appearance without changing gameplay',engine)
+  print('PASS: Beta 1.0.61 37 palettes + extra appearance without changing gameplay',engine)
  browser.close()

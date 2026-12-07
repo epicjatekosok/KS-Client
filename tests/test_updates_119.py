@@ -2,7 +2,7 @@
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 ui=(root/'electron-app/overlay/overlay.js').read_text(encoding='utf8')
-assert "{key:'Advanced', items:['General','Updates','Sharing','Diagnostics']}" in ui
+assert "{key:'Updates', items:['Updates','Version History']}" in ui
 for field in ('autoCheckUpdates: true','autoDownloadUpdates: true',"updateChannel: 'beta'",'data-action="update-check"','data-action="update-install"','setUpdateStatus: status =>'):
  assert field in ui,field
 assert "showFPS: false" in ui, 'FPS must remain disabled on new profiles'

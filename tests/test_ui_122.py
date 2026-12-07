@@ -32,9 +32,10 @@ with sync_playwright() as p:
     presets:s.querySelectorAll('.ks-graphic-preset').length,width:p.getBoundingClientRect().width,
     bg:getComputedStyle(p).backgroundColor};
   }""")
-  assert info['title']=='Settings' and info['groups']==8 and info['selected']=='Graphics',info
-  assert info['icons']==info['groups'] and info['presets']==7 and info['width']>1100,info
+  assert info['title']=='Settings' and info['groups']==10 and info['selected']=='Display',info
+  assert info['icons']==info['groups'] and info['presets']==0 and info['width']>1100,info
   assert info['bg']=='rgb(9, 10, 15)',info
+  page.locator('[data-group="Graphics"]').click()
   for preset,smooth in [('Ultra Low',False),('Low',False),('Medium',True),('High',True),('Ultra',True),('Native',False)]:
    page.evaluate('window.__out.length=0')
    page.locator(f'[data-preset="{preset}"]').click()
@@ -60,18 +61,21 @@ with sync_playwright() as p:
   page.locator('#ks-cancel').click()
   page.evaluate('window.__KS_CLIENT__.open()')
   categories={}
-  for name in ('Graphics','Display','Effects','Gameplay','Workshop','Controls','Interface','Advanced'):
+  for name in ('Display','Graphics','UI','Controls','Effects','Workshop','KS Client Settings','Updates','Diagnostics / Info','Other'):
    categories[name]=page.evaluate("""name => {
     const s=document.querySelector('#ks-client-root').shadowRoot;
     s.querySelector('[data-group="'+name+'"]').click();
     return [...s.querySelectorAll('.ks-subtab')].map(x=>x.dataset.tab);
    }""",name)
-  assert categories['Graphics']==['Performance','Frame Stability','Browser Graphics','Browser GPU Info']
-  assert categories['Display']==['Display','Eye Comfort','Crosshair']
-  assert categories['Gameplay']==['Game Integration','Lobby','Friends & Profiles']
+  assert categories['Graphics']==['Performance','Browser Graphics']
+  assert categories['Display']==['Display','Eye Comfort']
+  assert categories['Other']==['Lobby','Friends & Profiles','Other']
   assert categories['Effects']==['Kill Animation','Hitmarker','Bullet','Bullet Trail','Damage numbers','Damage Indicator','Bullet Holes']
-  assert categories['Controls']==['Browser Controls']
-  assert categories['Advanced']==['General','Updates','Sharing','Diagnostics']
+  assert categories['Controls']==['Controls']
+  assert categories['KS Client Settings']==['General','Sharing']
+  assert categories['Updates']==['Updates','Version History']
+  assert categories['Diagnostics / Info']==['Frame Stability','Browser GPU Info','Diagnostics']
+  page.locator('[data-group="KS Client Settings"]').click()
   page.locator('.ks-subtab[data-tab="Sharing"]').click()
   language=page.locator('#ks-sidebar-bottom select[data-setting="language"]')
   assert language.is_visible()
@@ -87,7 +91,7 @@ with sync_playwright() as p:
 
   assert page.locator('#ks-body [data-setting="language"]').count()==0
   picker = language.element_handle()
-  page.locator('button[data-group="Interface"]').click()
+  page.locator('button[data-group="UI"]').click()
   assert picker.evaluate("el => el === el.getRootNode().querySelector('#ks-language')")
   language.select_option('de')
   page.locator('button[data-group="Display"]').click()
@@ -98,14 +102,12 @@ with sync_playwright() as p:
    language.select_option(code)
    assert page.locator('#ks-brand-main').text_content()==label
    assert page.locator('#ks-panel').get_attribute('lang')==code
-  page.locator('button[data-group="Graphics"]').click()
-  page.locator('.ks-subtab[data-tab="Performance"]').click()
+  page.locator('button[data-group="Display"]').click()
   assert 'yeniden başlat' in page.locator('#ks-unlimited-restart-note').text_content()
-  page.locator('button[data-group="Interface"]').click()
+  page.locator('button[data-group="UI"]').click()
   page.locator('.ks-subtab[data-tab="Interface"]').click()
   language.select_option('en')
-  page.locator('button[data-group="Graphics"]').click()
-  page.locator('.ks-subtab[data-tab="Performance"]').click()
+  page.locator('button[data-group="Display"]').click()
   assert 'restart KS Client when you enable Unlimited FPS again' in page.locator('#ks-unlimited-restart-note').text_content()
   page.evaluate("""() => document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-discord-menu').click()""")
   assert page.evaluate("window.__out.some(m=>m.type==='discord-community')")
