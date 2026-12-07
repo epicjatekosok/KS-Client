@@ -399,12 +399,12 @@ with sync_playwright() as pw:
     expect(page.locator('.esc-interface .nade-card')).to_have_css('background-color','rgb(88, 58, 29)')
     page.evaluate('__KS_CLIENT__.open()')
     page.locator('[data-group="Graphics"]').click()
-    page.locator('[data-preset="Ultra Low"]').click()
+    page.locator('[data-preset="Performance"]').click()
     expect(page.locator('.esc-interface .gun')).to_have_css('background-color','rgb(48, 57, 87)')
     assert page.evaluate(check_style,'.hp-progress')=='none'
     assert page.evaluate(check_style,'.end-modal')=='none'
     assert page.evaluate(check_style, '#settings-modal > .container-card') == 'none'
-    page.locator('[data-preset="Native"]').click()
+    page.locator('[data-preset="Custom"]').click()
     assert 'gradient(' in page.evaluate(check_style, '.esc-interface .gun')
     page.locator('#ks-close').click()
     assert 'gradient(' in page.evaluate(check_style, '#settings-modal > .container-card')

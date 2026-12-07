@@ -273,7 +273,7 @@
        input('gl-matrix','Manual WebGL matrix signature',glCfg().matrixSignature||'')+
        '<label class="ks-row">Enable 3D cosmetics <input type="checkbox" id="ks-wk-gl-enabled" '+(glCfg().enabled?'checked':'')+'></label>'+
        btn('gl-apply','Apply 3D cosmetics')+' '+btn('gl-reset','Disable 3D cosmetics')+
-       '<p class="ks-hint">Renderer: '+escape(JSON.stringify(glStatus()).slice(0,900))+'</p>')+
+       '<p class="ks-hint"><span>Renderer:</span> <code>'+escape(JSON.stringify(glStatus()).slice(0,900))+'</code></p>')+
      card('Save weapon presets',input('weapon-name','Preset name')+btn('weapon-save','Save preset')+list(cfg.weapon.presets,'weapon'))+
      card('Game HUD appearance',input('marker-id','Native HTML hitmarker element ID (optional)',cfg.markerId)+input('marker-color','Marker color',cfg.markerColor,'color')+
        '<p class="ks-hint">'+(cfg.markerId && document.getElementById(cfg.markerId)?'Selected game element found.':'No matching native HTML hitmarker selected.')+'</p><label class="ks-row">Colored killfeed <input type="checkbox" id="ks-wk-killfeed-on" '+(cfg.killfeedColors?'checked':'')+'></label>'+
@@ -293,7 +293,7 @@
      card('Mouse-held freeze workaround (experimental)',
        '<label class="ks-row">Enable optional frame-yield guard (reload required) <input type="checkbox" id="ks-wk-freeze-on" '+(advancedCfg().freezeGuard?'checked':'')+'></label>'+
        btn('freeze-save','Save frame-yield setting')+
-       '<p class="ks-hint">Status: '+escape(JSON.stringify(window.__KS_FREEZE_GUARD__?.getStatus?.()||{}).slice(0,260))+'</p>')+notice;
+       '<p class="ks-hint"><span>Status:</span> <code>'+escape(JSON.stringify(window.__KS_FREEZE_GUARD__?.getStatus?.()||{}).slice(0,260))+'</code></p>')+notice;
    if(tab==='Plugins')return '<h2 class="ks-title">Safe JavaScript plugins</h2><p class="ks-sub">'+escape(srcmsg)+'</p>'+
      '<p class="ks-hint">Example: ks.message("Hello!"); ks.tint("hud","#ffaa22"); ks.snapshot().then(s=>ks.message(s.scene)); The snapshot includes only visible game data. Each run requires a click.</p>'+
      card('Add local plugin',input('plugin-name','Plugin name')+input('plugin-author','Author')+input('plugin-description','Description')+input('plugin-category','Category')+
