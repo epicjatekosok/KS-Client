@@ -1,4 +1,4 @@
-"""Engine-independent KS Client 1.0.63 UI smoke test in local Chromium.
+"""Engine-independent KS Client 1.0.64 UI smoke test in local Chromium.
 Not a live test of Windows Electron, CEF, or FPS unlock.
 """
 from pathlib import Path
@@ -140,8 +140,8 @@ with sync_playwright() as play:
   page.locator('.ks-tab[data-group="KS Client Settings"]').click()
   page.locator('.ks-tab[data-group="Updates"]').click()
   page.locator('.ks-subtab[data-tab="Version History"]').click()
-  assert page.locator('.ks-release').first.inner_text().startswith('KS Client Beta 1.0.63')
+  assert page.locator('.ks-release').first.inner_text().startswith('KS Client Beta 1.0.64')
   assert not errors,(width,errors)
-  print('PASS 1.0.63 engine UI',width,height)
+  print('PASS 1.0.64 engine UI',width,height)
   page.close()
  browser.close()

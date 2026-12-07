@@ -1,5 +1,5 @@
 'use strict';
-// KS Client Beta 1.0.63: real Electron host. No WebView2 dependency.
+// KS Client Beta 1.0.64: real Electron host. No WebView2 dependency.
 const { app, BrowserWindow, ipcMain, screen, dialog, session, shell } = require('electron');
 const {execFile,spawn}=require('node:child_process');
 const fs = require('node:fs');
@@ -12,7 +12,7 @@ if (probeArg) {
   graphicsHost.runProbe(app,BrowserWindow,probeArg.slice('--ks-probe-angle='.length));
   return;
 }
-const APP_VERSION = 'Beta 1.0.63';
+const APP_VERSION = 'Beta 1.0.64';
 const GAME = 'https://kirka.io/';
 const STATS = 'https://kirka-stats.lovable.app/';
 const CLANS = 'https://kirka-clan-tracker-notpro9.lovable.app/';
@@ -23,7 +23,7 @@ const ROOT = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppDa
 const PROFILE = path.join(ROOT,'ElectronProfile');
 const PREFS_FILE = path.join(ROOT, 'browser-settings.json');
 const UPDATE_PREFS_FILE = path.join(ROOT, 'updater-preferences.json');
-const LOG_FILE = path.join(ROOT, 'electron-1.0.63.log');
+const LOG_FILE = path.join(ROOT, 'electron-1.0.64.log');
 fs.mkdirSync(ROOT,{recursive:true});
 fs.mkdirSync(PROFILE,{recursive:true});
 app.setPath('userData', PROFILE);
@@ -210,7 +210,7 @@ function updateSplashStatus(status){
 function emitUpdateStatus(payload){
   if(!payload || typeof payload!=='object'||Array.isArray(payload))return;
   const safe={state:String(payload.state||'error').slice(0,40),
-      current:String(payload.current||'1.0.63').slice(0,40),
+      current:String(payload.current||'1.0.64').slice(0,40),
       version:String(payload.version||'').slice(0,40),
       channel:String(payload.channel||nativeUpdatePreferences.channel).slice(0,12),
       message:String(payload.message||'').slice(0,380),
@@ -498,7 +498,7 @@ let splash=null;
 let splashTimeout=null;
 function closeSplash(){
   if(splashTimeout){clearTimeout(splashTimeout);splashTimeout=null}
-  if(splash&&!splash.isDestroyed())splash.close();
+  if(splash&&!splash.isDestroyed()){splash.hide();splash.close();}
   splash=null;
 }
 function startSplash(startup=false){
@@ -570,11 +570,26 @@ function installShortcuts(){
   });
 }
 function createWindow(){
+  const startupFullscreen=desired.fullscreenOnStartup&&!switchProbe;
   win=new BrowserWindow({title:'KS Client '+APP_VERSION+' — Electron',width:1280,height:800,minWidth:800,minHeight:500,
-    autoHideMenuBar:true, fullscreen:desired.fullscreenOnStartup && !switchProbe, backgroundColor:'#090a0f', icon:path.join(__dirname,'assets','ks-logo.png'),
+    autoHideMenuBar:true, show:!startupFullscreen, backgroundColor:'#090a0f', icon:path.join(__dirname,'assets','ks-logo.png'),
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,nodeIntegration:false,contextIsolation:true,
       webSecurity:true,devTools:true,backgroundThrottling:true,defaultFontFamily:{standard:'Segoe UI'}}});
   win.setMenu(null);
+  const gameWindow=win;
+  let firstShowTimer;
+  function showStartupFullscreen(){
+    clearTimeout(firstShowTimer);
+    firstShowTimer=null;
+    gameWindow.removeListener('ready-to-show',showStartupFullscreen);
+    if(gameWindow.isDestroyed()||gameWindow.isVisible())return;
+    // Close the loading window before Windows activates the game. Use the same
+    // native fullscreen transition as F11 after the game is visible and focused.
+    closeSplash();
+    gameWindow.show();
+    gameWindow.focus();
+    gameWindow.setFullScreen(true);
+  }
   gameDisplay=require('./game-resolution.cjs').createGameResolution(win,
     ()=>screen.getDisplayMatching(win.getBounds()).scaleFactor,()=>validURL(win.webContents.getURL(),true));
   win.on('resize',gameDisplay.apply);
@@ -586,7 +601,9 @@ function createWindow(){
   for(const event of ['move','restore','enter-full-screen','leave-full-screen'])win.on(event,displayChanged);
   for(const event of ['display-added','display-removed','display-metrics-changed'])screen.on(event,displayChanged);
   win.once('closed',()=>{
+    clearTimeout(firstShowTimer);
     clearTimeout(displayTimer);
+    closeSplash();
     for(const event of ['display-added','display-removed','display-metrics-changed'])screen.off(event,displayChanged);
     presenceWatcher?.close();
     presenceWatcher=null;
@@ -610,7 +627,7 @@ function createWindow(){
     if(switchProbe)return;
     if(!validURL(win.webContents.getURL()))return;
     // Frame pacer is also installed at document start by preload where possible.
-    // The overlay runs after the page DOM exists, retaining its 1.0.63 settings UI.
+    // The overlay runs after the page DOM exists, retaining its 1.0.64 settings UI.
     try{
       // Let Kirka's original email/password and OAuth buttons handle their
       // own events without any injected KS listeners or render hooks.
@@ -652,15 +669,27 @@ function createWindow(){
 
     closeSplash();
   });
-  win.webContents.on('render-process-gone',(e,d)=>{log('Renderer gone: '+d.reason);closeSplash()});
+  win.webContents.on('render-process-gone',(e,d)=>{
+    log('Renderer gone: '+d.reason);
+    if(startupFullscreen && firstShowTimer)showStartupFullscreen();
+    else closeSplash();
+  });
   win.webContents.on('did-fail-load',(_e,code,text,validatedURL,isMainFrame)=>{
-    if(isMainFrame){log('Game load failed: '+code+' '+String(text).slice(0,100));closeSplash()}
+    if(isMainFrame){
+      log('Game load failed: '+code+' '+String(text).slice(0,100));
+      if(startupFullscreen && firstShowTimer)showStartupFullscreen();
+      else closeSplash();
+    }
   });
   win.on('closed',()=>{win=null});
   installShortcuts();
   // The logo-based startup animation is a separate sandboxed local window.
   // It closes at DOM readiness and never overlays an active match.
-  if(!switchProbe){
+  if(startupFullscreen){
+    startSplash(true);
+    win.once('ready-to-show',showStartupFullscreen);
+    firstShowTimer=setTimeout(showStartupFullscreen,18000);
+  }else if(!switchProbe){
     startSplash();
   }
   // A completed BrowserWindow creation is a native engine startup, even if
@@ -670,7 +699,7 @@ function createWindow(){
   }else{
     navigate(GAME);
   }
-  win.show();
+  if(!startupFullscreen)win.show();
   signalSwitchReady();
   log('Electron native window started; game load is checked separately');
 }
@@ -1068,7 +1097,7 @@ app.whenReady().then(async()=>{
   }
 }).catch(e=>{log(e.stack||e);if(!selfTest)dialog.showErrorBox('KS Client Electron',String(e.message||e));app.exit(1)});
 app.on('second-instance',()=>{
-  const activeWindow=win||splash;
+  const activeWindow=win?.isVisible()?win:splash||win;
   if(activeWindow&&!activeWindow.isDestroyed()){
     if(activeWindow.isMinimized())activeWindow.restore();
     activeWindow.focus();

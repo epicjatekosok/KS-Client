@@ -28,7 +28,7 @@ var installationVersion string // supplied by the embedded tested installer payl
 const uninstallKey = "KSClientTwoEngine"
 const oldUninstallKey = "KSClient"
 
-//go:embed KS-Client-beta-1.0.63-Portable.zip
+//go:embed KS-Client-beta-1.0.64-Portable.zip
 var archive []byte
 
 // Read the version actually present in the embedded, smoke-tested offline
@@ -446,10 +446,10 @@ func writeLog(s string) {
 	defer f.Close()
 	_, _ = fmt.Fprintf(f, "%s %s\r\n", time.Now().Format(time.RFC3339), s)
 }
-func removeOldShortcuts() {
+func removeOldShortcuts(desktop string) {
 	var directories []string
-	if home := os.Getenv("USERPROFILE"); home != "" {
-		directories = append(directories, filepath.Join(home, "Desktop"))
+	if desktop != "" {
+		directories = append(directories, desktop)
 	}
 	if roaming := os.Getenv("APPDATA"); roaming != "" {
 		directories = append(directories, filepath.Join(roaming, "Microsoft", "Windows", "Start Menu", "Programs"))
@@ -462,12 +462,14 @@ func removeOldShortcuts() {
 }
 func makeShortcuts(folder string) string {
 	exe := filepath.Join(folder, "KS-Client.exe")
-	removeOldShortcuts()
+	desktop, err := ksui.DesktopDirectory()
+	removeOldShortcuts(desktop)
 	var warnings []string
-	if home := os.Getenv("USERPROFILE"); home != "" {
-		if err := shortcut(exe, filepath.Join(home, "Desktop", "KS Client.lnk")); err != nil {
-			warnings = append(warnings, "Desktop shortcut could not be created")
-		}
+	if err == nil {
+		err = shortcut(exe, filepath.Join(desktop, "KS Client.lnk"))
+	}
+	if err != nil {
+		warnings = append(warnings, "Desktop shortcut could not be created: "+err.Error())
 	}
 	if roaming := os.Getenv("APPDATA"); roaming != "" {
 		dest := filepath.Join(roaming, "Microsoft", "Windows", "Start Menu", "Programs", "KS Client.lnk")
@@ -531,7 +533,7 @@ func main() {
 			description += "The old WebView2 host will be replaced.\n\n"
 		}
 	}
-	description += "Existing browser profiles and settings will be preserved.\n\nThe Electron browser runtime is included. No build tools or download are needed during setup.\n\nProceed?"
+	description += "Setup creates a KS Client shortcut on your desktop.\n\nExisting browser profiles and settings will be preserved.\n\nThe Electron browser runtime is included. No build tools or download are needed during setup.\n\nProceed?"
 	if !automaticUpdate && askEnglish("KS Client Setup - "+releaseLabel, description, dialogButton{"Yes", 6}, dialogButton{"No", 7}) != 6 {
 		return
 	}
@@ -618,6 +620,7 @@ func main() {
 			removeLegacyRegistration(folder)
 		}
 		if warning := makeShortcuts(folder); warning != "" {
+			writeLog(warning)
 			w.AddLog(warning)
 		}
 		  if err:=saveInstallMarker(folder);err!=nil{

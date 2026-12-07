@@ -40,7 +40,7 @@ with sync_playwright() as p:
   page.locator('[data-group="Graphics"]').click()
   assert page.locator('[data-action="quality-preset"]').count()==4
   for preset, resolution, smooth, filtering, custom in [
-    ('Performance','720',False,0,False),('Balanced','1080',True,4,True),('High','native',True,8,True),
+    ('Performance','720',False,0,False),('Balanced','native',True,4,True),('High','native',True,8,True),
   ]:
    page.evaluate('window.__out.length=0')
    page.locator(f'[data-preset="{preset}"]').click()
@@ -123,7 +123,7 @@ with sync_playwright() as p:
    page.locator('[data-tab="Version History"]').click()
    history=page.locator('.ks-release').first
    history.locator('summary').click()
-   message='Improved No Texture sampling, completed more translations, and added four graphics profiles.'
+   message='Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.'
    assert history.locator('li').first.text_content()==locales[code][message], code
   page.locator('button[data-group="Display"]').click()
   assert 'yeniden başlat' in page.locator('#ks-unlimited-restart-note').text_content()
@@ -144,6 +144,18 @@ with sync_playwright() as p:
   assert not errors,errors
   page.close()
   print('PASS 1.0.0 full orange gamer UI, categories, presets, Cancel/Apply and Discord',engine)
+ # Existing Balanced selections migrate; a manual 1080p selection survives.
+ for profile, resolution in [('Balanced','native'),('Custom','1080')]:
+  page=browser.new_page()
+  page.route('https://kirka.io/',lambda route:route.fulfill(body='<body>Stored settings fixture</body>',content_type='text/html'))
+  page.goto('https://kirka.io/')
+  page.evaluate("""profile=>{
+   localStorage.setItem('ksclient.resolution-auto-alpha105','1');
+   localStorage.setItem('ksclient.settings.alpha',JSON.stringify({qualityProfile:profile,qualityRevision:1,gameResolution:'1080'}));
+  }""",profile)
+  page.add_script_tag(content=js)
+  assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).gameResolution")==resolution
+  page.close()
  # Run the actual refresh subscription with a known slow match, then a CPU-bound trial.
  page=browser.new_page()
  page.set_content('<canvas id="game"></canvas>')
