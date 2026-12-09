@@ -69,10 +69,16 @@ function createGameResolution(win, getDisplayScale, isGame) {
 
   function select(value) {
     if (value !== 'native' && !heights.has(value)) return;
+    const restoring = value === 'native' && active;
     preset = value;
     if (isGame() && contents.getZoomFactor() !== 1) contents.setZoomFactor(1);
     apply();
-    if (value === 'native' && isGame()) contents.executeJavaScript('delete window.__KS_OUTPUT_PIXEL_RATIO__').catch(()=>{});
+    if (value === 'native' && isGame()) {
+      // Chromium can restore innerWidth/innerHeight without notifying the
+      // game. Rebuild the canvas at native size after removing emulation.
+      const resize = restoring ? ";window.dispatchEvent(new Event('resize'))" : '';
+      contents.executeJavaScript('delete window.__KS_OUTPUT_PIXEL_RATIO__' + resize).catch(()=>{});
+    }
   }
 
   return {select, apply, bufferReady(){if(preset!=='native'){key='';apply();}}, leave(){preset='native';reset();}};

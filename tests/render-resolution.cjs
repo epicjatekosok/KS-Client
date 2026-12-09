@@ -3,6 +3,8 @@ const {app,BrowserWindow}=require('electron');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {createGameResolution}=require('./game-resolution.cjs');
+// This fixture supplies a 1:1 display scale to the resolution controller.
+app.commandLine.appendSwitch('force-device-scale-factor','1');
 app.commandLine.appendSwitch('use-angle','swiftshader');
 app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
