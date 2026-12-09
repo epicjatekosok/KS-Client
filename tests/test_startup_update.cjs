@@ -59,11 +59,13 @@ function start(preferences = {}) {
 })().catch(error => { console.error(error); process.exitCode = 1; });
 
 {
-  const workers=[];
+  const workers=[], statsTransitions=[];
   const controls={matchBusy:true,deferredAutoCheck:false,legacyWindows:false,updateCheckInProgress:false,lastAutoUpdateCheck:0,
     nativeUpdatePreferences:{automatic:true,prioritizeMatchInput:true,channel:'beta',autoDownload:true},
+    statsService:{setMatchBusy(playing){statsTransitions.push(playing);}},
     refreshUpdateBlocking(){},emitUpdateStatus(){},execUpdater:args=>workers.push(args)};
   runInNewContext(main.slice(main.indexOf('function setMatchBusy'),main.indexOf('async function installKSUpdate')),controls);
+  controls.setMatchBusy(true);
   controls.checkKSUpdate('beta',true,true);
   controls.checkKSUpdate('beta',true,true);
   assert.equal(workers.length,0);
@@ -71,4 +73,5 @@ function start(preferences = {}) {
   assert.equal(workers.length,1);
   controls.setMatchBusy(false);
   assert.equal(workers.length,1);
+  assert.deepEqual(statsTransitions,[true,false,false]);
 }
