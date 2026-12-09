@@ -68,6 +68,17 @@ with sync_playwright() as p:
     page.wait_for_function("window.__KS_GAME_RUNTIME__.getSnapshot().stats.kills===7")
     assert page.evaluate('refreshEvents') <= 1
     page.evaluate('releaseRefresh()')
+    # Rewriting the same HUD value must not force another geometry read.
+    page.evaluate("""() => {
+      const field=document.querySelector('.cell-value'), rects=field.getClientRects.bind(field);
+      window.scoreGeometryReads=0;
+      field.getClientRects=()=>{window.scoreGeometryReads++;return rects();};
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.scoreGeometryReads=0;
+      field.textContent='7';
+    }""")
+    page.wait_for_timeout(80)
+    assert page.evaluate('scoreGeometryReads')==0
     # Browser SPA scene transitions detach scoped watchers, not leak them.
     page.evaluate("""() => {
       history.pushState({},'', '/');

@@ -26,10 +26,10 @@ try {
         }
         if ($Test -eq 'match') {
             Copy-Item "$repo/tests/motion-input-windows.py" "$appFolder/tests"
-            $baseline='f0ad30d6edbee7bca66836da5c470f42e74876b7'
+            $baseline='fca2a94018ede5504e0783aafff14939850ff2c7'
             $digests=@{
-                'frame_pacer.js'='520aab4db759e238ef1597ee1ce5e587ebe524b776d74aa55dcec96e9d997b5e'
-                'game_runtime.js'='46d8a60a4a52cc70a8a2c929f030f9986edb8db85016570379e1e15dd823dd86'
+                'frame_pacer.js'='aad2c7b32240062a6128753912e550467fc3f11d06cb097edf7403ec44bcb91e'
+                'game_runtime.js'='29c76e233c46f8ed1866fec7f410eca45089c842c105707cc17b2ab318f3846b'
             }
             foreach ($name in $digests.Keys) {
                 $dest=Join-Path "$appFolder/tests" "baseline-$name"

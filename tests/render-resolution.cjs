@@ -7,7 +7,7 @@ app.commandLine.appendSwitch('use-angle','swiftshader');
 app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 app.whenReady().then(async()=>{
-  const win=new BrowserWindow({useContentSize:true,width:960,height:540,show:true,webPreferences:{backgroundThrottling:false}});
+  const win=new BrowserWindow({frame:false,useContentSize:true,width:960,height:540,show:true,webPreferences:{backgroundThrottling:false}});
   const wc=win.webContents;
   await win.loadURL('data:text/html,<canvas id="game" style="position:fixed;inset:0;width:100%;height:100%"></canvas>');
   await wc.executeJavaScript(`window.gl=game.getContext('webgl',{antialias:false});window.density=1;

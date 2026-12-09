@@ -1,4 +1,5 @@
 {
+  "Updated match frame pacing, spread out HUD checks and stopped public Stats transfers during matches.": "调整了对局中的帧节奏，分散执行 HUD 检查，并在对局期间暂停公共统计数据传输。",
   "Mouse look input": "鼠标视角输入",
   "Takes effect when you next click into the match.": "下次点击进入对局时生效。",
   "Game default": "游戏默认",

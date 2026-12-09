@@ -146,42 +146,59 @@ function rooms(rows) {
       id:text(r.roomId||r.WWMNmww)};
   });
 }
-async function download(url, body, extraHeaders={}) {
+async function download(url, body, extraHeaders={}, matchSignal) {
   const headers={...(body?{'Content-Type':'application/json'}:{}),...extraHeaders};
   const method=body?'POST':'GET';
   const payload=body?JSON.stringify(body):undefined;
-  const signal=AbortSignal.timeout(12000);
-  let response;
-  if(typeof fetch==='function'){
-    const result=await fetch(url,{method,headers,body:payload,signal,redirect:'error',credentials:'omit'});
-    required(result.ok);
-    response=result.body;
-  }else{
-    // Electron 22 embeds Node 16, where fetch is disabled by default.
-    response=await new Promise((resolve,reject)=>{
-      const request=require('node:https').request(url,{method,headers,signal},reply=>{
-        if(reply.statusCode>=200&&reply.statusCode<300)resolve(reply);
-        else{reply.resume();reject(Error('Public statistics request failed'));}
+  const controller=new AbortController();
+  const cancel=()=>controller.abort();
+  if(matchSignal?.aborted)throw Error('Public statistics paused');
+  matchSignal?.addEventListener('abort',cancel,{once:true});
+  const timeout=setTimeout(cancel,12000);
+  const signal=controller.signal;
+  try {
+    let response;
+    if(typeof fetch==='function'){
+      const result=await fetch(url,{method,headers,body:payload,signal,redirect:'error',credentials:'omit'});
+      required(result.ok);
+      response=result.body;
+    }else{
+      // Electron 22 embeds Node 16, where fetch is disabled by default.
+      response=await new Promise((resolve,reject)=>{
+        const request=require('node:https').request(url,{method,headers,signal},reply=>{
+          if(reply.statusCode>=200&&reply.statusCode<300)resolve(reply);
+          else{reply.resume();reject(Error('Public statistics request failed'));}
+        });
+        request.once('error',reject);
+        request.end(payload);
       });
-      request.once('error',reject);
-      request.end(payload);
-    });
+    }
+    const parts=[];let size=0;
+    for await(const chunk of response){size+=chunk.length;required(size<=8*1024*1024);parts.push(chunk);}
+    return Buffer.concat(parts).toString('utf8');
+  } finally {
+    clearTimeout(timeout);
+    matchSignal?.removeEventListener('abort',cancel);
   }
-  const parts=[];let size=0;
-  for await(const chunk of response){size+=chunk.length;required(size<=8*1024*1024);parts.push(chunk);}
-  return Buffer.concat(parts).toString('utf8');
 }
-function createService(read=download,now=Date.now,withInventoryReader=async use=>use(read)) {
+function createService(read=download,now=Date.now,withInventoryReader=async (use,signal)=>use((url,body,headers)=>read(url,body,headers,signal))) {
   const cache=new Map(),pending=new Map(),attempts=[],lastRegionalSuccess=new Map();
-  const json=async(url,body)=>JSON.parse(await read(url,body));
-  const route=async path=>readRoute(await read(KS+path));
+  let lobby=new AbortController();
+  function readPublic(url,body,headers){
+    if(lobby.signal.aborted)throw Error('Public statistics paused');
+    return read(url,body,headers,lobby.signal);
+  }
+  const json=async(url,body)=>JSON.parse(await readPublic(url,body));
+  const route=async path=>readRoute(await readPublic(KS+path));
   const wrap=(data,source,stamp=now())=>({data,source,stamp});
   const api=(path,body)=>json(HUB+path,body);
   let inventoryRoute=null;
   async function loadInventory(q){
+    const signal=lobby.signal;
     const player=q.length===6?await get('player',q):null;
     const id=player?.data?.id||q;
     required(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id));
+    if(signal.aborted)throw Error('Public statistics paused');
     return withInventoryReader(async readInventory=>{
       const time=now();
       if(!inventoryRoute||inventoryRoute.until<=time){
@@ -198,7 +215,7 @@ function createService(read=download,now=Date.now,withInventoryReader=async use=
         if(inventoryRoute===route)inventoryRoute=null;
         throw error;
       }
-    });
+    },signal);
   }
   const regionCache=new Map();
   function regional(region){
@@ -250,6 +267,8 @@ function createService(read=download,now=Date.now,withInventoryReader=async use=
     return wrap({rows:board(data).slice(0,kind==='clans'?39:1000),rewards:data.rewards?Object.fromEntries(Object.entries(data.rewards).slice(0,100).map(([rank,items])=>[rank,list(items).slice(0,30).map(i=>({amount:num(i.amount),type:text(i.type),item:i.item?{name:text(i.item.name)}:null}))])):null,endsAt:num(data.remainingTime)===null?null:stamp+data.remainingTime},'KirkaStats',stamp);
   }
   async function get(kind,arg=''){
+    const signal=lobby.signal;
+    required(!signal.aborted);
     required(['market','servers','latency','inventory','player','clan','clans','leaderboard',...ranked].includes(kind));
     let q=typeof arg==='string'?arg.trim():'';
     if(kind==='inventory'||kind==='player'){q=q.replace(/^#/,'');required(/^[\w-]{6,64}$/.test(q));if(q.length===6)q=q.toUpperCase();}
@@ -262,12 +281,21 @@ function createService(read=download,now=Date.now,withInventoryReader=async use=
     while(attempts.length && time-attempts[0]>=60000)attempts.shift();
     required(pending.size<6 && attempts.length<48);attempts.push(time);
     const ttl=kind==='inventory'?120000:kind==='market'||ranked.has(kind)?60000:30000;
-    const job=load(kind,q).then(value=>{cache.set(key,{next:now()+ttl,value});return value;}).catch(()=>{
+    const job=load(kind,q).then(value=>{required(!signal.aborted);cache.set(key,{next:now()+ttl,value});return value;}).catch(()=>{
+      required(!signal.aborted);
       const value=old?.value?{...old.value,stale:true}:null;
       cache.set(key,{next:now()+10000,value});required(value);return value;
-    }).finally(()=>{pending.delete(key);while(cache.size>100)cache.delete(cache.keys().next().value);});
+    }).finally(()=>{if(pending.get(key)===job)pending.delete(key);while(cache.size>100)cache.delete(cache.keys().next().value);});
     pending.set(key,job);return job;
   }
-  return {get};
+  function setMatchBusy(playing){
+    if(playing===lobby.signal.aborted)return;
+    if(playing){
+      lobby.abort();
+      pending.clear();
+      regionCache.clear();
+    }else lobby=new AbortController();
+  }
+  return {get,setMatchBusy};
 }
 module.exports={readRoute,createService,market,rooms};

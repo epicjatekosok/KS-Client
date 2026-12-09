@@ -123,7 +123,8 @@ with sync_playwright() as p:
    page.locator('[data-tab="Version History"]').click()
    history=page.locator('.ks-release').first
    history.locator('summary').click()
-   message='Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.'
+   assert 'Beta 1.0.66' in history.locator('summary').inner_text()
+   message='Updated match frame pacing, spread out HUD checks and stopped public Stats transfers during matches.'
    assert history.locator('li').first.text_content()==locales[code][message], code
   page.locator('button[data-group="Display"]').click()
   assert 'yeniden başlat' in page.locator('#ks-unlimited-restart-note').text_content()

@@ -20,6 +20,8 @@ if(location.protocol==='https:' && ALLOWED.has(location.hostname)){
   }
   if(gameSessionReady && process.isMainFrame && ['https://kirka.io','https://www.kirka.io'].includes(location.origin)){
     contextBridge.exposeInMainWorld('__KS_FRAME_CLOCK__',Object.freeze({
+      wake:ms=>Number.isFinite(ms) && ms>0 && ms<=32 ? ipcRenderer.invoke('ks:frame-wake',ms) : Promise.resolve(false),
+      waitPrecise:ms=>Number.isFinite(ms) && ms>=0 && ms<=8 && ipcRenderer.sendSync('ks:frame-deadline',ms)===true,
       wait:ms=>Number.isInteger(ms)&&ms>=1&&ms<=8&&ipcRenderer.sendSync('ks:frame-wait',ms)===true
     }));
     contextBridge.exposeInMainWorld('__KS_PUBLIC_STATS__',Object.freeze({

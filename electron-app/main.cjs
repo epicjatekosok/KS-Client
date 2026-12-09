@@ -61,7 +61,7 @@ function inventoryReadAllowed(value,method){
   if(method==='POST')return /^\/_serverFn\/[a-f0-9]{64}$/.test(u.pathname);
   return method==='GET' && /^(?:\/player\/[A-Z0-9]{6}|\/assets\/(?:player\._id|kirka\.functions)-[\w-]+\.js)$/.test(u.pathname);
 }
-async function withInventoryReader(use){
+async function withInventoryReader(use,signal){
   // The public site accepts inventory reads from its own browser origin.
   // This temporary in-memory session has no Kirka account or client bridge.
   const readerSession=session.fromPartition('ks-public-inventory');
@@ -76,7 +76,9 @@ async function withInventoryReader(use){
   reader.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   reader.webContents.on('will-navigate',event=>event.preventDefault());
   reader.webContents.on('will-redirect',event=>event.preventDefault());
-  const timeout=setTimeout(()=>{if(!reader.isDestroyed())reader.destroy();},22000);
+  const close=()=>{if(!reader.isDestroyed())reader.destroy();};
+  signal.addEventListener('abort',close,{once:true});
+  const timeout=setTimeout(close,22000);
   try{
     await reader.loadURL(STATS);
     if(reader.webContents.getURL()!==STATS)throw Error('Unexpected public inventory origin');
@@ -101,7 +103,7 @@ async function withInventoryReader(use){
       })()`;
       return reader.webContents.executeJavaScriptInIsolatedWorld(1004,[{code}]);
     });
-  }finally{clearTimeout(timeout);if(!reader.isDestroyed())reader.destroy();}
+  }finally{clearTimeout(timeout);signal.removeEventListener('abort',close);close();}
 }
 const statsJS=fs.readFileSync(path.join(__dirname,'overlay','kirka_stats.js'),'utf8');
 const workshopJS=['analytics.js','workshop.js'].map(file=>fs.readFileSync(path.join(__dirname,'overlay',file),'utf8')).join('\n;\n');
@@ -312,6 +314,7 @@ async function checkBeforeOpeningGame(){
 }
 function setMatchBusy(playing){
   matchBusy=playing;
+  statsService.setMatchBusy(playing);
   refreshUpdateBlocking();
   resumeAutoCheck();
 }

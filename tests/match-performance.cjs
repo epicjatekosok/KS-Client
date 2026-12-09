@@ -22,12 +22,12 @@ async function benchmark() {
   await win.loadURL(localURL);
   await run("localStorage.setItem('token','offline-fixture')");
   const hwnd=win.getNativeWindowHandle().readBigUInt64LE().toString();
-  for(const cap of [0,180,360]){
-    for(const version of (cap===180?['1.0.66','1.0.50']:['1.0.50','1.0.66'])){
+  for(const cap of [0,180,360,600]){
+    for(const version of (cap===180?['1.0.66','1.0.65']:['1.0.65','1.0.66'])){
       await win.loadURL(localURL);
       win.focus();
       for(const file of ['frame_pacer.js','game_runtime.js']){
-        const source=version==='1.0.50'?path.join(__dirname,'baseline-'+file):path.join(appDir,'overlay',file);
+        const source=version==='1.0.65'?path.join(__dirname,'baseline-'+file):path.join(appDir,'overlay',file);
         await run(fs.readFileSync(source,'utf8'));
       }
       await run('window.__KS_FRAME_PACER__.setDisplaySync(false);window.__KS_FRAME_PACER__.setLimit('+cap+')');
@@ -73,13 +73,14 @@ async function benchmark() {
         if(version==='1.0.66' && (result.checksPerSec>2 || (cap && result.fps>cap*1.08+1)))throw Error('Match pacing out of bounds '+JSON.stringify(row));
         const swaps=await require(path.join(appDir,'compositor-sample.cjs')).capture(win.webContents,450);
         row.swapFPS=swaps?.fps??null;
+        row.swapP95Ms=swaps?.p95Ms??null;
         rows.push(row);
       }finally{if(!worker.stdin.writableEnded)worker.stdin.end();}
     }
   }
-  assert.equal(rows.length,6);
-  for(const cap of [180,360]){
-    const before=rows.find(row=>row.version==='1.0.50'&&row.cap===cap);
+  assert.equal(rows.length,8);
+  for(const cap of [180,360,600]){
+    const before=rows.find(row=>row.version==='1.0.65'&&row.cap===cap);
     const after=rows.find(row=>row.version==='1.0.66'&&row.cap===cap);
     const capacity=rows.find(row=>row.version==='1.0.66'&&row.cap===0).fps;
     assert(after.fps>=.88*Math.min(before.fps,cap,capacity),'Capped throughput lost under pointer motion '+JSON.stringify({before,after}));

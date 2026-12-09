@@ -109,7 +109,7 @@
   });
 
   function stored() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) { return {}; } }
-  const fpsOptions=[30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,1000,2000];
+  const fpsOptions=[30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,600,1000,2000];
   const menuCaps=[20,30,45,...fpsOptions.slice(1)];
   const capOptions=menuCaps.map(value=>({value,label:value+' FPS'}));
   const optionNames=names=>names.map(value=>({value,label:value}));
@@ -2596,7 +2596,7 @@
 
 
   const releaseHistory = [
-    {v:'Beta 1.0.66',en:['Reduced periodic HUD and menu work. Click the regional HTTP button to measure latency.'],hu:['Ritkább teljes HUD-ellenőrzés és kevesebb menüfrissítés. A régió HTTP-válaszideje kattintásra mérhető.']},
+    {v:'Beta 1.0.66',en:['Updated match frame pacing, spread out HUD checks and stopped public Stats transfers during matches.'],hu:['Javult a meccs képkockaütemezése, a HUD ellenőrzése több képkockára oszlik, és meccs közben szünetel a nyilvános statisztikák letöltése.']},
     {v:'Beta 1.0.65',en:['Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.'],hu:['Kevesebb HUD-ellenőrzés és háttérkérés meccs közben. A játék Esc-menüjére is érvényes a beállítások FPS-korlátja.']},
     {v:'Beta 1.0.64',en:['Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.'],hu:['A Balanced natív felbontást használ. Javult a teljes képernyős indítás és az asztali parancsikon helye.']},
     {v:'Beta 1.0.63',en:['Improved No Texture sampling, completed more translations, and added four graphics profiles.'],hu:['Javult a No Texture mintavételezése, bővültek a fordítások, és négy grafikai profil választható.']},

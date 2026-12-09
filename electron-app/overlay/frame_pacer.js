@@ -67,27 +67,30 @@
   function observeLateFrame(cap,ts){
     // Some unlocked Windows compositors return to desktop cadence whenever
     // a delayed request leaves no native repaint pending during mouse input.
-    if(!prioritizeInput || precisionRecovery || !delayedPaint || synced || cap<120 || cap>=1000 ||
+    if(!prioritizeInput || precisionRecovery || (!delayedPaint && cap<1000) || synced || cap<30 ||
        !document.pointerLockElement || document.hidden || activityLimit || menuLimited || last===null)return;
     if(ts-last<Math.max(12,2000/cap))return;
     if(ts-lastLateWake>600)lateWakes=0;
     lastLateWake=ts;
-    if(++lateWakes>=3)precisionRecovery=true;
+    if(++lateWakes>=2)precisionRecovery=true;
   }
   function useFrameClock(cap) {
-    return (!prioritizeInput || precisionRecovery) && !synced && cap>=120 && cap<1000 && !activityLimit && !menuLimited && !document.hidden &&
+    return (!prioritizeInput || precisionRecovery) && !synced && cap>=30 && ((cap>=120 && cap<1000) || typeof window.__KS_FRAME_CLOCK__?.waitPrecise==='function') && !activityLimit && !menuLimited && !document.hidden &&
       document.pointerLockElement && !clockUnavailable && typeof window.__KS_FRAME_CLOCK__?.wait==='function';
   }
   function schedule() {
-    if (delivering || !hasRequests() || paint !== null || timer !== null || taskPending) return;
+    if (!hasRequests() || paint !== null || timer !== null || taskPending) return;
     const cap = effectiveCap;
     // In unlocked Chromium an empty native frame can put the compositor back
     // on its idle cadence. Request one productive native frame near its deadline.
     // At 1000 FPS and above the entire frame budget is at most one millisecond.
     if (!cap) { paint = nativeRAF(onPaint); return; }
-    if ((!synced && cap >= 1000 && !prioritizeInput) || useFrameClock(cap)) { requestPaint(); return; }
-    const lead = synced ? (refresh ? 1000 / refresh : 16.7) : Math.min(1000 / cap, nativeLatency + wakeDelay);
-    const remaining = cap && deadline !== null ? deadline - performance.now() - lead : 0;
+    const precise = useFrameClock(cap);
+    if ((!synced && cap >= 1000 && !prioritizeInput) || (precise && (cap>=120 || deadline===null || deadline-performance.now()<=8))) { requestPaint(); return; }
+    // Following a delayed native grant, do not treat that outlier as spare time
+    // on every subsequent frame. Wake before the deadline without blocking input.
+    const lead = synced ? (refresh ? 1000 / refresh : 16.7) : Math.min(1000 / cap, nativeLatency + (precisionRecovery ? Math.min(wakeDelay, 1) : wakeDelay));
+    const remaining = cap && deadline !== null ? deadline - performance.now() - lead - (precise ? 2 : 0) : 0;
     // Sub-millisecond targets can share a millisecond of timer resolution.
     // Carry fractional deadlines forward instead of blocking inside a repaint.
     const shortPeriod = !synced && prioritizeInput && cap >= 1000;
@@ -106,7 +109,17 @@
         delayedPaint=true;
         requestPaint();
       };
-      if (!synced && cap >= 60 && document.pointerLockElement && window.scheduler?.postTask) {
+      if (!synced && sleep<=32 && document.pointerLockElement && typeof window.__KS_FRAME_CLOCK__?.wake==='function' && !clockUnavailable) {
+        const token = wakeGeneration;
+        taskPending = true;
+        const finishWake = ok => {
+          if (token !== wakeGeneration) return;
+          const timeLeft = due - performance.now();
+          if (!ok && timeLeft > 0) timer = setTimeout(wake, timeLeft);
+          else wake();
+        };
+        window.__KS_FRAME_CLOCK__.wake(sleep).then(finishWake, () => finishWake(false));
+      } else if (!synced && cap >= 60 && document.pointerLockElement && window.scheduler?.postTask) {
         // A short repaint request competes with continuous input on the main
         // thread. Only the request is prioritized. The game still runs in rAF.
         const token = wakeGeneration;
@@ -130,20 +143,22 @@
     // is usable, including an early one after a delayed frame.
     if (cap && !(synced && refresh && cap >= refresh - 0.5)) {
       let clock = synced ? ts : performance.now();
+      const grantTime = clock;
       if (deadline !== null && useFrameClock(cap)) {
-        const wait=Math.min(8,Math.floor(deadline-clock));
+        const precise=typeof window.__KS_FRAME_CLOCK__.waitPrecise === 'function';
+        const wait=Math.min(8,precise ? deadline-clock : Math.floor(deadline-clock));
         if(wait>0) {
           // Sleeping inside the granted frame keeps a continuous sequence of
           // productive repaints during pointer input. Never spin or replay input.
-          if(!window.__KS_FRAME_CLOCK__.wait(wait)) clockUnavailable=true;
+          if(!(precise ? window.__KS_FRAME_CLOCK__.waitPrecise(wait) : window.__KS_FRAME_CLOCK__.wait(wait))) clockUnavailable=true;
           clock=performance.now();
-          if(!clockUnavailable && clock + 1 < deadline) { schedule(); return; }
+          if(!precise && !clockUnavailable && clock + 1 < deadline) { schedule(); return; }
         }
       }
       const period = 1000 / cap;
       const tolerance = synced && refresh ? Math.min(period * 0.45, 450 / refresh) : 0.15;
       if (!synced) {
-        const latency = Math.max(0, Math.min(4 * period, clock - requestedAt));
+        const latency = Math.max(0, Math.min(2 * period, grantTime - requestedAt));
         nativeLatency += (latency - nativeLatency) * 0.25;
       }
       // Some unlocked compositors fall back to desktop cadence after a skipped
@@ -164,6 +179,9 @@
         schedule();
         return;
       }
+      // After a missed deadline a short catch-up interval can follow a long
+      // hitch. Rebase after a complete miss, retaining fractional phase normally.
+      if (!synced && deadline !== null && clock - deadline >= period) deadline = clock;
       deadline ??= clock;
       deadline += Math.max(1, Math.floor((clock + tolerance - deadline) / period) + 1) * period;
     }
@@ -200,7 +218,7 @@
     delivering = false;
     if (!hasRequests()) {
       deadline = null;
-      if (paint !== null) cancel();
+      if (paint !== null || timer !== null || taskPending) cancel();
     } else schedule();
   }
   window.requestAnimationFrame = function(callback) {
@@ -221,6 +239,7 @@
   };
   document.addEventListener('visibilitychange', reset);
   document.addEventListener('pointerlockchange',()=>{clockUnavailable=false;reset();});
+  window.addEventListener?.('focus',()=>{clockUnavailable=false;});
   Object.defineProperty(window, '__KS_FRAME_PACER__', {value: Object.freeze({
     setLimit(n) { if (!valid(n)) return false; if (n !== target) { target = n; reset(); } return true; },
     setInputPriority(value) { if (typeof value === 'boolean' && value !== prioritizeInput) { prioritizeInput = value; reset(); } },
@@ -235,7 +254,7 @@
     getIntervals: () => Array.from({length: count}, (_, i) => intervals[(cursor - count + i + intervals.length) % intervals.length]),
     getStats() {
       const recent = last !== null && performance.now() - last < 1500;
-      return { target, precisionRecovery, effectiveLimit: effectiveCap, menuLimited, activityLimit, nativeWakes, timerWakes, epoch,
+      return { target, precisionRecovery, clockUnavailable, effectiveLimit: effectiveCap, menuLimited, activityLimit, nativeWakes, timerWakes, epoch,
         completedFrames, requestCount: queue.size + Number(firstCallback !== null), averageCallbackFPS: recent && last - first >= 1000 ? Math.round(callbacks * 1000 / (last - first)) : 0,
         estimatedCallbackFPS: recent ? current : 0, estimatedCallbackFrameMs: recent ? frameMs : 0,
         note: 'Page rAF batch rate, measured at native Chromium animation callbacks' };

@@ -38,5 +38,51 @@ assert.throws(()=>rooms([{name:'DM'}]));
  const pop=createService(async url=>{if(url.includes('playerCount'))return '[{"timestamp":"2026-11-21T12:00:00Z","eu":23}]';
    if(url.includes('//eu.'))return '[{"name":"DM","clients":4,"metadata":{},"roomId":"room"}]';throw Error();});
  const {data}=await pop.get('servers');assert.equal(data.regions[0].rooms[0].count,4);assert.equal(data.regions[1].rooms,null);assert.deepEqual(data.sample,[23,null,null,null,null,null]);
+ // Region lookups and the published count sample can all be in flight on match entry.
+ const signals=[];
+ let resumed=false;
+ const moving=createService(async (url,body,headers,signal)=>{
+   if(resumed)return '[]';
+   signals.push(signal);
+   return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error('aborted')),{once:true}));
+ });
+ const loading=moving.get('servers');
+ assert.equal(signals.length,7);
+ moving.setMatchBusy(true);
+ await assert.rejects(loading);
+ assert(signals.every(signal=>signal.aborted));
+ await assert.rejects(moving.get('latency','eu'));
+ assert.equal(signals.length,7);
+ resumed=true;
+ moving.setMatchBusy(false);
+ assert.equal((await moving.get('servers')).data.regions.length,6);
+ // Exercise the default streaming fetch path against a slow local HTTP response.
+ const http=require('node:http');
+ let opened,closed;
+ const started=new Promise(resolve=>{opened=resolve;});
+ const disconnected=new Promise(resolve=>{closed=resolve;});
+ const server=http.createServer((_req,res)=>{
+   res.writeHead(200,{'Content-Type':'application/json'});res.write('[');
+   res.once('close',closed);opened();
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const realFetch=global.fetch;
+ try {
+   global.fetch=(_url,options)=>realFetch('http://127.0.0.1:'+server.address().port,options);
+   const transport=createService(),reading=transport.get('latency','eu');
+   await started;
+   transport.setMatchBusy(true);
+   await assert.rejects(reading);
+   let timeout;
+   try {
+     await Promise.race([disconnected,new Promise((_,reject)=>{
+       timeout=setTimeout(()=>reject(Error('Stats connection stayed open during match')),2000);
+     })]);
+   } finally {clearTimeout(timeout);}
+ } finally {
+   global.fetch=realFetch;
+   server.closeAllConnections();
+   await new Promise(resolve=>server.close(resolve));
+ }
  console.log('PASS public route reader, independent market variants, room counts, cache, stale fallback and query boundaries');
 })().catch(e=>{console.error(e);process.exitCode=1;});

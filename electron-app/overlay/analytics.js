@@ -16,7 +16,12 @@
   function dayKey(date) {
     return [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
   }
+  let idleSave = null;
   function flush() {
+    if (idleSave !== null) {
+      window.cancelIdleCallback(idleSave);
+      idleSave = null;
+    }
     const sessions = data.sessions.filter(s => s.start !== current.start);
     if (current.match || current.menu) sessions.push(current);
     data.sessions = sessions.slice(-200);
@@ -39,7 +44,11 @@
       }
     }
     last = now;
-    if (now-saved >= 30000) flush();
+    if (now-saved >= 30000 && idleSave === null) {
+      if (scene === 'match' && active && typeof window.requestIdleCallback === 'function') {
+        idleSave = window.requestIdleCallback(() => { idleSave = null; flush(); }, {timeout:5000});
+      } else flush();
+    }
   }
   runtime.on('refresh',() => {
     tick();

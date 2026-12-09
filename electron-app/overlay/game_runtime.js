@@ -78,9 +78,18 @@
       hudTimer=setTimeout(()=>{hudTimer=null;if(started&&!document.hidden && !document.documentElement.hasAttribute('data-ks-ultra-low') && scene==='match' && location.pathname===path){
         // The periodic scan rebinds replaced HUD fields. Score mutations only
         // read the nodes already selected for this match.
-        const values=Object.fromEntries(hudTargets.map(([key,el])=>[key,
-          el?.isConnected && el.getClientRects().length && getComputedStyle(el).visibility==='visible' ? number(el) : null]));
-        if(Object.keys(statsSelectors).some(key=>values[key]!==snapshot.stats[key])){
+        let values = null;
+        for (const [key,el] of hudTargets) {
+          let value = el?.isConnected ? number(el) : null;
+          // Games can rewrite identical score text every frame. Rediscovery
+          // tracks visibility; only a new score needs a visibility check here.
+          if (value === snapshot.stats[key]) continue;
+          if (value !== null && (!el.getClientRects().length || getComputedStyle(el).visibility !== 'visible')) value = null;
+          if (value === snapshot.stats[key]) continue;
+          values ??= {...snapshot.stats};
+          values[key] = value;
+        }
+        if (values) {
           snapshot={...snapshot,stats:values};
           emit('stats',{...values,source:'visible Kirka HUD'});
         }
@@ -115,13 +124,35 @@
     const signature=Object.entries(supported).map(([key,val])=>key+':'+(val?'1':'0')).join('|');
     return {signature,supported,missing,diagnostics:missing.map(x=>'Kirka UI selector absent: '+x)};
   }
-  let nextHudDiscovery=0;
+  let nextHudDiscovery=0, nextField=0;
+  const hudFields=Object.entries(statsSelectors);
   function periodicUpdate(){
     // The score and feed observers remain live while the pointer is locked.
     // Keep subscribers ticking, but avoid rediscovering the whole HUD each second.
     if(scene==='match' && document.pointerLockElement?.id==='game' && path===location.pathname &&
-       performance.now()<nextHudDiscovery && !hudTargets.some(([,el])=>el&&!el.isConnected)){
-      if(!document.hidden)emit('refresh',{scene});
+       !document.hidden && !resultDialog()){
+      if(hudTargets.length){
+        // Recheck one field per tick. Missing or remounted fields still recover
+        // without querying every HUD selector and capability in a single frame.
+        const index=nextField++ % hudFields.length;
+        const [key,selector]=hudFields[index];
+        const node=visible([selector]);
+        if(node!==hudTargets[index][1]){
+          const targets=hudTargets.slice();
+          targets[index]=[key,node];
+          observeStats(targets);
+        }
+        const value=number(node);
+        if(snapshot.stats[key]!==value){
+          snapshot={...snapshot,stats:{...snapshot.stats,[key]:value}};
+          emit('stats',{...snapshot.stats,source:'visible Kirka HUD'});
+        }
+        if(performance.now()>=nextHudDiscovery){
+          attachFeeds();
+          nextHudDiscovery=performance.now()+4000;
+        }
+      }
+      emit('refresh',{scene});
       return;
     }
     update();

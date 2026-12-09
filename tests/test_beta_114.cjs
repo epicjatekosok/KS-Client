@@ -11,7 +11,7 @@ const ui=read('electron-app/overlay/overlay.js');
 const pacer=read('electron-app/overlay/frame_pacer.js');
 const workflow=read('.github/workflows/windows-build.yml');
 assert(ui.includes("const CLIENT_VERSION='1.0.66'"));
-for(const cap of [30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,1000,2000])
+for(const cap of [30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,600,1000,2000])
   assert(ui.match(/const fpsOptions=\[([^\]]+)/)[1].split(',').map(Number).includes(cap));
 assert(ui.includes('canvas.width!==Math.round(width*dpr)'));
 assert(ui.includes('style.backdropFilter=\'none\''));
@@ -145,7 +145,7 @@ win.cancelAnimationFrame(pending);
 
 for (const hz of [60,75,120,144,165,180,200,240,280,300,360,480,540]) {
   p.setRefreshRate(hz);
-  for (const cap of [0,30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,1000,137]) {
+  for (const cap of [0,30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,600,1000,137]) {
     p.setLimit(cap);
     deliveries=0;
     pending=win.requestAnimationFrame(game);
@@ -154,7 +154,7 @@ for (const hz of [60,75,120,144,165,180,200,240,280,300,360,480,540]) {
     assert(Math.abs(deliveries/3-Math.min(hz,cap||hz))<=1,JSON.stringify({hz,cap,deliveries}));
   }
 }
-console.log('PASS 221 monitor/target combinations on simulated native clocks (60–540 Hz)');
+console.log('PASS 234 monitor/target combinations on simulated native clocks (60–540 Hz)');
 
 // A game that requests its successor at the start of its drawing work should
 // already have a native repaint pending. Cancelling it must leave no idle wake.
