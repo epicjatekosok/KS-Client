@@ -1,5 +1,9 @@
 # KS Client
 
+## Beta 1.0.67
+
+- The desktop health and stamina bars limit intermediate width changes to about 60 per second. Automatic installer transfers wait for the lobby, and entering a match with input priority enabled interrupts an automatic release lookup.
+
 ## Beta 1.0.66
 
 Reduced periodic HUD discovery during play, made the lobby HTTP probe manual, and reduced DOM work in native and KS settings. [Release notes](RELEASE_BETA_166_EN.md)

@@ -1,8 +1,8 @@
-# KS Client Beta 1.0.66
+# KS Client Beta 1.0.67
 
 This release ships Electron only. Older engine selections open Electron automatically. The previous releases below are historical.
 
-[Beta 1.0.66 release notes](RELEASE_BETA_166_EN.md)
+[Beta 1.0.67 release notes](RELEASE_BETA_167_EN.md)
 
 # KS Client Beta 1.0.14 — new FPS limits, CEF fullscreen and Settings languages
 

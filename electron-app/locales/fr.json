@@ -1,4 +1,5 @@
 {
+  "Health and stamina bars animate at about 60 updates per second. Automatic installer downloads wait until after the match.": "Les jauges de santé et d’endurance sont animées à environ 60 mises à jour par seconde. Le téléchargement automatique du programme d’installation attend la fin de la partie.",
   "Updated match frame pacing, spread out HUD checks and stopped public Stats transfers during matches.": "La cadence des images en partie a été ajustée, les vérifications du HUD sont réparties et les transferts de statistiques publiques sont suspendus pendant les matchs.",
   "Mouse look input": "Entrée souris pour la caméra",
   "Takes effect when you next click into the match.": "Prend effet au prochain clic dans la partie.",

@@ -1,4 +1,5 @@
 {
+  "Health and stamina bars animate at about 60 updates per second. Automatic installer downloads wait until after the match.": "स्वास्थ्य और स्टैमिना बार का एनिमेशन प्रति सेकंड लगभग 60 बार अपडेट होता है। इंस्टॉलर का स्वचालित डाउनलोड मैच खत्म होने तक रुका रहता है।",
   "Updated match frame pacing, spread out HUD checks and stopped public Stats transfers during matches.": "मैच में फ़्रेम के समय को समायोजित किया गया है। HUD की जाँच अलग-अलग समय पर होती है और मैच के दौरान सार्वजनिक आँकड़ों का डाउनलोड रुक जाता है।",
   "Mouse look input": "कैमरा घुमाने के लिए माउस इनपुट",
   "Takes effect when you next click into the match.": "अगली बार मैच में क्लिक करने पर लागू होगा।",

@@ -1,4 +1,5 @@
 {
+  "Health and stamina bars animate at about 60 updates per second. Automatic installer downloads wait until after the match.": "Las barras de salud y resistencia se animan con unas 60 actualizaciones por segundo. La descarga automática del instalador espera a que termine la partida.",
   "Updated match frame pacing, spread out HUD checks and stopped public Stats transfers during matches.": "Se ajustó el ritmo de los fotogramas, se distribuyeron las comprobaciones del HUD y se suspenden las descargas de estadísticas públicas durante las partidas.",
   "Mouse look input": "Entrada del ratón para la cámara",
   "Takes effect when you next click into the match.": "Se aplica la próxima vez que hagas clic en la partida.",

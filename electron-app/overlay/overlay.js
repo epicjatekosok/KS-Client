@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.66 – Electron unified game overlay. */
+/* KS Client Beta 1.0.67 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.66';
+  const CLIENT_VERSION='1.0.67';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -2596,6 +2596,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.67',en:["Health and stamina bars animate at about 60 updates per second. Automatic installer downloads wait until after the match."],hu:["Az életerő- és állóképességsáv animációja másodpercenként körülbelül 60-szor frissül. Az automatikus telepítőletöltés a meccs végéig vár."]},
     {v:'Beta 1.0.66',en:['Updated match frame pacing, spread out HUD checks and stopped public Stats transfers during matches.'],hu:['Javult a meccs képkockaütemezése, a HUD ellenőrzése több képkockára oszlik, és meccs közben szünetel a nyilvános statisztikák letöltése.']},
     {v:'Beta 1.0.65',en:['Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.'],hu:['Kevesebb HUD-ellenőrzés és háttérkérés meccs közben. A játék Esc-menüjére is érvényes a beállítások FPS-korlátja.']},
     {v:'Beta 1.0.64',en:['Balanced uses native resolution. Fixed first fullscreen startup and desktop shortcut placement.'],hu:['A Balanced natív felbontást használ. Javult a teljes képernyős indítás és az asztali parancsikon helye.']},

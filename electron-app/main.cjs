@@ -1,5 +1,5 @@
 'use strict';
-// KS Client Beta 1.0.66: real Electron host. No WebView2 dependency.
+// KS Client Beta 1.0.67: real Electron host. No WebView2 dependency.
 const { app, BrowserWindow, ipcMain, screen, dialog, session, shell } = require('electron');
 const {execFile,spawn}=require('node:child_process');
 const fs = require('node:fs');
@@ -12,7 +12,7 @@ if (probeArg) {
   graphicsHost.runProbe(app,BrowserWindow,probeArg.slice('--ks-probe-angle='.length));
   return;
 }
-const APP_VERSION = 'Beta 1.0.66';
+const APP_VERSION = 'Beta 1.0.67';
 const GAME = 'https://kirka.io/';
 const STATS = 'https://kirka-stats.lovable.app/';
 const CLANS = 'https://kirka-clan-tracker-notpro9.lovable.app/';
@@ -23,7 +23,7 @@ const ROOT = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppDa
 const PROFILE = path.join(ROOT,'ElectronProfile');
 const PREFS_FILE = path.join(ROOT, 'browser-settings.json');
 const UPDATE_PREFS_FILE = path.join(ROOT, 'updater-preferences.json');
-const LOG_FILE = path.join(ROOT, 'electron-1.0.66.log');
+const LOG_FILE = path.join(ROOT, 'electron-1.0.67.log');
 fs.mkdirSync(ROOT,{recursive:true});
 fs.mkdirSync(PROFILE,{recursive:true});
 app.setPath('userData', PROFILE);
@@ -213,7 +213,7 @@ function updateSplashStatus(status){
 function emitUpdateStatus(payload){
   if(!payload || typeof payload!=='object'||Array.isArray(payload))return;
   const safe={state:String(payload.state||'error').slice(0,40),
-      current:String(payload.current||'1.0.66').slice(0,40),
+      current:String(payload.current||'1.0.67').slice(0,40),
       version:String(payload.version||'').slice(0,40),
       channel:String(payload.channel||nativeUpdatePreferences.channel).slice(0,12),
       message:String(payload.message||'').slice(0,380),
@@ -261,6 +261,7 @@ function execUpdater(args,callback,onProgress){
   return worker;
 }
 let matchBusy=false, manualInstallPending=false, startupWorker=null;
+let automaticLookup=null;
 const startupUpdatesAllowed=()=>!legacyWindows&&!skipStartupUpdate&&!safeMode&&!switchToken;
 function automaticDownloadEnabled(channel){
   const prefs=nativeUpdatePreferences;
@@ -282,7 +283,9 @@ function queueBackgroundDownload(result){
   prefetch.queue(result.channel,()=>emitUpdateStatus({...result,cached:true,message:'Verified update downloaded.'}));
 }
 function refreshUpdateBlocking(){
-  prefetch.setBlocked(manualInstallPending || (matchBusy && nativeUpdatePreferences.prioritizeMatchInput));
+  // An automatic installer transfer competes with the match connection even
+  // when the player prefers the regular frame timing policy.
+  prefetch.setBlocked(manualInstallPending || matchBusy);
 }
 // Hold the game window until the verified installer has actually started.
 // A failed lookup can still open the current version. A failed installation
@@ -314,12 +317,16 @@ async function checkBeforeOpeningGame(){
 }
 function setMatchBusy(playing){
   matchBusy=playing;
+  if(playing && nativeUpdatePreferences.prioritizeMatchInput && automaticLookup?.worker && !automaticLookup.cancelled){
+    automaticLookup.cancelled=automaticLookup.worker.kill();
+    if(automaticLookup.cancelled){lastAutoUpdateCheck=0;deferredAutoCheck=true;}
+  }
   statsService.setMatchBusy(playing);
   refreshUpdateBlocking();
   resumeAutoCheck();
 }
 function resumeAutoCheck(){
-  if(!deferredAutoCheck || (matchBusy && nativeUpdatePreferences.prioritizeMatchInput))return;
+  if(!deferredAutoCheck || updateCheckInProgress || (matchBusy && nativeUpdatePreferences.prioritizeMatchInput))return;
   deferredAutoCheck=false;
   if(nativeUpdatePreferences.automatic)
     checkKSUpdate(nativeUpdatePreferences.channel,true,nativeUpdatePreferences.autoDownload);
@@ -332,12 +339,18 @@ function checkKSUpdate(channel,automatic,autoDownload){
   if(automatic)lastAutoUpdateCheck=Date.now();
   updateCheckInProgress=true;
   emitUpdateStatus({state:'checking',message:'Checking GitHub for updates…'});
-  execUpdater(['--ks-update-check','--channel='+channel],(err,result)=>{
+  const lookup=automatic ? (automaticLookup={worker:null,cancelled:false}) : null;
+  const worker=execUpdater(['--ks-update-check','--channel='+channel],(err,result)=>{
     updateCheckInProgress=false;
+    if(lookup){
+      automaticLookup=null;
+      if(lookup.cancelled){resumeAutoCheck();return;}
+    }
     if(err){emitUpdateStatus({state:'error',message:err.message});return;}
     emitUpdateStatus(result);
     if(automatic&&autoDownload)queueBackgroundDownload({...result,channel});
   });
+  if(lookup)lookup.worker=worker;
 }
 async function installKSUpdate(channel,language){
   if(legacyWindows||!win||manualInstallPending)return;
@@ -639,7 +652,7 @@ function createWindow(){
     if(switchProbe)return;
     if(!validURL(win.webContents.getURL()))return;
     // Frame pacer is also installed at document start by preload where possible.
-    // The overlay runs after the page DOM exists, retaining its 1.0.66 settings UI.
+    // The overlay runs after the page DOM exists, retaining its 1.0.67 settings UI.
     try{
       // Let Kirka's original email/password and OAuth buttons handle their
       // own events without any injected KS listeners or render hooks.

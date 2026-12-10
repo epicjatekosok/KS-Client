@@ -1,3 +1,8 @@
+/* Kirka's desktop fills transition over 600 ms and 300 ms. Limit their
+   intermediate widths to about 60 updates/s on an unlocked renderer. */
+.desktop-game-interface .cont-endurance > .endurance-progress { transition-timing-function:steps(36, end); }
+.desktop-game-interface .cont-hp > .hp-progress { transition-timing-function:steps(18, end); }
+
 /* Kirka's native UI consumes these aliases. KS overlays use the shared palette directly. */
 html[data-ks-game-theme] {
   --ks-game-accent: var(--ks-visual-accent);

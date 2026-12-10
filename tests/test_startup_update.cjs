@@ -60,7 +60,7 @@ function start(preferences = {}) {
 
 {
   const workers=[], statsTransitions=[];
-  const controls={matchBusy:true,deferredAutoCheck:false,legacyWindows:false,updateCheckInProgress:false,lastAutoUpdateCheck:0,
+  const controls={matchBusy:true,deferredAutoCheck:false,legacyWindows:false,updateCheckInProgress:false,lastAutoUpdateCheck:0,automaticLookup:null,
     nativeUpdatePreferences:{automatic:true,prioritizeMatchInput:true,channel:'beta',autoDownload:true},
     statsService:{setMatchBusy(playing){statsTransitions.push(playing);}},
     refreshUpdateBlocking(){},emitUpdateStatus(){},execUpdater:args=>workers.push(args)};
@@ -74,4 +74,28 @@ function start(preferences = {}) {
   controls.setMatchBusy(false);
   assert.equal(workers.length,1);
   assert.deepEqual(statsTransitions,[true,false,false]);
+}
+
+{
+  const workers=[],blocked=[];
+  const controls={matchBusy:false,manualInstallPending:false,automaticLookup:null,deferredAutoCheck:false,
+    legacyWindows:false,updateCheckInProgress:false,lastAutoUpdateCheck:0,
+    nativeUpdatePreferences:{automatic:true,prioritizeMatchInput:true,channel:'beta',autoDownload:true},
+    statsService:{setMatchBusy(){}},prefetch:{setBlocked:v=>blocked.push(v)},emitUpdateStatus(){},queueBackgroundDownload(){},
+    execUpdater(args,done){const w={done,killed:0,kill(){this.killed++;return true;}};workers.push(w);return w;}};
+  runInNewContext(main.slice(main.indexOf('function refreshUpdateBlocking'),main.indexOf('// Hold the game window'))+
+    main.slice(main.indexOf('function setMatchBusy'),main.indexOf('async function installKSUpdate')),controls);
+  controls.checkKSUpdate('beta',true,true);
+  controls.setMatchBusy(true);controls.setMatchBusy(true);controls.setMatchBusy(false);
+  assert.equal(workers[0].killed,1);
+  assert.equal(workers.length,1);
+  workers[0].done(Error('cancelled'));
+  assert.equal(workers.length,2);
+  workers[1].done(null,{state:'current'});
+  controls.nativeUpdatePreferences.prioritizeMatchInput=false;
+  controls.setMatchBusy(true);
+  assert.equal(blocked.at(-1),true);
+  controls.checkKSUpdate('beta',false,false);
+  controls.setMatchBusy(true);
+  assert.equal(workers.at(-1).killed,0);
 }
