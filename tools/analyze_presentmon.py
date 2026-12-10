@@ -25,7 +25,10 @@ def summarize(stream, pid, swapchain):
     columns = set(reader.fieldnames or ())
     if not {'Application', 'ProcessID', 'SwapChainAddress'} <= columns:
         raise ValueError('Missing process or swap chain columns')
-    display = 'DisplayedTime' if 'DisplayedTime' in columns else 'MsBetweenDisplayChange'
+    # PresentMon 2.x --v1_metrics spells the interval headings with a lowercase ms.
+    names = {name.casefold(): name for name in columns if name}
+    present = names.get('msbetweenpresents')
+    display = names.get('displayedtime') or names.get('msbetweendisplaychange')
     presented, displayed = [], []
     dropped = 0 if 'Dropped' in columns else None
     matched = 0
@@ -35,7 +38,7 @@ def summarize(stream, pid, swapchain):
         if PureWindowsPath(row['Application']).name.lower() not in ENGINES:
             raise ValueError('Select the KS Electron process')
         matched += 1
-        dt = interval(row, 'MsBetweenPresents')
+        dt = interval(row, present)
         if dt is not None:
             presented.append(dt)
         if (row.get('Dropped') or '').lower() in ('1', 'true'):

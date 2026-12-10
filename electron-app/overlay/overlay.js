@@ -5599,23 +5599,29 @@
   // DOM text carrying an FPS label; never infer it from rAF callback counts.
   let gameHUDValue = null;
   let gameHUDReadAt = -Infinity;
+  let fpsElement=null;
+  const fpsSelector='[id*="fps" i], [class*="fps" i], [data-testid*="fps" i], [aria-label*="fps" i]';
+  function hudFPS(el){
+    const text=String(el.textContent||el.getAttribute('aria-label')||'').trim().slice(0,80);
+    const match=text.match(/(?:\bFPS\s*[:=]?\s*(\d{1,4})(?!\d))|(?:(\d{1,4})\s*FPS\b)/i);
+    const value=match && Number(match[1]||match[2]);
+    return value && el.getClientRects().length ? value : null;
+  }
   function readGameHUDValue() {
-    if(!isGamePage) return null;
-    let value=null;
-    try {
-      const items=document.querySelectorAll('[id*="fps" i], [class*="fps" i], [data-testid*="fps" i], [aria-label*="fps" i]');
-      for(let i=0;i<Math.min(items.length,50);i++) {
-        const el=items[i];
-        if(host.contains(el) || el.closest('#ks-client-root'))continue;
-        if(!el.getClientRects().length)continue;
-        const content=String(el.textContent||el.getAttribute('aria-label')||'').trim().slice(0,80);
-        const match=content.match(/(?:\bFPS\s*[:=]?\s*(\d{1,4})(?!\d))|(?:(\d{1,4})\s*FPS\b)/i);
-        if(!match)continue;
-        const v=Number(match[1]||match[2]);
-        if(v>=1 && v<=9999){value=v;break;}
-      }
-    } catch(_) { /* DOM/HTML FPS is optional. */ }
-    return value;
+    if(!isGamePage)return null;
+    if(fpsElement?.isConnected && fpsElement.matches(fpsSelector)){
+      const value=hudFPS(fpsElement);
+      if(value!==null)return value;
+    }
+    fpsElement=null;
+    const items=document.querySelectorAll(fpsSelector);
+    for(let i=0;i<Math.min(items.length,50);i++){
+      const el=items[i];
+      if(host.contains(el)||el.closest('#ks-client-root'))continue;
+      const value=hudFPS(el);
+      if(value!==null){fpsElement=el;return value;}
+    }
+    return null;
   }
   let measurementHandle=null, historyEpoch=-1, historySource='';
   function syncSampleHistory(measured){
@@ -5817,7 +5823,7 @@
   window.addEventListener('focus',syncActivityLimit);
   window.addEventListener('blur',syncActivityLimit);
   document.addEventListener('pointerlockchange',syncActivityLimit);
-  window.__KS_GAME_RUNTIME__?.on('scene',()=>{syncMatchFPS();syncTimingCapture();syncActivityLimit();});
+  window.__KS_GAME_RUNTIME__?.on('scene',()=>{syncMatchFPS();syncMeasurement();});
   window.__KS_GAME_RUNTIME__?.on('route',syncActivityLimit);
   window.__KS_GAME_RUNTIME__?.on('refresh',()=>{syncCrosshair();sampleAdaptiveResolution();});
   function showAccountHelpDialog() {

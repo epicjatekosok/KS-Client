@@ -10,7 +10,7 @@ with sync_playwright() as pw:
     page.route('https://kirka.io/**', lambda route: route.fulfill(body='<body><div class="interface"></div></body>', content_type='text/html'))
     page.goto('https://kirka.io/')
     page.evaluate("""localStorage.setItem('ksclient.settings.alpha', JSON.stringify({
-        showFPS:true, killStyle:'Ripple', killSize:56, killDuration:920, markerStyle:'Diamond', shotStyle:'Fire',
+        showFPS:true, fpsSource:'kirka-hud', killStyle:'Ripple', killSize:56, killDuration:920, markerStyle:'Diamond', shotStyle:'Fire',
         trailStyle:'Solid', trailColor:'#00cbff', damageStyle:'Solid', damageMotion:'Game', damageColor:'#00ff00', damageFont:'Georgia', damageSize:166, damageWeight:700,
         damageOutlineColor:'#161616', damageOutlineWidth:0, damageShadow:0, damageGlow:0, damageOpacity:100, damageSecondColor:'#ffffff'
     }));window.__KS_NATIVE__={post:()=>{}}""")
@@ -28,6 +28,19 @@ with sync_playwright() as pw:
     assert not fps.is_visible()
     page.evaluate("document.getElementById('join-btn').remove();__KS_GAME_RUNTIME__.refresh()")
     assert fps.is_visible()
+    page.evaluate("""() => {document.querySelector('.game-interface').insertAdjacentHTML('beforeend','<b class="game-fps">431 FPS</b>');
+        const originalQuery=document.querySelectorAll.bind(document);window.fpsSearches=0;
+        document.querySelectorAll=function(selector){
+          if(selector.includes('[id*="fps"'))fpsSearches++;
+          return originalQuery(selector);
+        };}""")
+    page.wait_for_function("document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-fps').textContent.includes('431')")
+    baseline_searches=page.evaluate("fpsSearches")
+    page.evaluate("document.querySelector('.game-fps').textContent='579 FPS'")
+    page.wait_for_function("document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-fps').textContent.includes('579')")
+    assert page.evaluate('fpsSearches')==baseline_searches
+    page.evaluate("document.querySelector('.game-fps').outerHTML='<b class=game-fps>602 FPS</b>'")
+    page.wait_for_function("document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-fps').textContent.includes('602')")
     page.evaluate("document.querySelector('.icon-red').nextSibling.data='3'")
     page.wait_for_timeout(90)
     assert page.get_by_text('◎', exact=True).count() == 0
@@ -81,6 +94,10 @@ with sync_playwright() as pw:
         void main(){gl_FragColor = vec4(1.0, 1.0, 1.0, vAlpha);}"""
     assert page.evaluate("""([vs,fs])=>{
         const gl=document.querySelector('#game').getContext('webgl',{premultipliedAlpha:false});
+        let shaderQueries=0;
+        for(const name of ['getShaderSource','getShaderParameter']){
+            const original=gl[name].bind(gl);gl[name]=(...args)=>{shaderQueries++;return original(...args);};
+        }
         const p=gl.createProgram();for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
             const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);gl.attachShader(p,s);}
         gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
@@ -88,7 +105,7 @@ with sync_playwright() as pw:
         gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
         const loc=gl.getAttribLocation(p,'point');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
         gl.drawArrays(gl.TRIANGLES,0,3);const px=new Uint8Array(4);gl.readPixels(75,60,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
-        return px[2]>200 && px[0]<10 && px[3]>15;
+        return shaderQueries===0 && px[2]>200 && px[0]<10 && px[3]>15;
     }""",[vertex,fragment])
     page.evaluate("""document.body.insertAdjacentHTML('beforeend','<section class=\"end-modal\">Results</section>');__KS_GAME_RUNTIME__.refresh()""")
     assert not fps.is_visible()

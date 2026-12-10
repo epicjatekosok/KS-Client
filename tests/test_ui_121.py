@@ -62,7 +62,7 @@ def run(browser,engine):
     with TemporaryDirectory() as folder:
         capture=Path(folder)/'match.csv'
         report=Path(folder)/'match.json'
-        capture.write_text('Application,ProcessID,SwapChainAddress,MsBetweenPresents,MsBetweenDisplayChange,Dropped\n'
+        capture.write_text('Application,ProcessID,SwapChainAddress,msBetweenPresents,msBetweenDisplayChange,Dropped\n'
                            'KSClientGame.exe,42,0xabc,4,8,0\n')
         subprocess.run([sys.executable,str(root/'tools/analyze_presentmon.py'),str(capture),'--pid','42',
                         '--swapchain','0xabc','--output',str(report)],check=True,capture_output=True)

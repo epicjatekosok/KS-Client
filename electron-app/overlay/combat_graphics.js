@@ -171,22 +171,40 @@
         finally{gl.uniform1f(holeUniform,0);}
       };
     }
+    // The game supplies these values when creating its shaders. Retain them
+    // for the lifetime of each shader, including shaderSource replacements.
+    const shaderInfo=new WeakMap();
+    const create=gl.createShader.bind(gl), source=gl.shaderSource.bind(gl);
+    gl.createShader=function(type){
+      const shader=create(...arguments);
+      if(shader && (type===gl.VERTEX_SHADER || type===gl.FRAGMENT_SHADER))shaderInfo.set(shader,{type,text:null});
+      return shader;
+    };
+    gl.shaderSource=function(shader,text){
+      source(...arguments);
+      const info=shaderInfo.get(shader);
+      if(info)info.text=typeof text==='string'?text:null;
+    };
     const link=gl.linkProgram.bind(gl);
     gl.linkProgram=function(program){
-      const shaders=gl.getAttachedShaders(program)||[];
-      const vertex=shaders.find(s=>gl.getShaderParameter(s,gl.SHADER_TYPE)===gl.VERTEX_SHADER);
-      const fragment=shaders.find(s=>gl.getShaderParameter(s,gl.SHADER_TYPE)===gl.FRAGMENT_SHADER);
-      const vs=vertex && gl.getShaderSource(vertex), fs=fragment && gl.getShaderSource(fragment);
+      let vertex, fragment, vs, fs;
+      for(const shader of gl.getAttachedShaders(program)||[]){
+        const info=shaderInfo.get(shader);
+        const type=info?.type ?? gl.getShaderParameter(shader,gl.SHADER_TYPE);
+        const text=info?.text ?? gl.getShaderSource(shader);
+        if(type===gl.VERTEX_SHADER){vertex=shader;vs=text;}
+        if(type===gl.FRAGMENT_SHADER){fragment=shader;fs=text;}
+      }
       holeUniforms.delete(program);
       const art=vs && fs && (tracerSources(vs,fs) || damageSources(vs,fs) || (gl.drawElementsInstanced && holeSources(vs,fs)));
       if(!art)return link(program);
       const replacements=[];
       try{
-        for(const [old,type,source] of [[vertex,gl.VERTEX_SHADER,art.vertex],[fragment,gl.FRAGMENT_SHADER,art.fragment]]){
+        for(const [old,type,text,original] of [[vertex,gl.VERTEX_SHADER,art.vertex,vs],[fragment,gl.FRAGMENT_SHADER,art.fragment,fs]]){
+          if(text===original)continue;
           const shader=gl.createShader(type);
           if(!shader)return link(program);
-          replacements.push([old,shader]);gl.shaderSource(shader,source);gl.compileShader(shader);
-          if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))return link(program);
+          replacements.push([old,shader]);source(shader,text);gl.compileShader(shader);
         }
         for(const [old,shader] of replacements){gl.detachShader(program,old);gl.attachShader(program,shader);}
         link(program);
