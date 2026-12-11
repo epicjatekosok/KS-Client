@@ -2904,16 +2904,33 @@
   // Only the edge style needs viewport geometry. Kirka already stores the
   // visible bearing in the SVG group's transform.
   let edgeSvg=null,edgeObserver=null,edgeResize=null;
-  function placeEdge(group) {
-    const path=group.querySelector(':scope > path'), m=group.getScreenCTM();
-    if(!path || !m)return;
-    const rect=edgeSvg.parentElement.getBoundingClientRect();
+  function edgeDistance(m,rect) {
     const cx=m.a*100+m.c*100+m.e,cy=m.b*100+m.d*100+m.f;
     const dx=-m.c,dy=-m.d;
     const horizontal=Math.abs(dx)<1e-6?Infinity:((dx>0?rect.right:rect.left)-cx)/dx;
     const vertical=Math.abs(dy)<1e-6?Infinity:((dy>0?rect.bottom:rect.top)-cy)/dy;
-    const distance=Math.min(horizontal,vertical);
-    if(Number.isFinite(distance) && distance>0)path.style.setProperty('--ks-indicator-edge',(94-distance)+'px');
+    return Math.min(horizontal,vertical);
+  }
+  function refreshEdges() {
+    if(!edgeSvg?.isConnected)return;
+    const groups=edgeSvg.querySelectorAll('g.damage-group');
+    if(!groups.length)return;
+    // One viewport read per batch. A path write can force the next matrix
+    // read to synchronously update the SVG layout during a camera turn.
+    const rect=edgeSvg.parentElement.getBoundingClientRect();
+    const distances=Array.from(groups,group=>{
+      const matrix=group.getScreenCTM();
+      return matrix ? edgeDistance(matrix,rect) : null;
+    });
+    groups.forEach((group,index)=>{
+      const distance=distances[index];
+      if(!Number.isFinite(distance) || distance<=0)return;
+      const path=group.querySelector(':scope > path');
+      const shift=(94-distance)+'px';
+      if(path && path.style.getPropertyValue('--ks-indicator-edge')!==shift){
+        path.style.setProperty('--ks-indicator-edge',shift);
+      }
+    });
   }
   function bindEdge() {
     if(gameVisualsEnabled()&&state.indicatorStyle==='Screen Edge' && edgeSvg?.isConnected)return;
@@ -2921,11 +2938,10 @@
     if(!gameVisualsEnabled()||state.indicatorStyle!=='Screen Edge')return;
     edgeSvg=document.querySelector('.damage-indicator-container svg.damage-svg[viewBox="0 0 200 200"]');
     if(!edgeSvg)return;
-    const refresh=()=>edgeSvg?.querySelectorAll('g.damage-group').forEach(placeEdge);
-    edgeObserver=new MutationObserver(refresh);
+    edgeObserver=new MutationObserver(refreshEdges);
     edgeObserver.observe(edgeSvg,{childList:true,subtree:true,attributes:true,attributeFilter:['transform']});
-    edgeResize=new ResizeObserver(refresh);edgeResize.observe(edgeSvg.parentElement);
-    refresh();
+    edgeResize=new ResizeObserver(refreshEdges);edgeResize.observe(edgeSvg.parentElement);
+    refreshEdges();
   }
   function configureIndicator() {
     const style=gameVisualsEnabled()?state.indicatorStyle:'Game';
@@ -4370,7 +4386,12 @@
     image.decode().then(()=>{
       if(generation!==markerGeneration)return;
       const selector='.hitmark-cont .hitmark:has(>svg)';
-      markerSheet.textContent='@keyframes ks-marker-motion{'+frames+'}'+selector+'>svg{visibility:hidden!important}'+selector+'::after{content:"";position:absolute;left:50%;top:50%;translate:-50% -50%;pointer-events:none;width:'+size+'px;height:'+size+'px;background:center/contain no-repeat url("'+url+'");animation:ks-marker-motion '+bound(state.markerDuration,40,1000,220)+'ms linear both}';
+      // The hidden native arms still animate unless explicitly stopped.
+      // Keep the SVG's dimensions and the marker container's fade timing.
+      markerSheet.textContent='@keyframes ks-marker-motion{'+frames+'}'+
+        selector+'>svg{visibility:hidden!important}'+
+        selector+'>svg .hm-arm{animation:none!important}'+
+        selector+'::after{content:"";position:absolute;left:50%;top:50%;translate:-50% -50%;pointer-events:none;width:'+size+'px;height:'+size+'px;background:center/contain no-repeat url("'+url+'");animation:ks-marker-motion '+bound(state.markerDuration,40,1000,220)+'ms linear both}';
       document.head.append(markerSheet);
     }).catch(()=>{});
   }

@@ -48,13 +48,24 @@ with sync_playwright() as pw:
     page.locator('#ks-close').click()
     read_pref = "(key)=>JSON.parse(localStorage.getItem('ksclient.settings.alpha'))[key]"
     assert page.evaluate(read_pref,'markerStyle')=='Heart'
-    page.evaluate("""document.body.insertAdjacentHTML('beforeend','<div class="hitmark-cont"><div class="hitmark"><svg width="25" height="25"></svg></div></div>')""")
+    page.add_style_tag(content="""
+        @keyframes gap { to { transform: translateX(4px); } }
+        @keyframes fade { to { opacity: .5; } }
+        .hm-arm { animation: gap 1s infinite; }
+        .hitmark { animation: fade 1s infinite; }
+    """)
+    page.evaluate("""document.body.insertAdjacentHTML('beforeend','<div class="hitmark-cont"><div class="hitmark"><svg width="25" height="25"><line class="hm-arm"/></svg></div></div>')""")
+    arm = page.locator('.hitmark .hm-arm')
+    expect(arm).to_have_css('animation-name','gap')
     read_art = "getComputedStyle(document.querySelector('.hitmark'),'::after').backgroundImage"
     assert page.evaluate(read_art)=='none'
     page.evaluate("""localStorage.setItem('SETTINGS___SETTING/HITMARKER___SETTING/HITMARKER_PREDICT___SETTING','0');
         document.dispatchEvent(new Event('pointerlockchange'))""")
     page.wait_for_function(read_art+"!=='none'")
     assert page.evaluate("getComputedStyle(document.querySelector('.hitmark svg')).visibility")=='hidden'
+    expect(arm).to_have_css('animation-name','none')
+    expect(page.locator('.hitmark')).to_have_css('animation-name','fade')
+    assert page.evaluate("getComputedStyle(document.querySelector('.hitmark'),'::after').animationName")=='ks-marker-motion'
     page.evaluate('window.__KS_CLIENT__.open()')
     page.locator('[data-marker-choice="Triangle"]').click()
     page.locator('#ks-cancel').click()
@@ -63,6 +74,7 @@ with sync_playwright() as pw:
     page.locator('[data-marker-choice="Game"]').click()
     assert page.evaluate(read_art)=='none'
     assert page.evaluate("getComputedStyle(document.querySelector('.hitmark svg')).visibility")=='visible'
+    expect(arm).to_have_css('animation-name','gap')
     page.locator('#ks-body [data-tab="Damage Indicator"]').click()
     expect(page.locator('#ks-body [role=status]').first).to_contain_text('Off')
     page.locator('[data-effect-choice="Arrow"]').click()
@@ -81,6 +93,28 @@ with sync_playwright() as pw:
     expect(direction).to_have_attribute('transform','rotate(90 100 100)')
     shift = direction.locator('path').evaluate("p=>parseFloat(p.style.getPropertyValue('--ks-indicator-edge'))")
     assert shift < -300
+    reads, vertical, horizontal = direction.evaluate("""async group => {
+        const svg = group.ownerSVGElement;
+        const container = svg.parentElement;
+        const second = group.cloneNode(true);
+        const original = container.getBoundingClientRect;
+        let reads = 0;
+        container.getBoundingClientRect = function() { reads++; return original.call(this); };
+        try {
+          svg.append(second);
+          group.setAttribute('transform', 'rotate(0 100 100)');
+          second.setAttribute('transform', 'rotate(270 100 100)');
+          await Promise.resolve();
+          const shift = g => parseFloat(g.querySelector('path').style.getPropertyValue('--ks-indicator-edge'));
+          return [reads, shift(group), shift(second)];
+        } finally {
+          delete container.getBoundingClientRect;
+          second.remove();
+        }
+    }""")
+    assert reads == 1
+    assert abs(vertical - (94 - page.viewport_size['height'] / 2)) < .01
+    assert abs(horizontal - shift) < .01
     page.locator('[data-effect-choice="Game"]').click()
     assert direction.locator('path').evaluate("p=>getComputedStyle(p).translate")=='none'
     assert direction.locator('path').evaluate("p=>getComputedStyle(p).opacity")=='0.55'
