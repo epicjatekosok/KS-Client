@@ -256,6 +256,11 @@ const mockGL={
 p.trackGameContext(mockGL);
 deliveries=0;
 pending=win.requestAnimationFrame(game);
+advance(240,600);
+assert.equal(p.getStats().gpuYields,0);
+assert.equal(fences,0);
+assert.equal(deliveries,240);
+deliveries=0;
 advance(120,2000);
 assert(p.getStats().gpuYields>0 && deliveries>30);
 assert(fences-deleted<=1);

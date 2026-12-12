@@ -41,6 +41,7 @@
   // A single outstanding fence is enough to detect a growing backlog.
   let gameGL=null,probe=null,probeAt=0,probeFrame=0,nextProbe=0,gpuYields=0;
   let lockedGame=false,tightUntil=0;
+  let burstStart=null,burstFrames=0,guardUntil=0;
   function discardProbe(){
     if(probe){
       try{gameGL?.deref()?.deleteSync(probe);}catch(_){}
@@ -48,14 +49,31 @@
     }
     nextProbe=0;
   }
-  function trackGameContext(gl){
+  function resetQueueGuard(){
     discardProbe();
-    tightUntil=0;
+    burstStart=null;
+    burstFrames=guardUntil=tightUntil=0;
+  }
+  function trackGameContext(gl){
+    resetQueueGuard();
     gameGL=gl?.canvas?.id==='game' && typeof gl.fenceSync==='function' &&
       typeof gl.clientWaitSync==='function' ? new WeakRef(gl) : null;
     lockedGame=!!gameGL && document.pointerLockElement?.id==='game';
   }
   function gpuBehind(ts){
+    // Software rasterizers can build up a long queue during submission
+    // bursts. At ordinary CPU-limited rates even probing can slow the game.
+    // Require 24 frames per 20 ms, then recheck after a short guard window.
+    if(ts>=guardUntil){
+      if(probe)discardProbe();
+      burstStart??=ts;
+      if(ts-burstStart<20){burstFrames++;return false;}
+      const fast=burstFrames*20>=(ts-burstStart)*24;
+      burstFrames=0;
+      burstStart=null;
+      if(!fast)return false;
+      guardUntil=ts+300;
+    }
     if(!probe && ts<nextProbe)return false;
     if(probe && (completedFrames-probeFrame<3 || ts-probeAt<2))return false;
     const gl=gameGL?.deref();
@@ -122,7 +140,7 @@
     squaredIntervals = timeWeightedRate = 0;
   }
   function reset() {
-    discardProbe();
+    resetQueueGuard();
     const cap=Math.min(target||Infinity,activityLimit||Infinity,menuLimited&&menuCap||Infinity);
     effectiveCap=Number.isFinite(cap)?cap:0;
     nativeLatency = 1;
