@@ -1,4 +1,7 @@
 {
+  "Bullets have a larger, angled 3D preview. The trail animation can be replayed.": "子弹以放大的斜视 3D 模型显示，弹道预览可以重播。",
+  "Seven bullet styles remain. Saved settings and built-in themes use matching replacements for retired styles.": "保留七种子弹样式。已保存的设置和内置主题使用合适的替代样式。",
+  "Replay shot": "重播射击",
   "The preview shows the bullet and its trail together, with perspective, flight and fade.": "预览同时显示子弹及其弹道，呈现透视、飞行和淡出效果。",
   "Display and Graphics use independent columns. Graphics sections are merged and the Performance profile menu has been removed.": "显示和图形设置使用独立的列。图形相关区域已合并，并移除了性能配置选择器。",
   "Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.": "特效预览使用与对局中相同的材质渲染子弹、弹道和弹孔，并随所选样式及其设置更新。",

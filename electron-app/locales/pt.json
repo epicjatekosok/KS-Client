@@ -1,4 +1,7 @@
 {
+  "Bullets have a larger, angled 3D preview. The trail animation can be replayed.": "Os projéteis aparecem em um modelo 3D maior e inclinado. A animação do rastro pode ser reproduzida novamente.",
+  "Seven bullet styles remain. Saved settings and built-in themes use matching replacements for retired styles.": "Sete estilos de projétil ficam disponíveis. As configurações salvas e os temas incluídos usam estilos substitutos adequados.",
+  "Replay shot": "Repetir disparo",
   "The preview shows the bullet and its trail together, with perspective, flight and fade.": "A pré-visualização mostra o projétil e o rastro juntos, com perspectiva, movimento e desaparecimento gradual.",
   "Display and Graphics use independent columns. Graphics sections are merged and the Performance profile menu has been removed.": "Tela e Gráficos usam colunas independentes. As seções gráficas foram reunidas e o seletor Perfil de desempenho foi removido.",
   "Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.": "A pré-visualização usa os mesmos materiais das partidas para projéteis, rastros e marcas de impacto. Ela acompanha o estilo selecionado e suas configurações.",

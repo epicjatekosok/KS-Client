@@ -1,4 +1,7 @@
 {
+  "Bullets have a larger, angled 3D preview. The trail animation can be replayed.": "총알을 크게 확대한 비스듬한 3D 모델로 표시합니다. 탄도 애니메이션을 다시 재생할 수 있습니다.",
+  "Seven bullet styles remain. Saved settings and built-in themes use matching replacements for retired styles.": "총알 스타일은 7개입니다. 저장된 설정과 기본 테마에서 제거된 스타일을 어울리는 스타일로 대체했습니다.",
+  "Replay shot": "발사 다시 재생",
   "The preview shows the bullet and its trail together, with perspective, flight and fade.": "미리보기에서 총알과 탄도를 함께 표시하며 원근감, 움직임, 사라지는 효과를 보여 줍니다.",
   "Display and Graphics use independent columns. Graphics sections are merged and the Performance profile menu has been removed.": "디스플레이와 그래픽 설정을 독립된 열로 배치합니다. 그래픽 섹션을 합치고 성능 프로필 선택 메뉴를 제거했습니다.",
   "Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.": "총알, 탄도, 탄흔 효과 미리보기에 경기에서 사용하는 것과 같은 재질을 적용합니다. 선택한 스타일과 설정이 반영됩니다.",

@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.69 – Electron unified game overlay. */
+/* KS Client Beta 1.0.70 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.69';
+  const CLIENT_VERSION='1.0.70';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -142,9 +142,8 @@
   const previousSettings=stored();
   let state={...defaults,...previousSettings};
   delete state.performancePreset;
-  if(previousSettings.trailStyle==null && ['Fire','Laser','Neon','Pulse','Spark'].includes(state.shotStyle)){
-    state.trailStyle=state.shotStyle==='Laser'?'Laser Beam':state.shotStyle+' Trail';
-  }
+  const projectiles=window.__KS_PROJECTILE_STYLES__;
+  projectiles?.migrateBullet(state,previousSettings);
   try {
     if(localStorage.getItem('ksclient.menu-pacing-1046')!=='1'){
       // Upgrade the old automatic lobby defaults; retain explicit performance profiles.
@@ -195,7 +194,7 @@
     if(prefs.qualityProfile!=='Balanced'||prefs.gameResolution==='native')return false;
     prefs.gameResolution='native';return true;
   }
-  if(normalizeGraphicsProfile(state)){
+  if(normalizeGraphicsProfile(state)||(previousSettings.shotStyle!==undefined&&state.shotStyle!==previousSettings.shotStyle)){
     try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}
   }
   const ultraLow=()=>state.qualityProfile==='Performance';
@@ -312,13 +311,13 @@
   // palette-derived colors. Typography and visibility stay readable in play.
   const themeCombatLooks={
     amber:['Burst','Classic','Fire','Fire Trail','Glow','Classic','Burn'],
-    ice:['Diamond','Diamond','Ice','Ice Trail','Outline','Triangle','Ice'],
+    ice:['Diamond','Diamond','Neon','Ice Trail','Outline','Triangle','Ice'],
     natural:['Ripple','Ring','Energy','Gradient Trail','Solid','Arrow','Cracked'],
-    soft:['Ripple','Heart','Pulse','Gradient Trail','Gradient','Pulse','Classic'],
-    cosmic:['Diamond','Star','Cosmic','Cosmic Trail','Gradient','Arrow','Plasma'],
-    electric:['Burst','Neon','Electric','Electric Trail','Neon','Neon','Electric'],
-    plasma:['Burst','Double Cross','Plasma','Plasma Trail','Neon','Warning','Plasma'],
-    dark:['Diamond','Thin Cross','Classic','Solid','Minimal','Minimal','Dark'],
+    soft:['Ripple','Heart','Energy','Gradient Trail','Gradient','Pulse','Classic'],
+    cosmic:['Diamond','Star','Rainbow','Cosmic Trail','Gradient','Arrow','Plasma'],
+    electric:['Burst','Neon','Energy','Electric Trail','Neon','Neon','Electric'],
+    plasma:['Burst','Double Cross','Neon','Plasma Trail','Neon','Warning','Plasma'],
+    dark:['Diamond','Thin Cross','Pixel','Solid','Minimal','Minimal','Dark'],
     alloy:['Diamond','Square','Laser','Laser Beam','Outline','Screen Edge','Classic']
   };
   const combatThemeGroups={
@@ -2603,6 +2602,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.70',en:["Bullets have a larger, angled 3D preview. The trail animation can be replayed.", "Seven bullet styles remain. Saved settings and built-in themes use matching replacements for retired styles."],hu:[]},
     {v:'Beta 1.0.69',en:["The preview shows the bullet and its trail together, with perspective, flight and fade.", "Display and Graphics use independent columns. Graphics sections are merged and the Performance profile menu has been removed."],hu:[]},
     {v:'Beta 1.0.68',en:["Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.", "Kirka Stats card buttons hide while native inventory and market dialogs are open, including Inspect, Sell and Add Market.", "Play, Hub and Continue use the theme's accent gradient with white labels and a smooth finish.", "Display and Graphics settings arrange their sections in two columns on wide screens."],hu:[]},
     {v:'Beta 1.0.67',en:["Health and stamina bars animate at about 60 updates per second. Automatic installer downloads wait until after the match."],hu:["Az életerő- és állóképességsáv animációja másodpercenként körülbelül 60-szor frissül. Az automatikus telepítőletöltés a meccs végéig vár."]},
@@ -2990,11 +2990,11 @@
       prefs.indicatorMotion==='Fade Out'?[{opacity:1},{opacity:0}]:[{opacity:1},{opacity:1}],
       {duration:bound(prefs.indicatorDuration,60,1500,400),easing:'ease-out'});
   }
-  function effectTile(key,style,art) {
-    return `<button type="button" class="ks-btn" data-effect-key="${key}" data-effect-choice="${esc(style)}" aria-pressed="${state[key]===style}" title="${esc(L(style))}" aria-label="${esc(L(style))}" style="width:48px;height:48px;padding:7px;${state[key]===style?'border-color:var(--ks-accent,#ffad37)':''}">${art}</button>`;
+  function effectTile(key,style,art,width=48,height=width) {
+    return `<button type="button" class="ks-btn" data-effect-key="${key}" data-effect-choice="${esc(style)}" aria-pressed="${state[key]===style}" title="${esc(L(style))}" aria-label="${esc(L(style))}" style="width:${width}px;height:${height}px;padding:7px;${state[key]===style?'border-color:var(--ks-accent,#ffad37)':''}">${art}</button>`;
   }
-  function tileGrid(tiles) {
-    return '<div class="ks-card" style="display:grid;grid-template-columns:repeat(auto-fill,48px);gap:6px">'+tiles+'</div>';
+  function tileGrid(tiles,width=48) {
+    return `<div class="ks-card" style="display:grid;grid-template-columns:repeat(auto-fill,${width}px);gap:6px">${tiles}</div>`;
   }
   const killSymbols={Game:'↺',Burst:'✷',Ripple:'◎',Diamond:'◆'};
   const digitStyles=['Game','Classic','Solid','Bold','Outline','Neon','Glow','Pixel','Shadow','Gradient','Minimal'];
@@ -3043,18 +3043,18 @@
     }
     for(const tile of $('ks-body').querySelectorAll('[data-digit-tile]'))paint(tile,['8'],tile.dataset.digitTile);
   }
-  const shotLookNames=['Game','Classic','Laser','Fire','Neon','Plasma','Energy','Electric','Ice','Pulse','Spark','Rainbow','Cosmic','Pixel'];
+  const shotLookNames=projectiles?.bulletNames||['Game','Pixel','Rainbow','Energy','Neon','Laser','Fire'];
   const trailLookNames=['Game','Solid','Laser Beam','Fire Trail','Neon Trail','Plasma Trail','Electric Trail','Ice Trail','Energy Trail','Spark Trail','Rainbow Trail','Gradient Trail','Pixel Trail','Cosmic Trail','Pulse Trail'];
   const holeLookNames=['Game','Classic','Dark','Burn','Neon','Energy','Plasma','Ice','Electric','Cracked','Pixel','Minimal'];
   function materialPreview(group,choices){
+    const impact=group==='hole',tileWidth=impact?48:92,tileHeight=impact?48:66;
     const tiles=choices.map(style=>effectTile(group+'Style',style,
-      `<canvas width="76" height="76" data-material-style="${style}" aria-hidden="true" style="width:100%;height:100%"></canvas>`)).join('');
-    const width=group==='hole'?144:640;
-    const height=group==='hole'?144:184;
-    return tileGrid(tiles)+`<div class="ks-preview" style="height:100px;display:grid;place-items:center">
-      <canvas id="ks-material-preview" data-group="${group}" width="${width}" height="${height}" style="width:${group==='hole'?72:width}px;height:${group==='hole'?72:height}px;max-width:100%" role="img"></canvas>
+      `<canvas width="${(tileWidth-14)*2}" height="${(tileHeight-14)*2}" data-material-style="${style}" aria-hidden="true" style="width:100%;height:100%"></canvas>`,tileWidth,tileHeight)).join('');
+    const width=impact?144:720,height=impact?144:260;
+    return tileGrid(tiles,tileWidth)+`<div class="ks-preview" style="min-height:${impact?100:252}px;display:grid;place-items:center">
+      <canvas id="ks-material-preview" data-group="${group}" width="${width}" height="${height}" style="width:${impact?72:width}px;height:auto;max-width:100%" role="img"></canvas>
       <span id="ks-material-unavailable" class="ks-note" hidden>${esc(L('WebGL unavailable'))}</span>
-      </div>`;
+      </div>`+(group==='trail'?`<button type="button" class="ks-btn" data-action="replay-trail">${esc(L('Replay shot'))}</button>`:'');
   }
   function projectileEditor(group){
     const isShot=group==='shot';
@@ -3073,7 +3073,7 @@
       rangeRow('Outline','holeOutline',0,100,'%')+rangeRow('Glow','holeGlow',0,100,'%');
   }
   let materialPreviewTimer;
-  function updateMaterialPreview(){
+  function updateMaterialPreview(replay=false){
     clearTimeout(materialPreviewTimer);
     const canvas=$('ks-material-preview');
     if(!canvas)return;
@@ -3087,7 +3087,7 @@
     for(const tile of $('ks-body').querySelectorAll('[data-material-style]:not([data-painted])')){
       if(render(tile,group,{...defaults,[key]:tile.dataset.materialStyle},.087))tile.dataset.painted='';
     }
-    if(group==='hole'||state.reduceMotion)return;
+    if(group!=='trail'||(state.reduceMotion&&!replay))return;
     const start=performance.now();
     function frame(){
       if(!canvas.isConnected||!open||document.hidden)return;
@@ -4983,6 +4983,10 @@
       if(value!==undefined)restored[key]=value;
     }
     restored.customCSSEnabled=false;
+    projectiles?.migrateBullet(restored,{
+      shotStyle:checkImportValue('shotStyle',doc.settings.shotStyle),
+      trailStyle:checkImportValue('trailStyle',doc.settings.trailStyle)
+    });
     const media={};
     for(const key of assetKeys){
       if(doc.media[key]===null){media[key]=null;continue;}
@@ -5097,6 +5101,7 @@
       const checked=checkImportValue(key,data.settings[key]);
       if(checked!==undefined)safe[key]=checked;
     }
+    projectiles?.migrateBullet(safe);
     state={...state,...safe,customCSSEnabled:false};
     normalizeGraphicsProfile(state);
     save(); apply();
@@ -5163,6 +5168,7 @@
       setSetting('markerStyle',button.dataset.markerChoice);renderTab();updateMarkerPreview(true);
     }
     if(event.target.closest('[data-action="marker-test"]'))updateMarkerPreview(true);
+    if(event.target.closest('[data-action="replay-trail"]'))updateMaterialPreview(true);
   });
   $('ks-body').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)navigateSettingsTab(b.dataset.tab);});
   shadow.addEventListener('pointerdown',e=>{if(activePopup&&!e.composedPath().includes(activePopup)&&!e.composedPath().includes(activeSelect))closeCustomSelect();},true);

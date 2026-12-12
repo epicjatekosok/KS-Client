@@ -68,7 +68,8 @@ with sync_playwright() as pw:
         assert page.evaluate('restartMessages.length')==1
         page.locator('#ks-close').click()
         current=page.evaluate(read)
-        assert current['themePreset']=='Volt' and current['shotStyle']=='Electric' and current['holeStyle']=='Electric'
+        assert current['themePreset']=='Volt' and current['shotStyle']=='Energy' and current['holeStyle']=='Electric'
+        assert current['trailStyle']=='Electric Trail'
         page.keyboard.press('F1')
         page.locator('#ks-nav [data-group="Updates"]').click()
         page.locator('#ks-body [data-tab="Updates"]').click()

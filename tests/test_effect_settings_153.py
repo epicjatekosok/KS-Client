@@ -15,6 +15,7 @@ with sync_playwright() as pw:
           ['HITMARKER___SETTING/HITMARKER_PREDICT___SETTING','1'],
           ['GRAPHICS___SETTING/DAMAGE_INDICATOR___SETTING','0']
         ]) localStorage.setItem('SETTINGS___SETTING/'+key,value);
+        localStorage.setItem('ksclient.settings.alpha',JSON.stringify({shotStyle:'Pulse',shotColor:'#7854ee'}));
         window.__KS_NATIVE__={post:()=>{}};
     }""")
     page.evaluate('d=>window.__KS_DAMAGE_DIGITS__=d',json.loads((app/'assets/damage-digits.json').read_text()))
@@ -22,6 +23,9 @@ with sync_playwright() as pw:
     page.add_script_tag(path=app/'overlay/combat_graphics.js')
     page.add_script_tag(path=app/'overlay/game_runtime.js')
     page.add_script_tag(path=app/'overlay/overlay.js')
+    assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).shotStyle")=='Energy'
+    assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).trailStyle")=='Pulse Trail'
+    assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).shotColor")=='#7854ee'
     page.keyboard.press('ShiftLeft')
     assert not page.locator('#ks-close').is_visible()
     page.keyboard.press('ShiftRight')
@@ -122,11 +126,16 @@ with sync_playwright() as pw:
     for section, label in [('Bullet','Effects → Bullets'),('Bullet Trail','Effects → Bullets'),('Bullet Holes','Effects → Holes')]:
         page.locator('#ks-body [data-tab="'+section+'"]').click()
         expect(page.locator('#ks-body [role=status]').first).to_contain_text(label)
-    for tab,total,choice in [('Bullet',14,'Laser'),('Bullet Trail',15,'Gradient Trail'),('Bullet Holes',12,'Cracked')]:
+    for tab,total,choice in [('Bullet',7,'Laser'),('Bullet Trail',15,'Gradient Trail'),('Bullet Holes',12,'Cracked')]:
         page.locator('#ks-body [data-tab="'+tab+'"]').click()
         assert page.locator('#ks-body [data-effect-choice]').count()==total
         expect(page.locator('[data-material-style][data-painted]')).to_have_count(total)
         assert page.locator('[data-material-style]').evaluate_all("""tiles=>new Set(tiles.map(c=>c.toDataURL())).size""") > total/2
+        if tab=='Bullet':
+            assert page.locator('[data-effect-key="shotStyle"]').evaluate_all("els=>els.map(el=>el.dataset.effectChoice)")==[
+                'Game','Pixel','Rainbow','Energy','Neon','Laser','Fire']
+        if tab!='Bullet Holes':
+            assert page.locator('[data-material-style]').first.bounding_box()['width']>58
         page.locator('[data-effect-choice="'+choice+'"]').click()
         preview=page.locator('#ks-material-preview')
         expect(preview).to_be_visible()
@@ -153,7 +162,7 @@ with sync_playwright() as pw:
       const shot={shotStyle:'Laser',shotColor:'#ff0000',trailStyle:'Laser Beam',trailColor:'#00ff00'};
       const render=window.__KS_EFFECT_PREVIEW__;
       const frame=age=>{
-        if(!render(sample,'shot',shot,age))throw Error('Tracer preview unavailable');
+        if(!render(sample,'trail',shot,age))throw Error('Tracer preview unavailable');
         return sample.getContext('2d').getImageData(0,0,sample.width,sample.height).data;
       };
       const early=frame(.045),late=frame(.083),expired=frame(.65);
@@ -167,6 +176,19 @@ with sync_playwright() as pw:
       const e=red(early),l=red(late);
       const green=late.some((v,i)=>i%4===1&&v>late[i-1]+15&&late[i+2]);
       return e.length>0&&l.length>0&&e.at(-1)<l[0]&&green&&!expired.some(Boolean);
+    }''')
+    assert page.evaluate('''() => {
+      const sample=document.createElement('canvas'); sample.width=360;sample.height=180;
+      const render=window.__KS_EFFECT_PREVIEW__;
+      const views=[];
+      for(const style of window.__KS_PROJECTILE_STYLES__.bulletNames){
+        const prefs={shotStyle:style};
+        if(!render(sample,'shot',prefs,0.04))return false;
+        const first=sample.toDataURL();
+        if(!render(sample,'shot',prefs,0.55)||first!==sample.toDataURL())return false;
+        views.push(first);
+      }
+      return new Set(views).size===7;
     }''')
     page.locator('#ks-close').click()
     assert [page.evaluate(read_pref,key) for key in ('shotStyle','trailStyle','holeStyle')]==['Laser','Gradient Trail','Cracked']
