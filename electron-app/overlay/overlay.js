@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.73 – Electron unified game overlay. */
+/* KS Client Beta 1.0.74 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.73';
+  const CLIENT_VERSION='1.0.74';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -141,6 +141,11 @@
     ...Object.values(graphicsProfiles).flatMap(profile=>Object.keys(profile.settings))]);
   const previousSettings=stored();
   let state={...defaults,...previousSettings};
+  // Keep the unaccelerated preference from 1.0.73 without its timing override.
+  if(state.lookInputMode==='raw4k'){
+    state.lookInputMode='raw';
+    try{localStorage.setItem(KEY,JSON.stringify({...previousSettings,lookInputMode:'raw'}));}catch(_){}
+  }
   for(const key of ['lobbyCap','settingsCap','backgroundCap']){
     const value=Number(state[key]);
     state[key]=menuCaps.includes(value)?value:defaults[key];
@@ -2614,6 +2619,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.74',en:["Damage indicators update at a limited rate to reduce frame drops during turns.", "Adaptive resolution now considers frame time spikes and avoids unnecessary buffer resets.", "High polling rate mice use the same frame pacing automatically. The separate 4000 Hz option is gone."],hu:[]},
     {v:'Beta 1.0.73',en:["Kirka menus and loading indicators use less rendering time when switching tabs.", "Controls now offers a nonblocking raw input mode for 4000 Hz mice.", "Performance mode simplifies HUD updates. The client avoids unnecessary render buffer resets."],hu:[]},
     {v:'Beta 1.0.72',en:["Lobby and Settings FPS limits stay active while menus load, including Play Settings.", "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time."],hu:[]},
     {v:'Beta 1.0.71',en:["The bullet preview returns to the angled in-flight view.", "Applying changed effects offers to restart KS Client."],hu:[]},
@@ -3378,7 +3384,7 @@
           `<div class="ks-row"><div><div class="ks-label">Pointer lock status</div><div class="ks-desc">The cursor disappears only after the game canvas receives real browser pointer lock.</div></div><span id="ks-pointer-status" class="ks-code">Checking…</span></div>`+
           selectRow('Mouse look input','Takes effect when you next click into the match.','lookInputMode',[
             {value:'game',label:'Game default'},{value:'raw',label:'Raw input (unaccelerated)'},
-            {value:'raw4k',label:'Raw input · 4000 Hz'},{value:'standard',label:'Standard Windows input'}])+
+            {value:'standard',label:'Standard Windows input'}])+
           toggleRow('Keystroke overlay','Show held movement keys (WASD, space, shift) while playing.','gameKeystrokes')+
           selectRow('Keystroke position','Where the keys appear on top of the game.','gameKeysPosition',[
             {value:'bottom-left',label:'Bottom left'},{value:'bottom-right',label:'Bottom right'},
@@ -4415,6 +4421,82 @@
   });
   let previousKills=null,killRoute='',killAnimation=null;
   const gameRuntime=window.__KS_GAME_RUNTIME__;
+  // Kirka rotates each damage marker on every simulation frame. Each SVG
+  // transform dirties layout, even between two visible monitor refreshes.
+  // Limit only the visual rotation, leaving the camera and game loop alone.
+  const damageMarkers=new Map();
+  let damageRoot=null,damageWatcher=null;
+  function watchDamageMarker(group){
+    if(!group.matches('g.damage-group') || damageMarkers.has(group) ||
+       Object.hasOwn(group,'setAttribute') || !Object.isExtensible(group))return;
+    const write=group.setAttribute;
+    const interval=1000/Math.max(144,Number(currentHz())||0);
+    let last=-Infinity,previous=null,pending=null,timer=null;
+    function flush(){
+      timer=null;
+      const value=pending;
+      pending=null;
+      if(value!==null && group.getAttribute('transform')===previous){
+        write.call(group,'transform',value);
+        previous=value;
+        last=performance.now();
+      }
+    }
+    function setAttribute(key,value){
+      if(this!==group || key!=='transform' || arguments.length!==2)return write.apply(this,arguments);
+      const now=performance.now();
+      if(typeof value==='string' && value.startsWith('rotate(')){
+        const delay=interval-(now-last);
+        if(delay>0){
+          pending=value;
+          if(timer===null)timer=setTimeout(flush,delay);
+          return;
+        }
+        previous=value;
+        last=now;
+      }else{
+        previous=null;
+        last=-Infinity;
+      }
+      if(timer!==null)clearTimeout(timer);
+      timer=pending=null;
+      return write.call(group,key,value);
+    }
+    Object.defineProperty(group,'setAttribute',{value:setAttribute,configurable:true,writable:true});
+    damageMarkers.set(group,()=>{
+      if(timer!==null)clearTimeout(timer);
+      if(group.setAttribute===setAttribute){
+        delete group.setAttribute;
+        flush();
+      }
+    });
+  }
+  function updateDamageMarkers(){
+    for(const [group,restore] of damageMarkers){
+      if(!damageRoot || group.parentElement!==damageRoot){
+        restore();
+        damageMarkers.delete(group);
+      }
+    }
+    if(damageRoot)for(const group of damageRoot.children)watchDamageMarker(group);
+  }
+  function syncDamageMotion(){
+    const active=document.pointerLockElement?.id==='game' && !document.hidden;
+    if(active && damageRoot?.isConnected)return;
+    const next=active ? document.querySelector('.damage-indicator-container svg.damage-svg[viewBox="0 0 200 200"]') : null;
+    if(damageRoot===next)return;
+    damageWatcher?.disconnect();
+    damageRoot=next;
+    updateDamageMarkers();
+    if(next){
+      damageWatcher??=new MutationObserver(updateDamageMarkers);
+      damageWatcher.observe(next,{childList:true});
+    }
+  }
+  document.addEventListener('pointerlockchange',syncDamageMotion);
+  document.addEventListener('visibilitychange',syncDamageMotion);
+  gameRuntime?.on('refresh',syncDamageMotion);
+  syncDamageMotion();
   function resetKills(){
     killAnimation?.remove();
     killAnimation=null;
@@ -4489,7 +4571,7 @@
     }
     const modeChanged=html.hasAttribute('data-ks-ultra-low')!==low;
     html.toggleAttribute('data-ks-ultra-low',low);
-    window.__KS_FRAME_PACER__?.setInputPriority?.(state.prioritizeMatchInput !== false,state.lookInputMode==='raw4k');
+    window.__KS_FRAME_PACER__?.setInputPriority?.(state.prioritizeMatchInput !== false);
     window.__KS_RENDER_OBSERVER__?.setLookMode?.(state.lookInputMode);
     window.__KS_RENDER_OBSERVER__?.setQuality?.(state.qualityProfile,state.smoothGameEdges,state.textureFiltering);
     syncMeasurement();
@@ -4915,7 +4997,7 @@
       const selector=$('ks-body').querySelector('select[data-setting="eyePreset"]');
       if(selector) {selector.value='Custom';const choice=selector.options[selector.selectedIndex];const label=selector.parentNode.querySelector('.ks-select-value');if(choice&&label)label.textContent=choice.textContent;}
     }
-    if(k==='lookInputMode'&&!['game','raw','raw4k','standard'].includes(value))return;
+    if(k==='lookInputMode'&&!['game','raw','standard'].includes(value))return;
     if(k==='fpsLimit'){state.smoothPreset='Native';state.fpsMode='fixed';}
     if(k==='language' && !Object.hasOwn(languageNames,value))return;
     if(state[k]!==value&&qualityKeys.has(k))markCustomGraphics();
@@ -5099,7 +5181,8 @@
     if(key==='gameResolution' && !['native','adaptive','720','1080','1440','2160'].includes(value))return undefined;
     if(key==='menuResolution' && !['native','720','1080','1440','2160'].includes(value))return undefined;
     if(key==='themePreset' && !Object.hasOwn(themeColors,value))return undefined;
-    if(key==='lookInputMode'&&!['game','raw','raw4k','standard'].includes(value))return undefined;
+    if(key==='lookInputMode'&&value==='raw4k')return 'raw';
+    if(key==='lookInputMode'&&!['game','raw','standard'].includes(value))return undefined;
     if(key==='qualityProfile'&&!Object.hasOwn(graphicsProfiles,value))return 'Custom';
     if(key==='textureFiltering'&&![0,2,4,8].includes(value))return undefined;
     if(key==='fpsMode'&&!['fixed','custom','monitor'].includes(value))return undefined;
@@ -5776,9 +5859,9 @@
   }
   // Adaptive is an explicit quality choice. Keep the persistent resolution
   // intact and discard the temporary target when the match ends.
-  let adaptiveHeight='native', slowSamples=0, nextAdaptiveSample=0, trial=null, adaptiveDone=false;
+  let adaptiveHeight='native', slowSamples=0, slowTotal=0, nextAdaptiveSample=0, trial=null, adaptiveDone=false;
   function applySelectedResolution(){
-    adaptiveHeight='native'; slowSamples=0; trial=null; adaptiveDone=false;
+    adaptiveHeight='native'; slowSamples=slowTotal=0; trial=null; adaptiveDone=false;
     nextAdaptiveSample=performance.now()+3000;
     notify('game-resolution',{preset:state.gameResolution==='adaptive'?'native':state.gameResolution});
   }
@@ -5791,30 +5874,36 @@
     const now=performance.now();
     if(document.hidden||!document.hasFocus()||open||document.documentElement.hasAttribute('data-ks-native-menu-open')||
        document.documentElement.hasAttribute('data-ks-modal-open')){
-      slowSamples=0; nextAdaptiveSample=now+3000; return;
+      slowSamples=slowTotal=0; nextAdaptiveSample=now+3000; return;
     }
     if(adaptiveDone||now<nextAdaptiveSample)return;
     nextAdaptiveSample=now+950;
-    const fps=window.__KS_FRAME_PACER__?.getStats?.()?.estimatedCallbackFPS;
+    const stats=window.__KS_FRAME_PACER__?.getStats?.();
+    const fps=stats?.estimatedCallbackFPS;
+    const rate=Math.min(fps,stats?.timeWeightedCallbackFPS||fps);
     const goal=gameTarget()||currentHz();
-    if(!(goal>0&&fps>0)){slowSamples=0;return;}
+    if(!(goal>0&&rate>0)){slowSamples=slowTotal=0;return;}
     if(trial){
-      trial.total+=fps;
+      trial.total+=rate;
       if(++trial.samples<5)return;
       // Revert a change that bought neither sufficient headroom nor the target.
       if(trial.total/5<Math.min(goal*.93,trial.before*1.07)){
         adaptiveHeight=trial.previous;adaptiveDone=true;
         notify('game-resolution',{preset:adaptiveHeight});
       }
-      trial=null;slowSamples=0;return;
+      trial=null;slowSamples=slowTotal=0;return;
     }
-    slowSamples=fps<goal*.85?slowSamples+1:0;
-    if(slowSamples<6)return;
-    slowSamples=0;
+    // Adaptive only. Require sustained load, and compare the trial against
+    // the whole preceding window rather than its last (possibly worst) second.
+    if(rate>=goal*.85){slowSamples=slowTotal=0;return;}
+    slowTotal+=rate;
+    if(++slowSamples<6)return;
+    const before=slowTotal/slowSamples;
+    slowSamples=slowTotal=0;
     const height=window.__KS_RENDER_OBSERVER__?.getGameBufferHeight?.()||0;
     const next=[1440,1080,720].find(n=>n<height*.90&&(adaptiveHeight==='native'||n<Number(adaptiveHeight)));
     if(!next)return;
-    trial={previous:adaptiveHeight,before:fps,samples:0,total:0};
+    trial={previous:adaptiveHeight,before,samples:0,total:0};
     adaptiveHeight=String(next);
     notify('game-resolution',{preset:adaptiveHeight});
     nextAdaptiveSample=now+4000;
@@ -5848,8 +5937,12 @@
     html.toggleAttribute('data-ks-quiet-menus',low || (browserActive.uncapFps &&
       (limited || state.limitSettingsFPS!==false)));
     $('ks-screen').classList.toggle('ks-paced-settings',open && browserActive.uncapFps && (limited || settings));
+    // Some routes keep the podium or character preview mounted behind
+    // the match. Do not let its own WebGL loop inherit unlimited game FPS.
+    const coveredByGame=locked && !!document.querySelector(
+      'canvas#players-lobby,canvas.leaders-canvas,canvas.player-lobby');
     pacer?.setPreviewCoverage?.(limited && location.pathname!=='/',
-      limited && (nativeMenu || open || statsOpen || unfocused || html.hasAttribute('data-ks-modal-open')));
+      coveredByGame || (limited && (nativeMenu || open || statsOpen || unfocused || html.hasAttribute('data-ks-modal-open'))));
   }
   let collectingMatch=false;
   function syncTimingCapture(){

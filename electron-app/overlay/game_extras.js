@@ -40,7 +40,9 @@
     if(!state.gameKeystrokes && pressed.size){pressed.clear();for(const el of keyElements)el.classList.remove('down');}
     if(!domReady)return;
     if(document.body && root.parentNode!==document.body)document.body.appendChild(root);
-    keys.style.display=state.gameKeystrokes && inGame()?'flex':'none';
+    const visible=state.gameKeystrokes && inGame();
+    keys.style.display=visible?'flex':'none';
+    if(!visible)return;
     const pos=['bottom-left','bottom-right','top-left','top-right'].includes(state.gameKeysPosition)?state.gameKeysPosition:'bottom-left';
     const scale=Math.max(70,Math.min(170,Number(state.gameKeysScale)||100))/100;
     keys.style.left=pos.endsWith('left')?'18px':'auto';

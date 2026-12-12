@@ -19,6 +19,18 @@ app.whenReady().then(async()=>{
     addEventListener('resize',e=>{if(!e.isTrusted)extraResizes++;resize()});resize();`);
   const display=createGameResolution(win,()=>1,()=>true);
   const sizes=[];
+  // Simulate a GPU still rebuilding the primary buffer at the first probe.
+  await wc.executeJavaScript(`window.settled=false;
+    __KS_RENDER_OBSERVER__.getGameBufferHeight=()=>settled?gl.drawingBufferHeight:540;void 0`);
+  display.select('720');
+  await sleep(520);
+  await wc.executeJavaScript('settled=true;resize()');
+  await sleep(500);
+  assert.equal(await wc.executeJavaScript('extraResizes'),0,'cleared a buffer while it was settling');
+  display.select('native');
+  await wc.executeJavaScript('resize()');
+  await sleep(350);
+  assert.equal(await wc.executeJavaScript('extraResizes'),0,'cleared an already restored native buffer');
   for(const [preset,density] of [['1080',1],['1440',0.75],['2160',1],['720',1],['native',1]]){
     await wc.executeJavaScript('density='+density+';resize()');
     display.select(preset);

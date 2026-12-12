@@ -1,8 +1,10 @@
 {
+  "Damage indicators update at a limited rate to reduce frame drops during turns.": "Se limita la frecuencia de actualización de los indicadores de daño para reducir las caídas de FPS al girar.",
+  "Adaptive resolution now considers frame time spikes and avoids unnecessary buffer resets.": "La resolución adaptativa ya tiene en cuenta los picos de tiempo de fotograma y evita reinicios innecesarios del búfer.",
+  "High polling rate mice use the same frame pacing automatically. The separate 4000 Hz option is gone.": "Los ratones con alta tasa de sondeo usan automáticamente el mismo ritmo de fotogramas. Se eliminó la opción de 4000 Hz.",
   "Kirka menus and loading indicators use less rendering time when switching tabs.": "Los menús y los indicadores de carga de Kirka requieren menos tiempo de renderizado al cambiar de pestaña.",
   "Controls now offers a nonblocking raw input mode for 4000 Hz mice.": "Controles ofrece un modo de entrada directa sin bloqueos para ratones de 4000 Hz.",
   "Performance mode simplifies HUD updates. The client avoids unnecessary render buffer resets.": "El modo Rendimiento simplifica las actualizaciones del HUD. El cliente evita reinicios innecesarios del búfer de renderizado.",
-  "Raw input · 4000 Hz": "Entrada directa · 4000 Hz",
   "Lobby and Settings FPS limits stay active while menus load, including Play Settings.": "Los límites de FPS de la sala y los ajustes se mantienen al cargar los menús, incluidos los ajustes de partida.",
   "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time.": "Las vistas previas 3D ocultas se actualizan con menos frecuencia. Los menús de Kirka y la clasificación del Hub tardan menos en renderizarse.",
   "The bullet preview returns to the angled in-flight view.": "La vista previa de la bala vuelve a mostrar el vuelo desde un ángulo.",

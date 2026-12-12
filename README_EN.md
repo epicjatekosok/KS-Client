@@ -1,8 +1,8 @@
-# KS Client Beta 1.0.73
+# KS Client Beta 1.0.74
 
 This release ships Electron only. Older engine selections open Electron automatically. The previous releases below are historical.
 
-[Beta 1.0.73 release notes](RELEASE_BETA_173_EN.md)
+[Beta 1.0.74 release notes](RELEASE_BETA_174_EN.md)
 
 # KS Client Beta 1.0.14 — new FPS limits, CEF fullscreen and Settings languages
 
@@ -142,7 +142,7 @@ Weapon Studio provides local HTML weapon/inventory cosmetic previews (hue, brigh
 
 ### High polling rate mice
 
-Set the polling rate in the mouse software, then choose **Controls → Mouse look input → Raw input · 4000 Hz**. Click back into the match to apply it. This mode requests unaccelerated pointer lock and keeps frame waits asynchronous even after a stall. If the browser rejects raw motion as unsupported, the client requests standard input. The game still receives native movement with the same sensitivity.
+Set the polling rate in the mouse software. All input modes automatically use the same frame pacing, including at 4000 Hz. **Controls → Mouse look input** only selects how pointer acceleration works. A saved 1.0.73 high-rate selection migrates to ordinary unaccelerated raw input. The game receives native motion without scaling or replay.
 
 The five-second motion diagnostic counts the samples Chromium exposes, including coalesced events where available. The operating system or browser can combine reports. The sample rate and the number of frames receiving motion can both differ from the hardware polling rate.
 

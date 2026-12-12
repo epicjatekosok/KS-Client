@@ -1,8 +1,10 @@
 {
+  "Damage indicators update at a limited rate to reduce frame drops during turns.": "A sebzésirány-jelző ritkábban frissül, hogy forduláskor kevésbé essen az FPS.",
+  "Adaptive resolution now considers frame time spikes and avoids unnecessary buffer resets.": "Az adaptív felbontás már a képkockaidő kiugrásait is figyeli, és kerüli a képpuffer felesleges törlését.",
+  "High polling rate mice use the same frame pacing automatically. The separate 4000 Hz option is gone.": "A nagy lekérdezési frekvenciájú egerek automatikusan ugyanazt a képkockaütemezést használják. A külön 4000 Hz-es opció megszűnt.",
   "Kirka menus and loading indicators use less rendering time when switching tabs.": "A Kirka menüi és betöltésjelzői lapváltáskor kevesebb rajzolási időt igényelnek.",
   "Controls now offers a nonblocking raw input mode for 4000 Hz mice.": "A Vezérlés menüben a 4000 Hz-es egerekhez választható nyers bevitel mellett a képkockára várás nem blokkolja az egérmozgást.",
   "Performance mode simplifies HUD updates. The client avoids unnecessary render buffer resets.": "Teljesítmény módban egyszerűbben frissül a HUD. A kliens kerüli a képpuffer felesleges alaphelyzetbe állítását.",
-  "Raw input · 4000 Hz": "Nyers bevitel · 4000 Hz",
   "Lobby and Settings FPS limits stay active while menus load, including Play Settings.": "A lobby és a beállítások FPS-korlátja a menük betöltése közben és a Play Settings ablakban is érvényesül.",
   "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time.": "A takart 3D-s előnézetek ritkábban frissülnek. A Kirka menüinek és a Hub ranglistájának megjelenítése kevesebb erőforrást igényel.",
   "The bullet preview returns to the angled in-flight view.": "A lövedék előnézete újra ferdén, repülés közben mutatja a lövedéket.",

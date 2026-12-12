@@ -55,8 +55,8 @@ while not stopped.is_set() and time.perf_counter() - start < 20:
     now = time.perf_counter()
     sent_at.append(now)
     deadline += period
-    if deadline <= now:
-        deadline = now + period
+    if now - deadline >= period:
+        deadline = now  # bound catch-up to one sample after a scheduler stall
 gaps = sorted(1000 * (b-a) for a,b in zip(sent_at,sent_at[1:]))
 print(json.dumps({"sent":len(sent_at), "targetHz":rate,
                   "sentHz":(len(sent_at)-1)/(sent_at[-1]-sent_at[0]) if gaps else 0,

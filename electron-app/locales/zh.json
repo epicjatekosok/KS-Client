@@ -1,8 +1,10 @@
 {
+  "Damage indicators update at a limited rate to reduce frame drops during turns.": "限制伤害方向指示器的刷新频率，减少转身时的掉帧。",
+  "Adaptive resolution now considers frame time spikes and avoids unnecessary buffer resets.": "自适应分辨率现在会考虑帧时间突增，并避免不必要的缓冲区重置。",
+  "High polling rate mice use the same frame pacing automatically. The separate 4000 Hz option is gone.": "高回报率鼠标自动使用相同的帧调度机制。已移除独立的 4000 Hz 选项。",
   "Kirka menus and loading indicators use less rendering time when switching tabs.": "切换标签页时，Kirka 菜单和加载指示器的渲染耗时更短。",
   "Controls now offers a nonblocking raw input mode for 4000 Hz mice.": "控制设置新增了适用于 4000 Hz 鼠标的非阻塞原始输入模式。",
   "Performance mode simplifies HUD updates. The client avoids unnecessary render buffer resets.": "性能模式简化了 HUD 更新。客户端会避免不必要的渲染缓冲区重置。",
-  "Raw input · 4000 Hz": "原始输入 · 4000 Hz",
   "Lobby and Settings FPS limits stay active while menus load, including Play Settings.": "加载菜单时，大厅和设置的帧率限制会持续生效，包括游戏设置。",
   "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time.": "降低了被遮挡的 3D 预览的刷新频率。Kirka 菜单和中心排行榜的渲染耗时更短。",
   "The bullet preview returns to the angled in-flight view.": "子弹预览恢复为从斜角观看飞行中的子弹。",

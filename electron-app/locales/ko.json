@@ -1,8 +1,10 @@
 {
+  "Damage indicators update at a limited rate to reduce frame drops during turns.": "회전 중 FPS 저하를 줄이기 위해 피해 방향 표시기의 갱신 빈도를 제한했습니다.",
+  "Adaptive resolution now considers frame time spikes and avoids unnecessary buffer resets.": "적응형 해상도가 프레임 시간 급증을 고려하고 불필요한 버퍼 초기화를 방지합니다.",
+  "High polling rate mice use the same frame pacing automatically. The separate 4000 Hz option is gone.": "폴링 속도가 높은 마우스에도 같은 프레임 조절 방식이 자동으로 적용됩니다. 별도의 4000 Hz 옵션을 삭제했습니다.",
   "Kirka menus and loading indicators use less rendering time when switching tabs.": "탭을 전환할 때 Kirka 메뉴와 로딩 표시의 렌더링 시간이 줄었습니다.",
   "Controls now offers a nonblocking raw input mode for 4000 Hz mice.": "조작 설정에 4000Hz 마우스를 위한 논블로킹 원시 입력 모드를 추가했습니다.",
   "Performance mode simplifies HUD updates. The client avoids unnecessary render buffer resets.": "성능 모드에서 HUD 업데이트를 간소화했습니다. 불필요한 렌더링 버퍼 초기화도 방지합니다.",
-  "Raw input · 4000 Hz": "원시 입력 · 4000 Hz",
   "Lobby and Settings FPS limits stay active while menus load, including Play Settings.": "플레이 설정을 포함한 메뉴를 불러오는 동안에도 로비와 설정 화면의 FPS 제한이 유지됩니다.",
   "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time.": "가려진 3D 미리보기의 업데이트 빈도를 낮췄습니다. Kirka 메뉴와 허브 순위표의 렌더링 시간이 줄었습니다.",
   "The bullet preview returns to the angled in-flight view.": "총알 미리보기가 비스듬한 각도에서 비행하는 모습으로 돌아갑니다.",

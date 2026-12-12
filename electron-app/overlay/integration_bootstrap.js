@@ -11,7 +11,7 @@
   let saved={};
   try{saved=JSON.parse(localStorage.getItem('ksclient.settings.alpha')||'{}')||{};}catch(_){}
   document.documentElement?.toggleAttribute('data-ks-visuals-off',saved.customVisualsEnabled===false);
-  let lookMode=saved.lookInputMode||'game';
+  let lookMode=saved.lookInputMode==='raw4k'?'raw':saved.lookInputMode||'game';
   const powerPreference=['high-performance','low-power'].includes(saved.gpuPreference)?saved.gpuPreference:null;
   const filterLevels={Medium:2,High:4,Ultra:8};
   function qualityLevel(profile,smooth,filtering){
@@ -30,7 +30,7 @@
     if (!canvas || (this !== canvas && !(isMatch && this.contains(canvas)))) {
       return Reflect.apply(originalLock, this, arguments);
     }
-    const raw = lookMode === 'raw' || lookMode === 'raw4k';
+    const raw = lookMode === 'raw';
     const args = [{...options, unadjustedMovement:raw}];
     const fallback = error => {
       if (!raw || error?.name !== 'NotSupportedError') throw error;
@@ -42,7 +42,7 @@
     return raw && result?.catch ? result.catch(fallback) : result;
   }
   function setLookMode(mode) {
-    lookMode = ['raw','raw4k','standard'].includes(mode) ? mode : 'game';
+    lookMode = ['raw','standard'].includes(mode) ? mode : 'game';
     if (!originalLock) return;
     if (lookMode === 'game') {
       if (lockPrototype.requestPointerLock === gameLock) lockPrototype.requestPointerLock = originalLock;

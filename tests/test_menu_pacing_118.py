@@ -200,11 +200,67 @@ with sync_playwright() as pw:
     page.evaluate('__KS_CLIENT__.open()')
     page.locator('.ks-tab[data-group="Controls"]').click()
     mode=page.locator('select[data-setting="lookInputMode"]')
-    mode.evaluate("el=>{el.value='raw4k';el.dispatchEvent(new Event('change',{bubbles:true}))}")
-    assert page.evaluate('__KS_FRAME_PACER__.getStats().highRateMouse')
+    assert mode.locator('option[value="raw4k"]').count()==0
+    mode.evaluate("el=>{el.value='raw';el.dispatchEvent(new Event('change',{bubbles:true}))}")
     page.locator('#ks-apply').click()
-    assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).lookInputMode")=='raw4k'
+    assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).lookInputMode")=='raw'
     assert page.evaluate(cap)==0
+    # A mounted podium preview must not switch to unlimited rendering
+    # behind a locked match. Its original callback resumes on unlock.
+    page.evaluate("""()=>{
+      Object.defineProperty(document,'pointerLockElement',{value:{id:'game'},configurable:true});
+      document.dispatchEvent(new Event('pointerlockchange'));
+      window.startCounts=counts.slice();
+    }""")
+    page.wait_for_function('counts[2]-startCounts[2]>=12')
+    assert page.evaluate('counts[1]-startCounts[1]<counts[2]-startCounts[2] && counts[0]===cancelled')
+    assert page.evaluate(cap)==0
+    page.evaluate("""()=>{
+      delete document.pointerLockElement;
+      document.dispatchEvent(new Event('pointerlockchange'));
+      window.startCounts=counts.slice();
+    }""")
+    page.wait_for_function('counts[1]-startCounts[1]>=6')
+    assert page.evaluate('counts[1]-startCounts[1]===counts[2]-startCounts[2]')
+    # Only game HUD rotations are paced. Retain the first and final angles,
+    # even when the last input precedes unlock, and release replaced nodes.
+    assert page.evaluate("""async ()=>{
+      const root=document.createElement('div');
+      root.className='damage-indicator-container';
+      root.innerHTML='<svg class="damage-svg" viewBox="0 0 200 200"><g class="damage-group"/><g/></svg>';
+      document.body.append(root);
+      const svg=root.firstChild,other=svg.lastChild,group=svg.firstChild;
+      const lock=value=>{
+        Object.defineProperty(document,'pointerLockElement',{value,configurable:true});
+        document.dispatchEvent(new Event('pointerlockchange'));
+      };
+      lock({id:'game'});
+      const native=Element.prototype.setAttribute;
+      if(other.setAttribute!==native || group.setAttribute===native)return false;
+      const records=new MutationObserver(()=>{});
+      records.observe(group,{attributeFilter:['transform']});
+      const rotate=n=>group.setAttribute('transform','rotate('+n+' 100 100)');
+      rotate(0);
+      if(group.getAttribute('transform')!=='rotate(0 100 100)')return false;
+      for(let i=1;i<=2000;i++)rotate(i);
+      const writes=records.takeRecords().length;
+      records.disconnect();
+      group.setAttribute('opacity','0.5');
+      await new Promise(r=>setTimeout(r,60));
+      if(!writes || writes>50 || group.getAttribute('transform')!=='rotate(2000 100 100)' ||
+         group.getAttribute('opacity')!=='0.5')return false;
+      const replacement=group.cloneNode();
+      svg.append(replacement);
+      await Promise.resolve();
+      if(replacement.setAttribute===native)return false;
+      replacement.remove();
+      await Promise.resolve();
+      if(replacement.setAttribute!==native)return false;
+      rotate(11);rotate(12);lock(null);
+      root.remove();
+      delete document.pointerLockElement;
+      return group.setAttribute===native && group.getAttribute('transform')==='rotate(12 100 100)';
+    }""")
     # Feed the diagnostics a deterministic two-second, 4000 Hz stream
     # batched into 250 browser dispatches per second. No system input.
     page.evaluate("""() => {

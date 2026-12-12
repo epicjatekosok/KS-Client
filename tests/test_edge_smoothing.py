@@ -8,7 +8,7 @@ with sync_playwright() as playwright:
         page=browser.new_page()
         page.route('https://kirka.io/**',lambda r:r.fulfill(content_type='text/html',body='<canvas id="game"></canvas><canvas id="other"></canvas>'))
         page.goto('https://kirka.io/')
-        page.evaluate("(enabled)=>localStorage.setItem('ksclient.settings.alpha',JSON.stringify({smoothGameEdges:enabled}))",enabled)
+        page.evaluate("(enabled)=>localStorage.setItem('ksclient.settings.alpha',JSON.stringify({smoothGameEdges:enabled,lookInputMode:'raw4k'}))",enabled)
         page.evaluate("""() => {
           window.requests=[];
           Element.prototype.requestPointerLock=function(options) {
@@ -20,7 +20,8 @@ with sync_playwright() as playwright:
         page.add_script_tag(content=script)
         assert page.evaluate("""async () => {
           const observer=__KS_RENDER_OBSERVER__, game=document.querySelector('#game'), other=document.querySelector('#other');
-          if(Element.prototype.requestPointerLock!==originalLock)return false;
+          if(Element.prototype.requestPointerLock===originalLock)return false;
+          await game.requestPointerLock();
           observer.setLookMode('standard');
           await game.requestPointerLock({unadjustedMovement:true});
           await other.requestPointerLock({unadjustedMovement:true});
@@ -30,12 +31,12 @@ with sync_playwright() as playwright:
           window.lockError='NotSupportedError';
           await game.requestPointerLock().catch(()=>{});
           window.lockError=null;
-          observer.setLookMode('raw4k');
+          observer.setLookMode('raw');
           await game.requestPointerLock();
           await other.requestPointerLock({unadjustedMovement:false});
           observer.setLookMode('game');
           return Element.prototype.requestPointerLock===originalLock &&
-            JSON.stringify(requests.map(x=>x[1].unadjustedMovement))===JSON.stringify([false,true,true,true,true,false,true,false]);
+            JSON.stringify(requests.map(x=>x[1].unadjustedMovement))===JSON.stringify([true,false,true,true,true,true,false,true,false]);
         }""")
         values=page.evaluate("""() => {
           const options=Object.freeze({antialias:false,alpha:false,stencil:true});

@@ -29,6 +29,14 @@ html[data-ks-quiet-menus] .loader-container > svg#L4 circle { opacity: 1 !import
    No intermediate width changes compete with the game for layout time. */
 html[data-ks-ultra-low] .desktop-game-interface :is(.cont-hp > .hp-progress,
   .cont-endurance > .endurance-progress) { transition: none !important; }
+/* Keep the native visibility, duration and end events. On the lightest
+   profile avoid interpolating transient HUD fades at simulation speed. */
+html[data-ks-ultra-low] .game-interface :is(.kill-bar-item,.animate-cont) {
+  transition-timing-function:steps(12,end) !important;
+}
+html[data-ks-ultra-low] .damage-indicator-container svg.damage-svg > g.damage-group {
+  animation-timing-function:steps(24,end);
+}
 
 /* Kirka's native UI consumes these aliases. KS overlays use the shared palette directly. */
 html[data-ks-game-theme] {

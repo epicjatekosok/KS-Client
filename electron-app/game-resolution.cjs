@@ -54,16 +54,20 @@ function createGameResolution(win, getDisplayScale, isGame) {
           // A resize handler often writes canvas.width/height, clearing the
           // buffer even when the requested size was already reached.
           if (sample.view === viewHeight && Math.abs(sample.buffer-target)<=1)return;
-          if (sample.view === viewHeight && !resized && sample.buffer >= 64) {
-            resized=true;
-            await contents.executeJavaScript("window.dispatchEvent(new Event('resize'))");
-            if (current !== generation) return;
-          } else if (sample.view === viewHeight && sample.buffer >= 64 && sample.buffer === previousBuffer) {
-            const corrected = Math.round(viewHeight * target / sample.buffer);
-            if (corrected >= 240) fit(corrected);
-            return;
+          if (sample.view === viewHeight && sample.buffer >= 64 && sample.buffer === previousBuffer) {
+            if(!resized){
+              // A slow GPU can still be building its new render targets on
+              // the first sample. Act only on a stable, incorrect buffer.
+              resized=true;
+              await contents.executeJavaScript("window.dispatchEvent(new Event('resize'))");
+              if (current !== generation) return;
+            }else{
+              const corrected = Math.round(viewHeight * target / sample.buffer);
+              if (corrected >= 240) fit(corrected);
+              return;
+            }
           }
-          previousBuffer=sample.buffer;
+          previousBuffer=sample.view===viewHeight ? sample.buffer : 0;
           if(retries)timer=setTimeout(()=>measure(retries-1),400);
         } catch (_) { /* A navigation or window close invalidates this sample. */ }
       }
@@ -98,10 +102,20 @@ function createGameResolution(win, getDisplayScale, isGame) {
     if (isGame() && contents.getZoomFactor() !== 1) contents.setZoomFactor(1);
     apply();
     if (value === 'native' && isGame()) {
-      // Chromium can restore innerWidth/innerHeight without notifying the
-      // game. Rebuild the canvas at native size after removing emulation.
-      const resize = restoring ? ";window.dispatchEvent(new Event('resize'))" : '';
-      contents.executeJavaScript('delete window.__KS_OUTPUT_PIXEL_RATIO__' + resize).catch(()=>{});
+      contents.executeJavaScript('delete window.__KS_OUTPUT_PIXEL_RATIO__').catch(()=>{});
+      // Give Chromium's own resize time to finish. A second resize clears
+      // an already correct WebGL buffer and can expose a blank frame.
+      if(restoring && !lost){
+        const current=generation;
+        timer=setTimeout(()=>{
+          if(current!==generation || lost || win.isDestroyed() || !isGame())return;
+          contents.executeJavaScript(`(()=>{
+            const height=window.__KS_RENDER_OBSERVER__?.getGameBufferHeight?.()||0;
+            if(height>=64 && Math.abs(height-Math.round(innerHeight*devicePixelRatio))>1)
+              window.dispatchEvent(new Event('resize'));
+          })()`).catch(()=>{});
+        },180);
+      }
     }
   }
 

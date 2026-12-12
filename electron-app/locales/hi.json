@@ -1,8 +1,10 @@
 {
+  "Damage indicators update at a limited rate to reduce frame drops during turns.": "मुड़ते समय FPS में गिरावट कम करने के लिए क्षति संकेतकों की अपडेट दर सीमित की गई है।",
+  "Adaptive resolution now considers frame time spikes and avoids unnecessary buffer resets.": "अनुकूली रिज़ॉल्यूशन अब फ़्रेम समय में अचानक बढ़ोतरी का ध्यान रखता है और अनावश्यक बफ़र रीसेट से बचता है।",
+  "High polling rate mice use the same frame pacing automatically. The separate 4000 Hz option is gone.": "उच्च पोलिंग दर वाले माउस अपने आप समान फ़्रेम टाइमिंग इस्तेमाल करते हैं। अलग 4000 Hz विकल्प हटा दिया गया है।",
   "Kirka menus and loading indicators use less rendering time when switching tabs.": "टैब बदलते समय Kirka के मेनू और लोडिंग संकेतकों को दिखाने में कम समय लगता है।",
   "Controls now offers a nonblocking raw input mode for 4000 Hz mice.": "कंट्रोल में 4000 Hz वाले माउस के लिए बिना रुकावट वाला रॉ इनपुट मोड उपलब्ध है।",
   "Performance mode simplifies HUD updates. The client avoids unnecessary render buffer resets.": "परफ़ॉर्मेंस मोड में HUD के अपडेट आसान हुए हैं। क्लाइंट रेंडर बफ़र को बेवजह रीसेट करने से बचता है।",
-  "Raw input · 4000 Hz": "रॉ इनपुट · 4000 Hz",
   "Lobby and Settings FPS limits stay active while menus load, including Play Settings.": "खेल की सेटिंग सहित मेन्यू लोड होने के दौरान भी लॉबी और सेटिंग की FPS सीमाएँ लागू रहती हैं।",
   "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time.": "ढके हुए 3D प्रीव्यू अब कम बार अपडेट होते हैं। Kirka के मेन्यू और हब के लीडरबोर्ड को रेंडर करने में कम समय लगता है।",
   "The bullet preview returns to the angled in-flight view.": "गोली के पूर्वावलोकन में फिर से एक कोण से उसका उड़ता हुआ दृश्य दिखता है।",
