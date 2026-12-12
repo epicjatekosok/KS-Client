@@ -122,6 +122,19 @@ with sync_playwright() as p:
     anchored(ice,'.offer-item')
     anchored(page.get_by_role('button',name='Skin details · Fire'),'.inventory-item')
     anchored(page.locator('[title="Skin details · Echo"]').last,'.product-card')
+    for action in ['Inspect: inventory skin', 'Sell', 'Add Market', 'Inspect: market skin']:
+        page.evaluate("""action=>{
+            const root=document.createElement('div');
+            root.className='vm--container';
+            root.innerHTML='<div class="vm--overlay" aria-expanded="true"></div><div class="vm--modal" aria-modal="true"></div>';
+            root.lastElementChild.textContent=action;
+            document.body.append(root);
+        }""", action)
+        assert not ice.is_visible(), action
+        page.locator('.vm--container').evaluate('el=>el.hidden=true')
+        expect(ice).to_be_visible()
+        page.locator('.vm--container').evaluate('el=>el.remove()')
+        expect(ice).to_be_visible()
     assert page.locator('.offer-item [data-ks-public-action]').count()==0
     ice.focus()
     page.keyboard.press('Enter')

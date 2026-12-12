@@ -23,7 +23,7 @@ async function benchmark() {
   await run("localStorage.setItem('token','offline-fixture')");
   const hwnd=win.getNativeWindowHandle().readBigUInt64LE().toString();
   for(const cap of [0,180,360,600]){
-    for(const version of (cap===180?['1.0.67','1.0.65']:['1.0.65','1.0.67'])){
+    for(const version of (cap===180?['1.0.68','1.0.65']:['1.0.65','1.0.68'])){
       await win.loadURL(localURL);
       win.focus();
       for(const file of ['frame_pacer.js','game_runtime.js']){
@@ -70,7 +70,7 @@ async function benchmark() {
         const os=await nativeInput;
         const row={version,cap,...result,osHz:os.sentHz};
         if(!result.locked || !(result.events>0 && result.fps>0 && result.p99>0 && os.sentHz>0))throw Error('Invalid run '+JSON.stringify(row));
-        if(version==='1.0.67' && (result.checksPerSec>2 || (cap && result.fps>cap*1.08+1)))throw Error('Match pacing out of bounds '+JSON.stringify(row));
+        if(version==='1.0.68' && (result.checksPerSec>2 || (cap && result.fps>cap*1.08+1)))throw Error('Match pacing out of bounds '+JSON.stringify(row));
         const swaps=await require(path.join(appDir,'compositor-sample.cjs')).capture(win.webContents,450);
         row.swapFPS=swaps?.fps??null;
         row.swapP95Ms=swaps?.p95Ms??null;
@@ -81,8 +81,8 @@ async function benchmark() {
   assert.equal(rows.length,8);
   for(const cap of [180,360,600]){
     const before=rows.find(row=>row.version==='1.0.65'&&row.cap===cap);
-    const after=rows.find(row=>row.version==='1.0.67'&&row.cap===cap);
-    const capacity=rows.find(row=>row.version==='1.0.67'&&row.cap===0).fps;
+    const after=rows.find(row=>row.version==='1.0.68'&&row.cap===cap);
+    const capacity=rows.find(row=>row.version==='1.0.68'&&row.cap===0).fps;
     assert(after.fps>=.88*Math.min(before.fps,cap,capacity),'Capped throughput lost under pointer motion '+JSON.stringify({before,after}));
     assert(after.p95<=Math.max(1000/cap*1.9,before.p95*1.5),'High frame-time tail under pointer motion '+JSON.stringify({before,after}));
   }

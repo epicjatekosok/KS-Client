@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright, expect
 
 app = Path(__file__).resolve().parents[1] / 'electron-app'
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(args=['--no-sandbox'])
+    browser = pw.chromium.launch(args=['--no-sandbox','--enable-unsafe-swiftshader'])
     page = browser.new_page()
     page.route('https://kirka.io/**', lambda route: route.fulfill(content_type='text/html', body='<body><div class="game-interface"><canvas id="game"></canvas></div></body>'))
     page.goto('https://kirka.io/games/effects-test')
@@ -19,6 +19,7 @@ with sync_playwright() as pw:
     }""")
     page.evaluate('d=>window.__KS_DAMAGE_DIGITS__=d',json.loads((app/'assets/damage-digits.json').read_text()))
     page.add_script_tag(path=app/'overlay/damage_art.js')
+    page.add_script_tag(path=app/'overlay/combat_graphics.js')
     page.add_script_tag(path=app/'overlay/game_runtime.js')
     page.add_script_tag(path=app/'overlay/overlay.js')
     page.keyboard.press('ShiftLeft')
@@ -124,7 +125,19 @@ with sync_playwright() as pw:
     for tab,total,choice in [('Bullet',14,'Laser'),('Bullet Trail',15,'Gradient Trail'),('Bullet Holes',12,'Cracked')]:
         page.locator('#ks-body [data-tab="'+tab+'"]').click()
         assert page.locator('#ks-body [data-effect-choice]').count()==total
+        expect(page.locator('[data-material-style][data-painted]')).to_have_count(total)
+        assert page.locator('[data-material-style]').evaluate_all("""tiles=>new Set(tiles.map(c=>c.toDataURL())).size""") > total/2
         page.locator('[data-effect-choice="'+choice+'"]').click()
+        preview=page.locator('#ks-material-preview')
+        expect(preview).to_be_visible()
+        has_ink="c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3 && v>0)"
+        assert preview.evaluate(has_ink)
+        group=preview.get_attribute('data-group')
+        opacity=page.locator(f'input[data-setting="{group}Opacity"]')
+        opacity.fill('0')
+        assert not preview.evaluate(has_ink)
+        opacity.fill('100')
+        assert preview.evaluate(has_ink)
     page.locator('#ks-close').click()
     assert [page.evaluate(read_pref,key) for key in ('shotStyle','trailStyle','holeStyle')]==['Laser','Gradient Trail','Cracked']
     page.evaluate('window.__KS_CLIENT__.open()')

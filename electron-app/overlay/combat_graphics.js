@@ -4,7 +4,6 @@
   if (!['kirka.io','www.kirka.io'].includes(location.hostname) || location.protocol !== 'https:' || window.__KS_COMBAT_GRAPHICS__) return;
   let prefs;
   try { prefs=JSON.parse(localStorage.getItem('ksclient.settings.alpha')) || {}; } catch { return; }
-  if(prefs.customVisualsEnabled===false)return;
   if(prefs.trailStyle==null && ['Fire','Laser','Neon','Pulse','Spark'].includes(prefs.shotStyle)){
     prefs.trailStyle=prefs.shotStyle==='Laser'?'Laser Beam':prefs.shotStyle+' Trail';
   }
@@ -14,7 +13,9 @@
     shot:['shotStyle','shotColor','shotSecondColor','shotBrightness','shotGlow','shotOpacity','shotAnimation','shotSize'],
     trail:['trailStyle','trailColor','trailSecondColor','trailGradient','trailWidth','trailLength','trailOpacity','trailGlow','trailFade','trailAnimation'],damage:['damageStyle','damageFont','damageSize','damageColor','damageWeight','damageOutlineColor','damageOutlineWidth','damageShadow','damageGlow','damageOpacity','damageSecondColor','damageMotion']
   };
-  Object.defineProperty(window,'__KS_COMBAT_GRAPHICS__',{value:Object.freeze({
+  const enabled=prefs.customVisualsEnabled!==false;
+  Object.defineProperty(window,'__KS_EFFECT_PREVIEW__',{value:preview});
+  if(enabled)Object.defineProperty(window,'__KS_COMBAT_GRAPHICS__',{value:Object.freeze({
     status(group,current,defaults){
       const keys=Object.hasOwn(groups,group) ? groups[group] : [];
       if(!keys.length)return 'Unknown';
@@ -25,7 +26,7 @@
     }
   })});
   const hex=(value,fallback)=>/^#[0-9a-f]{6}$/i.test(value)?value:fallback;
-  if (prefs.damageStyle && prefs.damageStyle!=='Game' && window.CanvasRenderingContext2D) {
+  if (enabled && prefs.damageStyle && prefs.damageStyle!=='Game' && window.CanvasRenderingContext2D) {
     const proto=CanvasRenderingContext2D.prototype, draw=proto.fillText;
 
     proto.fillText=function(text,x,y,...rest){
@@ -56,31 +57,38 @@
   const shot=Object.hasOwn(patterns,prefs.shotStyle)?prefs.shotStyle:null;
   // Old profiles used the bullet style for both parts of the material.
   const trailPref=prefs.trailStyle ?? (shot ? shot : 'Game');
-  const trailName=trailTypes[trailPref]||String(trailPref).replace(/ Trail$/,'');
+  const patternName=style=>Object.hasOwn(trailTypes,style)?trailTypes[style]:String(style).replace(/ Trail$/,'');
+  const trailName=patternName(trailPref);
   const trail=Object.hasOwn(patterns,trailName)?trailName:null;
-  function number(key,initial,min,max){
-    const value=Number(prefs[key]??initial);
+  function number(key,initial,min,max,settings=prefs){
+    const value=Number(settings[key]??initial);
     return Math.max(min,Math.min(max,Number.isFinite(value)?value:initial));
   }
-  const ratio=(key,initial,min=0,max=100)=>(number(key,initial,min,max)/100).toFixed(3);
+  const ratio=(key,initial,min=0,max=100,settings=prefs)=>(number(key,initial,min,max,settings)/100).toFixed(3);
   function rgb(value,fallback){
     const c=hex(value,fallback);
     return 'vec3('+[1,3,5].map(i=>(parseInt(c.slice(i,i+2),16)/255).toFixed(4)).join(',')+')';
   }
-  function ink(style,group){
-    const primary=rgb(prefs[group+'Color'],group==='shot'?'#ffffff':'#00cbff');
-    const secondary=rgb(prefs[group+'SecondColor'],group==='shot'?'#ff8b38':'#9b7aff');
-    const time=ratio(group+'Animation',100,0,150);
-    const gradient=group==='trail'?ratio('trailGradient',0):'0.0';
-    const brightness=group==='shot'?ratio('shotBrightness',100,20,180):'1.0';
-    const glow=ratio(group+'Glow',0);
-    const opacity=ratio(group+'Opacity',100);
+  function ink(style,group,settings=prefs){
+    const primary=rgb(settings[group+'Color'],group==='shot'?'#ffffff':'#00cbff');
+    const secondary=rgb(settings[group+'SecondColor'],group==='shot'?'#ff8b38':'#9b7aff');
+    const time=ratio(group+'Animation',100,0,150,settings);
+    const gradient=group==='trail'?ratio('trailGradient',0,0,100,settings):'0.0';
+    const brightness=group==='shot'?ratio('shotBrightness',100,20,180,settings):'1.0';
+    const glow=ratio(group+'Glow',0,0,100,settings);
+    const opacity=ratio(group+'Opacity',100,0,100,settings);
     let wave='('+patterns[style]+')';
     const vivid=['Fire','Plasma','Energy','Electric','Ice','Cosmic','Pixel','Pulse','Spark'].includes(style);
     let tint=style==='Gradient'?'ksT':vivid?'1.0-'+wave:'0.0';
     let color='mix('+primary+','+secondary+',clamp('+tint+'+ksT*'+gradient+',0.0,1.0))';
     if(style==='Rainbow')color='(0.55+0.45*cos(6.28318*(vec3(0.0,0.667,0.333)+ksT+ksPhase)))';
     return 'ksPhase=ksAge*'+time+'; ksColor='+color+'*'+brightness+'; ksColor=mix(ksColor,vec3(1.0),'+glow+'*0.32); ksAlpha=min(ksLife*0.52,max(0.0,vAlpha)*14.0)*smoothstep(0.50,2.0,ksDepth)*'+opacity+'*('+wave+');';
+  }
+  const tracerRadius=settings=>(number('shotSize',100,35,100,settings)*0.00032).toFixed(5);
+  function trailFalloff(settings=prefs){
+    const length=ratio('trailLength',100,10,100,settings);
+    const fade=ratio('trailFade',15,0,100,settings);
+    return 'float lag=ksFront-ksT; ksAlpha*=step(0.0,lag)*step(lag,'+length+')*(1.0-clamp(lag/'+length+',0.0,1.0)*'+fade+');';
   }
   function tracerSources(vs,fs){
     if(!shot&&!trail)return null;
@@ -90,18 +98,16 @@
     const main=/void\s+main\s*\(\s*\)/;
     if(!main.test(vs)||!main.test(fs))return null;
     const vary='varying float ksT; varying float ksAge; varying float ksLife; varying float ksDepth;\n';
-    const radius=shot?(number('shotSize',100,35,100)*0.00032).toFixed(5):'0.032';
+    const radius=shot?tracerRadius(prefs):'0.032';
     let vertex=vs.replace(main,vary+'void main()').replace(tail,'$& ksT=t; ksAge=age; ksLife=lifeAlpha; ksDepth=gl_Position.w;');
     // Scale only the cross-section before the native positional offsets.
     const scale=trail?(number('trailWidth',100,25,100)*0.0012).toFixed(4):'1.0';
     const headScale=shot?(number('shotSize',100,35,100)*0.002).toFixed(4):'1.0';
     vertex=vertex.replace(/(vec3\s+posThree\s*=\s*\w+\s*;)/,
       '$1 posThree.yz*=mix('+scale+','+headScale+',1.0-smoothstep(0.01,'+radius+',abs(t-clamp(age*9.0,0.0,1.0))));');
-    const range=ratio('trailLength',100,10,100);
-    const fade=ratio('trailFade',15);
     const frag=fs.replace(main,vary+'void main()').replace(output,(_,target)=>{
       const head=shot?ink(shot,'shot'):'ksColor=vec3(1.0);ksAlpha=vAlpha;';
-      const body=trail?ink(trail,'trail')+'float lag=ksFront-ksT; ksAlpha*=step(0.0,lag)*step(lag,'+range+')*(1.0-clamp(lag/'+range+',0.0,1.0)*'+fade+');':'ksColor=vec3(1.0);ksAlpha=vAlpha;';
+      const body=trail?ink(trail,'trail')+trailFalloff():'ksColor=vec3(1.0);ksAlpha=vAlpha;';
       return 'float ksFront=clamp(ksAge*9.0,0.0,1.0);float ksPhase;vec3 ksColor;float ksAlpha;'+
         'if(abs(ksT-ksFront)<'+radius+'){'+head+'}else{'+body+'}'+target+'=vec4(ksColor,ksAlpha);';
     });
@@ -115,6 +121,16 @@
     Pixel:'0.5+0.5*fract(floor(local.x*8.0)*0.45+floor(local.y*8.0)*0.71)', Minimal:'1.0'
   };
   const hole=Object.hasOwn(holeTones,prefs.holeStyle)?prefs.holeStyle:null;
+  function holeInk(style,rgba,settings=prefs){
+    const ink=rgb(settings.holeColor,'#ed803c'), size=ratio('holeSize',90,25,100,settings);
+    const alpha=ratio('holeOpacity',100,0,100,settings),glow=ratio('holeGlow',0,0,100,settings),edge=ratio('holeOutline',0,0,100,settings);
+    const textures={Grain:'0.75+0.25*fract(sin(dot(floor(local*24.0),vec2(12.9898,78.233)))*4375.5)',
+      Grid:'0.7+0.3*step(0.45,fract((local.x+local.y)*9.0))',Rings:'0.7+0.3*cos(18.0*r)'};
+    const grain=Object.hasOwn(textures,settings.holeTexture)?textures[settings.holeTexture]:'1.0';
+    return 'vec2 local=ksHoleUV*2.0/'+size+';float r='+ (style==='Pixel'?'max(abs(local.x),abs(local.y))':'length(local)')+'; if(r>1.0)discard;'+
+      'float angle=atan(local.y,local.x+0.00001);float band=1.0-smoothstep(0.0,0.2,abs(r-0.75));'+rgba+'.rgb=mix('+ink+'*('+holeTones[style]+')*('+grain+'),vec3(1.0),band*'+glow+'*0.7);'+
+      rgba+'.rgb*=1.0-smoothstep(0.73,0.94,r)*'+edge+';'+rgba+'.a*='+alpha+'*(1.0-smoothstep(0.9,1.0,r));';
+  }
   function holeSources(vs,fs){
     if(!hole || fs.includes('uArmFaceShade'))return null;
     const instance=vs.match(/#ifdef\s+(\w+)\s+attribute\s+mat4\s+\w+;/);
@@ -124,16 +140,9 @@
     const main=/void\s+main\s*\(\s*\)/;
     if(!geom || !diffuse.test(fs) || !main.test(fs)||!main.test(vs))return null;
     const vertex=vs.replace(main,'varying vec2 ksHoleUV;\nvoid main()').replace(geom[0],geom[0]+' ksHoleUV='+geom[1]+'.xy;');
-    const ink=rgb(prefs.holeColor,'#ed803c'), size=ratio('holeSize',90,25,100);
-    const alpha=ratio('holeOpacity',100),glow=ratio('holeGlow',0),edge=ratio('holeOutline',0);
-    const texture={Grain:'0.75+0.25*fract(sin(dot(floor(local*24.0),vec2(12.9898,78.233)))*4375.5)',
-      Grid:'0.7+0.3*step(0.45,fract((local.x+local.y)*9.0))',Rings:'0.7+0.3*cos(18.0*r)'};
-    const grain=Object.hasOwn(texture,prefs.holeTexture)?texture[prefs.holeTexture]:'1.0';
     const fragment=fs.replace(main,'uniform float ksHolePass; varying vec2 ksHoleUV;\nvoid main()').replace(diffuse,(original,rgba,base)=>{
       return original+' if(ksHolePass>0.5 && max(max('+base+'.r,'+base+'.g),'+base+'.b)<0.005 && abs(opacity-0.7)<0.005){'+
-        'vec2 local=ksHoleUV*2.0/'+size+';float r='+ (hole==='Pixel'?'max(abs(local.x),abs(local.y))':'length(local)')+'; if(r>1.0)discard;'+
-        'float angle=atan(local.y,local.x+0.00001);float band=1.0-smoothstep(0.0,0.2,abs(r-0.75));'+rgba+'.rgb=mix('+ink+'*('+holeTones[hole]+')*('+grain+'),vec3(1.0),band*'+glow+'*0.7);'+
-        rgba+'.rgb*=1.0-smoothstep(0.73,0.94,r)*'+edge+';'+rgba+'.a*='+alpha+'*(1.0-smoothstep(0.9,1.0,r));}';
+        holeInk(hole,rgba)+'}';
     });
     return {vertex,fragment,group:'hole'};
   }
@@ -151,7 +160,79 @@
     if(!alpha.test(fragment) || !/vec4\s*\(\s*texColor\.rgb\s*,\s*alpha\s*\)/.test(fragment))return null;
     return {vertex,fragment:fragment.replace(alpha,'float alpha = texColor.a * ('+fades[prefs.damageMotion]+');'),group:'damageMotion'};
   }
-  if(!shot&&!trail&&!hole&&!damageMotion)return;
+  // Draw the same fragment materials on sample geometry. Keep the preview in
+  // a separate context and copy each sample into its own 2D canvas.
+  let previewGL,previewProgram,previewSource;
+  function preview(canvas,group,settings,age){
+    if(!['shot','trail','hole'].includes(group))return false;
+    const style=patternName(settings[group+'Style']);
+    const impact=group==='hole',head=group==='shot';
+    const custom=Object.hasOwn(impact?holeTones:patterns,style);
+    const fragment=`precision highp float;
+      varying vec2 uv;
+      uniform float age;
+      void main(){
+        vec4 paint=vec4(0.0,0.0,0.0,0.7);
+        ${impact?`
+          vec2 ksHoleUV=(uv-0.5)*1.24;
+          if(max(abs(ksHoleUV.x),abs(ksHoleUV.y))>0.5)discard;
+          ${custom?holeInk(style,'paint',settings):''}
+        `:`
+          float ksFront=0.94;
+          float ksT=${head?'(uv.x-0.5)*0.11+ksFront':'uv.x'};
+          float ksAge=age, ksLife=1.0, ksDepth=2.0;
+          float radius=${head?tracerRadius(settings):'0.8'};
+          float width=${(number(head?'shotSize':'trailWidth',100,head?35:25,100,settings)*0.0015).toFixed(5)};
+          float y=abs(uv.y-0.5)/width;
+          float dist=abs(ksT-ksFront);
+          ${head?'y=length(vec2(dist/radius,y));':'if(ksT>ksFront)discard;'}
+          if(y>1.0)discard;
+          float vAlpha=0.035*(1.0-smoothstep(0.65,1.0,y));
+          float ksPhase=0.0,ksAlpha=vAlpha;
+          vec3 ksColor=vec3(1.0);
+          ${custom?ink(style,group,settings):'ksAlpha=vAlpha*7.0;'}
+          ${head?'':trailFalloff(custom?settings:{})}
+          paint=vec4(ksColor,ksAlpha);
+        `}
+        gl_FragColor=paint;
+      }`;
+    if(!previewGL||previewGL.isContextLost()){
+      const surface=document.createElement('canvas');
+      previewGL=surface.getContext('webgl',{antialias:false,premultipliedAlpha:false});
+      previewProgram=previewSource=null;
+      if(!previewGL)return false;
+      const buffer=previewGL.createBuffer();
+      previewGL.bindBuffer(previewGL.ARRAY_BUFFER,buffer);
+      previewGL.bufferData(previewGL.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),previewGL.STATIC_DRAW);
+    }
+    const gl=previewGL;
+    if(fragment!==previewSource){
+      const program=gl.createProgram();
+      for(const [type,src] of [[gl.VERTEX_SHADER,'attribute vec2 p; varying vec2 uv; void main(){uv=p*0.5+0.5;gl_Position=vec4(p,0.0,1.0);}'],[gl.FRAGMENT_SHADER,fragment]]){
+        const shader=gl.createShader(type);
+        gl.shaderSource(shader,src);gl.compileShader(shader);gl.attachShader(program,shader);gl.deleteShader(shader);
+      }
+      gl.linkProgram(program);
+      if(!gl.getProgramParameter(program,gl.LINK_STATUS)){gl.deleteProgram(program);return false;}
+      if(previewProgram)gl.deleteProgram(previewProgram);
+      previewProgram=program;previewSource=fragment;
+      gl.useProgram(program);
+      const position=gl.getAttribLocation(program,'p');
+      gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
+    }
+    if(gl.canvas.width!==canvas.width||gl.canvas.height!==canvas.height){
+      gl.canvas.width=canvas.width;gl.canvas.height=canvas.height;
+    }
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform1f(gl.getUniformLocation(previewProgram,'age'),age);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    const ctx=canvas.getContext('2d');
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(gl.canvas,0,0);
+    return true;
+  }
+  if(!enabled || (!shot&&!trail&&!hole&&!damageMotion))return;
   const installed=new WeakSet();
   window.__KS_RENDER_OBSERVER__?.onContext((gl,canvas)=>{
     if(canvas.id!=='game'||installed.has(gl))return;

@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.67 – Electron unified game overlay. */
+/* KS Client Beta 1.0.68 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.67';
+  const CLIENT_VERSION='1.0.68';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -1571,6 +1571,11 @@
     return `<div class="ks-section-reset"><span>${L('Restore only these browser settings to defaults.')}</span><button class="ks-btn danger" data-action="browser-reset" data-browser-section="${esc(section)}">${L('Reset browser settings')}</button></div>`;
   }
   const hu = {
+    "Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.":"Az effektek előnézete ugyanazokat az anyagokat rajzolja, mint a meccsben a lövedékek, a lövedéknyomvonalak és a becsapódásnyomok. Az előnézet követi a kiválasztott stílust és a beállításokat.",
+    "Kirka Stats card buttons hide while native inventory and market dialogs are open, including Inspect, Sell and Add Market.":"A Kirka Stats kártyagombjai eltűnnek, amíg a leltár vagy a piac felugró ablaka nyitva van, például a Megtekintés, az Eladás vagy a Piacra helyezés ablakában.",
+    "Play, Hub and Continue use the theme's accent gradient with white labels and a smooth finish.":"A Play, Hub és Continue gombok a téma színátmenetét használják. A felirat fehér, az árnyalás egyenletes.",
+    "Display and Graphics settings arrange their sections in two columns on wide screens.":"A Kijelző és Grafika beállításai széles képernyőn két oszlopba rendeződnek.",
+    "WebGL unavailable":"A WebGL nem érhető el",
     'Match effects':'Meccseffektek','Kill animation':'Ölési animáció','Kill animation color':'Ölési animáció színe',
     'Hitmarker shape':'Találatjelző alakja','Hitmarker color':'Találatjelző színe','Marker size':'Jelző mérete',
     'Line width':'Vonalvastagság','Center gap':'Középső hézag','Bullet and trail':'Lövedék és nyomvonal',
@@ -2596,6 +2601,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.68',en:["Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.", "Kirka Stats card buttons hide while native inventory and market dialogs are open, including Inspect, Sell and Add Market.", "Play, Hub and Continue use the theme's accent gradient with white labels and a smooth finish.", "Display and Graphics settings arrange their sections in two columns on wide screens."],hu:[]},
     {v:'Beta 1.0.67',en:["Health and stamina bars animate at about 60 updates per second. Automatic installer downloads wait until after the match."],hu:["Az életerő- és állóképességsáv animációja másodpercenként körülbelül 60-szor frissül. Az automatikus telepítőletöltés a meccs végéig vár."]},
     {v:'Beta 1.0.66',en:['Updated match frame pacing, spread out HUD checks and stopped public Stats transfers during matches.'],hu:['Javult a meccs képkockaütemezése, a HUD ellenőrzése több képkockára oszlik, és meccs közben szünetel a nyilvános statisztikák letöltése.']},
     {v:'Beta 1.0.65',en:['Reduced HUD scans during play, deferred background network work and extended menu FPS limits to the native Esc panel.'],hu:['Kevesebb HUD-ellenőrzés és háttérkérés meccs közben. A játék Esc-menüjére is érvényes a beállítások FPS-korlátja.']},
@@ -2866,7 +2872,7 @@
     if(!node)return;
     const size=bound(state.markerSize,12,96,28);
     node.style.cssText=`display:block;width:${size}px;height:${size}px`;
-    node.innerHTML=markerArtwork(state.markerStyle,state) || '<span>↺</span>';
+    node.innerHTML=state.markerStyle==='Game'?markerArtwork('Cross',{...defaults,markerColor:'#ffffff'}):markerArtwork(state.markerStyle,state);
     if(test)node.animate(markerMotions[state.markerMotion] || markerMotions.Instant,{duration:bound(state.markerDuration,40,1000,220)});
   }
   // Coordinates use Kirka's displayed 200 × 200 indicator. The enclosing
@@ -2888,6 +2894,11 @@
     const color=themeColor(prefs.indicatorColor,'#ff4242');
     const outline=prefs.indicatorOutline ? '#171717' : color;
     return `<path d="${indicatorPaths[style]}" fill-rule="evenodd" fill="${color}" stroke="${outline}" stroke-width="${bound(prefs.indicatorWidth,1,8,2)}" opacity="${bound(prefs.indicatorOpacity,0,100,100)/100}"/>`;
+  }
+  function indicatorFilter(prefs) {
+    const glow=bound(prefs.indicatorGlow,0,12,0);
+    const color=themeColor(prefs.indicatorColor,'#ff4242');
+    return 'opacity('+bound(prefs.indicatorOpacity,0,100,100)+'%)'+(glow?' drop-shadow(0 0 '+glow+'px '+color+')':'');
   }
   function indicatorEditor() {
     const tiles=indicatorStyles.map(style=>effectTile('indicatorStyle',style,style==='Game'?'↺':
@@ -2954,24 +2965,27 @@
     indicatorSignature=signature;
     if(!CSS.supports('d','path("M0 0 L1 1")'))return;
     const target='.damage-indicator-container svg.damage-svg[viewBox="0 0 200 200"] .damage-group > path';
-    const color=themeColor(state.indicatorColor,'#ff4242'),glow=bound(state.indicatorGlow,0,12,0);
+    const color=themeColor(state.indicatorColor,'#ff4242');
     const scale=bound(state.indicatorSize,50,140,100)/100;
     const animation=state.indicatorMotion==='Fade Out'?'ks-indicator-fade':state.indicatorMotion==='Pulse'?'ks-indicator-pulse':'none';
     indicatorSheet.textContent=`@keyframes ks-indicator-fade{to{opacity:0}}@keyframes ks-indicator-pulse{50%{opacity:.35}}
-      ${target}{d:path("${indicatorPaths[style]}");fill:${color};fill-rule:evenodd;stroke:${state.indicatorOutline?'#171717':color};stroke-width:${bound(state.indicatorWidth,1,8,2)};scale:${scale};translate:0 ${style==='Screen Edge'?'var(--ks-indicator-edge,0px)':'0px'};transform-origin:100px 20px;filter:opacity(${bound(state.indicatorOpacity,0,100,100)}%) ${glow?'drop-shadow(0 0 '+glow+'px '+color+')':''};animation:${animation} ${bound(state.indicatorDuration,60,1500,400)}ms ease-out both}`;
+      ${target}{d:path("${indicatorPaths[style]}");fill:${color};fill-rule:evenodd;stroke:${state.indicatorOutline?'#171717':color};stroke-width:${bound(state.indicatorWidth,1,8,2)};scale:${scale};translate:0 ${style==='Screen Edge'?'var(--ks-indicator-edge,0px)':'0px'};transform-origin:100px 20px;filter:${indicatorFilter(state)};animation:${animation} ${bound(state.indicatorDuration,60,1500,400)}ms ease-out both}`;
     if(!indicatorSheet.isConnected)document.head.append(indicatorSheet);
   }
   function updateIndicatorPreview(test=false) {
     const svg=$('ks-indicator-preview');
     if(!svg)return;
-    const scale=bound(state.indicatorSize,50,140,100)/100;
-    svg.innerHTML=`<g transform="rotate(${previewBearing} 100 100)"><g transform="translate(100 20) scale(${scale}) translate(-100 -20)">${indicatorArtwork(state.indicatorStyle==='Game'?'Classic':state.indicatorStyle,state)}</g></g><circle cx="100" cy="100" r="3" fill="currentColor"/>`;
+    const native=state.indicatorStyle==='Game';
+    const prefs=native?defaults:state;
+    const scale=bound(prefs.indicatorSize,50,140,100)/100;
+    const edge=state.indicatorStyle==='Screen Edge';
+    svg.innerHTML=`<g transform="rotate(${previewBearing} 100 100)"><g transform="translate(0 ${edge?-6:0}) translate(100 20) scale(${scale}) translate(-100 -20)">${indicatorArtwork(native?'Classic':state.indicatorStyle,{...prefs,indicatorOpacity:100})}</g></g><circle cx="100" cy="100" r="3" fill="currentColor"/>`;
     const path=svg.querySelector('path');
     if(!path)return;
-    const glow=bound(state.indicatorGlow,0,12,0);
-    path.style.filter=glow?'drop-shadow(0 0 '+glow+'px '+themeColor(state.indicatorColor,'#ff4242')+')':'none';
-    if(test)path.animate(state.indicatorMotion==='Pulse'?[{opacity:1},{opacity:.35},{opacity:1}]:
-      state.indicatorMotion==='Fade Out'?[{opacity:1},{opacity:0}]:[{opacity:1},{opacity:1}],{duration:bound(state.indicatorDuration,60,1500,400)});
+    path.style.filter=indicatorFilter(prefs);
+    if(test&&!native)path.animate(prefs.indicatorMotion==='Pulse'?[{opacity:1},{opacity:.35},{opacity:1}]:
+      prefs.indicatorMotion==='Fade Out'?[{opacity:1},{opacity:0}]:[{opacity:1},{opacity:1}],
+      {duration:bound(prefs.indicatorDuration,60,1500,400),easing:'ease-out'});
   }
   function effectTile(key,style,art) {
     return `<button type="button" class="ks-btn" data-effect-key="${key}" data-effect-choice="${esc(style)}" aria-pressed="${state[key]===style}" title="${esc(L(style))}" aria-label="${esc(L(style))}" style="width:48px;height:48px;padding:7px;${state[key]===style?'border-color:var(--ks-accent,#ffad37)':''}">${art}</button>`;
@@ -3026,19 +3040,21 @@
     }
     for(const tile of $('ks-body').querySelectorAll('[data-digit-tile]'))paint(tile,['8'],tile.dataset.digitTile);
   }
-  const projectileLooks={
-    Game:'↺',Classic:'●',Laser:'━',Fire:'♨',Neon:'◎',Plasma:'◉',Energy:'✦',Electric:'ϟ',
-    Ice:'❄',Pulse:'∿',Spark:'✴',Rainbow:'🌈',Cosmic:'✧',Pixel:'▪',Solid:'━',Gradient:'▒'
-  };
+  const shotLookNames=['Game','Classic','Laser','Fire','Neon','Plasma','Energy','Electric','Ice','Pulse','Spark','Rainbow','Cosmic','Pixel'];
   const trailLookNames=['Game','Solid','Laser Beam','Fire Trail','Neon Trail','Plasma Trail','Electric Trail','Ice Trail','Energy Trail','Spark Trail','Rainbow Trail','Gradient Trail','Pixel Trail','Cosmic Trail','Pulse Trail'];
-  function shortLook(style){
-    return style==='Laser Beam'?'Laser':style.replace(/ Trail$/,'');
+  const holeLookNames=['Game','Classic','Dark','Burn','Neon','Energy','Plasma','Ice','Electric','Cracked','Pixel','Minimal'];
+  function materialPreview(group,choices){
+    const tiles=choices.map(style=>effectTile(group+'Style',style,
+      `<canvas width="76" height="76" data-material-style="${style}" aria-hidden="true" style="width:100%;height:100%"></canvas>`)).join('');
+    const width=group==='hole'?144:group==='shot'?164:384;
+    return tileGrid(tiles)+`<div class="ks-preview" style="height:100px;display:grid;place-items:center">
+      <canvas id="ks-material-preview" data-group="${group}" width="${width}" height="144" style="width:${width/2}px;height:72px;max-width:100%" role="img"></canvas>
+      <span id="ks-material-unavailable" class="ks-note" hidden>${esc(L('WebGL unavailable'))}</span>
+      </div>`;
   }
   function projectileEditor(group){
-    const isShot=group==='shot', key=group+'Style';
-    const choices=isShot?Object.keys(projectileLooks).filter(x=>x!=='Solid' && x!=='Gradient'):trailLookNames;
-    const tiles=choices.map(style=>effectTile(key,style,projectileLooks[shortLook(style)])).join('');
-    return tileGrid(tiles)+'<div class="ks-preview" style="height:78px;display:grid;place-items:center;overflow:hidden"><span id="ks-projectile-preview" aria-hidden="true"></span></div>'+
+    const isShot=group==='shot';
+    return materialPreview(group,isShot?shotLookNames:trailLookNames)+
       effectColor('Color',group+'Color')+effectColor('Secondary color',group+'SecondColor')+
       (isShot?rangeRow('Brightness','shotBrightness',20,180,'%')+rangeRow('Size','shotSize',35,100,'%'):
         rangeRow('Gradient','trailGradient',0,100,'%')+rangeRow('Thickness','trailWidth',25,100,'%')+
@@ -3046,61 +3062,37 @@
       rangeRow('Opacity',group+'Opacity',0,100,'%')+rangeRow('Glow',group+'Glow',0,100,'%')+
       rangeRow('Animation',group+'Animation',0,150,'%');
   }
-  function updateProjectilePreview(){
-    const el=$('ks-projectile-preview');
-    if(!el)return;
-    const shot=selectedTab==='Bullet',group=shot?'shot':'trail';
-    const style=shortLook(state[group+'Style']),native=style==='Game';
-    const color=native?'#ffffff':themeColor(state[group+'Color'],'#ffffff');
-    const second=themeColor(state[group+'SecondColor'],'#ffffff');
-    const size=native?1:bound(state[shot?'shotSize':'trailWidth'],25,100,100)/100;
-    el.style.cssText='display:block;text-align:center;border-radius:4px;line-height:1;';
-    el.style.color=color;
-    el.style.opacity=native?'.65':String(bound(state[group+'Opacity'],0,100,100)/100);
-    el.style.filter='brightness('+(shot&&!native?bound(state.shotBrightness,20,180,100):100)+'%)';
-    const glow=native?0:bound(state[group+'Glow'],0,100,0)/9;
-    if(shot){
-      el.style.fontSize=32*size+'px';el.style.textShadow='1px 0 '+second+', 0 0 '+glow+'px '+color;
-      el.textContent=native?'•':projectileLooks[style];
-    }else{
-      el.textContent='';
-      el.style.width=(native?100:bound(state.trailLength,10,100,100)*1.8)+'px';
-      el.style.height=Math.max(2,7*size)+'px';el.style.boxShadow='0 0 '+glow+'px '+color;
-      const start=native?color:'color-mix(in srgb,'+color+' '+(100-bound(state.trailGradient,0,100,0))+'%,'+second+')';
-      el.style.background=style==='Rainbow'?'linear-gradient(90deg,red,gold,lime,cyan,violet)':
-        'linear-gradient(90deg,'+start+', '+color+')';
-      if(!native)el.style.maskImage='linear-gradient(90deg,rgba(0,0,0,'+(1-bound(state.trailFade,0,100,15)/100)+'),#000)';
-    }
-    el.getAnimations().forEach(x=>x.cancel());
-    const strength=native?0:bound(state[group+'Animation'],0,150,100);
-    if(strength)el.animate([{transform:'translateX(-12px)'},{transform:'translateX(12px)'}],{duration:90000/strength,iterations:2,direction:'alternate'});
-  }
-  const holeLooks={Game:'↺',Classic:'●',Dark:'⬤',Burn:'◉',Neon:'◎',Energy:'✦',Plasma:'✺',Ice:'❄',Electric:'ϟ',Cracked:'✴',Pixel:'▪',Minimal:'•'};
   function holeEditor(){
-    return tileGrid(Object.entries(holeLooks).map(([style,art])=>effectTile('holeStyle',style,art)).join(''))+
-      '<div class="ks-preview" style="height:84px;display:grid;place-items:center"><span id="ks-hole-preview" aria-hidden="true"></span></div>'+
+    return materialPreview('hole',holeLookNames)+
       effectColor('Color','holeColor')+selectRow('Texture','','holeTexture',optionNames(['Solid','Grain','Grid','Rings']))+
       rangeRow('Size','holeSize',25,100,'%')+rangeRow('Opacity','holeOpacity',0,100,'%')+
       rangeRow('Outline','holeOutline',0,100,'%')+rangeRow('Glow','holeGlow',0,100,'%');
   }
-  function updateHolePreview(){
-    const el=$('ks-hole-preview');if(!el)return;
-    const native=state.holeStyle==='Game', color=native?'#161616':themeColor(state.holeColor,'#ed803c');
-    el.style.cssText='display:grid;place-items:center;line-height:1;';
-    el.textContent=native?'':holeLooks[state.holeStyle];
-    const side=native?30:bound(state.holeSize,25,100,90)*.46;
-    el.style.width=el.style.height=el.style.fontSize=side+'px';el.style.color=color;
-    if(native)el.style.background=color;
-    else{
-      el.style.opacity=String(bound(state.holeOpacity,0,100,100)/100);
-      el.style.webkitTextStroke=(bound(state.holeOutline,0,100,0)/40)+'px #161616';
-      el.style.textShadow='0 0 '+bound(state.holeGlow,0,100,0)/9+'px '+color;
-      const pattern={Grid:'repeating-linear-gradient(45deg,transparent 0 3px,#0007 3px 4px)',Rings:'repeating-radial-gradient(transparent 0 2px,#0007 2px 3px)',Grain:'repeating-conic-gradient(#0006 0 25%,transparent 0 50%)'};
-      if(Object.hasOwn(pattern,state.holeTexture)){
-        el.style.backgroundImage=pattern[state.holeTexture];el.style.backgroundColor=color;el.style.backgroundClip='text';el.style.color='transparent';
-        if(state.holeTexture==='Grain')el.style.backgroundSize='4px 4px';
-      }
+  let materialPreviewTimer;
+  function updateMaterialPreview(){
+    clearTimeout(materialPreviewTimer);
+    const canvas=$('ks-material-preview');
+    if(!canvas)return;
+    const group=canvas.dataset.group,key=group+'Style',style=state[key];
+    const render=window.__KS_EFFECT_PREVIEW__;
+    canvas.setAttribute('aria-label',L(style)+' · '+L(selectedTab));
+    const drawn=render?.(canvas,group,state,.087)===true;
+    canvas.hidden=!drawn;
+    $('ks-material-unavailable').hidden=drawn;
+    if(!drawn)return;
+    for(const tile of $('ks-body').querySelectorAll('[data-material-style]:not([data-painted])')){
+      if(render(tile,group,{...defaults,[key]:tile.dataset.materialStyle},.087))tile.dataset.painted='';
     }
+    const animated=/^(?:Fire|Plasma|Energy|Electric|Ice|Pulse|Spark|Rainbow|Cosmic)(?: Trail)?$/.test(style);
+    if(group==='hole'||!animated||!Number(state[group+'Animation'])||state.reduceMotion)return;
+    const start=performance.now();
+    function frame(){
+      if(!canvas.isConnected||!open||document.hidden)return;
+      const elapsed=performance.now()-start;
+      render(canvas,group,state,.087+Math.min(elapsed,950)/11000);
+      if(elapsed<950)materialPreviewTimer=setTimeout(frame,40);
+    }
+    materialPreviewTimer=setTimeout(frame,40);
   }
   function killEditor() {
     return tileGrid(Object.entries(killSymbols).map(([style,symbol])=>effectTile('killStyle',style,symbol)).join(''))+
@@ -3119,8 +3111,9 @@
   function updateKillPreview(test=false) {
     const el=$('ks-kill-preview');
     if(!el)return;
+    if(state.killStyle==='Game'){el.textContent=L('Game');el.style.fontSize='';el.style.color='';return;}
     styleKillSymbol(el);
-    if(test && state.killStyle!=='Game'){
+    if(test){
       el.getAnimations().forEach(animation=>animation.cancel());
       animateKillSymbol(el);
     }
@@ -3598,7 +3591,7 @@
           `<p class="ks-hint">The KS menu theme now follows your black / orange KirkaStats and clan tracker style, including the darker panel cards and outlined action buttons.</p>`;
       case 'Browser Graphics':
         return title('Chromium / Electron Graphics', 'Chrome flags are applied to the embedded Electron process, not your installed Google Chrome.') +
-          `<div class="ks-settings-columns"><div class="ks-card"><h3 class="ks-section-heading">GPU hardware acceleration</h3>`+
+          `<div class="ks-settings-columns ks-related-groups"><div class="ks-card"><h3 class="ks-section-heading">GPU hardware acceleration</h3>`+
           browserSelect('GPU hardware acceleration','Disable GPU acceleration only to troubleshoot rendering defects; Kirka.io 3D can become slow or stop working.','gpu',[
             {value:'enabled',label:'Enabled (recommended)'},{value:'disabled',label:'Disabled (compatibility test)'}])+
           `<p class="ks-hint">chrome://settings/system — the equivalent settings for this embedded runtime are here.</p></div>`+
@@ -3613,14 +3606,14 @@
           selectRow('Game GPU preference','Hint for the next game WebGL context. Reload the game to apply. Windows and the driver select the adapter.','gpuPreference',[
             {value:'default',label:'System default'},{value:'low-power',label:'Power saving'},{value:'high-performance',label:'High performance'}])+
           browserCheckbox('Experimental Unlimited FPS (Chromium)',unlimitedRestartNote,'uncapFps')+
-          `</div></div>`+
-          browserStatusBox()+
-          `<div class="ks-stack" style="flex-wrap:wrap"><button class="ks-btn primary" data-action="browser-restart" ${!browserPrefsLoaded?'disabled':''}>Restart KS Client now</button></div>`+
-          browserResetButton('graphics')+
+          `</div>`+
           settingsCard('Electron Browser Controls',
           browserCheckbox('Context menu','Enable the native Electron right-click menu.','contextMenu')+
-          browserCheckbox('Developer tools (F12)','Allow opening Chromium DevTools for debugging.','devTools'))+
-          browserResetButton('controls')+
+          browserCheckbox('Developer tools (F12)','Allow opening Chromium DevTools for debugging.','devTools')+
+          browserResetButton('controls'))+
+          `<section class="ks-card">`+browserStatusBox()+
+          `<div class="ks-stack" style="flex-wrap:wrap"><button class="ks-btn primary" data-action="browser-restart" ${!browserPrefsLoaded?'disabled':''}>Restart KS Client now</button></div>`+
+          browserResetButton('graphics')+`</section></div>`+
           `<p class="ks-hint">Changes are stored per Windows user. GPU, ANGLE and Unlimited FPS changes can require a restart.</p>`;
       case 'Browser GPU Info':
         return title('Electron GPU Diagnostics','Run WebGL checks on this exact embedded browser process.')+
@@ -4155,11 +4148,22 @@
     updateDiagnosticsUI();
     updateStabilityDiagnostics();
     updateComfortPreview();
-    updateMarkerPreview();updateIndicatorPreview();updateKillPreview();updateDamagePreview();updateProjectilePreview();updateHolePreview();
+    updateMarkerPreview();updateIndicatorPreview();updateKillPreview();updateDamagePreview();updateMaterialPreview();
     paintGraphs();
   }
 
   function layoutSettingsCards() {
+    if(['Display','Performance'].includes(selectedTab)){
+      const body=$('ks-body');
+      const cards=[...body.querySelectorAll(':scope > .ks-card')];
+      if(cards.length>1){
+        const grid=document.createElement('div');
+        grid.className='ks-settings-columns ks-related-groups';
+        cards[0].before(grid);
+        for(const card of cards)grid.append(card);
+      }
+      return;
+    }
     // Related settings stay together instead of splitting option lists in the
     // middle. All nodes (including selects, descriptions and buttons) move
     // intact; event delegation continues working across both Chromium engines.
@@ -4915,9 +4919,8 @@
       save();
       const status=$('ks-body').querySelector('.ks-note[role="status"]');
       if(status && nativeEffects[selectedTab])status.outerHTML=nativeEffectStatus(selectedTab);
-      if(selectedTab==='Bullet Holes')updateHolePreview();
+      if(['Bullet','Bullet Trail','Bullet Holes'].includes(selectedTab))updateMaterialPreview();
       if(selectedTab==='Damage numbers')updateDamagePreview();
-      if(selectedTab==='Bullet'||selectedTab==='Bullet Trail')updateProjectilePreview();
       return;
     }
     if(effectFields['Damage Indicator'].includes(k)){
@@ -5164,8 +5167,8 @@
       const {effectKey:key,effectChoice:choice}=tile.dataset;
       if(key==='indicatorStyle' && indicatorStyles.includes(choice)){setSetting(key,choice);renderTab();updateIndicatorPreview(true);}
       if(key==='damageStyle' && digitStyles.includes(choice)){setSetting(key,choice);renderTab();}
-      if((key==='shotStyle' && Object.hasOwn(projectileLooks,choice)) || (key==='trailStyle' && trailLookNames.includes(choice))){setSetting(key,choice);renderTab();}
-      if(key==='holeStyle' && Object.hasOwn(holeLooks,choice)){setSetting(key,choice);renderTab();}
+      if((key==='shotStyle' && shotLookNames.includes(choice)) || (key==='trailStyle' && trailLookNames.includes(choice))){setSetting(key,choice);renderTab();}
+      if(key==='holeStyle' && holeLookNames.includes(choice)){setSetting(key,choice);renderTab();}
       if(key==='killStyle' && Object.hasOwn(killSymbols,choice)){setSetting(key,choice);renderTab();updateKillPreview(true);}
     }
     const bearing=event.target.closest('[data-bearing]');

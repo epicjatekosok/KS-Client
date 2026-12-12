@@ -44,9 +44,8 @@ html[data-ks-game-theme] {
 
 /* Primary actions have white labels on every palette, including light accents. */
 :root {
-  --ks-native-primary: linear-gradient(151deg,
-    color-mix(in srgb,var(--ks-game-accent-top,#ffb51e) 42%,#141117),
-    color-mix(in srgb,var(--ks-game-accent-bottom,#f67d0c) 42%,#141117));
+  --ks-native-primary: linear-gradient(125deg,
+    var(--ks-game-accent-top,#ffb51e),var(--ks-game-accent-bottom,#f67d0c));
 }
 
 /* Use Kirka's existing menu controls, layout and player canvas. */
@@ -176,6 +175,15 @@ html[data-ks-game-theme] {
     box-shadow: var(--ks-lobby-glow);
   }
   #left-icons > .icon-btn.HUB .text-icon { color: #fff !important; }
+  #left-icons > .icon-btn.HUB {
+    background: var(--ks-native-primary) !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  #left-icons > .icon-btn.HUB .text-icon {
+    text-shadow: none !important;
+    -webkit-text-stroke: 0 !important;
+  }
 
   #right-interface .quests :is(.quest,.reward,.tab) {
     background: var(--ks-lobby-tile);
@@ -283,7 +291,7 @@ html[data-ks-game-theme] {
     --bottom: var(--ks-game-selected,#b55a10) !important;
     --hover-color: var(--ks-game-hover,#ed850d) !important;
     color: #fff !important;
-    box-shadow: var(--ks-lobby-glow) !important;
+    box-shadow: none !important;
     font-family: var(--ks-visual-font,"Segoe UI",sans-serif) !important;
     font-size: clamp(30px,2.55vw,48px) !important;
     font-weight: 850 !important;
@@ -301,6 +309,7 @@ html[data-ks-game-theme] {
     -webkit-text-stroke: 0 !important;
   }
   #play .play-btn :is(.border-top,.border-bottom,.triangle,.triangle-bottom) { display:none !important; }
+  #play .play-btn::before,#play .play-btn::after { content:none !important; }
 
   :is(#play,#lobby-group) .button:disabled {
     color: var(--ks-lobby-muted);
@@ -581,8 +590,10 @@ html[data-ks-game-theme] .game-interface .weapons-container .weapon-cont:is(.act
   :scope :is(.continue,#continue) {
     --ks-match-action:var(--ks-native-primary);
     --ks-match-action-border:var(--ks-game-accent);
+    box-shadow:none !important;
     letter-spacing:.045em;
   }
+  :scope :is(.continue,#continue)::before { content:none !important; }
   :scope :is(.exit-btn,.buttons .exit) {
     --ks-match-action:linear-gradient(145deg,color-mix(in srgb,#a33c46,var(--ks-game-accent) 30%),var(--ks-game-bg));
     --ks-match-action-border:color-mix(in srgb,#e8767d,var(--ks-game-accent) 40%);

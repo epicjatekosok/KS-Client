@@ -123,7 +123,7 @@ with sync_playwright() as p:
    page.locator('[data-tab="Version History"]').click()
    history=page.locator('.ks-release').first
    history.locator('summary').click()
-   assert 'Beta 1.0.67' in history.locator('summary').inner_text()
+   assert 'Beta 1.0.68' in history.locator('summary').inner_text()
    message='Health and stamina bars animate at about 60 updates per second. Automatic installer downloads wait until after the match.'
    assert history.locator('li').first.text_content()==locales[code][message], code
   page.locator('button[data-group="Display"]').click()

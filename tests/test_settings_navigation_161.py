@@ -70,9 +70,13 @@ with sync_playwright() as pw, pw.chromium.launch() as browser:
             page.locator('#ks-body .ks-subtab').filter(has_text=re.compile('^'+re.escape(tab)+'$')).click()
             if tab in cards:
                 assert page.locator('#ks-body .ks-section-heading').all_text_contents() == cards[tab], tab
+            if tab in ('Display','Eye Comfort','Performance','Browser Settings'):
+                first,second=page.locator('#ks-body .ks-section-heading').evaluate_all(
+                    '(nodes)=>nodes.slice(0,2).map(node=>{const r=node.closest(".ks-card").getBoundingClientRect();return [r.x,r.y]})')
+                assert first[0]<second[0] and abs(first[1]-second[1])<1, (tab,first,second)
             if tab == 'Version History':
-                expect(page.locator('.ks-release').first).to_contain_text('1.0.67')
-                for index, version in enumerate(['1.0.66', '1.0.65', '1.0.64', '1.0.63', '1.0.62', '1.0.61'], start=1):
+                expect(page.locator('.ks-release').first).to_contain_text('1.0.68')
+                for index, version in enumerate(['1.0.67', '1.0.66', '1.0.65', '1.0.64', '1.0.63', '1.0.62', '1.0.61'], start=1):
                     expect(page.locator('.ks-release').nth(index)).to_contain_text(version)
             expect(page.locator('[data-setting="gameStats"],[data-action^="wk-room-"],[data-action="wk-regions"]')).to_have_count(0)
     page.locator('#ks-sidebar-groups [data-group="Graphics"]').click()

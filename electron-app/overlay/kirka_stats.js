@@ -627,6 +627,12 @@
     #ks-public-shortcuts{position:fixed;right:12px;bottom:12px;left:12px;z-index:2147483644;
       display:flex;justify-content:flex-end;align-items:flex-end;gap:8px;pointer-events:none}
     #ks-public-shortcuts[hidden],#ks-public-card-actions[hidden],#ks-public-card-actions button[hidden]{display:none}
+    /* These buttons live outside the native card stacking context. Hide them
+       for the lifetime of a native modal, including its opening transition. */
+    html:has(:is(.vm--container,.modals-container):not([hidden],[style*="display: none"],[style*="display:none"])
+      :is(.vm--overlay,.vm--modal):not([hidden],[style*="display: none"],[style*="display:none"]),
+      dialog[open],[role="dialog"][aria-modal="true"]:not([hidden],[aria-hidden="true"],[style*="display: none"],[style*="display:none"]))
+      #ks-public-card-actions{display:none}
     #ks-public-shortcuts .ks-public-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;min-width:0}
     :is(#ks-public-shortcuts,#ks-public-card-actions) button{pointer-events:auto;font:750 calc(12px * var(--ks-visual-scale,1))/1.3 var(--ks-visual-font,"Segoe UI",sans-serif);
       color:var(--ks-visual-text,#f8f8fb);background:var(--ks-visual-control,#24252c);border:1px solid var(--ks-visual-border,#ff9a3266);

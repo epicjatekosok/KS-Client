@@ -170,6 +170,10 @@ with sync_playwright() as pw:
     expect(play.locator('.text')).to_have_css('color','rgb(255, 255, 255)')
     expect(page.locator('#left-icons .HUB .text-icon')).to_have_css('color','rgb(255, 255, 255)')
     expect(play.locator('.text')).to_have_css('text-shadow','none')
+    primary=page.evaluate(check_style,'#play-btn')
+    assert primary==page.evaluate(check_style,'#left-icons .HUB')
+    expect(play).to_have_css('box-shadow','none')
+    expect(page.locator('#left-icons .HUB')).to_have_css('box-shadow','none')
     assert play.evaluate('el => getComputedStyle(el,"::before").animationName')=='none'
     expect(page.locator('#ks-gear')).to_be_hidden()
 
@@ -376,6 +380,7 @@ with sync_playwright() as pw:
         assert 'gradient(' in page.evaluate(check_style, selector), selector
     expect(page.locator('#continue .text')).to_have_css('color','rgb(255, 255, 255)')
     expect(page.locator('#continue .text')).to_have_css('text-shadow','none')
+    expect(page.locator('#continue')).to_have_css('box-shadow','none')
     assert all(value=='none' for value in page.locator('.esc-interface :is(.border-top,.border-bottom)')
                .evaluate_all('els=>els.map(el=>getComputedStyle(el).display)'))
     assert page.locator('.hp-progress').evaluate('el=>el.style.width')=='37%'
