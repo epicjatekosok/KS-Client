@@ -97,19 +97,19 @@
     return 'ksPhase=ksAge*'+time+'; ksColor='+color+'*'+brightness+'; ksColor=mix(ksColor,vec3(1.0),'+glow+'*0.32); ksAlpha=min(ksLife*0.52,max(0.0,vAlpha)*14.0)*smoothstep(0.50,2.0,ksDepth)*'+opacity+'*('+wave+');';
   }
   const tracerRadius=settings=>(number('shotSize',100,35,100,settings)*0.00032).toFixed(5);
-  // The head profile and material describe both the match tracer and the
-  // enlarged, lit model in Settings. Trail materials have their own controls.
-  const bulletModels={
-    Game:{sides:12,length:.90,profile:'sqrt(max(0.0,1.0-x*x))'},
-    Pixel:{sides:4,length:.88,profile:'(u<0.24?0.68:u<0.75?0.94:0.60)'},
-    Rainbow:{sides:16,length:1.04,profile:'pow(max(0.0,1.0-x*x),0.50)'},
-    Energy:{sides:6,length:1.12,profile:'0.08+0.92*(1.0-abs(x))'},
-    Neon:{sides:16,length:1.03,profile:'(0.64+0.30*smoothstep(0.60,0.70,u))*sqrt(max(0.0,1.0-x*x))'},
-    Laser:{sides:12,length:1.30,profile:'0.30*smoothstep(0.0,0.10,min(u,1.0-u))'},
-    Fire:{sides:12,length:1.16,profile:'pow(max(0.0,1.0-x*x),0.55)*(0.28+0.82*u+0.10*sin(u*26.0))'}
+  // The match and Settings replay use the same head profile and material.
+  // Trail materials have their own controls.
+  const bulletProfiles={
+    Game:'sqrt(max(0.0,1.0-x*x))',
+    Pixel:'(u<0.24?0.68:u<0.75?0.94:0.60)',
+    Rainbow:'pow(max(0.0,1.0-x*x),0.50)',
+    Energy:'0.08+0.92*(1.0-abs(x))',
+    Neon:'(0.64+0.30*smoothstep(0.60,0.70,u))*sqrt(max(0.0,1.0-x*x))',
+    Laser:'0.30*smoothstep(0.0,0.10,min(u,1.0-u))',
+    Fire:'pow(max(0.0,1.0-x*x),0.55)*(0.28+0.82*u+0.10*sin(u*26.0))'
   };
   function bulletProfile(style){
-    return 'float ksBulletWidth(float x){float u=x*0.5+0.5;return '+bulletModels[style||'Game'].profile+';}';
+    return 'float ksBulletWidth(float x){float u=x*0.5+0.5;return '+bulletProfiles[style||'Game']+';}';
   }
   function bulletInk(style,settings=prefs){
     const primary=rgb(settings.shotColor,'#ffffff');
@@ -224,9 +224,9 @@
   }
   // The head and trail share one material and one mesh. For the settings
   // sample, use a fixed camera looking along a shot into depth.
-  function tracerMesh(sides,ends=false){
+  function tracerMesh(){
     const coords=[];
-    const segments=160;
+    const segments=160,sides=8;
     const ring=(segment,side)=>[segment/segments,Math.cos(side*2*Math.PI/sides),Math.sin(side*2*Math.PI/sides)];
     for(let i=0;i<segments;i++){
       for(let j=0;j<sides;j++){
@@ -234,51 +234,15 @@
           ...ring(i,j+1),...ring(i+1,j),...ring(i+1,j+1));
       }
     }
-    if(ends){
-      for(let j=0;j<sides;j++){
-        coords.push(0,0,0,...ring(0,j),...ring(0,j+1),
-          1,0,0,...ring(segments,j+1),...ring(segments,j));
-      }
-    }
     return new Float32Array(coords);
   }
-  const turnBullet='vec3 turn(vec3 point){return mat3(0.82,0.25,-0.52,-0.29,0.96,0.0,0.50,0.15,0.85)*point;}';
-  function bulletPreviewSources(style,settings){
-    const size=ratio('shotSize',100,35,100,settings);
-    const vertex=`attribute vec3 p;
-      uniform float aspect;
-      varying float axis,lighting;
-      ${turnBullet}
-      ${bulletProfile(style)}
-      void main(){
-        axis=2.0*p.x-1.0;
-        vec3 shape=vec3(axis*${bulletModels[style].length.toFixed(2)},p.yz*0.50*ksBulletWidth(axis))*${size};
-        vec3 world=turn(shape);
-        vec3 normal=length(p.yz)<0.001?vec3(sign(axis),0.0,0.0):normalize(vec3(axis*0.45,p.yz));
-        lighting=0.40+0.60*max(0.0,dot(turn(normal),vec3(-0.15,0.65,-0.74)));
-        gl_Position=vec4(world.x*3.4/aspect,world.y*3.4,world.z*0.9,2.4+world.z);
-      }`;
-    const fragment=`precision highp float;
-      varying float axis,lighting;
-      void main(){
-        float ksX=axis,ksAge=0.081,ksLife=1.0,ksDepth=2.4,vAlpha=0.074,ksAlpha=0.92;
-        vec3 ksColor=vec3(0.90,0.94,1.0);
-        ${style==='Game'?'':bulletInk(style,settings)+'ksAlpha=min(1.0,ksAlpha*1.72);'}
-        gl_FragColor=vec4(ksColor*lighting,ksAlpha);
-      }`;
-    return {vertex,fragment};
-  }
   let previewGL,previewProgram,previewSource,previewQuad,previewTube,previewVertices;
-  const bulletMeshes=new Map();
   function preview(canvas,group,settings,age){
     if(!['shot','trail','hole'].includes(group))return false;
     const impact=group==='hole';
-    const single=group==='shot';
     const style=settings.holeStyle;
     const {shot,trail}=tracerStyles(settings);
-    const bullet=shot||'Game';
-    const model=single?bulletPreviewSources(bullet,settings):null;
-    const vertex=model?.vertex??(impact?`attribute vec3 p; varying vec2 uv;
+    const vertex=impact?`attribute vec3 p; varying vec2 uv;
       void main(){uv=p.xy*0.5+0.5;gl_Position=vec4(p.xy,0.0,1.0);}`:
       `attribute vec3 p;
       uniform float age;
@@ -302,8 +266,8 @@
         ksLife=clamp(1.0-age/0.65,0.0,1.0);
         float silhouette=(abs(p.y)*0.05+0.05)/0.1;
         vAlpha=ksLife*0.035*silhouette*smoothstep(0.0,0.2,t)*(1.0-smoothstep(0.8,1.0,t));
-      }`);
-    const fragment=model?.fragment??(impact?`precision highp float; varying vec2 uv;
+      }`;
+    const fragment=impact?`precision highp float; varying vec2 uv;
       void main(){
         vec4 paint=vec4(0.0,0.0,0.0,0.7);
         vec2 ksHoleUV=(uv-0.5)*1.24;
@@ -313,13 +277,12 @@
       }`:`precision highp float;
       varying float vAlpha;
       ${tracerVaryings}
-      void main(){${tracerPaint(shot,trail,settings,'gl_FragColor')}}`);
+      void main(){${tracerPaint(shot,trail,settings,'gl_FragColor')}}`;
     const signature=vertex+fragment;
     if(!previewGL||previewGL.isContextLost()){
       const surface=document.createElement('canvas');
       previewGL=surface.getContext('webgl',{antialias:true,premultipliedAlpha:true});
       previewProgram=previewSource=null;
-      bulletMeshes.clear();
       if(!previewGL)return false;
       function upload(vertices){
         const buffer=previewGL.createBuffer();
@@ -328,7 +291,7 @@
         return buffer;
       }
       previewQuad=upload(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]));
-      const tube=tracerMesh(8);
+      const tube=tracerMesh();
       previewTube=upload(tube);
       previewVertices=tube.length/3;
       previewGL.blendFuncSeparate(previewGL.SRC_ALPHA,previewGL.ONE_MINUS_SRC_ALPHA,
@@ -347,30 +310,19 @@
       previewProgram=program;previewSource=signature;
       gl.useProgram(program);
       const position=gl.getAttribLocation(program,'p');
-      if(single){
-        const sides=bulletModels[bullet].sides;
-        if(!bulletMeshes.has(sides)){
-          const vertices=tracerMesh(sides,true),buffer=gl.createBuffer();
-          gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-          gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
-          bulletMeshes.set(sides,{buffer,count:vertices.length/3});
-        }
-        gl.bindBuffer(gl.ARRAY_BUFFER,bulletMeshes.get(sides).buffer);
-      }else gl.bindBuffer(gl.ARRAY_BUFFER,impact?previewQuad:previewTube);
+      gl.bindBuffer(gl.ARRAY_BUFFER,impact?previewQuad:previewTube);
       gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,3,gl.FLOAT,false,0,0);
     }
     if(gl.canvas.width!==canvas.width||gl.canvas.height!==canvas.height){
       gl.canvas.width=canvas.width;gl.canvas.height=canvas.height;
     }
     gl.viewport(0,0,canvas.width,canvas.height);
-    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform1f(gl.getUniformLocation(previewProgram,'age'),age);
     gl.uniform1f(gl.getUniformLocation(previewProgram,'aspect'),canvas.width/canvas.height);
     gl.uniform1f(gl.getUniformLocation(previewProgram,'magnification'),canvas.width<200?32:15);
     gl.enable(gl.BLEND);
-    if(single)gl.enable(gl.DEPTH_TEST);
-    else gl.disable(gl.DEPTH_TEST);
-    gl.drawArrays(gl.TRIANGLES,0,single?bulletMeshes.get(bulletModels[bullet].sides).count:impact?3:previewVertices);
+    gl.drawArrays(gl.TRIANGLES,0,impact?3:previewVertices);
     const ctx=canvas.getContext('2d');
     ctx.clearRect(0,0,canvas.width,canvas.height);
     ctx.drawImage(gl.canvas,0,0);

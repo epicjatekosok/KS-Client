@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.70 – Electron unified game overlay. */
+/* KS Client Beta 1.0.71 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.70';
+  const CLIENT_VERSION='1.0.71';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -398,12 +398,15 @@
     'Damage Indicator':['indicatorStyle','indicatorColor','indicatorSize','indicatorWidth','indicatorOpacity','indicatorOutline','indicatorGlow','indicatorMotion','indicatorDuration'],
     'Bullet Holes':['holeStyle','holeColor','holeSize','holeOpacity','holeTexture','holeOutline','holeGlow']
   };
-  let themeEffectsOffer=null;
+  let themeEffectsOffer=null,effectsApplyPending=false;
   function updateThemeEffectsOffer(){
     if(themeEffectsOffer?.preset!==state.themePreset)themeEffectsOffer=null;
     const prompt=$('ks-theme-restart');
-    if(open&&themeEffectsOffer){
+    if(open&&(themeEffectsOffer||effectsApplyPending)){
       if(!prompt.open){
+        $('ks-theme-restart-text').textContent=L(effectsApplyPending
+          ? 'Restart KS Client to activate the changed effects. Restart now?'
+          : 'Apply the selected theme’s effects and restart KS Client?');
         $('ks-theme-restart-error').hidden=true;
         prompt.showModal();
       }
@@ -2602,6 +2605,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.71',en:["The bullet preview returns to the angled in-flight view.", "Applying changed effects offers to restart KS Client."],hu:[]},
     {v:'Beta 1.0.70',en:["Bullets have a larger, angled 3D preview. The trail animation can be replayed.", "Seven bullet styles remain. Saved settings and built-in themes use matching replacements for retired styles."],hu:[]},
     {v:'Beta 1.0.69',en:["The preview shows the bullet and its trail together, with perspective, flight and fade.", "Display and Graphics use independent columns. Graphics sections are merged and the Performance profile menu has been removed."],hu:[]},
     {v:'Beta 1.0.68',en:["Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.", "Kirka Stats card buttons hide while native inventory and market dialogs are open, including Inspect, Sell and Add Market.", "Play, Hub and Continue use the theme's accent gradient with white labels and a smooth finish.", "Display and Graphics settings arrange their sections in two columns on wide screens."],hu:[]},
@@ -2710,7 +2714,6 @@
     $('ks-gear').setAttribute('aria-label',L('Open KS Client settings'));
     $('ks-panel').lang=Object.hasOwn(languageNames,state.language)?state.language:'en';
     $('ks-panel').setAttribute('aria-label',L('KS Client Settings'));
-    $('ks-theme-restart-text').textContent=L('Apply the selected theme’s effects and restart KS Client?');
     $('ks-theme-restart-now').textContent=L('Yes');
     $('ks-theme-restart-later').textContent=L('No');
     $('ks-close').setAttribute('aria-label',L('Close Settings'));
@@ -3087,7 +3090,7 @@
     for(const tile of $('ks-body').querySelectorAll('[data-material-style]:not([data-painted])')){
       if(render(tile,group,{...defaults,[key]:tile.dataset.materialStyle},.087))tile.dataset.painted='';
     }
-    if(group!=='trail'||(state.reduceMotion&&!replay))return;
+    if(group==='hole'||(state.reduceMotion&&!replay))return;
     const start=performance.now();
     function frame(){
       if(!canvas.isConnected||!open||document.hidden)return;
@@ -4767,7 +4770,7 @@
     const opening=next&&!open,closing=!next&&open;
     if(opening){priorFocus=document.activeElement;styleMessage='';}
     open=next;
-    if(closing){themeEffectsOffer=null;updateThemeEffectsOffer();$('ks-reset-dialog').close();}
+    if(closing){effectsApplyPending=false;themeEffectsOffer=null;updateThemeEffectsOffer();$('ks-reset-dialog').close();}
     if(opening||closing)window.dispatchEvent(new CustomEvent('ks-settings-visible',{detail:next}));
     if(!open){window.__KS_WORKSHOP__?.stopPreview?.();window.__KS_WORKSHOP__?.syncWork?.(null);}
     try {
@@ -5185,7 +5188,18 @@
   function requestBrowserRestart(){
     if(confirm(L('Restart and apply changes?')))notify('browser-restart');
   }
+  function finishEffectsApply(restart){
+    if(!save()){
+      $('ks-theme-restart-error').textContent=L('Could not save settings. Try again.');
+      $('ks-theme-restart-error').hidden=false;
+      return;
+    }
+    settingsSnapshot=null;
+    show(false);
+    if(restart)notify('browser-restart');
+  }
   $('ks-theme-restart-now').addEventListener('click',()=>{
+    if(effectsApplyPending){finishEffectsApply(true);return;}
     const offer=themeEffectsOffer;
     if(!offer||offer.preset!==state.themePreset)return;
     const previous=Object.fromEntries(Object.keys(offer.combat).map(key=>[key,state[key]]));
@@ -5200,15 +5214,23 @@
     themeEffectsOffer=null;updateThemeEffectsOffer();
     notify('browser-restart');
   });
-  function keepThemeEffects(){
+  function dismissEffectsRestart(){
+    if(effectsApplyPending){finishEffectsApply(false);return;}
     themeEffectsOffer=null;updateThemeEffectsOffer();
     ($('ks-body').querySelector('[data-palette][aria-pressed="true"]')||$('ks-close')).focus({preventScroll:true});
   }
-  $('ks-theme-restart-later').addEventListener('click',keepThemeEffects);
-  $('ks-theme-restart').addEventListener('cancel',e=>{e.preventDefault();keepThemeEffects();});
+  $('ks-theme-restart-later').addEventListener('click',dismissEffectsRestart);
+  $('ks-theme-restart').addEventListener('cancel',e=>{e.preventDefault();dismissEffectsRestart();});
   $('ks-close').addEventListener('click', () => {restoreSettingsSnapshot(true);show(false);});
   $('ks-cancel').addEventListener('click', () => {restoreSettingsSnapshot();show(false);});
-  $('ks-apply').addEventListener('click', () => {settingsSnapshot=null;save();show(false);});
+  $('ks-apply').addEventListener('click', () => {
+    if(settingsSnapshot&&Object.values(effectFields).some(fields=>fields.some(key=>state[key]!==settingsSnapshot.state[key]))){
+      effectsApplyPending=true;
+      updateThemeEffectsOffer();
+      return;
+    }
+    settingsSnapshot=null;save();show(false);
+  });
   $('ks-sidebar-bottom').addEventListener('click',e=>{
     if(e.target.closest('#ks-reset-main')){updateShellLanguage();$('ks-reset-dialog').showModal();}
   });
@@ -5578,7 +5600,7 @@
       return;
     }
     if($('ks-theme-restart').open){
-      if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();keepThemeEffects();}
+      if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();dismissEffectsRestart();}
       return;
     }
     const rightShift=e.code==='ShiftRight'&&!e.ctrlKey&&!e.altKey;

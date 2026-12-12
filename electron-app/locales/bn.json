@@ -1,4 +1,7 @@
 {
+  "The bullet preview returns to the angled in-flight view.": "গুলির প্রিভিউতে আবার একটি কোণ থেকে উড়তে থাকা গুলি দেখা যায়।",
+  "Applying changed effects offers to restart KS Client.": "ইফেক্টের পরিবর্তন প্রয়োগ করলে KS Client আবার চালু করার বিকল্প দেখায়।",
+  "Restart KS Client to activate the changed effects. Restart now?": "পরিবর্তিত ইফেক্ট চালু করতে KS Client আবার চালু করুন। এখনই আবার চালু করবেন?",
   "Bullets have a larger, angled 3D preview. The trail animation can be replayed.": "গুলি বড় করে তির্যক 3D মডেলে দেখানো হয়। গুলির রেখার অ্যানিমেশন আবার চালানো যায়।",
   "Seven bullet styles remain. Saved settings and built-in themes use matching replacements for retired styles.": "গুলির সাতটি স্টাইল থাকছে। সংরক্ষিত সেটিং ও বিল্ট-ইন থিমে বাদ দেওয়া স্টাইলের বদলে উপযুক্ত স্টাইল ব্যবহার করা হয়।",
   "Replay shot": "শট আবার চালান",

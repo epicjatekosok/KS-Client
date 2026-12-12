@@ -85,8 +85,8 @@ with sync_playwright() as pw, pw.chromium.launch() as browser:
                     assert section.locator('.ks-card').count() == 2
                     assert section.locator('.ks-card').first.locator('[data-setting="customVisualsEnabled"],[data-setting="textureFiltering"]').count() == 2
             if tab == 'Version History':
-                expect(page.locator('.ks-release').first).to_contain_text('1.0.70')
-                for index, version in enumerate(['1.0.69', '1.0.68', '1.0.67', '1.0.66', '1.0.65', '1.0.64', '1.0.63', '1.0.62', '1.0.61'], start=1):
+                expect(page.locator('.ks-release').first).to_contain_text('1.0.71')
+                for index, version in enumerate(['1.0.70', '1.0.69', '1.0.68', '1.0.67', '1.0.66', '1.0.65', '1.0.64', '1.0.63', '1.0.62', '1.0.61'], start=1):
                     expect(page.locator('.ks-release').nth(index)).to_contain_text(version)
             expect(page.locator('[data-setting="gameStats"],[data-action^="wk-room-"],[data-action="wk-regions"]')).to_have_count(0)
     page.locator('#ks-sidebar-groups [data-group="Graphics"]').click()

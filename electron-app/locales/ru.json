@@ -1,4 +1,7 @@
 {
+  "The bullet preview returns to the angled in-flight view.": "В предпросмотре пуля снова показана в полёте под углом.",
+  "Applying changed effects offers to restart KS Client.": "При применении изменений эффектов KS Client предлагает перезапуск.",
+  "Restart KS Client to activate the changed effects. Restart now?": "Перезапустите KS Client, чтобы активировать изменённые эффекты. Перезапустить сейчас?",
   "Bullets have a larger, angled 3D preview. The trail animation can be replayed.": "Пули показаны под углом в увеличенном 3D-виде. Анимацию следа можно воспроизвести повторно.",
   "Seven bullet styles remain. Saved settings and built-in themes use matching replacements for retired styles.": "Доступно семь стилей пуль. В сохранённых настройках и встроенных темах удалённые стили заменены подходящими.",
   "Replay shot": "Повторить выстрел",

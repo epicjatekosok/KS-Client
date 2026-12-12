@@ -1,4 +1,7 @@
 {
+  "The bullet preview returns to the angled in-flight view.": "La vista previa de la bala vuelve a mostrar el vuelo desde un ángulo.",
+  "Applying changed effects offers to restart KS Client.": "Al aplicar cambios en los efectos, KS Client pregunta si quieres reiniciar.",
+  "Restart KS Client to activate the changed effects. Restart now?": "Reinicia KS Client para activar los efectos modificados. ¿Reiniciar ahora?",
   "Bullets have a larger, angled 3D preview. The trail animation can be replayed.": "Las balas se muestran en un modelo 3D más grande y en ángulo. La vista previa de la estela se puede repetir.",
   "Seven bullet styles remain. Saved settings and built-in themes use matching replacements for retired styles.": "Quedan siete estilos de bala. Los ajustes guardados y los temas incluidos usan estilos de sustitución adecuados.",
   "Replay shot": "Repetir disparo",

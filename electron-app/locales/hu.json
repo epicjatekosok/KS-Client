@@ -1,4 +1,7 @@
 {
+  "The bullet preview returns to the angled in-flight view.": "A lövedék előnézete újra ferdén, repülés közben mutatja a lövedéket.",
+  "Applying changed effects offers to restart KS Client.": "Az effektek módosításainak alkalmazásakor a KS Client felajánlja az újraindítást.",
+  "Restart KS Client to activate the changed effects. Restart now?": "A módosított effektek aktiválásához indítsd újra a KS Clientet. Újraindítod most?",
   "Bullets have a larger, angled 3D preview. The trail animation can be replayed.": "A lövedékek nagyobb, enyhén elfordított 3D nézetet kaptak. A nyomvonal animációja újrajátszható.",
   "Seven bullet styles remain. Saved settings and built-in themes use matching replacements for retired styles.": "Hét lövedékstílus maradt. A mentett beállítások és a kész témák a kivett stílusokhoz illő változatot kapnak.",
   "Replay shot": "Lövés újrajátszása",

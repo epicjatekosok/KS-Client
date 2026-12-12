@@ -16,7 +16,8 @@ with sync_playwright() as pw:
           ['GRAPHICS___SETTING/DAMAGE_INDICATOR___SETTING','0']
         ]) localStorage.setItem('SETTINGS___SETTING/'+key,value);
         localStorage.setItem('ksclient.settings.alpha',JSON.stringify({shotStyle:'Pulse',shotColor:'#7854ee'}));
-        window.__KS_NATIVE__={post:()=>{}};
+        window.restartMessages=[];
+        window.__KS_NATIVE__={post:message=>{if(message.type==='browser-restart')restartMessages.push(message)}};
     }""")
     page.evaluate('d=>window.__KS_DAMAGE_DIGITS__=d',json.loads((app/'assets/damage-digits.json').read_text()))
     page.add_script_tag(path=app/'overlay/damage_art.js')
@@ -183,9 +184,9 @@ with sync_playwright() as pw:
       const views=[];
       for(const style of window.__KS_PROJECTILE_STYLES__.bulletNames){
         const prefs={shotStyle:style};
-        if(!render(sample,'shot',prefs,0.04))return false;
+        if(!render(sample,'shot',prefs,0.083))return false;
         const first=sample.toDataURL();
-        if(!render(sample,'shot',prefs,0.55)||first!==sample.toDataURL())return false;
+        if(!render(sample,'trail',prefs,0.083)||first!==sample.toDataURL())return false;
         views.push(first);
       }
       return new Set(views).size===7;
@@ -200,7 +201,26 @@ with sync_playwright() as pw:
     page.locator('select[data-setting="damageMotion"]').evaluate("""el=>{el.value='Pulse';el.dispatchEvent(new Event('change',{bubbles:true}))}""")
     assert page.locator('#ks-damage-preview').evaluate("c=>c.dataset.motion==='Pulse' && c.getAnimations().length===1")
     assert page.locator('#ks-damage-preview').evaluate("""c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3 && v>0)""")
-    page.locator('#ks-close').click()
+    page.locator('#ks-apply').click()
+    restart=page.get_by_role('alertdialog',name='Restart KS Client to activate the changed effects. Restart now?')
+    expect(restart).to_be_visible()
+    expect(restart.get_by_role('button',name='No',exact=True)).to_be_focused()
+    restart.get_by_role('button',name='No',exact=True).click()
+    expect(restart).to_be_hidden()
+    assert not page.evaluate('__KS_CLIENT__.isSettingsOpen()')
+    assert page.evaluate('restartMessages.length')==0
     assert page.evaluate(read_pref,'damageFont')=='Orbitron'
+    page.evaluate('__KS_CLIENT__.open()')
+    page.locator('#ks-apply').click()
+    assert not page.evaluate('__KS_CLIENT__.isSettingsOpen()')
+    expect(restart).to_be_hidden()
+    page.evaluate('__KS_CLIENT__.open()')
+    page.locator('[data-effect-choice="Pixel"]').click()
+    page.locator('#ks-apply').click()
+    expect(restart).to_be_visible()
+    restart.get_by_role('button',name='Yes',exact=True).click()
+    assert page.evaluate(read_pref,'damageStyle')=='Pixel'
+    assert page.evaluate('restartMessages.length')==1
+    assert not page.evaluate('__KS_CLIENT__.isSettingsOpen()')
     browser.close()
 print('PASS effect settings, native prediction fallback, explicit cancel and automatic save')

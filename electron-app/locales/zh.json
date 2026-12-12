@@ -1,4 +1,7 @@
 {
+  "The bullet preview returns to the angled in-flight view.": "子弹预览恢复为从斜角观看飞行中的子弹。",
+  "Applying changed effects offers to restart KS Client.": "应用特效更改时，KS Client 会询问是否重启。",
+  "Restart KS Client to activate the changed effects. Restart now?": "重启 KS Client 后，修改的特效才会生效。现在重启吗？",
   "Bullets have a larger, angled 3D preview. The trail animation can be replayed.": "子弹以放大的斜视 3D 模型显示，弹道预览可以重播。",
   "Seven bullet styles remain. Saved settings and built-in themes use matching replacements for retired styles.": "保留七种子弹样式。已保存的设置和内置主题使用合适的替代样式。",
   "Replay shot": "重播射击",

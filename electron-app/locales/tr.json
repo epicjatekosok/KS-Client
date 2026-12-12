@@ -1,4 +1,7 @@
 {
+  "The bullet preview returns to the angled in-flight view.": "Mermi önizlemesi yeniden açılı uçuş görünümüne döndü.",
+  "Applying changed effects offers to restart KS Client.": "Efekt değişiklikleri uygulandığında KS Client yeniden başlatmayı teklif eder.",
+  "Restart KS Client to activate the changed effects. Restart now?": "Değişen efektleri etkinleştirmek için KS Client'ı yeniden başlat. Şimdi yeniden başlatılsın mı?",
   "Bullets have a larger, angled 3D preview. The trail animation can be replayed.": "Mermiler daha büyük, açılı bir 3B modelde gösterilir. Mermi izi animasyonu yeniden oynatılabilir.",
   "Seven bullet styles remain. Saved settings and built-in themes use matching replacements for retired styles.": "Yedi mermi stili kaldı. Kayıtlı ayarlar ve yerleşik temalar uygun yeni stilleri kullanır.",
   "Replay shot": "Atışı yeniden oynat",

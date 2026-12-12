@@ -1,4 +1,7 @@
 {
+  "The bullet preview returns to the angled in-flight view.": "弾丸のプレビューを斜めから見た飛翔中の表示に戻しました。",
+  "Applying changed effects offers to restart KS Client.": "エフェクトの変更を適用すると、KS Client が再起動するか確認します。",
+  "Restart KS Client to activate the changed effects. Restart now?": "変更したエフェクトを有効にするには KS Client を再起動してください。今すぐ再起動しますか？",
   "Bullets have a larger, angled 3D preview. The trail animation can be replayed.": "弾丸を拡大した斜めの 3D ビューで表示します。弾道のアニメーションは再生し直せます。",
   "Seven bullet styles remain. Saved settings and built-in themes use matching replacements for retired styles.": "弾丸スタイルは 7 種類です。保存済みの設定と内蔵テーマでは、削除したスタイルを対応するものに置き換えます。",
   "Replay shot": "射撃を再生",
