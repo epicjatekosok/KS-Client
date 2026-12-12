@@ -1,4 +1,6 @@
 {
+  "The preview shows the bullet and its trail together, with perspective, flight and fade.": "প্রিভিউতে গুলি ও তার রেখা একসঙ্গে দেখা যায়। দূরত্ব, গতি এবং ধীরে মিলিয়ে যাওয়াও দেখা যায়।",
+  "Display and Graphics use independent columns. Graphics sections are merged and the Performance profile menu has been removed.": "ডিসপ্লে ও গ্রাফিক্স সেটিংসে আলাদা কলাম রয়েছে। গ্রাফিক্স বিভাগ দুটি এক করা হয়েছে এবং পারফরম্যান্স প্রোফাইল মেনু সরানো হয়েছে।",
   "Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.": "প্রিভিউতে গুলি, গুলির রেখা ও গুলির দাগের জন্য ম্যাচে ব্যবহৃত একই উপকরণ দেখা যায়। বেছে নেওয়া স্টাইল ও সেটিং অনুযায়ী প্রিভিউ বদলায়।",
   "Kirka Stats card buttons hide while native inventory and market dialogs are open, including Inspect, Sell and Add Market.": "ইনভেন্টরি বা মার্কেটে পরিদর্শন, বিক্রি বা তালিকাভুক্তির ডায়ালগ খুললে কার্ডের Kirka Stats বোতাম লুকিয়ে যায়।",
   "Play, Hub and Continue use the theme's accent gradient with white labels and a smooth finish.": "Play, Hub ও Continue বোতামে থিমের অ্যাকসেন্ট গ্রেডিয়েন্ট, সাদা লেখা ও মসৃণ পৃষ্ঠ ব্যবহার করা হয়েছে।",

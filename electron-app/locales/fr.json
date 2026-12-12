@@ -1,4 +1,6 @@
 {
+  "The preview shows the bullet and its trail together, with perspective, flight and fade.": "L’aperçu montre le projectile et sa traînée ensemble, en perspective, avec leur mouvement et leur disparition.",
+  "Display and Graphics use independent columns. Graphics sections are merged and the Performance profile menu has been removed.": "Les rubriques Affichage et Graphismes utilisent des colonnes indépendantes. Les sections graphiques sont réunies et le menu Profil de performances est supprimé.",
   "Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.": "L’aperçu utilise les mêmes matériaux qu’en partie pour les projectiles, leurs traînées et les impacts. Il réagit au style sélectionné et à ses réglages.",
   "Kirka Stats card buttons hide while native inventory and market dialogs are open, including Inspect, Sell and Add Market.": "Les boutons Kirka Stats des cartes sont masqués lorsqu’une fenêtre de l’inventaire ou du marché est ouverte pour inspecter, vendre ou mettre en vente un objet.",
   "Play, Hub and Continue use the theme's accent gradient with white labels and a smooth finish.": "Play, Hub et Continue utilisent le dégradé du thème, avec un texte blanc et une finition lisse.",

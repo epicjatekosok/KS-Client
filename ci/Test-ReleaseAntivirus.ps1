@@ -22,7 +22,7 @@ if (-not (Test-Path -LiteralPath $command -PathType Leaf)) {
 }
 $package=Get-Content -LiteralPath (Join-Path $root 'electron-app/package.json') -Raw | ConvertFrom-Json
 $version=([string]$package.version) -replace '-beta$',''
-$builds=@("KS-Client-beta-$version-Setup.exe","KS-Client-beta-$version-Win7-x64-Setup.exe","KS-Client-beta-$version-Portable.zip",
+$builds=@("KS-Client-beta-$version-Setup.exe","KS-Client-beta-$version-Portable.zip",
     'KS-Client.exe','Uninstall-KS-Client.exe','runtime/Electron/KSDriverLimit.exe','runtime/Electron/KSClientGame.exe')
 foreach($file in $builds) {
     $target=Join-Path $root $file

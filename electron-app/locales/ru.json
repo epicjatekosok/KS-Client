@@ -1,4 +1,6 @@
 {
+  "The preview shows the bullet and its trail together, with perspective, flight and fade.": "Предпросмотр показывает пулю и её след вместе, в перспективе, с движением и затуханием.",
+  "Display and Graphics use independent columns. Graphics sections are merged and the Performance profile menu has been removed.": "Настройки дисплея и графики используют независимые колонки. Разделы графики объединены, а меню профиля производительности удалено.",
   "Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.": "В предпросмотре пуль, их следов и пулевых отверстий используются те же материалы, что и в матче. Учитываются выбранный стиль и его настройки.",
   "Kirka Stats card buttons hide while native inventory and market dialogs are open, including Inspect, Sell and Add Market.": "Кнопки Kirka Stats на карточках скрываются при открытии окон инвентаря и рынка, в том числе для осмотра, продажи или размещения на рынке.",
   "Play, Hub and Continue use the theme's accent gradient with white labels and a smooth finish.": "Кнопки Play, Hub и Continue используют градиент темы, белые надписи и гладкую заливку.",

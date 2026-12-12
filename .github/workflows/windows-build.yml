@@ -242,9 +242,6 @@ jobs:
       - name: Compile offline setup embedding complete Electron payload
         shell: pwsh
         run: ./ci/Build-Setup.ps1
-      - name: Build and verify the separate Windows 7 x64 installer
-        shell: pwsh
-        run: ./ci/Build-Windows7.ps1
       - name: Sign the final standalone setup after its embedded ZIP is compiled
         shell: pwsh
         env:
@@ -276,7 +273,7 @@ jobs:
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') ||
           (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.68'))
+          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.69'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

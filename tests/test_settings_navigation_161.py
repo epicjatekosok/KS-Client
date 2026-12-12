@@ -21,10 +21,10 @@ groups = {
     'Other': ['Lobby', 'Friends & Profiles', 'Other']
 }
 cards = {
-    'Display': ['Window & Resolution', 'Frame Rate & Browser', 'FPS Counter & Overlay'],
+    'Display': ['Window & Resolution', 'FPS Counter & Overlay', 'Frame Rate & Browser'],
     'Eye Comfort': ['Color and Softness', 'Comfort filter preview'],
-    'Performance': ['Graphics', 'Graphics quality', 'Smoothness & Visual Effects'],
-    'Browser Settings': ['GPU hardware acceleration', 'ANGLE graphics backend', 'Electron Browser Controls'],
+    'Performance': ['Graphics quality', 'Smoothness & Visual Effects'],
+    'Browser Settings': ['GPU hardware acceleration', 'Electron Browser Controls', 'ANGLE graphics backend'],
     'Controls': ['Mouse & keyboard', 'Client shortcuts'],
     'Updates': ['Software Updates', 'Update download source'],
     'Frame Stability': ['FPS history (last ~60 samples)', 'Frametime history (milliseconds)', 'Frame Stability Monitor',
@@ -71,12 +71,22 @@ with sync_playwright() as pw, pw.chromium.launch() as browser:
             if tab in cards:
                 assert page.locator('#ks-body .ks-section-heading').all_text_contents() == cards[tab], tab
             if tab in ('Display','Eye Comfort','Performance','Browser Settings'):
-                first,second=page.locator('#ks-body .ks-section-heading').evaluate_all(
-                    '(nodes)=>nodes.slice(0,2).map(node=>{const r=node.closest(".ks-card").getBoundingClientRect();return [r.x,r.y]})')
-                assert first[0]<second[0] and abs(first[1]-second[1])<1, (tab,first,second)
+                section=page.locator('#ks-body :is(.ks-settings-columns,.ks-comfort-grid)').first
+                assert len(section.evaluate('el=>getComputedStyle(el).gridTemplateColumns.split(" ")')) == 2, tab
+                if tab != 'Eye Comfort':
+                    assert section.locator(':scope > .ks-settings-column').count() == 2, tab
+                    for column in section.locator(':scope > .ks-settings-column').all():
+                        cards_in_column=column.locator(':scope > .ks-card').all()
+                        for previous, following in zip(cards_in_column,cards_in_column[1:]):
+                            a,b=previous.bounding_box(),following.bounding_box()
+                            assert 0 < b['y']-a['y']-a['height'] <= 20, tab
+                if tab == 'Performance':
+                    expect(page.locator('[data-setting="performancePreset"]')).to_have_count(0)
+                    assert section.locator('.ks-card').count() == 2
+                    assert section.locator('.ks-card').first.locator('[data-setting="customVisualsEnabled"],[data-setting="textureFiltering"]').count() == 2
             if tab == 'Version History':
-                expect(page.locator('.ks-release').first).to_contain_text('1.0.68')
-                for index, version in enumerate(['1.0.67', '1.0.66', '1.0.65', '1.0.64', '1.0.63', '1.0.62', '1.0.61'], start=1):
+                expect(page.locator('.ks-release').first).to_contain_text('1.0.69')
+                for index, version in enumerate(['1.0.68', '1.0.67', '1.0.66', '1.0.65', '1.0.64', '1.0.63', '1.0.62', '1.0.61'], start=1):
                     expect(page.locator('.ks-release').nth(index)).to_contain_text(version)
             expect(page.locator('[data-setting="gameStats"],[data-action^="wk-room-"],[data-action="wk-regions"]')).to_have_count(0)
     page.locator('#ks-sidebar-groups [data-group="Graphics"]').click()

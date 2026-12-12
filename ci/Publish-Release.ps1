@@ -12,14 +12,13 @@ if(-not $repo){throw 'GitHub repository not provided'}
 # The Windows build has already run inside the verified Source ZIP's files.
 # Validate the exact archive and rebuild inputs again before release credentials
 # are used. A different checkout, archive, checksum or input fails closed.
-$tag='v1.0.68-beta'
-& python ci/source_snapshot.py verify --repository $env:GITHUB_WORKSPACE --commit $env:GITHUB_SHA --version '1.0.68' --output . --rebuild-directory .
+$tag='v1.0.69-beta'
+& python ci/source_snapshot.py verify --repository $env:GITHUB_WORKSPACE --commit $env:GITHUB_SHA --version '1.0.69' --output . --rebuild-directory .
 if($LASTEXITCODE -ne 0){throw 'Source provenance verification failed'}
 $paths=@(
-  'KS-Client-beta-1.0.68-Portable.zip',
-  'KS-Client-beta-1.0.68-Setup.exe',
-  'KS-Client-beta-1.0.68-Win7-x64-Setup.exe',
-  'KS-Client-beta-1.0.68-Source.zip','KS-Client-beta-1.0.68-Source.sha256.txt',
+  'KS-Client-beta-1.0.69-Portable.zip',
+  'KS-Client-beta-1.0.69-Setup.exe',
+  'KS-Client-beta-1.0.69-Source.zip','KS-Client-beta-1.0.69-Source.sha256.txt',
   'SHA256SUMS.txt','RELEASE-MANIFEST.json',
   'CI-TEST-RESULT.txt','SIGNING-STATUS.txt'
 )
@@ -27,11 +26,11 @@ foreach($path in $paths){if(-not (Test-Path $path -PathType Leaf)){throw "Cannot
 & gh release view $tag --repo $repo *> $null
 if($LASTEXITCODE -eq 0){
     # Preserve previously validated release binaries.
-    & gh release edit $tag --repo $repo --notes-file 'RELEASE_BETA_168_EN.md'
+    & gh release edit $tag --repo $repo --notes-file 'RELEASE_BETA_169_EN.md'
     if($LASTEXITCODE -ne 0){throw "Could not refresh $tag release notes"}
     Write-Host "Private release already exists; verified assets preserved."
 } else {
-    & gh release create $tag @paths --repo $repo --target $env:GITHUB_SHA --title 'KS Client Beta 1.0.68 (Audited source release)' --prerelease --notes-file 'RELEASE_BETA_168_EN.md'
+    & gh release create $tag @paths --repo $repo --target $env:GITHUB_SHA --title 'KS Client Beta 1.0.69 (Audited source release)' --prerelease --notes-file 'RELEASE_BETA_169_EN.md'
     if($LASTEXITCODE -ne 0){throw "GitHub private release $tag publishing failed"}
 }
 Write-Host "Verified source release: https://github.com/$repo/releases/tag/$tag"
@@ -40,7 +39,7 @@ Write-Host "Verified source release: https://github.com/$repo/releases/tag/$tag"
 # repository, and the source ZIP contains only the checked release tree.
 $publicPaths=@($paths)
 $publicNotes = Join-Path $env:RUNNER_TEMP 'ks-public-notes.md'
-Copy-Item 'RELEASE_BETA_168_EN.md' $publicNotes
+Copy-Item 'RELEASE_BETA_169_EN.md' $publicNotes
 if(-not $env:KS_PUBLIC_RELEASE_TOKEN){
     throw 'Beta releases require KS_PUBLIC_RELEASE_TOKEN and the public KS-Client-Updates repo; refusing to report an auto-update-ready build without them.'
 }
@@ -57,7 +56,7 @@ try{
     $releaseId = & gh api "repos/$publicRepo/releases?per_page=100" --paginate --jq $lookup
     if($LASTEXITCODE -ne 0){throw "Could not look up the public release"}
     if(-not $releaseId){
-        & gh release create $tag @publicPaths --repo $publicRepo --target main --title 'KS Client Beta 1.0.68 (Windows binaries)' --prerelease --draft --notes-file $publicNotes
+        & gh release create $tag @publicPaths --repo $publicRepo --target main --title 'KS Client Beta 1.0.69 (Windows binaries)' --prerelease --draft --notes-file $publicNotes
         if($LASTEXITCODE -ne 0){throw "Could not upload the public release draft"}
         $releaseId = & gh api "repos/$publicRepo/releases?per_page=100" --paginate --jq $lookup
     }

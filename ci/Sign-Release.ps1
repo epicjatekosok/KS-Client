@@ -21,7 +21,7 @@ if(-not $encoded) {
 }
 $files=switch($Stage) {
     'native' { @((Join-Path $repo 'KS-Client.exe'),(Join-Path $repo 'Uninstall-KS-Client.exe'),(Join-Path $repo 'runtime/Electron/KSDriverLimit.exe')) }
-    'setup' { @((Join-Path $repo $setupName),(Join-Path $repo "KS-Client-beta-$releaseNumber-Win7-x64-Setup.exe")) }
+    'setup' { @((Join-Path $repo $setupName)) }
 }
 $exe=Get-Command signtool.exe -ErrorAction SilentlyContinue
 if(-not $exe) {

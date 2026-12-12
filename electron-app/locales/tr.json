@@ -1,4 +1,6 @@
 {
+  "The preview shows the bullet and its trail together, with perspective, flight and fade.": "Önizlemede mermi ve izi birlikte görünür. Perspektif, hareket ve sönme de gösterilir.",
+  "Display and Graphics use independent columns. Graphics sections are merged and the Performance profile menu has been removed.": "Ekran ve Grafik ayarları bağımsız sütunlara yerleşir. Grafik bölümleri birleştirildi ve Performans profili menüsü kaldırıldı.",
   "Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.": "Efekt önizlemeleri mermiler, mermi izleri ve delikler için maçtaki malzemeleri kullanır. Seçilen stil ve ayarlar önizlemeye yansır.",
   "Kirka Stats card buttons hide while native inventory and market dialogs are open, including Inspect, Sell and Add Market.": "İnceleme, satış veya pazara ekleme gibi envanter ve pazar pencereleri açıkken kartlardaki Kirka Stats düğmeleri gizlenir.",
   "Play, Hub and Continue use the theme's accent gradient with white labels and a smooth finish.": "Play, Hub ve Continue düğmeleri temanın vurgu geçişini, beyaz yazıyı ve düz bir yüzeyi kullanır.",

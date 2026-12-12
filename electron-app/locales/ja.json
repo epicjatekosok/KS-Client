@@ -1,4 +1,6 @@
 {
+  "The preview shows the bullet and its trail together, with perspective, flight and fade.": "弾丸と弾道を一緒にプレビューし、遠近感、飛び方、フェードアウトを表示します。",
+  "Display and Graphics use independent columns. Graphics sections are merged and the Performance profile menu has been removed.": "ディスプレイとグラフィックスの設定は独立した列に並びます。グラフィックスのセクションをまとめ、パフォーマンスプロファイルの選択メニューを削除しました。",
   "Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.": "弾丸、弾道、弾痕のプレビューには、対戦中と同じマテリアルを使います。選んだスタイルとその設定が反映されます。",
   "Kirka Stats card buttons hide while native inventory and market dialogs are open, including Inspect, Sell and Add Market.": "インベントリやマーケットで検査、売却、出品などのダイアログを開くと、アイテムカードの Kirka Stats ボタンが非表示になります。",
   "Play, Hub and Continue use the theme's accent gradient with white labels and a smooth finish.": "Play、Hub、Continue はテーマのアクセントグラデーションと白い文字を使い、すっきりした外観になります。",

@@ -90,6 +90,28 @@
     const fade=ratio('trailFade',15,0,100,settings);
     return 'float lag=ksFront-ksT; ksAlpha*=step(0.0,lag)*step(lag,'+length+')*(1.0-clamp(lag/'+length+',0.0,1.0)*'+fade+');';
   }
+  function tracerStyles(settings){
+    const shot=patternName(settings.shotStyle), trail=patternName(settings.trailStyle);
+    return {
+      shot:Object.hasOwn(patterns,shot)?shot:null,
+      trail:Object.hasOwn(patterns,trail)?trail:null
+    };
+  }
+  function tracerWidth(shot,trail,settings){
+    const scale=trail?(number('trailWidth',100,25,100,settings)*0.0012).toFixed(4):'1.0';
+    const headScale=shot?(number('shotSize',100,35,100,settings)*0.002).toFixed(4):'1.0';
+    const radius=shot?tracerRadius(settings):'0.032';
+    return 'mix('+scale+','+headScale+',1.0-smoothstep(0.01,'+radius+',abs(t-clamp(age*9.0,0.0,1.0))))';
+  }
+  function tracerPaint(shot,trail,settings,target){
+    if(!shot&&!trail)return target+'=vec4(1.0,1.0,1.0,vAlpha);';
+    const radius=shot?tracerRadius(settings):'0.032';
+    const head=shot?ink(shot,'shot',settings):'ksColor=vec3(1.0);ksAlpha=vAlpha;';
+    const body=trail?ink(trail,'trail',settings)+trailFalloff(settings):'ksColor=vec3(1.0);ksAlpha=vAlpha;';
+    return 'float ksFront=clamp(ksAge*9.0,0.0,1.0);float ksPhase;vec3 ksColor;float ksAlpha;'+
+        'if(abs(ksT-ksFront)<'+radius+'){'+head+'}else{'+body+'}'+target+'=vec4(ksColor,ksAlpha);';
+  }
+  const tracerVaryings='varying float ksT; varying float ksAge; varying float ksLife; varying float ksDepth;';
   function tracerSources(vs,fs){
     if(!shot&&!trail)return null;
     const tail=/vAlpha\s*=\s*lifeAlpha\s*\*\s*0\.035\s*\*\s*s\s*\*\s*trailFade\s*;/;
@@ -97,20 +119,11 @@
     if(!vs.includes('alignXToDir')||!vs.includes('waveOffset')||!tail.test(vs)||!output.test(fs))return null;
     const main=/void\s+main\s*\(\s*\)/;
     if(!main.test(vs)||!main.test(fs))return null;
-    const vary='varying float ksT; varying float ksAge; varying float ksLife; varying float ksDepth;\n';
-    const radius=shot?tracerRadius(prefs):'0.032';
-    let vertex=vs.replace(main,vary+'void main()').replace(tail,'$& ksT=t; ksAge=age; ksLife=lifeAlpha; ksDepth=gl_Position.w;');
-    // Scale only the cross-section before the native positional offsets.
-    const scale=trail?(number('trailWidth',100,25,100)*0.0012).toFixed(4):'1.0';
-    const headScale=shot?(number('shotSize',100,35,100)*0.002).toFixed(4):'1.0';
+    const prefix=tracerVaryings+'\nvoid main()';
+    let vertex=vs.replace(main,prefix).replace(tail,'$& ksT=t; ksAge=age; ksLife=lifeAlpha; ksDepth=gl_Position.w;');
     vertex=vertex.replace(/(vec3\s+posThree\s*=\s*\w+\s*;)/,
-      '$1 posThree.yz*=mix('+scale+','+headScale+',1.0-smoothstep(0.01,'+radius+',abs(t-clamp(age*9.0,0.0,1.0))));');
-    const frag=fs.replace(main,vary+'void main()').replace(output,(_,target)=>{
-      const head=shot?ink(shot,'shot'):'ksColor=vec3(1.0);ksAlpha=vAlpha;';
-      const body=trail?ink(trail,'trail')+trailFalloff():'ksColor=vec3(1.0);ksAlpha=vAlpha;';
-      return 'float ksFront=clamp(ksAge*9.0,0.0,1.0);float ksPhase;vec3 ksColor;float ksAlpha;'+
-        'if(abs(ksT-ksFront)<'+radius+'){'+head+'}else{'+body+'}'+target+'=vec4(ksColor,ksAlpha);';
-    });
+      '$1 posThree.yz*='+tracerWidth(shot,trail,prefs)+';');
+    const frag=fs.replace(main,prefix).replace(output,(_,target)=>tracerPaint(shot,trail,prefs,target));
     return {vertex,fragment:frag,group:'shot'};
   }
   const holeTones={
@@ -160,65 +173,94 @@
     if(!alpha.test(fragment) || !/vec4\s*\(\s*texColor\.rgb\s*,\s*alpha\s*\)/.test(fragment))return null;
     return {vertex,fragment:fragment.replace(alpha,'float alpha = texColor.a * ('+fades[prefs.damageMotion]+');'),group:'damageMotion'};
   }
-  // Draw the same fragment materials on sample geometry. Keep the preview in
-  // a separate context and copy each sample into its own 2D canvas.
-  let previewGL,previewProgram,previewSource;
+  // The head and trail share one material and one mesh. For the settings
+  // sample, use a fixed camera looking along a shot into depth.
+  function tracerMesh(){
+    const coords=[];
+    const segments=160,sides=8;
+    const ring=(segment,side)=>[segment/segments,Math.cos(side*2*Math.PI/sides),Math.sin(side*2*Math.PI/sides)];
+    for(let i=0;i<segments;i++){
+      for(let j=0;j<sides;j++){
+        coords.push(...ring(i,j),...ring(i+1,j),...ring(i,j+1),
+          ...ring(i,j+1),...ring(i+1,j),...ring(i+1,j+1));
+      }
+    }
+    return new Float32Array(coords);
+  }
+  let previewGL,previewProgram,previewSource,previewQuad,previewTube,previewVertices;
   function preview(canvas,group,settings,age){
     if(!['shot','trail','hole'].includes(group))return false;
-    const style=patternName(settings[group+'Style']);
-    const impact=group==='hole',head=group==='shot';
-    const custom=Object.hasOwn(impact?holeTones:patterns,style);
-    const fragment=`precision highp float;
-      varying vec2 uv;
+    const impact=group==='hole';
+    const style=settings.holeStyle;
+    const {shot,trail}=tracerStyles(settings);
+    const vertex=impact?`attribute vec3 p; varying vec2 uv;
+      void main(){uv=p.xy*0.5+0.5;gl_Position=vec4(p.xy,0.0,1.0);}`:
+      `attribute vec3 p;
       uniform float age;
+      uniform float aspect;
+      varying float vAlpha;
+      ${tracerVaryings}
+      void main(){
+        float t=p.x;
+        vec2 crossSection=p.yz*0.05*${tracerWidth(shot,trail,settings)};
+        crossSection*=vec2(0.55+age*2.0,0.55+age);
+        float bend=smoothstep(0.10,0.30,age)*sin(t*20.0)*age*0.065;
+        float range=mix(1.15,5.8,t);
+        vec2 path=mix(vec2(-0.88,-0.36),vec2(0.82,0.28),t);
+        vec2 screen=path*range+vec2(bend+crossSection.y/aspect,bend+crossSection.x)*3.2;
+        gl_Position=vec4(screen,0.0,range);
+        ksT=t;
+        ksAge=age;
+        ksDepth=range;
+        ksLife=clamp(1.0-age/0.65,0.0,1.0);
+        float silhouette=(abs(p.y)*0.05+0.05)/0.1;
+        vAlpha=ksLife*0.035*silhouette*smoothstep(0.0,0.2,t)*(1.0-smoothstep(0.8,1.0,t));
+      }`;
+    const fragment=impact?`precision highp float; varying vec2 uv;
       void main(){
         vec4 paint=vec4(0.0,0.0,0.0,0.7);
-        ${impact?`
-          vec2 ksHoleUV=(uv-0.5)*1.24;
-          if(max(abs(ksHoleUV.x),abs(ksHoleUV.y))>0.5)discard;
-          ${custom?holeInk(style,'paint',settings):''}
-        `:`
-          float ksFront=0.94;
-          float ksT=${head?'(uv.x-0.5)*0.11+ksFront':'uv.x'};
-          float ksAge=age, ksLife=1.0, ksDepth=2.0;
-          float radius=${head?tracerRadius(settings):'0.8'};
-          float width=${(number(head?'shotSize':'trailWidth',100,head?35:25,100,settings)*0.0015).toFixed(5)};
-          float y=abs(uv.y-0.5)/width;
-          float dist=abs(ksT-ksFront);
-          ${head?'y=length(vec2(dist/radius,y));':'if(ksT>ksFront)discard;'}
-          if(y>1.0)discard;
-          float vAlpha=0.035*(1.0-smoothstep(0.65,1.0,y));
-          float ksPhase=0.0,ksAlpha=vAlpha;
-          vec3 ksColor=vec3(1.0);
-          ${custom?ink(style,group,settings):'ksAlpha=vAlpha*7.0;'}
-          ${head?'':trailFalloff(custom?settings:{})}
-          paint=vec4(ksColor,ksAlpha);
-        `}
+        vec2 ksHoleUV=(uv-0.5)*1.24;
+        if(max(abs(ksHoleUV.x),abs(ksHoleUV.y))>0.5)discard;
+        ${Object.hasOwn(holeTones,style)?holeInk(style,'paint',settings):''}
         gl_FragColor=paint;
-      }`;
+      }`:`precision highp float;
+      varying float vAlpha;
+      ${tracerVaryings}
+      void main(){${tracerPaint(shot,trail,settings,'gl_FragColor')}}`;
+    const signature=vertex+fragment;
     if(!previewGL||previewGL.isContextLost()){
       const surface=document.createElement('canvas');
-      previewGL=surface.getContext('webgl',{antialias:false,premultipliedAlpha:false});
+      previewGL=surface.getContext('webgl',{antialias:true,premultipliedAlpha:true});
       previewProgram=previewSource=null;
       if(!previewGL)return false;
-      const buffer=previewGL.createBuffer();
-      previewGL.bindBuffer(previewGL.ARRAY_BUFFER,buffer);
-      previewGL.bufferData(previewGL.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),previewGL.STATIC_DRAW);
+      function upload(vertices){
+        const buffer=previewGL.createBuffer();
+        previewGL.bindBuffer(previewGL.ARRAY_BUFFER,buffer);
+        previewGL.bufferData(previewGL.ARRAY_BUFFER,vertices,previewGL.STATIC_DRAW);
+        return buffer;
+      }
+      previewQuad=upload(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]));
+      const tube=tracerMesh();
+      previewTube=upload(tube);
+      previewVertices=tube.length/3;
+      previewGL.blendFuncSeparate(previewGL.SRC_ALPHA,previewGL.ONE_MINUS_SRC_ALPHA,
+        previewGL.ONE,previewGL.ONE_MINUS_SRC_ALPHA);
     }
     const gl=previewGL;
-    if(fragment!==previewSource){
+    if(signature!==previewSource){
       const program=gl.createProgram();
-      for(const [type,src] of [[gl.VERTEX_SHADER,'attribute vec2 p; varying vec2 uv; void main(){uv=p*0.5+0.5;gl_Position=vec4(p,0.0,1.0);}'],[gl.FRAGMENT_SHADER,fragment]]){
+      for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
         const shader=gl.createShader(type);
         gl.shaderSource(shader,src);gl.compileShader(shader);gl.attachShader(program,shader);gl.deleteShader(shader);
       }
       gl.linkProgram(program);
       if(!gl.getProgramParameter(program,gl.LINK_STATUS)){gl.deleteProgram(program);return false;}
       if(previewProgram)gl.deleteProgram(previewProgram);
-      previewProgram=program;previewSource=fragment;
+      previewProgram=program;previewSource=signature;
       gl.useProgram(program);
       const position=gl.getAttribLocation(program,'p');
-      gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,impact?previewQuad:previewTube);
+      gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,3,gl.FLOAT,false,0,0);
     }
     if(gl.canvas.width!==canvas.width||gl.canvas.height!==canvas.height){
       gl.canvas.width=canvas.width;gl.canvas.height=canvas.height;
@@ -226,7 +268,9 @@
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform1f(gl.getUniformLocation(previewProgram,'age'),age);
-    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.uniform1f(gl.getUniformLocation(previewProgram,'aspect'),canvas.width/canvas.height);
+    gl.enable(gl.BLEND);
+    gl.drawArrays(gl.TRIANGLES,0,impact?3:previewVertices);
     const ctx=canvas.getContext('2d');
     ctx.clearRect(0,0,canvas.width,canvas.height);
     ctx.drawImage(gl.canvas,0,0);

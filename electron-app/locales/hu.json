@@ -1,4 +1,6 @@
 {
+  "The preview shows the bullet and its trail together, with perspective, flight and fade.": "Az előnézet együtt mutatja a lövedéket és a nyomvonalát, perspektívával, repüléssel és elhalványulással.",
+  "Display and Graphics use independent columns. Graphics sections are merged and the Performance profile menu has been removed.": "A Kijelző és Grafika önálló oszlopokba rendezi a beállításokat. A grafikai részeket összevontuk, a Performance profile menüt kivettük.",
   "Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.": "Az effektek előnézete ugyanazokat az anyagokat rajzolja, mint a meccsben a lövedékek, a lövedéknyomvonalak és a becsapódásnyomok. Az előnézet követi a kiválasztott stílust és a beállításokat.",
   "Kirka Stats card buttons hide while native inventory and market dialogs are open, including Inspect, Sell and Add Market.": "A Kirka Stats kártyagombjai eltűnnek, amíg a leltár vagy a piac felugró ablaka nyitva van, például a Megtekintés, az Eladás vagy a Piacra helyezés ablakában.",
   "Play, Hub and Continue use the theme's accent gradient with white labels and a smooth finish.": "A Play, Hub és Continue gombok a téma színátmenetét használják. A felirat fehér, az árnyalás egyenletes.",

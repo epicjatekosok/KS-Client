@@ -133,11 +133,41 @@ with sync_playwright() as pw:
         has_ink="c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3 && v>0)"
         assert preview.evaluate(has_ink)
         group=preview.get_attribute('data-group')
-        opacity=page.locator(f'input[data-setting="{group}Opacity"]')
-        opacity.fill('0')
-        assert not preview.evaluate(has_ink)
-        opacity.fill('100')
-        assert preview.evaluate(has_ink)
+        # The complementary material stays visible when one part is fully transparent.
+        assert preview.evaluate('''(canvas,group)=>{
+          const prefs=JSON.parse(localStorage.getItem('ksclient.settings.alpha'));
+          const hidden={...prefs,[group+'Opacity']:0};
+          if(group!=='hole'){
+            const other=group==='shot'?'trail':'shot';
+            hidden[other+'Style']='Laser';
+            hidden[other+'Opacity']=0;
+          }
+          const sample=document.createElement('canvas');
+          sample.width=canvas.width;sample.height=canvas.height;
+          if(!window.__KS_EFFECT_PREVIEW__(sample,group,hidden,.072))return false;
+          const opaque=sample.getContext('2d').getImageData(0,0,sample.width,sample.height).data.some(Boolean);
+          return !opaque;
+        }''',group)
+    assert page.evaluate('''() => {
+      const sample=document.createElement('canvas'); sample.width=520; sample.height=184;
+      const shot={shotStyle:'Laser',shotColor:'#ff0000',trailStyle:'Laser Beam',trailColor:'#00ff00'};
+      const render=window.__KS_EFFECT_PREVIEW__;
+      const frame=age=>{
+        if(!render(sample,'shot',shot,age))throw Error('Tracer preview unavailable');
+        return sample.getContext('2d').getImageData(0,0,sample.width,sample.height).data;
+      };
+      const early=frame(.045),late=frame(.083),expired=frame(.65);
+      const red=data=>Array.from({length:sample.width},(_,x)=>{
+        for(let y=0;y<sample.height;y++){
+          const i=(y*sample.width+x)*4;
+          if(data[i]>data[i+1]+15&&data[i+3])return x;
+        }
+        return -1;
+      }).filter(x=>x>=0);
+      const e=red(early),l=red(late);
+      const green=late.some((v,i)=>i%4===1&&v>late[i-1]+15&&late[i+2]);
+      return e.length>0&&l.length>0&&e.at(-1)<l[0]&&green&&!expired.some(Boolean);
+    }''')
     page.locator('#ks-close').click()
     assert [page.evaluate(read_pref,key) for key in ('shotStyle','trailStyle','holeStyle')]==['Laser','Gradient Trail','Cracked']
     page.evaluate('window.__KS_CLIENT__.open()')

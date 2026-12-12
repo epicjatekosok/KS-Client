@@ -1,5 +1,10 @@
 # KS Client
 
+## Beta 1.0.69
+
+- The preview shows the bullet and its trail together, with perspective, flight and fade.
+- Display and Graphics use independent columns. Graphics sections are merged and the Performance profile menu has been removed.
+
 ## Beta 1.0.68
 
 - Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.

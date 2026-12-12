@@ -1,4 +1,6 @@
 {
+  "The preview shows the bullet and its trail together, with perspective, flight and fade.": "미리보기에서 총알과 탄도를 함께 표시하며 원근감, 움직임, 사라지는 효과를 보여 줍니다.",
+  "Display and Graphics use independent columns. Graphics sections are merged and the Performance profile menu has been removed.": "디스플레이와 그래픽 설정을 독립된 열로 배치합니다. 그래픽 섹션을 합치고 성능 프로필 선택 메뉴를 제거했습니다.",
   "Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.": "총알, 탄도, 탄흔 효과 미리보기에 경기에서 사용하는 것과 같은 재질을 적용합니다. 선택한 스타일과 설정이 반영됩니다.",
   "Kirka Stats card buttons hide while native inventory and market dialogs are open, including Inspect, Sell and Add Market.": "인벤토리나 마켓에서 검사, 판매, 등록 등의 창을 열면 카드의 Kirka Stats 버튼이 숨겨집니다.",
   "Play, Hub and Continue use the theme's accent gradient with white labels and a smooth finish.": "Play, Hub, Continue 버튼에 테마의 강조색 그라데이션과 흰색 글자를 적용하고 표면을 매끄럽게 정리했습니다.",
