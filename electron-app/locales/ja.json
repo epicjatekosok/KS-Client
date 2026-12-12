@@ -1,4 +1,7 @@
 {
+  "Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.": "テクスチャメモリを再利用し、空間オーディオの更新をまとめて試合中のカクつきを抑えます。",
+  "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.": "ソフトウェア描画では GPU の処理待ちが増えると送信を抑えます。適応解像度に 2 段階を追加しました。",
+  "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most.": "WebGL の復旧を改善しました。試合中の描画プロセスの異常終了時は、1 分に 1 回まで再読み込みします。",
   "Damage indicators update at a limited rate to reduce frame drops during turns.": "方向転換時のフレーム落ちを抑えるため、ダメージインジケーターの更新頻度を制限しました。",
   "Adaptive resolution now considers frame time spikes and avoids unnecessary buffer resets.": "適応解像度がフレーム時間の急増を考慮し、不要なバッファーのリセットを避けるようになりました。",
   "High polling rate mice use the same frame pacing automatically. The separate 4000 Hz option is gone.": "高ポーリングレートのマウスでも自動的に同じフレーム制御を使います。4000 Hz 専用の設定を削除しました。",

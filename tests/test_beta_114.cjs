@@ -1,5 +1,5 @@
 'use strict';
-// KS Beta 1.0.74 regression: independent FPS controls, external status
+// KS Beta 1.0.75 regression: independent FPS controls, external status
 // always clears, CEF fullscreen native command exists and Settings translations.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -10,7 +10,7 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const ui=read('electron-app/overlay/overlay.js');
 const pacer=read('electron-app/overlay/frame_pacer.js');
 const workflow=read('.github/workflows/windows-build.yml');
-assert(ui.includes("const CLIENT_VERSION='1.0.74'"));
+assert(ui.includes("const CLIENT_VERSION='1.0.75'"));
 for(const cap of [30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,600,1000,2000])
   assert(ui.match(/const fpsOptions=\[([^\]]+)/)[1].split(',').map(Number).includes(cap));
 assert(ui.includes('canvas.width!==Math.round(width*dpr)'));
@@ -34,7 +34,7 @@ assert(ui.includes('Object.entries(languageNames).map'));
 assert(!read('installer/main_windows.go').includes('extraLocales'));
 assert(!read('uninstaller/main_windows.go').includes('extraLocales'));
 assert(workflow.includes('node tests/test_beta_114.cjs'));
-console.log('PASS Beta 1.0.74: fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
+console.log('PASS Beta 1.0.75: fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
 
 // Simulate a 180 Hz browser clock, including timeout wakeups, cancellation and menu transitions.
 let now=0,next=0,clockReadCost=0;
@@ -240,3 +240,36 @@ for(const cap of [180,360,600,0]){
   if(!cap)assert.equal(waits,oldWaits);
   win.cancelAnimationFrame(pending);
 }
+
+// The GPU probe is asynchronous and only active on an unlocked game.
+const canvas={id:'game',isConnected:true};
+testDocument.pointerLockElement=canvas;
+let fences=0,deleted=0,timeout=true;
+const mockGL={
+  canvas,SYNC_GPU_COMMANDS_COMPLETE:1,TIMEOUT_EXPIRED:2,WAIT_FAILED:3,
+  fenceSync(){fences++;return {};},deleteSync(){deleted++;},flush(){},
+  clientWaitSync(sync,flags,ns){
+    assert.equal(flags,0);assert.equal(ns,0);
+    return timeout?2:4;
+  }
+};
+p.trackGameContext(mockGL);
+deliveries=0;
+pending=win.requestAnimationFrame(game);
+advance(120,2000);
+assert(p.getStats().gpuYields>0 && deliveries>30);
+assert(fences-deleted<=1);
+timeout=false;
+advance(120,2000);
+const healthy=p.getStats().gpuYields;
+const at=deliveries;
+advance(120,2000);
+assert.equal(deliveries-at,120);
+assert.equal(p.getStats().gpuYields,healthy);
+p.setLimit(180);
+assert.equal(fences,deleted);
+advance(300,2000);
+assert.equal(fences,deleted);
+win.cancelAnimationFrame(pending);
+p.trackGameContext(null);
+assert.equal(raf.size+timers.size,0);

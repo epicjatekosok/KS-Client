@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.74 – Electron unified game overlay. */
+/* KS Client Beta 1.0.75 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.74';
+  const CLIENT_VERSION='1.0.75';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -2619,6 +2619,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.75',en:["Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.", "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.", "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most."],hu:[]},
     {v:'Beta 1.0.74',en:["Damage indicators update at a limited rate to reduce frame drops during turns.", "Adaptive resolution now considers frame time spikes and avoids unnecessary buffer resets.", "High polling rate mice use the same frame pacing automatically. The separate 4000 Hz option is gone."],hu:[]},
     {v:'Beta 1.0.73',en:["Kirka menus and loading indicators use less rendering time when switching tabs.", "Controls now offers a nonblocking raw input mode for 4000 Hz mice.", "Performance mode simplifies HUD updates. The client avoids unnecessary render buffer resets."],hu:[]},
     {v:'Beta 1.0.72',en:["Lobby and Settings FPS limits stay active while menus load, including Play Settings.", "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time."],hu:[]},
@@ -5901,7 +5902,10 @@
     const before=slowTotal/slowSamples;
     slowSamples=slowTotal=0;
     const height=window.__KS_RENDER_OBSERVER__?.getGameBufferHeight?.()||0;
-    const next=[1440,1080,720].find(n=>n<height*.90&&(adaptiveHeight==='native'||n<Number(adaptiveHeight)));
+    // Try a smaller step at 1080p. Reserve the lowest raster size for
+    // persistent sub-50 FPS on Adaptive, never for a high refresh target alone.
+    const sizes=before<50?[1440,1080,900,720,540]:[1440,1080,900,720];
+    const next=sizes.find(n=>n<height*.90&&(adaptiveHeight==='native'||n<Number(adaptiveHeight)));
     if(!next)return;
     trial={previous:adaptiveHeight,before,samples:0,total:0};
     adaptiveHeight=String(next);

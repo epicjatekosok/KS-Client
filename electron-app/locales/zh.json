@@ -1,4 +1,7 @@
 {
+  "Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.": "对局中复用纹理存储并合并空间音频更新，减少帧时间突增。",
+  "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.": "软件渲染在 GPU 队列积压时会放缓提交。自适应分辨率新增两档。",
+  "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most.": "改进了 WebGL 恢复机制。对局中渲染进程崩溃后，每分钟最多重新加载一次。",
   "Damage indicators update at a limited rate to reduce frame drops during turns.": "限制伤害方向指示器的刷新频率，减少转身时的掉帧。",
   "Adaptive resolution now considers frame time spikes and avoids unnecessary buffer resets.": "自适应分辨率现在会考虑帧时间突增，并避免不必要的缓冲区重置。",
   "High polling rate mice use the same frame pacing automatically. The separate 4000 Hz option is gone.": "高回报率鼠标自动使用相同的帧调度机制。已移除独立的 4000 Hz 选项。",

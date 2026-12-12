@@ -23,8 +23,8 @@ async function benchmark() {
   await run("localStorage.setItem('token','offline-fixture')");
   const hwnd=win.getNativeWindowHandle().readBigUInt64LE().toString();
   for(const hz of [1000,4000])for(const cap of [0,180,360,600]){
-    const versions=cap===180?['1.0.74','1.0.65']:['1.0.65','1.0.74'];
-    for(const version of hz===4000?['1.0.74']:versions){
+    const versions=cap===180?['1.0.75','1.0.65']:['1.0.65','1.0.75'];
+    for(const version of hz===4000?['1.0.75']:versions){
       await win.loadURL(localURL);
       win.focus();
       for(const file of ['frame_pacer.js','game_runtime.js']){
@@ -89,7 +89,7 @@ async function benchmark() {
         if(hz===4000 && (!result.turn || !result.framesWithMovementPerSec || os.targetHz!==hz))
           throw Error('High-rate input did not reach the locked fixture '+JSON.stringify(row));
         if(!result.locked || !(result.events>0 && result.fps>0 && result.p99>0 && os.sentHz>0))throw Error('Invalid run '+JSON.stringify(row));
-        if(version==='1.0.74' && (result.checksPerSec>2 || (cap && result.fps>cap*1.08+1)))throw Error('Match pacing out of bounds '+JSON.stringify(row));
+        if(version==='1.0.75' && (result.checksPerSec>2 || (cap && result.fps>cap*1.08+1)))throw Error('Match pacing out of bounds '+JSON.stringify(row));
         row.swapFPS=swaps?.fps??null;
         row.swapP95Ms=swaps?.p95Ms??null;
         rows.push(row);
@@ -99,8 +99,8 @@ async function benchmark() {
   assert.equal(rows.length,12);
   for(const cap of [180,360,600]){
     const before=rows.find(row=>row.version==='1.0.65'&&row.cap===cap);
-    const after=rows.find(row=>row.version==='1.0.74'&&row.cap===cap&&row.targetHz===1000);
-    const capacity=rows.find(row=>row.version==='1.0.74'&&row.cap===0&&row.targetHz===1000).fps;
+    const after=rows.find(row=>row.version==='1.0.75'&&row.cap===cap&&row.targetHz===1000);
+    const capacity=rows.find(row=>row.version==='1.0.75'&&row.cap===0&&row.targetHz===1000).fps;
     const high=rows.find(row=>row.cap===cap && row.targetHz===4000);
     const highCapacity=rows.find(row=>!row.cap && row.targetHz===4000).fps;
     assert(high.fps>=.8*Math.min(cap,after.fps,highCapacity),'High-rate throughput lost under motion '+JSON.stringify({high,after,highCapacity}));

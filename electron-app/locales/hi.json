@@ -1,4 +1,7 @@
 {
+  "Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.": "मैच में रुकावटें घटाने के लिए टेक्सचर मेमोरी का दोबारा इस्तेमाल होता है और स्थानिक ऑडियो के अपडेट एक साथ भेजे जाते हैं।",
+  "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.": "GPU की कतार भरने पर सॉफ़्टवेयर रेंडरिंग में फ़्रेम भेजने की दर घटती है। अनुकूली रिज़ॉल्यूशन के दो नए स्तर हैं।",
+  "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most.": "WebGL की रिकवरी बेहतर हुई है। मैच में रेंडरर क्रैश होने पर पेज एक मिनट में अधिकतम एक बार फिर से लोड होता है।",
   "Damage indicators update at a limited rate to reduce frame drops during turns.": "मुड़ते समय FPS में गिरावट कम करने के लिए क्षति संकेतकों की अपडेट दर सीमित की गई है।",
   "Adaptive resolution now considers frame time spikes and avoids unnecessary buffer resets.": "अनुकूली रिज़ॉल्यूशन अब फ़्रेम समय में अचानक बढ़ोतरी का ध्यान रखता है और अनावश्यक बफ़र रीसेट से बचता है।",
   "High polling rate mice use the same frame pacing automatically. The separate 4000 Hz option is gone.": "उच्च पोलिंग दर वाले माउस अपने आप समान फ़्रेम टाइमिंग इस्तेमाल करते हैं। अलग 4000 Hz विकल्प हटा दिया गया है।",

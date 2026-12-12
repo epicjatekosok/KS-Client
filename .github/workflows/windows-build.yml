@@ -129,6 +129,7 @@ jobs:
           python tests/test_game_integration_112.py
           python tests/test_advanced_114.py
           python tests/test_edge_smoothing.py
+          python tests/test_match_render_175.py
           python tests/test_runtime_integration.py
           python tests/test_loading_117.py
           python tests/test_runtime_116.py
@@ -273,7 +274,7 @@ jobs:
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') ||
           (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.74'))
+          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.75'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

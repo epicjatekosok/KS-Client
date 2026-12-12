@@ -36,6 +36,58 @@
   let firstCallback = null, firstId = 0;
   const queue = new Map();
   const hasRequests = () => firstCallback !== null || queue.size > 0;
+  // An unlocked compositor can accept work much faster than a slow GPU
+  // can finish it. Sample completion without a blocking read or gl.finish().
+  // A single outstanding fence is enough to detect a growing backlog.
+  let gameGL=null,probe=null,probeAt=0,probeFrame=0,nextProbe=0,gpuYields=0;
+  let lockedGame=false,tightUntil=0;
+  function discardProbe(){
+    if(probe){
+      try{gameGL?.deref()?.deleteSync(probe);}catch(_){}
+      probe=null;
+    }
+    nextProbe=0;
+  }
+  function trackGameContext(gl){
+    discardProbe();
+    tightUntil=0;
+    gameGL=gl?.canvas?.id==='game' && typeof gl.fenceSync==='function' &&
+      typeof gl.clientWaitSync==='function' ? new WeakRef(gl) : null;
+    lockedGame=!!gameGL && document.pointerLockElement?.id==='game';
+  }
+  function gpuBehind(ts){
+    if(!probe && ts<nextProbe)return false;
+    if(probe && (completedFrames-probeFrame<3 || ts-probeAt<2))return false;
+    const gl=gameGL?.deref();
+    if(!gl || !gl.canvas.isConnected || gl.canvas!==document.pointerLockElement){
+      trackGameContext(null);
+      return false;
+    }
+    try{
+      if(probe){
+        const status=gl.clientWaitSync(probe,0,0);
+        // Yield to input only when work submitted several frames ago is
+        // still unfinished. Never wait indefinitely for a failed driver.
+        if(status===gl.TIMEOUT_EXPIRED && ts-probeAt<24){
+          tightUntil=ts+250;
+          return true;
+        }
+        discardProbe();
+        if(status===gl.WAIT_FAILED){
+          nextProbe=ts+1000;
+          return false;
+        }
+        nextProbe=ts+(ts<tightUntil?2:24);
+      }else{
+        probe=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+        if(!probe){nextProbe=ts+1000;return false;}
+        gl.flush();
+        probeAt=ts;
+        probeFrame=completedFrames;
+      }
+    }catch(_){trackGameContext(null);}
+    return false;
+  }
   // Kirka keeps separate self-scheduling WebGL loops for the lobby,
   // inventory and podium. Only slow a loop that cleared a known preview and queued
   // itself again. Unrelated Vue callbacks keep their normal frame slots.
@@ -70,6 +122,7 @@
     squaredIntervals = timeWeightedRate = 0;
   }
   function reset() {
+    discardProbe();
     const cap=Math.min(target||Infinity,activityLimit||Infinity,menuLimited&&menuCap||Infinity);
     effectiveCap=Number.isFinite(cap)?cap:0;
     nativeLatency = 1;
@@ -169,6 +222,13 @@
     if (!hasRequests()) return;
     if (last !== null && ts - last > 1500) { clearSamples(); deadline = null; }
     const cap = effectiveCap;
+    if(!cap && lockedGame && !synced && !document.hidden &&
+       gpuBehind(ts)){
+      // Always use this grant. Delay only the request for the next one.
+      // An empty paint can send the compositor back to desktop cadence.
+      gpuYields++;
+      timer=setTimeout(()=>{timer=null;if(hasRequests() && paint===null)requestPaint();},1);
+    }
     if(cap)observeLateFrame(cap,ts);
     delayedPaint=false;
     // For a synchronized target at the display rate every native repaint
@@ -276,7 +336,7 @@
     else queue.set(id, callback);
     // Games often request their next frame before rendering the current one.
     // Forward that request immediately on Unlimited, just as native rAF does.
-    if (!effectiveCap && paint === null) paint=nativeRAF(onPaint);
+    if (!effectiveCap && paint === null && timer === null) paint=nativeRAF(onPaint);
     else schedule();
     return id;
   };
@@ -287,11 +347,13 @@
   };
   document.addEventListener('visibilitychange', reset);
   document.addEventListener('pointerlockchange',()=>{
+    lockedGame=!!gameGL && document.pointerLockElement?.id==='game';
     if(startupLobby && document.pointerLockElement){startupLobby=false;activityLimit=0;}
     clockUnavailable=false;reset();
   });
   window.addEventListener?.('focus',()=>{clockUnavailable=false;});
   Object.defineProperty(window, '__KS_FRAME_PACER__', {value: Object.freeze({
+    trackGameContext,
     setLimit(n) { if (!valid(n)) return false; if (n !== target) { target = n; reset(); } return true; },
     setInputPriority(value) { if (typeof value === 'boolean' && value !== prioritizeInput) { prioritizeInput = value; reset(); } },
     setDisplaySync(value) { if (synced !== value) { synced = value; reset(); } },
@@ -310,7 +372,7 @@
     getIntervals: () => Array.from({length: count}, (_, i) => intervals[(cursor - count + i + intervals.length) % intervals.length]),
     getStats() {
       const recent = last !== null && performance.now() - last < 1500;
-      return { target, precisionRecovery, clockUnavailable, effectiveLimit: effectiveCap, menuLimited, activityLimit, nativeWakes, timerWakes, epoch,
+      return { target, precisionRecovery, clockUnavailable, effectiveLimit: effectiveCap, menuLimited, activityLimit, nativeWakes, timerWakes, gpuYields, epoch,
         completedFrames, requestCount: queue.size + Number(firstCallback !== null), averageCallbackFPS: recent && last - first >= 1000 ? Math.round(callbacks * 1000 / (last - first)) : 0,
         estimatedCallbackFPS: recent ? current : 0, estimatedCallbackFrameMs: recent ? frameMs : 0,
         timeWeightedCallbackFPS: recent ? timeWeightedRate : 0,

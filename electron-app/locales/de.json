@@ -1,4 +1,7 @@
 {
+  "Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.": "Im Match wird Texturspeicher wiederverwendet und die Aktualisierung des Raumklangs gebündelt, um Ruckler zu verringern.",
+  "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.": "Beim Software-Rendering kann die Ausgabe bei voller GPU-Warteschlange gebremst werden. Die adaptive Auflösung hat zwei neue Stufen.",
+  "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most.": "Die WebGL-Wiederherstellung wurde verbessert. Bei einem Renderer-Absturz im Match wird höchstens einmal pro Minute neu geladen.",
   "Damage indicators update at a limited rate to reduce frame drops during turns.": "Schadensanzeigen werden beim Drehen seltener aktualisiert, um FPS-Einbrüche zu verringern.",
   "Adaptive resolution now considers frame time spikes and avoids unnecessary buffer resets.": "Die adaptive Auflösung berücksichtigt jetzt Spitzen bei den Framezeiten und vermeidet unnötige Puffer-Resets.",
   "High polling rate mice use the same frame pacing automatically. The separate 4000 Hz option is gone.": "Mäuse mit hoher Abfragerate nutzen automatisch dieselbe Bildtaktung. Die separate 4000-Hz-Option entfällt.",

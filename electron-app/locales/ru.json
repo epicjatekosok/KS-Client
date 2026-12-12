@@ -1,4 +1,7 @@
 {
+  "Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.": "В матчах повторно используется память текстур, а обновления пространственного звука объединяются для снижения рывков.",
+  "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.": "Программная отрисовка замедляет отправку кадров при переполнении очереди GPU. У адаптивного разрешения два новых уровня.",
+  "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most.": "Улучшено восстановление WebGL. При сбое отрисовки в матче клиент перезагружает страницу не чаще раза в минуту.",
   "Damage indicators update at a limited rate to reduce frame drops during turns.": "Частота обновления индикаторов урона ограничена для уменьшения просадок FPS при поворотах.",
   "Adaptive resolution now considers frame time spikes and avoids unnecessary buffer resets.": "Адаптивное разрешение учитывает скачки времени кадра и избегает лишних сбросов буфера.",
   "High polling rate mice use the same frame pacing automatically. The separate 4000 Hz option is gone.": "Мыши с высокой частотой опроса автоматически используют общий режим вывода кадров. Отдельная настройка 4000 Гц удалена.",

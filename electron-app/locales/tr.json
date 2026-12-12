@@ -1,4 +1,7 @@
 {
+  "Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.": "Maçta takılmaları azaltmak için doku belleği yeniden kullanılır ve uzamsal ses güncellemeleri birleştirilir.",
+  "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.": "GPU kuyruğu dolduğunda yazılımsal çizim kare gönderimini yavaşlatır. Uyarlanabilir çözünürlüğe iki kademe eklendi.",
+  "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most.": "WebGL kurtarma iyileştirildi. Maç sırasında görüntüleyici çökerse sayfa dakikada en fazla bir kez yenilenir.",
   "Damage indicators update at a limited rate to reduce frame drops during turns.": "Dönüşlerde FPS düşüşünü azaltmak için hasar göstergelerinin yenileme hızı sınırlandı.",
   "Adaptive resolution now considers frame time spikes and avoids unnecessary buffer resets.": "Uyarlanabilir çözünürlük artık kare süresindeki sıçramaları dikkate alıyor ve gereksiz arabellek sıfırlamalarını önlüyor.",
   "High polling rate mice use the same frame pacing automatically. The separate 4000 Hz option is gone.": "Yüksek sorgulama hızlı fareler otomatik olarak aynı kare zamanlamasını kullanıyor. Ayrı 4000 Hz seçeneği kaldırıldı.",

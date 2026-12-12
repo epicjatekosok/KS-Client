@@ -1,5 +1,5 @@
 'use strict';
-// KS Client Beta 1.0.74: real Electron host. No WebView2 dependency.
+// KS Client Beta 1.0.75: real Electron host. No WebView2 dependency.
 const { app, BrowserWindow, ipcMain, screen, dialog, session, shell } = require('electron');
 const {execFile,spawn}=require('node:child_process');
 const fs = require('node:fs');
@@ -12,7 +12,7 @@ if (probeArg) {
   graphicsHost.runProbe(app,BrowserWindow,probeArg.slice('--ks-probe-angle='.length));
   return;
 }
-const APP_VERSION = 'Beta 1.0.74';
+const APP_VERSION = 'Beta 1.0.75';
 const GAME = 'https://kirka.io/';
 const STATS = 'https://kirka-stats.lovable.app/';
 const CLANS = 'https://kirka-clan-tracker-notpro9.lovable.app/';
@@ -23,7 +23,7 @@ const ROOT = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppDa
 const PROFILE = path.join(ROOT,'ElectronProfile');
 const PREFS_FILE = path.join(ROOT, 'browser-settings.json');
 const UPDATE_PREFS_FILE = path.join(ROOT, 'updater-preferences.json');
-const LOG_FILE = path.join(ROOT, 'electron-1.0.74.log');
+const LOG_FILE = path.join(ROOT, 'electron-1.0.75.log');
 fs.mkdirSync(ROOT,{recursive:true});
 fs.mkdirSync(PROFILE,{recursive:true});
 app.setPath('userData', PROFILE);
@@ -213,7 +213,7 @@ function updateSplashStatus(status){
 function emitUpdateStatus(payload){
   if(!payload || typeof payload!=='object'||Array.isArray(payload))return;
   const safe={state:String(payload.state||'error').slice(0,40),
-      current:String(payload.current||'1.0.74').slice(0,40),
+      current:String(payload.current||'1.0.75').slice(0,40),
       version:String(payload.version||'').slice(0,40),
       channel:String(payload.channel||nativeUpdatePreferences.channel).slice(0,12),
       message:String(payload.message||'').slice(0,380),
@@ -619,7 +619,10 @@ function createWindow(){
     ()=>screen.getDisplayMatching(win.getBounds()).scaleFactor,()=>validURL(win.webContents.getURL(),true));
   win.on('resize',gameDisplay.boundsChanged);
   win.on('move',gameDisplay.boundsChanged);
-  win.on('restore',gameDisplay.apply);
+  win.on('restore',()=>{
+    gameDisplay.apply();
+    if(!gameWindow.isDestroyed())gameWindow.webContents.invalidate();
+  });
   win.on('leave-full-screen',()=>setWindowSize(menuResolution));
   let displayTimer=null;
   const displayChanged=()=>{clearTimeout(displayTimer);displayTimer=setTimeout(sendDisplay,100);};
@@ -652,7 +655,7 @@ function createWindow(){
     if(switchProbe)return;
     if(!validURL(win.webContents.getURL()))return;
     // Frame pacer is also installed at document start by preload where possible.
-    // The overlay runs after the page DOM exists, retaining its 1.0.74 settings UI.
+    // The overlay runs after the page DOM exists, retaining its 1.0.75 settings UI.
     try{
       // Let Kirka's original email/password and OAuth buttons handle their
       // own events without any injected KS listeners or render hooks.
@@ -694,10 +697,23 @@ function createWindow(){
 
     closeSplash();
   });
+  let lastCrashRetry=-Infinity;
   win.webContents.on('render-process-gone',(e,d)=>{
     log('Renderer gone: '+d.reason);
     if(startupFullscreen && firstShowTimer)showStartupFullscreen();
     else closeSplash();
+    // A dead match renderer otherwise leaves the window black indefinitely.
+    // A temporary GPU reset is handled in place by WebGL, without reloading.
+    const wc=gameWindow.webContents;
+    if(!['crashed','oom'].includes(d.reason) || wc.isDestroyed())return;
+    const url=wc.getURL();
+    if(!validURL(url,true) || !new URL(url).pathname.startsWith('/games/'))return;
+    if(Date.now()-lastCrashRetry<60000)return;
+    lastCrashRetry=Date.now();
+    setTimeout(()=>{
+      if(!gameWindow.isDestroyed() && !wc.isDestroyed() && wc.isCrashed() && wc.getURL()===url)
+        wc.reload();
+    },750);
   });
   win.webContents.on('did-fail-load',(_e,code,text,validatedURL,isMainFrame)=>{
     if(isMainFrame){

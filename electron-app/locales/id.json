@@ -1,4 +1,7 @@
 {
+  "Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.": "Memori tekstur dipakai ulang dan pembaruan audio spasial dikelompokkan untuk mengurangi tersendatnya permainan.",
+  "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.": "Perenderan perangkat lunak memperlambat pengiriman saat antrean GPU penuh. Resolusi adaptif memiliki dua tingkat tambahan.",
+  "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most.": "Pemulihan WebGL ditingkatkan. Jika perender berhenti saat pertandingan, halaman dimuat ulang maksimal sekali per menit.",
   "Damage indicators update at a limited rate to reduce frame drops during turns.": "Laju pembaruan indikator kerusakan dibatasi untuk mengurangi penurunan FPS saat berbelok.",
   "Adaptive resolution now considers frame time spikes and avoids unnecessary buffer resets.": "Resolusi adaptif kini mempertimbangkan lonjakan waktu bingkai dan menghindari pengaturan ulang buffer yang tidak perlu.",
   "High polling rate mice use the same frame pacing automatically. The separate 4000 Hz option is gone.": "Mouse dengan laju polling tinggi otomatis memakai pengaturan waktu bingkai yang sama. Opsi khusus 4000 Hz dihapus.",

@@ -31,7 +31,7 @@ app.whenReady().then(async()=>{
   await wc.executeJavaScript('resize()');
   await sleep(350);
   assert.equal(await wc.executeJavaScript('extraResizes'),0,'cleared an already restored native buffer');
-  for(const [preset,density] of [['1080',1],['1440',0.75],['2160',1],['720',1],['native',1]]){
+  for(const [preset,density] of [['1080',1],['1440',0.75],['2160',1],['900',1],['540',1],['720',1],['native',1]]){
     await wc.executeJavaScript('density='+density+';resize()');
     display.select(preset);
     const height=preset==='native'?540:Number(preset);

@@ -49,6 +49,121 @@
     } else if (lockPrototype.requestPointerLock === originalLock) lockPrototype.requestPointerLock = gameLock;
   }
   setLookMode(lookMode);
+  // Kirka sends position and orientation to Web Audio on every video
+  // frame. Batch only these listener updates during pointer lock. Sound
+  // playback, the individual sources and camera input are never delayed.
+  let releaseListener=null;
+  function syncListener(){
+    const proto=window.AudioListener?.prototype;
+    if(!proto || document.hidden || document.pointerLockElement?.id!=='game'){
+      releaseListener?.();
+      releaseListener=null;
+      return;
+    }
+    if(releaseListener)return;
+    const undo=[];
+    for(const [name,size] of [['setPosition',3],['setOrientation',6]]){
+      const original=proto[name];
+      if(typeof original!=='function')continue;
+      let owner=null,last=-Infinity,timer=null;
+      const latest=new Array(size);
+      function flush(){
+        timer=null;
+        last=performance.now();
+        original.apply(owner,latest);
+      }
+      function update(){
+        if(arguments.length!==size || !(this instanceof window.AudioListener) ||
+           (owner && this!==owner))return original.apply(this,arguments);
+        for(let i=0;i<size;i++)if(!Number.isFinite(arguments[i]))return original.apply(this,arguments);
+        owner=this;
+        const now=performance.now(),remaining=1000/360-(now-last);
+        if(remaining<=0){
+          if(timer!==null){clearTimeout(timer);timer=null;}
+          last=now;
+          return original.apply(this,arguments);
+        }
+        for(let i=0;i<size;i++)latest[i]=arguments[i];
+        if(timer===null)timer=setTimeout(flush,remaining);
+      }
+      try{proto[name]=update;}catch(_){continue;}
+      undo.push(()=>{
+        if(proto[name]===update)proto[name]=original;
+        if(timer!==null){clearTimeout(timer);flush();}
+      });
+    }
+    releaseListener=()=>{for(const restore of undo)restore();};
+  }
+  document.addEventListener('pointerlockchange',syncListener);
+  document.addEventListener('visibilitychange',syncListener);
+  syncListener();
+  // The match updates the same tiny floating-point data textures thousands
+  // of times a second. Only reuse storage allocated by this context, for
+  // the exact same format, level and source. Always upload the new values.
+  const uploadHooks=new WeakMap();
+  function trackSoftwareQueue(gl){
+    // Native GPU drivers already manage frames in flight. A fence that is
+    // pending on them does not by itself indicate a rendering problem.
+    // Keep only the software/hardware decision, never the device string.
+    let software=false;
+    try{
+      const info=gl.getExtension('WEBGL_debug_renderer_info');
+      software=!!info && /SwiftShader|llvmpipe|Software Adapter|Microsoft Basic Render Driver|\bWARP\b/i.test(
+        gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+    }catch(_){}
+    window.__KS_FRAME_PACER__?.trackGameContext?.(software?gl:null);
+  }
+  function streamGameTextures(gl,canvas){
+    if(uploadHooks.has(gl) || !gl.RGBA32F || typeof gl.texSubImage2D!=='function')return;
+    const image=gl.texImage2D,sub=gl.texSubImage2D;
+    let sources=null,active=true;
+    const reset=()=>{sources=null;};
+    const hooks=[];
+    function replace(key,fn){
+      const native=gl[key];
+      if(typeof native!=='function')return;
+      gl[key]=fn;
+      hooks.push(()=>{if(gl[key]===fn)gl[key]=native;});
+    }
+    function upload(target,level,internal,width,height,border,format,type,data){
+      if(!active || this!==gl)return image.apply(this,arguments);
+      if(arguments.length===9 && target===gl.TEXTURE_2D && level===0 &&
+         internal===gl.RGBA32F && width===8 && height===8 && border===0 &&
+         format===gl.RGBA && type===gl.FLOAT && data instanceof Float32Array && data.length===256){
+        const texture=gl.getParameter(gl.TEXTURE_BINDING_2D);
+        if(texture){
+          if(sources?.get(texture)===data){
+            return sub.call(gl,target,0,0,0,width,height,format,type,data);
+          }
+          const result=image.apply(gl,arguments);
+          sources??=new WeakMap();
+          sources.set(texture,data);
+          return result;
+        }
+      }
+      // Another definition could change a previously tracked target.
+      if(target===gl.TEXTURE_2D && level===0)reset();
+      return image.apply(gl,arguments);
+    }
+    function restore(){
+      active=false;
+      reset();
+      for(const undo of hooks)undo();
+      canvas.removeEventListener('webglcontextlost',reset);
+      canvas.removeEventListener('webglcontextrestored',reset);
+      uploadHooks.delete(gl);
+    }
+    try{
+      for(const name of ['copyTexImage2D','compressedTexImage2D','texStorage2D']){
+        const original=gl[name];
+        replace(name,function(){reset();return original.apply(this,arguments);});
+      }
+      replace('texImage2D',upload);
+      canvas.addEventListener('webglcontextlost',reset);
+      canvas.addEventListener('webglcontextrestored',reset);
+      uploadHooks.set(gl,restore);
+    }catch(_){restore();}
+  }
   const contexts = new WeakSet();
   function trackMenuCanvas(canvas, gl) {
     const pacer = window.__KS_FRAME_PACER__;
@@ -135,6 +250,8 @@
   function publish(canvas, kind, gl, receiver = null) {
     if (!gl || canvas.id !== 'game') return;
     if(!receiver){
+      trackSoftwareQueue(gl);
+      if(kind==='webgl2')streamGameTextures(gl,canvas);
       try{improveTextureSampling(gl);}catch(_){/* Optional GPU extension. */}
       window.__KS_NATIVE__?.post?.({type:'game-buffer-ready'});
     }
@@ -201,8 +318,31 @@
   catch (_) { installed = false; }
   if (!installed) return;
 
-  document.addEventListener('webglcontextlost', e => { seen.contextLost++; if(e.target.id==='game')window.__KS_NATIVE__?.post?.({type:'game-context-lost'}); }, true);
-  document.addEventListener('webglcontextrestored', e => { seen.restored++; if(e.target.id==='game')window.__KS_NATIVE__?.post?.({type:'game-context-restored'}); }, true);
+  function contextLost(e){
+    seen.contextLost++;
+    if(e.target.id!=='game')return;
+    // Allow Chromium to restore a lost WebGL context. Never suppress the
+    // game's own loss handler or interfere with a menu preview.
+    if(e.cancelable)e.preventDefault();
+    window.__KS_FRAME_PACER__?.trackGameContext?.(null);
+    window.__KS_NATIVE__?.post?.({type:'game-context-lost'});
+  }
+  function contextRestored(e){
+    seen.restored++;
+    if(e.target.id!=='game')return;
+    // The game's target listeners rebuild GPU objects during this event.
+    // Notify the host after they have finished, not in the capture phase.
+    const canvas=e.target;
+    setTimeout(()=>{
+      const gl=selected?.gl.deref();
+      if(canvas.isConnected && canvas.id==='game' && gl?.canvas===canvas && !gl.isContextLost?.()){
+        trackSoftwareQueue(gl);
+        window.__KS_NATIVE__?.post?.({type:'game-context-restored'});
+      }
+    },0);
+  }
+  document.addEventListener('webglcontextlost',contextLost,true);
+  document.addEventListener('webglcontextrestored',contextRestored,true);
   window.__KS_RENDER_OBSERVER__ = Object.freeze({
     setLookMode,setQuality,
     onContext: callback => {
@@ -230,8 +370,16 @@
       mode: 'passive', trackedContexts: liveContexts().length, subscribers: subscribers.size }),
     restore: () => {
       setLookMode('game');
+      window.__KS_FRAME_PACER__?.trackGameContext?.(null);
+      document.removeEventListener('pointerlockchange',syncListener);
+      document.removeEventListener('visibilitychange',syncListener);
+      releaseListener?.();
+      releaseListener=null;
+      document.removeEventListener('webglcontextlost',contextLost,true);
+      document.removeEventListener('webglcontextrestored',contextRestored,true);
       if (proto.getContext === wrappedGetContext) proto.getContext = original;
       for(const [gl] of liveContexts()){
+        uploadHooks.get(gl)?.();
         const hook=mipmapHooks.get(gl);
         if(hook && gl.generateMipmap===hook.generateMipmap)gl.generateMipmap=hook.originalMipmap;
       }

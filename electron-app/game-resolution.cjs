@@ -4,7 +4,7 @@
 // intermediate effects buffers. Keep the entire viewport fitted to the window.
 function createGameResolution(win, getDisplayScale, isGame) {
   const contents = win.webContents;
-  const heights = new Set(['720', '1080', '1440', '2160']);
+  const heights = new Set(['540', '720', '900', '1080', '1440', '2160']);
   let preset = 'native';
   let timer, resizeTimer, generation = 0, key = '', active = false, lost = false;
 
