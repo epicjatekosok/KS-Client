@@ -117,4 +117,73 @@ with sync_playwright() as pw:
     assert not cross.is_visible()
     assert page.locator(".crosshair-dot").is_visible()
     print('PASS: WebGL menu draw limits, match restoration and centered reticle previews')
+    # Exercise the actual order used in Electron. The old lobby stays mounted
+    # beneath the Hub. Its preview and the podium have distinct animation loops.
+    page.goto('https://kirka.io/')
+    page.evaluate("""() => {
+      localStorage.setItem('ksclient.settings.alpha', JSON.stringify({
+        fpsLimit:0, lobbyCap:45, settingsCap:20, backgroundCap:60
+      }));
+      window.__KS_NATIVE__={post:()=>{}};
+      window.__KS_RUNTIME__={engine:'Electron'};
+      document.body.innerHTML='<div id="app"></div>';
+    }""")
+    for name in ['frame_pacer','integration_bootstrap','game_runtime','overlay','kirka_menu_scope','lobby_controls']:
+        page.add_script_tag(path=scripts/(name+'.js'))
+        assert page.evaluate(cap)==45, name
+    page.add_style_tag(path=scripts/'lobby_theme.css')
+    page.evaluate("""() => {
+      const prefs={gpu:'enabled',angle:'default',uncapFps:true};
+      __KS_CLIENT__.setBrowserConfig(prefs,prefs,true,'');
+      history.pushState({},'', '/hub/leaderboard');
+      document.querySelector('#app').innerHTML=`
+        <div class="interface"><div id="left-icons"></div><div id="play"></div>
+          <div id="lobby-group"><canvas id="players-lobby"></canvas></div></div>
+        <div id="view"><div class="leaderboard-cont"><div class="bg-light"></div>
+          <canvas class="leaders-canvas"></canvas></div></div>`;
+      window.counts=[0,0,0];window.handles=[];
+      function start(index,canvas){
+        const gl=canvas?.getContext('webgl');
+        if(canvas && !gl)throw Error('Missing fixture context');
+        function frame(){
+          counts[index]++;
+          if(gl)gl.clear(gl.COLOR_BUFFER_BIT);
+          handles[index]=requestAnimationFrame(frame);
+        }
+        handles[index]=requestAnimationFrame(frame);
+      }
+      start(0,document.querySelector('#players-lobby'));
+      start(1,document.querySelector('.leaders-canvas'));
+      start(2,null);
+    }""")
+    assert page.evaluate(cap)==45
+    assert page.evaluate("document.documentElement.hasAttribute('data-ks-lobby-ready')")
+    page.wait_for_function('counts[2]>=12')
+    assert page.evaluate('counts[0]<counts[1] && counts[1]===counts[2]'),page.evaluate('counts')
+    page.evaluate("""() => {
+      document.querySelector('.interface').insertAdjacentHTML('beforeend',
+        '<div class="vm--container"><div class="vm--overlay" data-modal="mode-selection" aria-expanded="true"></div></div>');
+    }""")
+    assert page.evaluate(cap)==20
+    page.evaluate('window.startCounts=counts.slice()')
+    page.wait_for_function('counts[2]-startCounts[2]>=10')
+    assert page.evaluate('counts[1]-startCounts[1]<counts[2]-startCounts[2]')
+    page.evaluate("""() => {
+      cancelAnimationFrame(handles[0]);
+      window.cancelled=counts[0];
+      document.querySelector('.vm--container').remove();
+      history.pushState({},'', '/');
+    }""")
+    assert page.evaluate(cap)==45
+    page.wait_for_function('counts[1]>startCounts[1]+10')
+    assert page.evaluate('counts[0]===cancelled')
+    page.evaluate('__KS_CLIENT__.open()')
+    assert page.evaluate(cap)==20
+    assert page.locator('#ks-panel').evaluate("el=>getComputedStyle(el).animationName")=='none'
+    page.evaluate('__KS_CLIENT__.close()')
+    page.evaluate("history.pushState({},'', '/settings')")
+    assert page.evaluate(cap)==20
+    page.evaluate("history.pushState({},'', '/games/demo')")
+    assert page.evaluate(cap)==0
+    print('PASS: startup, SPA navigation, covered previews, cancellation and unlimited match recovery')
     browser.close()

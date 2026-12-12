@@ -1,4 +1,6 @@
 {
+  "Lobby and Settings FPS limits stay active while menus load, including Play Settings.": "Ограничения FPS для лобби и настроек действуют и при загрузке меню, включая настройки игры.",
+  "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time.": "Скрытые 3D-превью обновляются реже. Отрисовка меню Kirka и таблицы лидеров в хабе занимает меньше времени.",
   "The bullet preview returns to the angled in-flight view.": "В предпросмотре пуля снова показана в полёте под углом.",
   "Applying changed effects offers to restart KS Client.": "При применении изменений эффектов KS Client предлагает перезапуск.",
   "Restart KS Client to activate the changed effects. Restart now?": "Перезапустите KS Client, чтобы активировать изменённые эффекты. Перезапустить сейчас?",

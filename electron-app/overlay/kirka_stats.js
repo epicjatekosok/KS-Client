@@ -869,16 +869,19 @@
   const changedRoots=['#view',discoverySurfaces,routeCards].join(',');
   const watch=new MutationObserver(changes=>{
     if(scheduled)return;
+    // A page or dialog mount can produce hundreds of nested mutations.
+    // Coalesce before running descendant selectors, not after scanning them.
+    if(changes.length>12){schedule();return;}
     if(changes.some(({type,target,addedNodes,removedNodes,attributeName})=>{
       const element=target.nodeType===1?target:target.parentElement;
-      if(!element||element.closest('#right-interface,#lobby-group,#ks-public-card-actions,#ks-public-shortcuts'))return false;
+      if(!element||element.closest('#right-interface,#lobby-group,#ks-public-card-actions,#ks-public-shortcuts,#settings-modal,.settings-holder,#mode-selection-modal'))return false;
       if(type==='characterData')return !!element.closest(skinNames+','+nativeRank+','+profilePanels+','+clanNames);
       if(type==='attributes')return element.matches(changedRoots)||
         (attributeName.startsWith('data-')&&!!element.closest(discoverySurfaces));
       if(element.closest(discoverySurfaces)&&element.matches(skinNames+','+nativeRank))return true;
       return [...addedNodes,...removedNodes].some(node=>node.nodeType===1&&(
         node.matches(changedRoots+','+skinCards+','+nativeRank+','+skinNames)||
-        !!node.querySelector(changedRoots+','+nativeRank+','+skinNames)
+        (node.childElementCount && !!node.querySelector(changedRoots+','+nativeRank+','+skinNames))
       ));
     }))schedule();
   });

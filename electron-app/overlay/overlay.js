@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.71 – Electron unified game overlay. */
+/* KS Client Beta 1.0.72 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.71';
+  const CLIENT_VERSION='1.0.72';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -141,6 +141,10 @@
     ...Object.values(graphicsProfiles).flatMap(profile=>Object.keys(profile.settings))]);
   const previousSettings=stored();
   let state={...defaults,...previousSettings};
+  for(const key of ['lobbyCap','settingsCap','backgroundCap']){
+    const value=Number(state[key]);
+    state[key]=menuCaps.includes(value)?value:defaults[key];
+  }
   delete state.performancePreset;
   const projectiles=window.__KS_PROJECTILE_STYLES__;
   projectiles?.migrateBullet(state,previousSettings);
@@ -1367,6 +1371,11 @@
     #ks-dimmer.visible #ks-panel {animation:ks123-panel-in .24s cubic-bezier(.2,.72,.25,1) both;}
     #ks-body .ks-title,#ks-body .ks-subtabs {animation:ks123-content-in .20s cubic-bezier(.22,.78,.34,1) both;}
     #ks-screen .ks-select-popup {animation:ks123-pop-in .16s ease-out both;}
+    /* With Chromium unlocked a single full-panel entrance can request
+       hundreds of repaints outside the frame pacer. Keep previews functional. */
+    #ks-screen.ks-paced-settings :is(#ks-panel,.ks-title,.ks-subtabs,.ks-select-popup) {
+      animation:none!important;
+    }
     #ks-panel :is(button,input,select,textarea,summary,label.ks-btn,[role="button"],.ks-tab,.ks-subtab) {
       transition:none !important;
     }
@@ -2605,6 +2614,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.72',en:["Lobby and Settings FPS limits stay active while menus load, including Play Settings.", "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time."],hu:[]},
     {v:'Beta 1.0.71',en:["The bullet preview returns to the angled in-flight view.", "Applying changed effects offers to restart KS Client."],hu:[]},
     {v:'Beta 1.0.70',en:["Bullets have a larger, angled 3D preview. The trail animation can be replayed.", "Seven bullet styles remain. Saved settings and built-in themes use matching replacements for retired styles."],hu:[]},
     {v:'Beta 1.0.69',en:["The preview shows the bullet and its trail together, with perspective, flight and fade.", "Display and Graphics use independent columns. Graphics sections are merged and the Performance profile menu has been removed."],hu:[]},
@@ -3096,9 +3106,13 @@
       if(!canvas.isConnected||!open||document.hidden)return;
       const elapsed=performance.now()-start;
       render(canvas,group,state,elapsed<1720?Math.min((elapsed%860)/1000,.65):.087);
-      if(elapsed<1720)materialPreviewTimer=setTimeout(frame,34);
+      if(elapsed<1720)materialPreviewTimer=setTimeout(frame,previewDelay());
     }
-    materialPreviewTimer=setTimeout(frame,34);
+    function previewDelay(){
+      const cap=window.__KS_FRAME_PACER__?.getStats?.().effectiveLimit;
+      return cap ? Math.max(34,Math.ceil(1000/cap)) : 34;
+    }
+    materialPreviewTimer=setTimeout(frame,previewDelay());
   }
 
   function killEditor() {
@@ -5805,21 +5819,30 @@
   let reportedMatch=null;
   function syncActivityLimit(){
     const scene=window.__KS_GAME_RUNTIME__?.scene;
-    // A generic app root can also contain account or loading UI.
-    const menuScene=['lobby','menu','servers','friends','profile','market','inventory','room-creation','results'].includes(scene);
     const matchRoute=/^\/games(?:\/|$)/.test(location.pathname);
-    const playing=matchRoute || scene==='match' || !!document.pointerLockElement;
+    const locked=!!document.pointerLockElement;
+    const playing=matchRoute || scene==='match' || locked;
     if(isGamePage && playing!==reportedMatch && notify('match-activity',{playing}))reportedMatch=playing;
-    const verifiedMenu=scene!=='lobby'||document.querySelector('.interface')?.getClientRects().length;
-    const lobby=(ultraLow()||state.limitLobbyFPS||(state.protectUnlockedMenus&&browserActive.uncapFps)) &&
-      ((menuScene && verifiedMenu)||window.__KS_KIRKA_STATS__?.isOpen?.()) &&
-      (!matchRoute||scene==='results') && !document.pointerLockElement;
-    const nativeMenu=!document.pointerLockElement && document.documentElement.hasAttribute('data-ks-native-menu-open');
-    const nativeCap=nativeMenu && (ultraLow() || state.limitSettingsFPS!==false)
-      ? (ultraLow()?Math.min(state.settingsCap,20):state.settingsCap) : 0;
+    // Vue swaps .interface and #view asynchronously. Keep the ceiling through
+    // an empty loading shell, including same-scene remounts and new Hub routes.
+    const html=document.documentElement;
+    const low=ultraLow();
+    const statsOpen=!!window.__KS_KIRKA_STATS__?.isOpen?.();
+    const inLobby=isGamePage && !locked && (!playing || scene==='results');
+    const lobby=inLobby && (low || state.limitLobbyFPS || (state.protectUnlockedMenus && browserActive.uncapFps));
+    const nativeMenu=!locked && (html.hasAttribute('data-ks-native-menu-open') || /^\/settings(?:\/|$)/.test(location.pathname));
+    const settings=(open || nativeMenu) && (low || state.limitSettingsFPS!==false);
     const unfocused=state.limitUnfocusedFPS && (document.hidden || !document.hasFocus());
-    window.__KS_FRAME_PACER__?.setActivityLimit?.(unfocused?Math.min(state.backgroundCap,nativeCap||Infinity):nativeCap|| (lobby&&!open?
-      (ultraLow()?Math.min(state.lobbyCap,30):state.lobbyCap):0));
+    const cap=Math.min(lobby ? (low?Math.min(state.lobbyCap,30):state.lobbyCap) : Infinity,
+      nativeMenu && settings ? (low?Math.min(state.settingsCap,20):state.settingsCap) : Infinity,
+      unfocused ? state.backgroundCap : Infinity);
+    const pacer=window.__KS_FRAME_PACER__;
+    pacer?.setActivityLimit?.(Number.isFinite(cap)?cap:0);
+    const limited=inLobby && (lobby || settings || unfocused);
+    html.toggleAttribute('data-ks-menu-budget',limited);
+    $('ks-screen').classList.toggle('ks-paced-settings',open && browserActive.uncapFps && (limited || settings));
+    pacer?.setPreviewCoverage?.(limited && location.pathname!=='/',
+      limited && (nativeMenu || open || statsOpen || unfocused || html.hasAttribute('data-ks-modal-open')));
   }
   let collectingMatch=false;
   function syncTimingCapture(){

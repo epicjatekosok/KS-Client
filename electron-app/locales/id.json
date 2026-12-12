@@ -1,4 +1,6 @@
 {
+  "Lobby and Settings FPS limits stay active while menus load, including Play Settings.": "Batas FPS lobi dan pengaturan tetap aktif saat menu dimuat, termasuk pengaturan permainan.",
+  "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time.": "Pratinjau 3D yang tertutup lebih jarang diperbarui. Menu Kirka dan papan peringkat Hub dirender lebih cepat.",
   "The bullet preview returns to the angled in-flight view.": "Pratinjau peluru kembali menampilkan tembakan yang sedang meluncur dari sudut miring.",
   "Applying changed effects offers to restart KS Client.": "Saat perubahan efek diterapkan, KS Client menanyakan apakah aplikasi perlu dimulai ulang.",
   "Restart KS Client to activate the changed effects. Restart now?": "Mulai ulang KS Client untuk mengaktifkan efek yang diubah. Mulai ulang sekarang?",

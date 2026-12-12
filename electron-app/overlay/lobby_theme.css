@@ -1,3 +1,13 @@
+/* These continuous compositor animations run independently of the game's
+   rAF clock, even behind an opaque Settings panel on unlocked Chromium. */
+html[data-ks-menu-budget] #view :is(.label-animate,.bg-light,.store .bg),
+html[data-ks-menu-budget] #left-interface .daily-rewards-btn,
+html[data-ks-menu-budget] #left-interface .daily-rewards-btn::before,
+html[data-ks-menu-budget] #left-interface .daily-rewards-btn::after,
+html[data-ks-menu-budget] #play-btn.shiny::before {
+  animation: none !important;
+}
+
 /* Kirka's desktop fills transition over 600 ms and 300 ms. Limit their
    intermediate widths to about 60 updates/s on an unlocked renderer. */
 .desktop-game-interface .cont-endurance > .endurance-progress { transition-timing-function:steps(36, end); }
@@ -49,7 +59,7 @@ html[data-ks-game-theme] {
 }
 
 /* Use Kirka's existing menu controls, layout and player canvas. */
-@scope (html:not([data-ks-ultra-low],[data-ks-visuals-off]) #app > .interface:has(> #left-icons):has(> #lobby-group):has(> #play)) {
+@scope (html[data-ks-lobby-ready]:not([data-ks-ultra-low],[data-ks-visuals-off]) #app > .interface) {
   :scope {
     --ks-lobby-feet: 84%;
     --ks-lobby-player-offset: 110px;
@@ -331,27 +341,27 @@ html[data-ks-game-theme] {
 }
 
 /* The original Kirka gear opens Settings, where the KS Client tab is available. */
-html:not([data-ks-ultra-low],[data-ks-visuals-off]) body:has(#app > .interface > #lobby-group) #ks-client-root {
+html[data-ks-lobby-mounted]:not([data-ks-ultra-low],[data-ks-visuals-off]) body #ks-client-root {
   --ks-lobby-quick-display: none;
 }
 
 /* Repaint the native backdrop elements as well as exposed body and app areas. */
-html[data-ks-kirka-menu]:not([data-ks-ultra-low],[data-ks-visuals-off]):not(:has(.desktop-game-interface,.game-interface canvas#game)) {
+html[data-ks-kirka-menu]:not([data-ks-ultra-low],[data-ks-visuals-off],[data-ks-match-mounted]) {
   --ks-menu-backdrop: var(--ks-game-pattern,none) 0 0 / var(--ks-game-pattern-size,auto),
     radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--ks-game-accent,#8d4a20) 18%,transparent),transparent 55%),
     repeating-linear-gradient(137deg,#ffffff06 0 1px,transparent 1px 5px),
     linear-gradient(155deg,var(--ks-game-panel,#202026),var(--ks-game-bg,#121317) 58%,var(--ks-game-bg,#0b0c0f));
-  & :is(body,#app,#app > :is(.page,.menu-page,.hub,.interface):not(:has(> #lobby-group))) {
+  & :is(body,#app,#app > :is(.page,.menu-page,.hub,.interface):not([data-ks-lobby-mounted] .interface)) {
     background: var(--ks-menu-backdrop) !important;
   }
   & #app :is(.background,.menu-background,.page-background,.bg-default):not(
-    .interface:has(> #lobby-group) .background
+    [data-ks-lobby-mounted] .interface .background
   ) {
     background: var(--ks-menu-backdrop) !important;
     backdrop-filter: none !important;
   }
   & #app :is(.background,.menu-background,.page-background) > :is(.bg-radial,.pattern-bg):not(
-    .interface:has(> #lobby-group) .background *
+    [data-ks-lobby-mounted] .interface .background *
   ) {
     background: none !important;
   }
@@ -758,12 +768,12 @@ html[data-ks-game-theme] .game-interface .weapons-container .weapon-cont:is(.act
 /* These dialogs can be mounted on their own or teleported outside the lobby. */
 html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
 
-@scope (:is(html[data-ks-kirka-menu]:not([data-ks-ultra-low],[data-ks-visuals-off]) #app:not(:has(.desktop-game-interface,.game-interface canvas#game)),
-  html:not([data-ks-ultra-low],[data-ks-visuals-off]) #app > .interface:has(> #lobby-group):has(> #play) > :is(#lobby-group,#play),
+@scope (:is(html[data-ks-kirka-menu]:not([data-ks-ultra-low],[data-ks-visuals-off],[data-ks-match-mounted]) #app,
+  html[data-ks-lobby-mounted]:not([data-ks-ultra-low],[data-ks-visuals-off]) #app > .interface > :is(#lobby-group,#play),
   html[data-ks-game-theme] :is(#app > #view,.vm--modal,.game-interface :is(.pause-menu,.esc-menu,.game-menu,.weapon-select,.weapon-selection,.select-weapon,.select-weapons,.choose-weapon,.loadout-selection,.weapons-container)),
   html:not([data-ks-ultra-low],[data-ks-visuals-off]) :is(.settings-holder,#join-modal-modal,.create-modal,.create-room,.create-game,
     .invite-modal,.party-modal,.play-settings-modal,.user-experiments-modal,.custom-modes-modal,
-    #app > .interface:has(> #lobby-group) :is(.modal,dialog,[role="dialog"])))) {
+    [data-ks-lobby-mounted] #app > .interface :is(.modal,dialog,[role="dialog"])))) {
   :scope {
     color-scheme: dark;
     color: var(--ks-game-text,#f3f4f8);
@@ -933,7 +943,7 @@ html[data-ks-game-theme][data-ks-lobby-tint] #app > .interface > .background {
 @scope (:is(html[data-ks-game-font][data-ks-kirka-menu] #app,html[data-ks-game-font] :is(#app > .interface,#app > #view,.vm--modal,
   .settings-holder,#join-modal-modal,.create-modal,.create-room,.create-game,
   .invite-modal,.party-modal,.play-settings-modal,.user-experiments-modal,.custom-modes-modal)))
-  to (.desktop-game-interface,.game-interface:has(canvas#game)) {
+  to (.desktop-game-interface,.game-interface) {
   :scope {
     font-family: var(--ks-visual-font) !important;
   }

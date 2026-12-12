@@ -1,4 +1,6 @@
 {
+  "Lobby and Settings FPS limits stay active while menus load, including Play Settings.": "加载菜单时，大厅和设置的帧率限制会持续生效，包括游戏设置。",
+  "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time.": "降低了被遮挡的 3D 预览的刷新频率。Kirka 菜单和中心排行榜的渲染耗时更短。",
   "The bullet preview returns to the angled in-flight view.": "子弹预览恢复为从斜角观看飞行中的子弹。",
   "Applying changed effects offers to restart KS Client.": "应用特效更改时，KS Client 会询问是否重启。",
   "Restart KS Client to activate the changed effects. Restart now?": "重启 KS Client 后，修改的特效才会生效。现在重启吗？",

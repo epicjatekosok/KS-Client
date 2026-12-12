@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 r=Path(__file__).resolve().parents[1]
-release_messages = [line[2:] for line in (r/'RELEASE_BETA_171_EN.md').read_text(encoding='utf-8').splitlines() if line.startswith('- ')]
+release_messages = [line[2:] for line in (r/'RELEASE_BETA_172_EN.md').read_text(encoding='utf-8').splitlines() if line.startswith('- ')]
 with sync_playwright() as p:
  browser=p.chromium.launch(headless=True)
  for engine in ('Electron',):
@@ -125,7 +125,7 @@ with sync_playwright() as p:
    page.locator('[data-tab="Version History"]').click()
    history=page.locator('.ks-release').first
    history.locator('summary').click()
-   assert 'Beta 1.0.71' in history.locator('summary').inner_text()
+   assert 'Beta 1.0.72' in history.locator('summary').inner_text()
    assert history.locator('li').all_text_contents() == [locales[code][message] for message in release_messages], code
   page.locator('button[data-group="Display"]').click()
   assert 'yeniden başlat' in page.locator('#ks-unlimited-restart-note').text_content()

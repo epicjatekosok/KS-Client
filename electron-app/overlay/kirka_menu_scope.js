@@ -9,6 +9,28 @@
     'news', 'terms', 'settings', 'leaderboard', 'profile', 'player', 'trade', 'trades', 'daily-streak', 'experiments'
   ]);
   const root = document.documentElement;
+  // Kirka inserts hundreds of controls under .interface during a settings
+  // mount. Resolve the shell once per structural change, outside style
+  // matching. Watch only the immediate children that can change the shell.
+  let appRoot, lobbyRoot, gameRoot;
+  const shellObserver=new MutationObserver(records=>{
+    // Ignore transient body notifications and particles, especially in play.
+    if(records.some(r=>r.target!==document.body) || !appRoot?.isConnected)syncShell();
+  });
+  function syncShell(){
+    const app=document.getElementById('app');
+    const lobby=app?.querySelector(':scope > .interface');
+    const game=app?.querySelector(':scope > .game-interface');
+    if(app!==appRoot || lobby!==lobbyRoot || game!==gameRoot){
+      shellObserver.disconnect();
+      for(const node of [document.body,app,lobby,game])if(node)shellObserver.observe(node,{childList:true});
+      appRoot=app;lobbyRoot=lobby;gameRoot=game;
+    }
+    const mounted=!!lobby?.querySelector(':scope > #lobby-group');
+    root.toggleAttribute('data-ks-lobby-mounted',mounted);
+    root.toggleAttribute('data-ks-lobby-ready',mounted && !!lobby.querySelector(':scope > #left-icons') && !!lobby.querySelector(':scope > #play'));
+    root.toggleAttribute('data-ks-match-mounted',!!app?.querySelector('.desktop-game-interface,.game-interface canvas#game'));
+  }
   const cosmeticsOff=()=>root.matches('[data-ks-ultra-low],[data-ks-visuals-off]');
   const clanPanels = '.clans,.my-clan,.champions-list,.champions-container,.list-top:has(.clan-name)';
   const rosterLists = '.items,.list,.clan-list,.clan-members,.member-list,.members-list,.members,[role="list"],ul';
@@ -153,6 +175,7 @@
   });
   let observedApp, observedLayout;
   function refresh() {
+    syncShell();
     const path=location.pathname.toLowerCase();
     const isMenu=menuRoutes.has(path.split('/')[1]);
     root.toggleAttribute('data-ks-kirka-menu',isMenu&&!cosmeticsOff());

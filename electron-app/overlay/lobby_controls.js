@@ -107,25 +107,30 @@
   }
   // The ESC panel and teleported modal roots mount immediately below a few
   // stable containers. Avoid observing live HUD text or level updates.
-  const settingsContainers='#app,.game-interface,.esc-interface,.esc-interface .right-container,.esc-interface .settings-cont,.vm--container';
-  const panelSelector='.esc-interface,'+settingsRoot;
-  let panelOpen=false, watchedPanels=[];
-  function setPanelOpen(value){
-    if(value===panelOpen)return;
-    panelOpen=value;
-    document.documentElement.toggleAttribute('data-ks-native-menu-open',value);
+  const settingsContainers='#app,#app > .interface,#view,.game-interface,.esc-interface,.esc-interface .right-container,.esc-interface .settings-cont,.modals-container,.vm--container';
+  const panelSelector='.esc-interface,#mode-selection-modal,.play-settings-modal,.vm--overlay[data-modal="mode-selection"],.vm--overlay[data-modal="settings"],'+settingsRoot;
+  const modalSelector='.vm--container > .vm--overlay,dialog';
+  let watchedPanels=[], watchedModals=[];
+  function setPanelOpen(value,modal=false){
+    const html=document.documentElement;
+    if(value===html.hasAttribute('data-ks-native-menu-open') && modal===html.hasAttribute('data-ks-modal-open'))return;
+    html.toggleAttribute('data-ks-native-menu-open',value);
+    html.toggleAttribute('data-ks-modal-open',modal);
     window.dispatchEvent(new Event('ks-native-menu-visibility'));
   }
   function updatePanelVisibility(){
-    setPanelOpen(watchedPanels.some(el=>el.getClientRects().length && getComputedStyle(el).visibility==='visible'));
+    const visible=el=>el.isConnected && !el.matches('[aria-expanded="false"],dialog:not([open])') &&
+      el.getClientRects().length && getComputedStyle(el).visibility==='visible';
+    setPanelOpen(watchedPanels.some(visible),watchedModals.some(visible));
   }
   const panelVisibility=new MutationObserver(updatePanelVisibility);
   const settingsObserver=new MutationObserver(records=>{
-    const markers=settingsContainers+','+panelSelector+',.tab-header,.settings-tabs,[role="tablist"],.tab,[role="tab"],button';
+    const markers=settingsContainers+','+panelSelector+',.vm--overlay,dialog,.tab-header,.settings-tabs,[role="tablist"]';
     const relevant=node=>node.nodeType===1 && !node.hasAttribute('data-ks-entry') &&
       (node.matches(markers) || (node.childElementCount && node.querySelector(markers)));
     if(records.some(r=>Array.from(r.addedNodes).some(relevant) ||
       Array.from(r.removedNodes).some(relevant)))observeSettingsRoots();
+    else if(records.some(r=>r.target.matches?.(settingsHeader)))refreshSettings();
   });
   function observeSettingsRoots(){
     settingsObserver.disconnect();
@@ -134,14 +139,15 @@
     settingsObserver.observe(document.body,{childList:true});
     const panels=document.querySelectorAll(panelSelector);
     watchedPanels=Array.from(panels);
+    watchedModals=Array.from(document.querySelectorAll(modalSelector));
     const visibilityRoots=new Set();
-    for(const panel of panels)for(let el=panel;el&&el!==document.body;el=el.parentElement)
+    for(const panel of [...panels,...watchedModals])for(let el=panel;el&&el!==document.body;el=el.parentElement)
       visibilityRoots.add(el);
     const containers=new Set(document.querySelectorAll(settingsContainers));
     for(const root of new Set([...containers,...panels]))
       settingsObserver.observe(root,{childList:true,subtree:root.matches('.vm--container,.settings-cont,'+settingsRoot)});
     for(const root of visibilityRoots)
-      panelVisibility.observe(root,{attributes:true,attributeFilter:['class','hidden','style']});
+      panelVisibility.observe(root,{attributes:true,attributeFilter:['class','hidden','style','open','aria-expanded']});
     updatePanelVisibility();
     refreshSettings();
   }

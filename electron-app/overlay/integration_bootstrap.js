@@ -48,6 +48,18 @@
   }
   setLookMode(lookMode);
   const contexts = new WeakSet();
+  function trackMenuCanvas(canvas, gl) {
+    const pacer = window.__KS_FRAME_PACER__;
+    if (!pacer?.previewCleared || typeof gl.clear !== 'function' ||
+        !canvas.matches('canvas#players-lobby,canvas.leaders-canvas,canvas.player-lobby')) return;
+    // Attribute the render to the current rAF without inspecting pixels,
+    // modifying draw arguments, or wrapping the match context.
+    const clear = gl.clear;
+    gl.clear = function(mask) {
+      if (this === gl && canvas.id !== 'game') pacer.previewCleared(canvas);
+      return Reflect.apply(clear, this, arguments);
+    };
+  }
   const known = new Set();
   function liveContexts(){
     const result=[];
@@ -146,6 +158,7 @@
       }
     } catch (_) { }
     publish(canvas, kind, gl);
+    if (canvas.id !== 'game') trackMenuCanvas(canvas,gl);
     // Some game revisions assign the canvas ID after creating the context.
     if (canvas.id !== 'game') {
       try {

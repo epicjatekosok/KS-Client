@@ -1,4 +1,6 @@
 {
+  "Lobby and Settings FPS limits stay active while menus load, including Play Settings.": "खेल की सेटिंग सहित मेन्यू लोड होने के दौरान भी लॉबी और सेटिंग की FPS सीमाएँ लागू रहती हैं।",
+  "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time.": "ढके हुए 3D प्रीव्यू अब कम बार अपडेट होते हैं। Kirka के मेन्यू और हब के लीडरबोर्ड को रेंडर करने में कम समय लगता है।",
   "The bullet preview returns to the angled in-flight view.": "गोली के पूर्वावलोकन में फिर से एक कोण से उसका उड़ता हुआ दृश्य दिखता है।",
   "Applying changed effects offers to restart KS Client.": "इफ़ेक्ट में बदलाव लागू करने पर KS Client दोबारा शुरू करने का विकल्प देता है।",
   "Restart KS Client to activate the changed effects. Restart now?": "बदले हुए इफ़ेक्ट सक्रिय करने के लिए KS Client फिर से शुरू करें। अभी फिर से शुरू करें?",

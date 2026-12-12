@@ -8,13 +8,21 @@
   const nativeCancel = window.cancelAnimationFrame.bind(window);
   const valid = n => Number.isFinite(n) && n >= 0 && n <= 2000;
   let target = 0, prioritizeInput = true;
+  // The Electron preload runs before Vue mounts the lobby and before the
+  // Settings overlay can take over. Do not start that first scene uncapped.
+  let startupLobby = window.__KS_RUNTIME__?.engine === 'Electron' &&
+    !/^\/(games|hub\/ranked)(?:\/|$)/.test(location.pathname) && !document.pointerLockElement;
+  let activityLimit = startupLobby ? 30 : 0, menuCap = 30, menuLimited = false;
   try {
     const prefs = JSON.parse(localStorage.getItem('ksclient.settings.alpha') || '{}') || {};
     const value = prefs.fpsLimit;
     prioritizeInput = prefs.prioritizeMatchInput !== false;
     if (valid(value)) target = value;
+    if (startupLobby) {
+      if (prefs.limitLobbyFPS === false) activityLimit = 0;
+      else if (valid(prefs.lobbyCap) && prefs.lobbyCap >= 20) activityLimit = prefs.lobbyCap;
+    }
   } catch {}
-  let activityLimit = 0, menuCap = 30, menuLimited = false;
   let timer = null, paint = null, deadline = null, delivering = false;
   let wakeGeneration = 0, taskPending = false, wakeDelay = 0;
   let nativeWakes = 0, timerWakes = 0, nextId = 1, epoch = 0;
@@ -27,10 +35,26 @@
   let firstCallback = null, firstId = 0;
   const queue = new Map();
   const hasRequests = () => firstCallback !== null || queue.size > 0;
-  function invoke(fn, ts) {
-    try { fn.call(window, ts); } catch (error) { setTimeout(() => { throw error; }, 0); }
+  // Kirka keeps separate self-scheduling WebGL loops for the lobby,
+  // inventory and podium. Only slow a loop that cleared a known preview and queued
+  // itself again. Unrelated Vue callbacks keep their normal frame slots.
+  const previews = new WeakMap();
+  let budgetPreviews = false, lobbyCovered = false, panelCovered = false;
+  let running = null, clearedPreview = null, runningTime = 0;
+  function previewDue(fn, ts) {
+    const record = previews.get(fn);
+    if (!record || !record.canvas.isConnected || record.canvas.id === 'game') return true;
+    const covered = panelCovered || (record.lobby && lobbyCovered);
+    // Keep an occasional update for changes to the hidden scene. A pending
+    // callback retains its original cancellation handle and resumes on reveal.
+    return !covered || ts - record.last >= 500;
   }
-  let effectiveCap=target;
+  function invoke(fn, ts) {
+    if (budgetPreviews) { running = fn; runningTime = ts; clearedPreview = null; }
+    try { fn.call(window, ts); } catch (error) { setTimeout(() => { throw error; }, 0); }
+    if (running) { running = null; clearedPreview = null; }
+  }
+  let effectiveCap=activityLimit ? Math.min(target||Infinity,activityLimit) : target;
   function cancel() {
     if (paint !== null) nativeCancel(paint);
     if (timer !== null) clearTimeout(timer);
@@ -89,7 +113,11 @@
     if ((!synced && cap >= 1000 && !prioritizeInput) || (precise && (cap>=120 || deadline===null || deadline-performance.now()<=8))) { requestPaint(); return; }
     // Following a delayed native grant, do not treat that outlier as spare time
     // on every subsequent frame. Wake before the deadline without blocking input.
-    const lead = synced ? (refresh ? 1000 / refresh : 16.7) : Math.min(1000 / cap, nativeLatency + (precisionRecovery ? Math.min(wakeDelay, 1) : wakeDelay));
+    // A long Vue mount is not a prediction of future timer latency. In
+    // menus, sleep up to the deadline instead of issuing a burst of paints.
+    const limitedUI = activityLimit || menuLimited;
+    const lead = synced ? (refresh ? 1000 / refresh : 16.7) : limitedUI ? 0 :
+      Math.min(1000 / cap, nativeLatency + (precisionRecovery ? Math.min(wakeDelay, 1) : wakeDelay));
     const remaining = cap && deadline !== null ? deadline - performance.now() - lead - (precise ? 2 : 0) : 0;
     // Sub-millisecond targets can share a millisecond of timer resolution.
     // Carry fractional deadlines forward instead of blocking inside a repaint.
@@ -174,7 +202,7 @@
         const until = Math.min(deadline - tolerance, clock + period);
         for (let reads = 0; reads < 32768 && clock < until; reads++) clock = performance.now();
       }
-      if ((synced || (!prioritizeInput && cap >= 1000)) && deadline !== null && clock + tolerance < deadline) {
+      if ((synced || activityLimit || menuLimited || (!prioritizeInput && cap >= 1000)) && deadline !== null && clock + tolerance < deadline) {
         if (!synced && cap >= 1000) skippedHighFrameAt = clock;
         schedule();
         return;
@@ -205,13 +233,14 @@
     completedFrames++;
     delivering = true;
     const end = nextId - 1;
-    if (firstCallback !== null) {
+    if (firstCallback !== null && (!budgetPreviews || previewDue(firstCallback,ts))) {
       const fn = firstCallback;
       firstCallback = null;
       invoke(fn, ts);
     }
     if (queue.size) for (const [id, fn] of queue) {
       if (id > end) break;
+      if (budgetPreviews && !previewDue(fn,ts)) continue;
       queue.delete(id);
       invoke(fn, ts);
     }
@@ -223,6 +252,14 @@
   }
   window.requestAnimationFrame = function(callback) {
     if (typeof callback !== 'function') throw new TypeError('Expected an animation callback');
+    if (running === callback && clearedPreview) {
+      let record = previews.get(callback);
+      if (!record || record.canvas !== clearedPreview) {
+        record = {canvas:clearedPreview, lobby:clearedPreview.id === 'players-lobby'};
+        previews.set(callback,record);
+      }
+      record.last = runningTime;
+    }
     const id = nextId++;
     if (!hasRequests()) { firstId = id; firstCallback = callback; }
     else queue.set(id, callback);
@@ -238,14 +275,22 @@
     if (!hasRequests() && !delivering) { cancel(); deadline = null; }
   };
   document.addEventListener('visibilitychange', reset);
-  document.addEventListener('pointerlockchange',()=>{clockUnavailable=false;reset();});
+  document.addEventListener('pointerlockchange',()=>{
+    if(startupLobby && document.pointerLockElement){startupLobby=false;activityLimit=0;}
+    clockUnavailable=false;reset();
+  });
   window.addEventListener?.('focus',()=>{clockUnavailable=false;});
   Object.defineProperty(window, '__KS_FRAME_PACER__', {value: Object.freeze({
     setLimit(n) { if (!valid(n)) return false; if (n !== target) { target = n; reset(); } return true; },
     setInputPriority(value) { if (typeof value === 'boolean' && value !== prioritizeInput) { prioritizeInput = value; reset(); } },
     setDisplaySync(value) { if (synced !== value) { synced = value; reset(); } },
     setRefreshRate(hz) { if (valid(hz) && hz !== refresh) { refresh = hz; reset(); } },
-    setActivityLimit(n) { if (valid(n) && n !== activityLimit) { activityLimit = n; reset(); } },
+    setActivityLimit(n) { startupLobby=false; if (valid(n) && n !== activityLimit) { activityLimit = n; reset(); } },
+    setPreviewCoverage(lobby, panel) {
+      lobbyCovered = lobby; panelCovered = panel;
+      budgetPreviews = lobby || panel;
+    },
+    previewCleared(canvas) { if (running) clearedPreview = canvas; },
     setMenuLimited(enabled, cap = 30) {
       if (valid(cap) && (menuLimited !== enabled || menuCap !== cap)) { menuLimited = enabled; menuCap = cap; reset(); }
     },
