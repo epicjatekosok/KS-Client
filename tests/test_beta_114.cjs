@@ -1,5 +1,5 @@
 'use strict';
-// KS Beta 1.0.72 regression: independent FPS controls, external status
+// KS Beta 1.0.73 regression: independent FPS controls, external status
 // always clears, CEF fullscreen native command exists and Settings translations.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -10,7 +10,7 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const ui=read('electron-app/overlay/overlay.js');
 const pacer=read('electron-app/overlay/frame_pacer.js');
 const workflow=read('.github/workflows/windows-build.yml');
-assert(ui.includes("const CLIENT_VERSION='1.0.72'"));
+assert(ui.includes("const CLIENT_VERSION='1.0.73'"));
 for(const cap of [30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,600,1000,2000])
   assert(ui.match(/const fpsOptions=\[([^\]]+)/)[1].split(',').map(Number).includes(cap));
 assert(ui.includes('canvas.width!==Math.round(width*dpr)'));
@@ -34,7 +34,7 @@ assert(ui.includes('Object.entries(languageNames).map'));
 assert(!read('installer/main_windows.go').includes('extraLocales'));
 assert(!read('uninstaller/main_windows.go').includes('extraLocales'));
 assert(workflow.includes('node tests/test_beta_114.cjs'));
-console.log('PASS Beta 1.0.72: fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
+console.log('PASS Beta 1.0.73: fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
 
 // Simulate a 180 Hz browser clock, including timeout wakeups, cancellation and menu transitions.
 let now=0,next=0,clockReadCost=0;
@@ -220,3 +220,19 @@ for (const cap of [1000,2000]) {
  const rate=deliveries*1000/(now-start);
  assert(rate>cap*.93 && rate<cap*1.03,JSON.stringify({cap,rate}));
 }
+
+// Inject long paint gaps during 4000 Hz motion. Neither precision recovery
+// nor a previously disabled priority switch may block a high-rate frame.
+clockReadCost=0;
+p.setInputPriority(false,true);
+win.__KS_FRAME_CLOCK__.waitPrecise=()=>assert.fail('blocking a 4 kHz input stream');
+for(const cap of [0,60,180,360,600,1000,2000]){
+  p.setLimit(cap);
+  deliveries=0;
+  pending=win.requestAnimationFrame(game);
+  for(let i=0;i<5;i++){advance(80,4000);advance(1,20);}
+  assert(deliveries>0 && !p.getStats().precisionRecovery && p.getStats().highRateMouse);
+  win.cancelAnimationFrame(pending);
+}
+p.setInputPriority(true,false);
+assert(!p.getStats().highRateMouse);

@@ -1,4 +1,8 @@
 {
+  "Kirka menus and loading indicators use less rendering time when switching tabs.": "I menu e gli indicatori di caricamento di Kirka richiedono meno tempo di rendering quando cambi scheda.",
+  "Controls now offers a nonblocking raw input mode for 4000 Hz mice.": "Nei comandi è disponibile una modalità di input diretto non bloccante per mouse a 4000 Hz.",
+  "Performance mode simplifies HUD updates. The client avoids unnecessary render buffer resets.": "La modalità Prestazioni semplifica gli aggiornamenti dell’HUD. Il client evita di reimpostare inutilmente il buffer di rendering.",
+  "Raw input · 4000 Hz": "Input diretto · 4000 Hz",
   "Lobby and Settings FPS limits stay active while menus load, including Play Settings.": "I limiti FPS della lobby e delle impostazioni restano attivi durante il caricamento dei menu, comprese le impostazioni di gioco.",
   "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time.": "Le anteprime 3D coperte si aggiornano meno spesso. Il rendering dei menu di Kirka e della classifica dell’Hub richiede meno tempo.",
   "The bullet preview returns to the angled in-flight view.": "L’anteprima del proiettile torna a mostrare il volo da un’angolazione.",

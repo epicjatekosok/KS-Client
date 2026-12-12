@@ -1,4 +1,8 @@
 {
+  "Kirka menus and loading indicators use less rendering time when switching tabs.": "ট্যাব বদলানোর সময় Kirka মেনু ও লোডিং সূচক রেন্ডার করতে কম সময় লাগে।",
+  "Controls now offers a nonblocking raw input mode for 4000 Hz mice.": "কন্ট্রোলে এখন 4000 Hz মাউসের জন্য নন-ব্লকিং র ইনপুট মোড রয়েছে।",
+  "Performance mode simplifies HUD updates. The client avoids unnecessary render buffer resets.": "পারফরম্যান্স মোডে HUD আপডেট সহজ হয়েছে। ক্লায়েন্ট অপ্রয়োজনীয় রেন্ডার বাফার রিসেট এড়ায়।",
+  "Raw input · 4000 Hz": "র ইনপুট · 4000 Hz",
   "Lobby and Settings FPS limits stay active while menus load, including Play Settings.": "খেলার সেটিংসসহ মেনু লোড হওয়ার সময়ও লবি ও সেটিংসের FPS সীমা কার্যকর থাকে।",
   "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time.": "আড়ালে থাকা 3D প্রিভিউ কম ঘন ঘন আপডেট হয়। Kirka মেনু ও হাবের লিডারবোর্ড রেন্ডার হতে কম সময় লাগে।",
   "The bullet preview returns to the angled in-flight view.": "গুলির প্রিভিউতে আবার একটি কোণ থেকে উড়তে থাকা গুলি দেখা যায়।",

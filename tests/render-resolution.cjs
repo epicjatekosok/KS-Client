@@ -15,7 +15,8 @@ app.whenReady().then(async()=>{
   await wc.executeJavaScript(`window.gl=game.getContext('webgl',{antialias:false});window.density=1;
     window.__KS_RENDER_OBSERVER__={getGameBufferHeight:()=>gl.drawingBufferHeight};
     function resize(){game.width=Math.round(innerWidth*density);game.height=Math.round(innerHeight*density);}
-    addEventListener('resize',resize);resize();`);
+    window.extraResizes=0;
+    addEventListener('resize',e=>{if(!e.isTrusted)extraResizes++;resize()});resize();`);
   const display=createGameResolution(win,()=>1,()=>true);
   const sizes=[];
   for(const [preset,density] of [['1080',1],['1440',0.75],['2160',1],['720',1],['native',1]]){
@@ -32,6 +33,18 @@ app.whenReady().then(async()=>{
     }
     assert.deepEqual(dimensions,[Math.round(height*16/9),height],preset+' '+JSON.stringify(samples));
     assert.equal(wc.getZoomFactor(),1);
+    if(preset==='720'){
+      await wc.executeJavaScript('extraResizes=0');
+      await display.bufferReady();
+      await sleep(600);
+      assert.equal(await wc.executeJavaScript('extraResizes'),0,'already correct buffer was cleared');
+      display.contextLost();
+      display.select('1080');
+      await sleep(150);
+      assert.equal(await wc.executeJavaScript('innerHeight'),720);
+      display.select('720');
+      await display.bufferReady();
+    }
     sizes.push(preset+' '+dimensions.join('x'));
   }
   fs.writeFileSync(process.env.KS_RESOLUTION_RESULT,sizes.join('\n'));

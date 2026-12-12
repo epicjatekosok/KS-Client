@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.72 – Electron unified game overlay. */
+/* KS Client Beta 1.0.73 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.72';
+  const CLIENT_VERSION='1.0.73';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -2614,6 +2614,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.73',en:["Kirka menus and loading indicators use less rendering time when switching tabs.", "Controls now offers a nonblocking raw input mode for 4000 Hz mice.", "Performance mode simplifies HUD updates. The client avoids unnecessary render buffer resets."],hu:[]},
     {v:'Beta 1.0.72',en:["Lobby and Settings FPS limits stay active while menus load, including Play Settings.", "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time."],hu:[]},
     {v:'Beta 1.0.71',en:["The bullet preview returns to the angled in-flight view.", "Applying changed effects offers to restart KS Client."],hu:[]},
     {v:'Beta 1.0.70',en:["Bullets have a larger, angled 3D preview. The trail animation can be replayed.", "Seven bullet styles remain. Saved settings and built-in themes use matching replacements for retired styles."],hu:[]},
@@ -3376,7 +3377,8 @@
           settingsCard('Mouse & keyboard',
           `<div class="ks-row"><div><div class="ks-label">Pointer lock status</div><div class="ks-desc">The cursor disappears only after the game canvas receives real browser pointer lock.</div></div><span id="ks-pointer-status" class="ks-code">Checking…</span></div>`+
           selectRow('Mouse look input','Takes effect when you next click into the match.','lookInputMode',[
-            {value:'game',label:'Game default'},{value:'raw',label:'Raw input (unaccelerated)'},{value:'standard',label:'Standard Windows input'}])+
+            {value:'game',label:'Game default'},{value:'raw',label:'Raw input (unaccelerated)'},
+            {value:'raw4k',label:'Raw input · 4000 Hz'},{value:'standard',label:'Standard Windows input'}])+
           toggleRow('Keystroke overlay','Show held movement keys (WASD, space, shift) while playing.','gameKeystrokes')+
           selectRow('Keystroke position','Where the keys appear on top of the game.','gameKeysPosition',[
             {value:'bottom-left',label:'Bottom left'},{value:'bottom-right',label:'Bottom right'},
@@ -4487,7 +4489,7 @@
     }
     const modeChanged=html.hasAttribute('data-ks-ultra-low')!==low;
     html.toggleAttribute('data-ks-ultra-low',low);
-    window.__KS_FRAME_PACER__?.setInputPriority?.(state.prioritizeMatchInput !== false);
+    window.__KS_FRAME_PACER__?.setInputPriority?.(state.prioritizeMatchInput !== false,state.lookInputMode==='raw4k');
     window.__KS_RENDER_OBSERVER__?.setLookMode?.(state.lookInputMode);
     window.__KS_RENDER_OBSERVER__?.setQuality?.(state.qualityProfile,state.smoothGameEdges,state.textureFiltering);
     syncMeasurement();
@@ -4913,7 +4915,7 @@
       const selector=$('ks-body').querySelector('select[data-setting="eyePreset"]');
       if(selector) {selector.value='Custom';const choice=selector.options[selector.selectedIndex];const label=selector.parentNode.querySelector('.ks-select-value');if(choice&&label)label.textContent=choice.textContent;}
     }
-    if(k==='lookInputMode'&&!['game','raw','standard'].includes(value))return;
+    if(k==='lookInputMode'&&!['game','raw','raw4k','standard'].includes(value))return;
     if(k==='fpsLimit'){state.smoothPreset='Native';state.fpsMode='fixed';}
     if(k==='language' && !Object.hasOwn(languageNames,value))return;
     if(state[k]!==value&&qualityKeys.has(k))markCustomGraphics();
@@ -5097,7 +5099,7 @@
     if(key==='gameResolution' && !['native','adaptive','720','1080','1440','2160'].includes(value))return undefined;
     if(key==='menuResolution' && !['native','720','1080','1440','2160'].includes(value))return undefined;
     if(key==='themePreset' && !Object.hasOwn(themeColors,value))return undefined;
-    if(key==='lookInputMode'&&!['game','raw','standard'].includes(value))return undefined;
+    if(key==='lookInputMode'&&!['game','raw','raw4k','standard'].includes(value))return undefined;
     if(key==='qualityProfile'&&!Object.hasOwn(graphicsProfiles,value))return 'Custom';
     if(key==='textureFiltering'&&![0,2,4,8].includes(value))return undefined;
     if(key==='fpsMode'&&!['fixed','custom','monitor'].includes(value))return undefined;
@@ -5533,8 +5535,8 @@
       lookResult=hu?'Mérés folyamatban…':'Sampling…';
       Promise.resolve(window.__KS_GAME_EXTRAS__?.sampleLook?.()).then(sample=>{
         if(sample)lookResult=hu
-          ? `Egérmozgással frissült: ${sample.inputFramesPerSecond.toFixed(1)} képkocka/s · Játékciklus: ${sample.frameRate.toFixed(1)}/s · P95 egérfrissítési időköz: ${sample.p95Gap.toFixed(1)} ms`
-          : `Frames receiving mouse motion: ${sample.inputFramesPerSecond.toFixed(1)}/s · Game callbacks: ${sample.frameRate.toFixed(1)}/s · P95 motion interval: ${sample.p95Gap.toFixed(1)} ms`;
+          ? `Böngészőbeli egérminták: ${sample.browserSamplesPerSecond.toFixed(0)}/s · Egérmozgással frissült: ${sample.inputFramesPerSecond.toFixed(1)} képkocka/s · Játékciklus: ${sample.frameRate.toFixed(1)}/s · P95 egérfrissítési időköz: ${sample.p95Gap.toFixed(1)} ms`
+          : `Browser mouse samples: ${sample.browserSamplesPerSecond.toFixed(0)}/s · Frames receiving mouse motion: ${sample.inputFramesPerSecond.toFixed(1)}/s · Game callbacks: ${sample.frameRate.toFixed(1)}/s · P95 motion interval: ${sample.p95Gap.toFixed(1)} ms`;
         else lookResult=hu?'Kevés minta. Kattints a játékba és nézz körbe öt másodpercig.':'Too few samples. Click into the match and turn for five seconds.';
         const node=$('ks-look-result');if(node)node.textContent=lookResult;
       });
@@ -5787,7 +5789,8 @@
       return;
     }
     const now=performance.now();
-    if(document.hidden||!document.hasFocus()||open){
+    if(document.hidden||!document.hasFocus()||open||document.documentElement.hasAttribute('data-ks-native-menu-open')||
+       document.documentElement.hasAttribute('data-ks-modal-open')){
       slowSamples=0; nextAdaptiveSample=now+3000; return;
     }
     if(adaptiveDone||now<nextAdaptiveSample)return;
@@ -5840,6 +5843,10 @@
     pacer?.setActivityLimit?.(Number.isFinite(cap)?cap:0);
     const limited=inLobby && (lobby || settings || unfocused);
     html.toggleAttribute('data-ks-menu-budget',limited);
+    // Keep this stable across lobby routes. Native dialogs also mount over
+    // the match, sometimes before their visibility observer has fired.
+    html.toggleAttribute('data-ks-quiet-menus',low || (browserActive.uncapFps &&
+      (limited || state.limitSettingsFPS!==false)));
     $('ks-screen').classList.toggle('ks-paced-settings',open && browserActive.uncapFps && (limited || settings));
     pacer?.setPreviewCoverage?.(limited && location.pathname!=='/',
       limited && (nativeMenu || open || statsOpen || unfocused || html.hasAttribute('data-ks-modal-open')));

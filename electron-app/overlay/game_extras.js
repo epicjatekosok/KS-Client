@@ -72,9 +72,22 @@
     return new Promise(resolve=>{
       const pacer=window.__KS_FRAME_PACER__;
       let timeout, recording=false, firstTime=0, lastTime=0, firstFrame=0, lastFrame=-1, movingFrames=0;
+      let pointerSamples=0, firstPointer, lastPointer;
       const gaps=[];
+      // Only count reports Chromium exposes during the requested five
+      // seconds. One dispatch may include many samples at high polling rates.
+      // Neither this count nor the moving frame rate measures the USB clock.
+      const pointerEvent='onpointerrawupdate' in window?'pointerrawupdate':'pointermove';
+      function countPointer(event){
+        if(!event.isTrusted || event.pointerType!=='mouse')return;
+        const samples=event.getCoalescedEvents?.();
+        firstPointer??=samples?.[0]?.timeStamp??event.timeStamp;
+        lastPointer=samples?.at(-1)?.timeStamp??event.timeStamp;
+        pointerSamples+=samples?.length||1;
+      }
       function finish() {
         clearTimeout(timeout);
+        document.removeEventListener(pointerEvent,countPointer,true);
         document.removeEventListener('mousemove',move,true);
         window.removeEventListener('ks-performance-mode',check);
         document.removeEventListener('pointerlockchange',check);
@@ -85,7 +98,9 @@
         gaps.sort((a,b)=>a-b);
         const seconds=(lastTime-firstTime)/1000;
         resolve({inputFramesPerSecond:(movingFrames-1)/seconds,frameRate:(lastFrame-firstFrame)/seconds,
-          p95Gap:gaps[Math.ceil(gaps.length*.95)-1],relativeMoves});
+          p95Gap:gaps[Math.ceil(gaps.length*.95)-1],relativeMoves,
+          browserSamplesPerSecond:lastPointer-firstPointer>=1000
+            ? 1000*(pointerSamples-1)/(lastPointer-firstPointer) : (relativeMoves-1)/seconds});
       }
       function move(event) {
         if(!event.isTrusted || (!event.movementX && !event.movementY))return;
@@ -104,6 +119,7 @@
         if(!lock || !canvas || (lock!==canvas&&!lock.contains(canvas))){if(recording)finish();return;}
         if(recording)return;
         recording=true;relativeMoves=0;
+        document.addEventListener(pointerEvent,countPointer,{capture:true,passive:true});
         document.addEventListener('mousemove',move,{capture:true,passive:true});
         clearTimeout(timeout);timeout=setTimeout(finish,5000);
       }

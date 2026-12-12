@@ -17,7 +17,7 @@
       grid-template-columns:var(--ks-tile) minmax(0,1fr) repeat(2,var(--ks-tile));
     }
     .settings-and-socicons > .ks-lobby-control,
-    html:not([data-ks-ultra-low],[data-ks-visuals-off]) #settings-and-socicons:has(> .ks-settings-control) > :is(.settings,a:has(.settings),button:has(.settings)) {
+    html:not([data-ks-ultra-low],[data-ks-visuals-off]) #settings-and-socicons:has(> .ks-settings-control) > :is(.settings,[data-ks-gear]) {
       display:grid;place-items:center;min-inline-size:0;inline-size:100%;block-size:var(--ks-tile,52px);
       box-sizing:border-box;margin:0;padding:0;cursor:pointer;
       overflow:hidden;
@@ -124,6 +124,37 @@
     setPanelOpen(watchedPanels.some(visible),watchedModals.some(visible));
   }
   const panelVisibility=new MutationObserver(updatePanelVisibility);
+  // Kirka's three-dot SVG uses SMIL, independent of CSS and the rAF cap.
+  // Pause only the loader timeline. Never observe the match HUD subtree.
+  const loaders='.loader-container > svg#L4';
+  const paused=new Set();
+  function pauseLoader(svg){
+    if(svg.isConnected && svg.querySelector('circle > animate') && svg.animationsPaused?.()===false){
+      svg.pauseAnimations();
+      paused.add(svg);
+    }
+  }
+  const loaderObserver=new MutationObserver(records=>{
+    for(const svg of paused)if(!svg.isConnected){svg.unpauseAnimations();paused.delete(svg);}
+    for(const record of records)for(const node of record.addedNodes){
+      if(node.nodeType!==1)continue;
+      if(node.matches(loaders))pauseLoader(node);
+      else if(node.childElementCount)node.querySelectorAll(loaders).forEach(pauseLoader);
+    }
+  });
+  function observeLoaders(){
+    loaderObserver.disconnect();
+    const quiet=document.documentElement.hasAttribute('data-ks-quiet-menus') && !document.pointerLockElement;
+    for(const svg of paused)if(!quiet || !svg.isConnected){
+      svg.unpauseAnimations();paused.delete(svg);
+    }
+    if(!quiet)return;
+    for(const root of document.querySelectorAll('#view,.vm--container,.esc-interface')){
+      root.querySelectorAll(loaders).forEach(pauseLoader);
+      loaderObserver.observe(root,{childList:true,subtree:true});
+    }
+  }
+  new MutationObserver(observeLoaders).observe(document.documentElement,{attributeFilter:['data-ks-quiet-menus']});
   const settingsObserver=new MutationObserver(records=>{
     const markers=settingsContainers+','+panelSelector+',.vm--overlay,dialog,.tab-header,.settings-tabs,[role="tablist"]';
     const relevant=node=>node.nodeType===1 && !node.hasAttribute('data-ks-entry') &&
@@ -135,6 +166,7 @@
   function observeSettingsRoots(){
     settingsObserver.disconnect();
     panelVisibility.disconnect();
+    observeLoaders();
     if(document.pointerLockElement||document.hidden){setPanelOpen(false);return;}
     settingsObserver.observe(document.body,{childList:true});
     const panels=document.querySelectorAll(panelSelector);
@@ -184,9 +216,12 @@
       }
       const lobby=bar.closest('#app > .interface:has(> #left-icons):has(> #lobby-group):has(> #play)');
       const stats=bar.querySelector('.ks-stats-control');
+      // Avoid invalidating every link and button in large server lists
+      // when a descendant changes elsewhere on the page.
+      const gear=bar.querySelector('.settings')?.closest('a,button')||bar.querySelector('.settings');
+      if(gear?.parentElement===bar)gear.toggleAttribute('data-ks-gear',true);
       const available=lobby && !/^\/games(?:\/|$)/.test(location.pathname) && window.__KS_KIRKA_STATS__;
       if(available && !stats){
-        const gear=bar.querySelector('.settings')?.closest('a,button')||bar.querySelector('.settings');
         const entry=button('stats');
         if(gear && bar.contains(gear))gear.before(entry);
         else bar.append(entry);

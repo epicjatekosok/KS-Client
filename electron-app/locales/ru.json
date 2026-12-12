@@ -1,4 +1,8 @@
 {
+  "Kirka menus and loading indicators use less rendering time when switching tabs.": "При переключении вкладок меню и индикаторы загрузки Kirka отрисовываются быстрее.",
+  "Controls now offers a nonblocking raw input mode for 4000 Hz mice.": "В настройках управления появился неблокирующий режим прямого ввода для мышей с частотой 4000 Гц.",
+  "Performance mode simplifies HUD updates. The client avoids unnecessary render buffer resets.": "В режиме производительности упрощено обновление интерфейса игры. Клиент избегает лишних сбросов буфера отрисовки.",
+  "Raw input · 4000 Hz": "Прямой ввод · 4000 Гц",
   "Lobby and Settings FPS limits stay active while menus load, including Play Settings.": "Ограничения FPS для лобби и настроек действуют и при загрузке меню, включая настройки игры.",
   "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time.": "Скрытые 3D-превью обновляются реже. Отрисовка меню Kirka и таблицы лидеров в хабе занимает меньше времени.",
   "The bullet preview returns to the angled in-flight view.": "В предпросмотре пуля снова показана в полёте под углом.",

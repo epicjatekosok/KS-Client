@@ -8,10 +8,27 @@ html[data-ks-menu-budget] #play-btn.shiny::before {
   animation: none !important;
 }
 
+/* Vue route changes animate the outgoing lobby as well as the new tab.
+   On unlocked Chromium even a 300 ms color fade can trigger hundreds of
+   repaints outside the frame pacer. Apply final states directly. Keep the
+   loading bar, active tab, notifications and modal lifecycle intact. */
+html[data-ks-quiet-menus] :is(#nprogress, #nprogress *,
+  #app > .interface, #app > .interface *, #view, #view *,
+  .vm--overlay, .vm--modal, .vm--modal *, .settings-holder, .settings-holder *,
+  .esc-interface, .esc-interface *, .vue-notification-wrapper) {
+  transition: none !important;
+}
+html[data-ks-quiet-menus] #nprogress .spinner-icon { animation: none !important; }
+html[data-ks-quiet-menus] .loader-container > svg#L4 circle { opacity: 1 !important; }
+
 /* Kirka's desktop fills transition over 600 ms and 300 ms. Limit their
    intermediate widths to about 60 updates/s on an unlocked renderer. */
 .desktop-game-interface .cont-endurance > .endurance-progress { transition-timing-function:steps(36, end); }
 .desktop-game-interface .cont-hp > .hp-progress { transition-timing-function:steps(18, end); }
+/* The Performance profile paints the exact current values immediately.
+   No intermediate width changes compete with the game for layout time. */
+html[data-ks-ultra-low] .desktop-game-interface :is(.cont-hp > .hp-progress,
+  .cont-endurance > .endurance-progress) { transition: none !important; }
 
 /* Kirka's native UI consumes these aliases. KS overlays use the shared palette directly. */
 html[data-ks-game-theme] {

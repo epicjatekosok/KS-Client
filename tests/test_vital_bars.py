@@ -44,6 +44,12 @@ with sync_playwright() as pw:
         assert bar.evaluate("el=>getComputedStyle(el).backgroundColor") == 'rgb(0, 128, 0)'
         bar.evaluate("el=>el.replaceWith(el.cloneNode())")
         assert bar.evaluate("el=>getComputedStyle(el).transitionTimingFunction") == f'steps({steps})'
+    page.evaluate("document.documentElement.toggleAttribute('data-ks-ultra-low',true)")
+    for selector in ('.hp-progress','.endurance-progress'):
+        assert page.locator(selector).evaluate("""el=>{
+          el.style.width='61%';
+          return el.offsetWidth===122 && !el.getAnimations().length;
+        }""")
     page.locator('main').evaluate("el=>el.className='mobile-game-interface'")
     assert page.locator('.endurance-progress').evaluate("el=>getComputedStyle(el).transitionTimingFunction") == 'ease'
     browser.close()

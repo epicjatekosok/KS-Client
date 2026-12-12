@@ -22,8 +22,9 @@ async function benchmark() {
   await win.loadURL(localURL);
   await run("localStorage.setItem('token','offline-fixture')");
   const hwnd=win.getNativeWindowHandle().readBigUInt64LE().toString();
-  for(const cap of [0,180,360,600]){
-    for(const version of (cap===180?['1.0.72','1.0.65']:['1.0.65','1.0.72'])){
+  for(const hz of [1000,4000])for(const cap of [0,180,360,600]){
+    const versions=cap===180?['1.0.73','1.0.65']:['1.0.65','1.0.73'];
+    for(const version of hz===4000?['1.0.73']:versions){
       await win.loadURL(localURL);
       win.focus();
       for(const file of ['frame_pacer.js','game_runtime.js']){
@@ -31,6 +32,10 @@ async function benchmark() {
         await run(fs.readFileSync(source,'utf8'));
       }
       await run('window.__KS_FRAME_PACER__.setDisplaySync(false);window.__KS_FRAME_PACER__.setLimit('+cap+')');
+      if(hz===4000){
+        await run(fs.readFileSync(path.join(appDir,'overlay','integration_bootstrap.js'),'utf8'));
+        await run("__KS_RENDER_OBSERVER__.setLookMode('raw4k');__KS_FRAME_PACER__.setInputPriority(true,true)");
+      }
       await run(`(async()=>{
         const canvas=document.getElementById('game'),gl=canvas.getContext('webgl');
         if(!gl || !window.__KS_FRAME_CLOCK__)throw Error('Missing WebGL or sandboxed clock');
@@ -55,12 +60,13 @@ async function benchmark() {
           const duration=performance.now()-start;enabled=false;
           function pct(array,p){array.sort((a,b)=>a-b);return array[Math.floor((array.length-1)*p)];}
           return {fps:1000*frames/duration,p95:pct(gaps,.95),p99:pct(gaps,.99),input95:pct(input,.95),
-            events:input.length,precisionRecovery:window.__KS_FRAME_PACER__.getStats().precisionRecovery??false,checksPerSec:1000*checks/duration,locked:document.pointerLockElement===canvas};
+            events:input.length,turn,highRate:!!window.__KS_FRAME_PACER__.getStats().highRateMouse,
+            precisionRecovery:window.__KS_FRAME_PACER__.getStats().precisionRecovery??false,checksPerSec:1000*checks/duration,locked:document.pointerLockElement===canvas};
         };
       })()`);
       let worker;
       const nativeInput=new Promise((resolve,reject)=>{
-        worker=execFile('python',[path.join(__dirname,'motion-input-windows.py'),hwnd,'1000'],
+        worker=execFile('python',[path.join(__dirname,'motion-input-windows.py'),hwnd,String(hz)],
           {timeout:14000},(error,stdout)=>{if(error)reject(error);else{try{resolve(JSON.parse(stdout));}catch(e){reject(e);}}});
       });
       try{
@@ -68,9 +74,11 @@ async function benchmark() {
         const result=await run('endSample()');
         worker.stdin.end();
         const os=await nativeInput;
-        const row={version,cap,...result,osHz:os.sentHz};
+        const row={version,cap,...result,targetHz:hz,osHz:os.sentHz};
+        if(hz===4000 && (!result.highRate || result.precisionRecovery || !result.turn || os.targetHz!==hz))
+          throw Error('High-rate input did not reach the locked fixture '+JSON.stringify(row));
         if(!result.locked || !(result.events>0 && result.fps>0 && result.p99>0 && os.sentHz>0))throw Error('Invalid run '+JSON.stringify(row));
-        if(version==='1.0.72' && (result.checksPerSec>2 || (cap && result.fps>cap*1.08+1)))throw Error('Match pacing out of bounds '+JSON.stringify(row));
+        if(version==='1.0.73' && (result.checksPerSec>2 || (cap && result.fps>cap*1.08+1)))throw Error('Match pacing out of bounds '+JSON.stringify(row));
         const swaps=await require(path.join(appDir,'compositor-sample.cjs')).capture(win.webContents,450);
         row.swapFPS=swaps?.fps??null;
         row.swapP95Ms=swaps?.p95Ms??null;
@@ -78,11 +86,11 @@ async function benchmark() {
       }finally{if(!worker.stdin.writableEnded)worker.stdin.end();}
     }
   }
-  assert.equal(rows.length,8);
+  assert.equal(rows.length,12);
   for(const cap of [180,360,600]){
     const before=rows.find(row=>row.version==='1.0.65'&&row.cap===cap);
-    const after=rows.find(row=>row.version==='1.0.72'&&row.cap===cap);
-    const capacity=rows.find(row=>row.version==='1.0.72'&&row.cap===0).fps;
+    const after=rows.find(row=>row.version==='1.0.73'&&row.cap===cap&&row.targetHz===1000);
+    const capacity=rows.find(row=>row.version==='1.0.73'&&row.cap===0&&row.targetHz===1000).fps;
     assert(after.fps>=.88*Math.min(before.fps,cap,capacity),'Capped throughput lost under pointer motion '+JSON.stringify({before,after}));
     assert(after.p95<=Math.max(1000/cap*1.9,before.p95*1.5),'High frame-time tail under pointer motion '+JSON.stringify({before,after}));
   }

@@ -177,6 +177,18 @@ with sync_playwright() as pw:
     assert page.evaluate(cap)==45
     page.wait_for_function('counts[1]>startCounts[1]+10')
     assert page.evaluate('counts[0]===cancelled')
+    page.add_style_tag(content='.tab, .hp-progress {transition:all 300ms}')
+    page.evaluate("""() => {
+      const fixture=document.createElement('div');fixture.id='fixture';
+      fixture.innerHTML='<button class="tab">Today</button><div class="loader-container">'+
+        '<svg id="L4"><circle r="4"><animate attributeName="opacity" values="0;1;0" dur="1s" repeatCount="indefinite"/></circle></svg></div>';
+      document.querySelector('#view').append(fixture);
+    }""")
+    page.wait_for_function("document.getElementById('L4').animationsPaused()", timeout=2000)
+    assert page.locator('#view .tab').first.evaluate('el=>getComputedStyle(el).transitionDuration')=='0s'
+    page.evaluate("document.documentElement.removeAttribute('data-ks-quiet-menus')")
+    assert not page.evaluate("document.getElementById('L4').animationsPaused()")
+    page.evaluate("document.getElementById('fixture').remove()")
     page.evaluate('__KS_CLIENT__.open()')
     assert page.evaluate(cap)==20
     assert page.locator('#ks-panel').evaluate("el=>getComputedStyle(el).animationName")=='none'
@@ -185,5 +197,49 @@ with sync_playwright() as pw:
     assert page.evaluate(cap)==20
     page.evaluate("history.pushState({},'', '/games/demo')")
     assert page.evaluate(cap)==0
+    page.evaluate('__KS_CLIENT__.open()')
+    page.locator('.ks-tab[data-group="Controls"]').click()
+    mode=page.locator('select[data-setting="lookInputMode"]')
+    mode.evaluate("el=>{el.value='raw4k';el.dispatchEvent(new Event('change',{bubbles:true}))}")
+    assert page.evaluate('__KS_FRAME_PACER__.getStats().highRateMouse')
+    page.locator('#ks-apply').click()
+    assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).lookInputMode")=='raw4k'
+    assert page.evaluate(cap)==0
+    # Feed the diagnostics a deterministic two-second, 4000 Hz stream
+    # batched into 250 browser dispatches per second. No system input.
+    page.evaluate("""() => {
+      const canvas=document.createElement('canvas');canvas.id='game';document.body.append(canvas);
+      Object.defineProperty(document,'pointerLockElement',{value:canvas});
+      window.motion=new Map();
+      const add=document.addEventListener.bind(document), remove=document.removeEventListener.bind(document);
+      document.addEventListener=(type,fn,opt)=>{
+        if(['mousemove','pointerrawupdate','pointermove'].includes(type))motion.set(type,fn);
+        add(type,fn,opt);
+      };
+      document.removeEventListener=(type,fn,opt)=>{
+        if(motion.get(type)===fn)motion.delete(type);
+        remove(type,fn,opt);
+      };
+    }""")
+    page.add_script_tag(path=scripts/'game_extras.js')
+    assert page.evaluate("""async ()=>{
+      if(motion.size)return false;
+      const reading=__KS_GAME_EXTRAS__.sampleLook();
+      const count=motion.get('pointerrawupdate')||motion.get('pointermove');
+      const move=motion.get('mousemove');
+      const original=performance.now.bind(performance);
+      let t=0;
+      performance.now=()=>t;
+      for(let i=0;i<500;i++){
+        t=i*4;
+        count({isTrusted:true,pointerType:'mouse',getCoalescedEvents:()=>Array.from({length:16},(_,j)=>({timeStamp:t+j*.25}))});
+        move({isTrusted:true,movementX:1,movementY:0});
+        if(i%100===0)await new Promise(r=>requestAnimationFrame(r));
+      }
+      performance.now=original;
+      window.dispatchEvent(new Event('blur'));
+      const sample=await reading;
+      return !motion.size && sample?.relativeMoves===500 && sample.browserSamplesPerSecond===4000;
+    }""")
     print('PASS: startup, SPA navigation, covered previews, cancellation and unlimited match recovery')
     browser.close()

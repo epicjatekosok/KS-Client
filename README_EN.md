@@ -1,8 +1,8 @@
-# KS Client Beta 1.0.72
+# KS Client Beta 1.0.73
 
 This release ships Electron only. Older engine selections open Electron automatically. The previous releases below are historical.
 
-[Beta 1.0.72 release notes](RELEASE_BETA_172_EN.md)
+[Beta 1.0.73 release notes](RELEASE_BETA_173_EN.md)
 
 # KS Client Beta 1.0.14 — new FPS limits, CEF fullscreen and Settings languages
 
@@ -139,6 +139,12 @@ Known limits: Kirka.io can change DOM selectors; gameplay pointer lock is only v
 
 ## Alpha 1.1.12 Workshop
 Weapon Studio provides local HTML weapon/inventory cosmetic previews (hue, brightness, saturation, Custom Skin Link and saved presets). Resource Swapper replaces only exact paths under `https://kirka.io/assets/{img,media,css}/...` with locally permitted image/audio/CSS files and is disabled by default. Put approved, owned assets at `Documents/KSClient/Swapper/assets/...`, enable and reload the game. Other network requests are untouched. JavaScript plugins manually run in a sandboxed, opaque preview, with a whitelisted cosmetic API. The browser and game logic, private cookies and arbitrary filesystem are not exposed. Room presets, profiles and inventory notes are local; no real trades or prices are requested. True in-game 3D WebGL skins, automated friend spectating and complete multiplayer game-state integration remain unverified, not advertised as working.
+
+### High polling rate mice
+
+Set the polling rate in the mouse software, then choose **Controls → Mouse look input → Raw input · 4000 Hz**. Click back into the match to apply it. This mode requests unaccelerated pointer lock and keeps frame waits asynchronous even after a stall. If the browser rejects raw motion as unsupported, the client requests standard input. The game still receives native movement with the same sensitivity.
+
+The five-second motion diagnostic counts the samples Chromium exposes, including coalesced events where available. The operating system or browser can combine reports. The sample rate and the number of frames receiving motion can both differ from the hardware polling rate.
 
 ### Checking performance on Windows 11
 

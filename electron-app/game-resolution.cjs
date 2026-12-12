@@ -6,10 +6,11 @@ function createGameResolution(win, getDisplayScale, isGame) {
   const contents = win.webContents;
   const heights = new Set(['720', '1080', '1440', '2160']);
   let preset = 'native';
-  let timer, generation = 0, key = '', active = false;
+  let timer, resizeTimer, generation = 0, key = '', active = false, lost = false;
 
   function reset() {
     clearTimeout(timer);
+    clearTimeout(resizeTimer);
     generation++;
     key = '';
     if (active && !contents.isDestroyed()) contents.disableDeviceEmulation();
@@ -17,7 +18,9 @@ function createGameResolution(win, getDisplayScale, isGame) {
   }
 
   function apply() {
+    clearTimeout(resizeTimer);
     if (win.isDestroyed() || !isGame() || preset === 'native') return reset();
+    if (lost) return;
     const [width, height] = win.getContentSize();
     if (width < 1 || height < 1 || win.isMinimized()) return;
     const displayScale = getDisplayScale();
@@ -48,12 +51,14 @@ function createGameResolution(win, getDisplayScale, isGame) {
           const sample = await contents.executeJavaScript(
             '({view:innerHeight,buffer:window.__KS_RENDER_OBSERVER__?.getGameBufferHeight?.()||0})');
           if (current !== generation) return;
-          if (sample.view === viewHeight && !resized) {
+          // A resize handler often writes canvas.width/height, clearing the
+          // buffer even when the requested size was already reached.
+          if (sample.view === viewHeight && Math.abs(sample.buffer-target)<=1)return;
+          if (sample.view === viewHeight && !resized && sample.buffer >= 64) {
             resized=true;
             await contents.executeJavaScript("window.dispatchEvent(new Event('resize'))");
             if (current !== generation) return;
           } else if (sample.view === viewHeight && sample.buffer >= 64 && sample.buffer === previousBuffer) {
-            if(Math.abs(sample.buffer-target)<=1)return;
             const corrected = Math.round(viewHeight * target / sample.buffer);
             if (corrected >= 240) fit(corrected);
             return;
@@ -67,6 +72,25 @@ function createGameResolution(win, getDisplayScale, isGame) {
     fit(target);
   }
 
+  // During a window drag Windows can deliver many different sizes in a
+  // single frame. Allocate backing buffers once the new bounds settle.
+  function boundsChanged() {
+    if (preset === 'native' || lost) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(apply, 120);
+  }
+  async function bufferReady(){
+    lost=false;
+    if(preset==='native' || win.isDestroyed() || !isGame())return;
+    const when=generation;
+    if(active && key){
+      try{
+        const height=await contents.executeJavaScript('window.__KS_RENDER_OBSERVER__?.getGameBufferHeight?.()||0');
+        if(when!==generation || Math.abs(height-Number(preset))<=1)return;
+      }catch(_){return;}
+    }
+    key='';apply();
+  }
   function select(value) {
     if (value !== 'native' && !heights.has(value)) return;
     const restoring = value === 'native' && active;
@@ -81,6 +105,16 @@ function createGameResolution(win, getDisplayScale, isGame) {
     }
   }
 
-  return {select, apply, bufferReady(){if(preset!=='native'){key='';apply();}}, leave(){preset='native';reset();}};
+  return {
+    select, apply, boundsChanged, bufferReady,
+    contextLost(){
+      lost=true;
+      key='';
+      clearTimeout(timer);
+      clearTimeout(resizeTimer);
+      generation++;
+    },
+    leave(){lost=false;preset='native';reset();}
+  };
 }
 module.exports = {createGameResolution};

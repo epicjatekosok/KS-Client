@@ -1,4 +1,8 @@
 {
+  "Kirka menus and loading indicators use less rendering time when switching tabs.": "Sekme değiştirirken Kirka menülerinin ve yükleme göstergelerinin çizimi daha az zaman alır.",
+  "Controls now offers a nonblocking raw input mode for 4000 Hz mice.": "Kontroller bölümüne 4000 Hz fareler için engellemesiz ham giriş modu eklendi.",
+  "Performance mode simplifies HUD updates. The client avoids unnecessary render buffer resets.": "Performans modu HUD güncellemelerini basitleştirir. İstemci, işleme arabelleğinin gereksiz yere sıfırlanmasını önler.",
+  "Raw input · 4000 Hz": "Ham giriş · 4000 Hz",
   "Lobby and Settings FPS limits stay active while menus load, including Play Settings.": "Lobi ve ayarlar için FPS sınırları, oyun ayarları dahil menüler yüklenirken de etkin kalır.",
   "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time.": "Üstü kapalı 3B önizlemeler daha seyrek güncellenir. Kirka menüleri ve Hub sıralaması daha kısa sürede çizilir.",
   "The bullet preview returns to the angled in-flight view.": "Mermi önizlemesi yeniden açılı uçuş görünümüne döndü.",

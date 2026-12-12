@@ -11,7 +11,7 @@ if os.environ.get("GITHUB_ACTIONS") != "true":
     raise SystemExit("This input fixture runs only on the Windows CI worker.")
 window = int(sys.argv[1])
 rate = int(sys.argv[2])
-if rate not in (250, 1000, 1250):
+if rate not in (250, 1000, 1250, 4000):
     raise SystemExit("Unsupported test input rate")
 user = ctypes.WinDLL("user32", use_last_error=True)
 user.GetForegroundWindow.restype = wintypes.HWND
@@ -44,7 +44,7 @@ deadline = start
 sent_at = []
 while not stopped.is_set() and time.perf_counter() - start < 20:
     remaining = deadline - time.perf_counter()
-    if remaining > 0.0002:
+    if remaining > 0.0002 and rate < 4000:
         time.sleep(remaining - 0.0002)
     while time.perf_counter() < deadline:
         pass

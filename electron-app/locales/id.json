@@ -1,4 +1,8 @@
 {
+  "Kirka menus and loading indicators use less rendering time when switching tabs.": "Menu dan indikator pemuatan Kirka memerlukan waktu render lebih singkat saat berpindah tab.",
+  "Controls now offers a nonblocking raw input mode for 4000 Hz mice.": "Kontrol kini menyediakan mode input mentah tanpa pemblokiran untuk mouse 4000 Hz.",
+  "Performance mode simplifies HUD updates. The client avoids unnecessary render buffer resets.": "Mode Performa menyederhanakan pembaruan HUD. Klien menghindari pengaturan ulang buffer render yang tidak perlu.",
+  "Raw input · 4000 Hz": "Input mentah · 4000 Hz",
   "Lobby and Settings FPS limits stay active while menus load, including Play Settings.": "Batas FPS lobi dan pengaturan tetap aktif saat menu dimuat, termasuk pengaturan permainan.",
   "Covered 3D previews update less often. Kirka menus and the Hub leaderboard use less rendering time.": "Pratinjau 3D yang tertutup lebih jarang diperbarui. Menu Kirka dan papan peringkat Hub dirender lebih cepat.",
   "The bullet preview returns to the angled in-flight view.": "Pratinjau peluru kembali menampilkan tembakan yang sedang meluncur dari sudut miring.",

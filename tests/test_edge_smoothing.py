@@ -29,9 +29,13 @@ with sync_playwright() as playwright:
           await game.requestPointerLock().then(()=>{throw Error('missing rejection')},()=>{});
           window.lockError='NotSupportedError';
           await game.requestPointerLock().catch(()=>{});
+          window.lockError=null;
+          observer.setLookMode('raw4k');
+          await game.requestPointerLock();
+          await other.requestPointerLock({unadjustedMovement:false});
           observer.setLookMode('game');
           return Element.prototype.requestPointerLock===originalLock &&
-            JSON.stringify(requests.map(x=>x[1].unadjustedMovement))===JSON.stringify([false,true,true,true,true,false]);
+            JSON.stringify(requests.map(x=>x[1].unadjustedMovement))===JSON.stringify([false,true,true,true,true,false,true,false]);
         }""")
         values=page.evaluate("""() => {
           const options=Object.freeze({antialias:false,alpha:false,stencil:true});

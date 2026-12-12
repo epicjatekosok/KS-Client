@@ -7,7 +7,7 @@
   const nativeRAF = window.requestAnimationFrame.bind(window);
   const nativeCancel = window.cancelAnimationFrame.bind(window);
   const valid = n => Number.isFinite(n) && n >= 0 && n <= 2000;
-  let target = 0, prioritizeInput = true;
+  let target = 0, prioritizeInput = true, highRateMouse = false;
   // The Electron preload runs before Vue mounts the lobby and before the
   // Settings overlay can take over. Do not start that first scene uncapped.
   let startupLobby = window.__KS_RUNTIME__?.engine === 'Electron' &&
@@ -16,7 +16,8 @@
   try {
     const prefs = JSON.parse(localStorage.getItem('ksclient.settings.alpha') || '{}') || {};
     const value = prefs.fpsLimit;
-    prioritizeInput = prefs.prioritizeMatchInput !== false;
+    highRateMouse = prefs.lookInputMode === 'raw4k';
+    prioritizeInput = highRateMouse || prefs.prioritizeMatchInput !== false;
     if (valid(value)) target = value;
     if (startupLobby) {
       if (prefs.limitLobbyFPS === false) activityLimit = 0;
@@ -91,7 +92,9 @@
   function observeLateFrame(cap,ts){
     // Some unlocked Windows compositors return to desktop cadence whenever
     // a delayed request leaves no native repaint pending during mouse input.
-    if(!prioritizeInput || precisionRecovery || (!delayedPaint && cap<1000) || synced || cap<30 ||
+    // At 4000 Hz an 8 ms synchronous recovery wait can hold up 32 reports.
+    // Keep using asynchronous wakeups even after a pair of very late frames.
+    if(highRateMouse || !prioritizeInput || precisionRecovery || (!delayedPaint && cap<1000) || synced || cap<30 ||
        !document.pointerLockElement || document.hidden || activityLimit || menuLimited || last===null)return;
     if(ts-last<Math.max(12,2000/cap))return;
     if(ts-lastLateWake>600)lateWakes=0;
@@ -282,7 +285,15 @@
   window.addEventListener?.('focus',()=>{clockUnavailable=false;});
   Object.defineProperty(window, '__KS_FRAME_PACER__', {value: Object.freeze({
     setLimit(n) { if (!valid(n)) return false; if (n !== target) { target = n; reset(); } return true; },
-    setInputPriority(value) { if (typeof value === 'boolean' && value !== prioritizeInput) { prioritizeInput = value; reset(); } },
+    setInputPriority(value, highRate = highRateMouse) {
+      if (typeof value !== 'boolean' || typeof highRate !== 'boolean') return;
+      const priority = highRate || value;
+      if (priority !== prioritizeInput || highRate !== highRateMouse) {
+        highRateMouse = highRate;
+        prioritizeInput = priority;
+        reset();
+      }
+    },
     setDisplaySync(value) { if (synced !== value) { synced = value; reset(); } },
     setRefreshRate(hz) { if (valid(hz) && hz !== refresh) { refresh = hz; reset(); } },
     setActivityLimit(n) { startupLobby=false; if (valid(n) && n !== activityLimit) { activityLimit = n; reset(); } },
@@ -299,7 +310,7 @@
     getIntervals: () => Array.from({length: count}, (_, i) => intervals[(cursor - count + i + intervals.length) % intervals.length]),
     getStats() {
       const recent = last !== null && performance.now() - last < 1500;
-      return { target, precisionRecovery, clockUnavailable, effectiveLimit: effectiveCap, menuLimited, activityLimit, nativeWakes, timerWakes, epoch,
+      return { target, highRateMouse, precisionRecovery, clockUnavailable, effectiveLimit: effectiveCap, menuLimited, activityLimit, nativeWakes, timerWakes, epoch,
         completedFrames, requestCount: queue.size + Number(firstCallback !== null), averageCallbackFPS: recent && last - first >= 1000 ? Math.round(callbacks * 1000 / (last - first)) : 0,
         estimatedCallbackFPS: recent ? current : 0, estimatedCallbackFrameMs: recent ? frameMs : 0,
         note: 'Page rAF batch rate, measured at native Chromium animation callbacks' };

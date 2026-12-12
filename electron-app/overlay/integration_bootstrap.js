@@ -30,17 +30,19 @@
     if (!canvas || (this !== canvas && !(isMatch && this.contains(canvas)))) {
       return Reflect.apply(originalLock, this, arguments);
     }
-    const raw = lookMode === 'raw';
+    const raw = lookMode === 'raw' || lookMode === 'raw4k';
     const args = [{...options, unadjustedMovement:raw}];
-    const result = Reflect.apply(originalLock, this, args);
-    if (raw && result?.catch) return result.catch(error => {
-      if (error.name !== 'NotSupportedError') throw error;
+    const fallback = error => {
+      if (!raw || error?.name !== 'NotSupportedError') throw error;
       return Reflect.apply(originalLock, this, [{...options, unadjustedMovement:false}]);
-    });
-    return result;
+    };
+    let result;
+    try { result = Reflect.apply(originalLock, this, args); }
+    catch (error) { return fallback(error); }
+    return raw && result?.catch ? result.catch(fallback) : result;
   }
   function setLookMode(mode) {
-    lookMode = ['raw','standard'].includes(mode) ? mode : 'game';
+    lookMode = ['raw','raw4k','standard'].includes(mode) ? mode : 'game';
     if (!originalLock) return;
     if (lookMode === 'game') {
       if (lockPrototype.requestPointerLock === gameLock) lockPrototype.requestPointerLock = originalLock;
@@ -152,8 +154,11 @@
     try {
       const attrs = gl.getContextAttributes?.();
       const requested = canvas.__ksLastWebGLAttrs ?? null;
-      if (!selected || canvas.id==='game' || (selected.canvas.id!=='game' && (canvas.width * canvas.height) >= (selected.canvas.width * selected.canvas.height))) {
-        selected = { canvas, gl, kind, asked: requested?.antialias ?? null,
+      const previous=selected?.gl.deref()?.canvas;
+      if (!previous || canvas.id==='game' || (!previous.isConnected && canvas.isConnected) ||
+          (previous.id!=='game' && canvas.width*canvas.height >= previous.width*previous.height)) {
+        // Diagnostics must not retain an unmounted canvas and its GPU resources.
+        selected = { gl:new WeakRef(gl), kind, asked: requested?.antialias ?? null,
           reported: typeof attrs?.antialias === 'boolean' ? attrs.antialias : null };
       }
     } catch (_) { }
@@ -171,10 +176,12 @@
     }
   }
   function wrappedGetContext(kind, ...args) {
-    const gameGL=this.id==='game' && ['webgl','webgl2','experimental-webgl'].includes(kind);
+    const webGL=['webgl','webgl2','experimental-webgl'].includes(kind);
+    const gameGL=this.id==='game' && webGL;
+    const previewGL=webGL && forceNoAA && this.matches?.('canvas#players-lobby,canvas.leaders-canvas,canvas.player-lobby');
     const requestAA=gameGL && !forceNoAA && enableAA && args[0]?.antialias===false;
     let options=args;
-    if(gameGL && forceNoAA)options=[{...(args[0] || {}),antialias:false},...args.slice(1)];
+    if((gameGL && forceNoAA) || previewGL)options=[{...(args[0] || {}),antialias:false},...args.slice(1)];
     if(requestAA)options=[{...args[0],antialias:true},...args.slice(1)];
     if(gameGL && powerPreference)options=[{...(options[0]||{}),powerPreference},...options.slice(1)];
     let gl=Reflect.apply(original,this,[kind,...options]);
@@ -206,14 +213,19 @@
       for (const [gl, info] of liveContexts()) publish(info.canvas, info.kind, gl, callback);
       return () => subscribers.delete(callback);
     },
-    getGameBufferHeight: () => selected?.canvas.id === 'game' && selected.canvas.isConnected
-      ? selected.gl.drawingBufferHeight : 0,
-    getStats: () => selected ? {
-      antialiasRequested: selected.asked, antialiasReported: selected.reported,
-      canvasWidth: Number(selected.gl.drawingBufferWidth || selected.canvas.width || 0),
-      canvasHeight: Number(selected.gl.drawingBufferHeight || selected.canvas.height || 0),
-      contextType: selected.kind
-    } : null,
+    getGameBufferHeight(){
+      const gl=selected?.gl.deref();
+      return gl?.canvas.id==='game' && gl.canvas.isConnected ? gl.drawingBufferHeight : 0;
+    },
+    getStats(){
+      const gl=selected?.gl.deref();
+      return gl ? {
+        antialiasRequested: selected.asked, antialiasReported: selected.reported,
+        canvasWidth: Number(gl.drawingBufferWidth || gl.canvas.width || 0),
+        canvasHeight: Number(gl.drawingBufferHeight || gl.canvas.height || 0),
+        contextType: selected.kind
+      } : null;
+    },
     getStatus: () => ({ ...seen, installed: proto.getContext === wrappedGetContext,
       mode: 'passive', trackedContexts: liveContexts().length, subscribers: subscribers.size }),
     restore: () => {

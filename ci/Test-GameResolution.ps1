@@ -42,7 +42,9 @@ try {
         Copy-Item "$original/game-resolution.cjs","$repo/tests/render-resolution.cjs" $appFolder
     }
     $process=Start-Process "$runtime/KSClientGame.exe" -PassThru
-    if(-not $process.WaitForExit(90000)){
+    # The match fixture runs twelve input samples, including four at 4000 Hz.
+    $timeoutMs = if ($Test -eq 'match') { 135000 } else { 90000 }
+    if(-not $process.WaitForExit($timeoutMs)){
         $process.Kill()
         if (Test-Path $env:KS_RESOLUTION_RESULT) { Get-Content $env:KS_RESOLUTION_RESULT }
         throw "Windows Electron $Test test timed out"
