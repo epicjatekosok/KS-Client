@@ -213,11 +213,11 @@
       for (const [gl, info] of liveContexts()) publish(info.canvas, info.kind, gl, callback);
       return () => subscribers.delete(callback);
     },
-    getGameBufferHeight(){
+    getGameBufferHeight: () => {
       const gl=selected?.gl.deref();
       return gl?.canvas.id==='game' && gl.canvas.isConnected ? gl.drawingBufferHeight : 0;
     },
-    getStats(){
+    getStats: () => {
       const gl=selected?.gl.deref();
       return gl ? {
         antialiasRequested: selected.asked, antialiasReported: selected.reported,
