@@ -1,4 +1,8 @@
 {
+  "Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.": "Efekt önizlemeleri mermiler, mermi izleri ve delikler için maçtaki malzemeleri kullanır. Seçilen stil ve ayarlar önizlemeye yansır.",
+  "Kirka Stats card buttons hide while native inventory and market dialogs are open, including Inspect, Sell and Add Market.": "İnceleme, satış veya pazara ekleme gibi envanter ve pazar pencereleri açıkken kartlardaki Kirka Stats düğmeleri gizlenir.",
+  "Play, Hub and Continue use the theme's accent gradient with white labels and a smooth finish.": "Play, Hub ve Continue düğmeleri temanın vurgu geçişini, beyaz yazıyı ve düz bir yüzeyi kullanır.",
+  "Display and Graphics settings arrange their sections in two columns on wide screens.": "Geniş ekranlarda Ekran ve Grafik ayarları iki sütuna yerleşir.",
   "Health and stamina bars animate at about 60 updates per second. Automatic installer downloads wait until after the match.": "Can ve dayanıklılık çubukları animasyon sırasında saniyede yaklaşık 60 kez güncellenir. Yükleyicinin otomatik indirilmesi maçın sonunu bekler.",
   "Updated match frame pacing, spread out HUD checks and stopped public Stats transfers during matches.": "Maçta kare zamanlaması güncellendi, HUD denetimleri zamana yayıldı ve maç sırasında herkese açık istatistiklerin aktarımı duraklatıldı.",
   "Mouse look input": "Kamera için fare girdisi",

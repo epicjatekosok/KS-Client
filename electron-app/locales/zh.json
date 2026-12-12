@@ -1,4 +1,8 @@
 {
+  "Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.": "特效预览使用与对局中相同的材质渲染子弹、弹道和弹孔，并随所选样式及其设置更新。",
+  "Kirka Stats card buttons hide while native inventory and market dialogs are open, including Inspect, Sell and Add Market.": "打开背包或市场的查看、出售、上架等弹窗时，物品卡片上的 Kirka Stats 按钮会隐藏。",
+  "Play, Hub and Continue use the theme's accent gradient with white labels and a smooth finish.": "Play、Hub 和 Continue 使用主题的强调色渐变，配以白色文字和平滑的表面。",
+  "Display and Graphics settings arrange their sections in two columns on wide screens.": "在宽屏上，显示和图形设置采用双列布局。",
   "Health and stamina bars animate at about 60 updates per second. Automatic installer downloads wait until after the match.": "生命值和耐力条在动画期间每秒约更新 60 次。安装程序会在比赛结束后自动下载。",
   "Updated match frame pacing, spread out HUD checks and stopped public Stats transfers during matches.": "调整了对局中的帧节奏，分散执行 HUD 检查，并在对局期间暂停公共统计数据传输。",
   "Mouse look input": "鼠标视角输入",
