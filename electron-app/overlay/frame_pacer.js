@@ -43,7 +43,7 @@
   let gameGL=null,probe=null,probeAt=0,probeFrame=0,nextProbe=0,gpuYields=0;
   let lockedGame=false,tightUntil=0;
   let burstStart=null,burstFrames=0,guardUntil=0;
-  let quickFrames=0,backlogUntil=0;
+  let quickFrames=0,backlogUntil=0,lastBurstStall=-Infinity;
   const pendingGPU=[];
   function clearPendingGPU(){
     const gl=gameGL?.deref();
@@ -63,6 +63,7 @@
     discardProbe();
     clearPendingGPU();
     burstStart=null;
+    lastBurstStall=-Infinity;
     burstFrames=guardUntil=tightUntil=quickFrames=backlogUntil=0;
   }
   function trackGameContext(gl){
@@ -75,10 +76,13 @@
     // Software rasterizers can build up a long queue during submission
     // bursts. At ordinary CPU-limited rates even probing can slow the game.
     // Software drivers can also accept a series of fast submissions then
-    // stall for hundreds of milliseconds. Require a burst AND a stall before
-    // probing at ordinary rates. A sustained slow CPU alone never qualifies.
+    // stall for hundreds of milliseconds. Require repeated stalls after
+    // bursts so a single GC pause or a slow CPU cannot turn on recovery.
     const gap=last===null?0:ts-last;
-    if(gap>35 && quickFrames>=4)backlogUntil=ts+2500;
+    if(gap>80 && quickFrames>=4){
+      if(ts-lastBurstStall<2500)backlogUntil=ts+2500;
+      lastBurstStall=ts;
+    }
     quickFrames=gap>0 && gap<12?Math.min(4,quickFrames+1):0;
     if(ts<backlogUntil){
       if(probe)discardProbe();

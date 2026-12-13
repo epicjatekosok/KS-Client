@@ -63,10 +63,13 @@ scene = """async periodicRead => {
       }
       requestAnimationFrame(draw);
     });
-    const n=gaps.length;
+    // The last read drains pending work. Report the full time separately
+    // from callback rate so a growing driver queue cannot look like a win.
+    const finished=performance.now(), n=gaps.length;
     gaps.sort((a,b)=>b-a);
     const low=p=>{const k=Math.ceil(n*p);return 1000*k/gaps.slice(0,k).reduce((a,b)=>a+b,0);};
-    return {yields:pacer.getStats().gpuYields,fps:1000*n/(last-first),low1:low(.01),low01:low(.001),p95:gaps[Math.floor(n*.05)],
+    return {drainMs:finished-last,throughput:1000*n/(finished-first),
+      yields:pacer.getStats().gpuYields,fps:1000*n/(last-first),low1:low(.01),low01:low(.001),p95:gaps[Math.floor(n*.05)],
       p99:gaps[Math.floor(n*.01)],worst:gaps[0],over33:gaps.filter(d=>d>33.33).length,
       intervals:n,checks,uploads:window.uploads,changed,heapMB:performance.memory.usedJSHeapSize/1048576};
 }"""
