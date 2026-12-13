@@ -1298,8 +1298,8 @@
       pointer-events:none;z-index:4;
     }
     #ks-community-status[hidden] {display:none!important;}
-    #ks-panel #ks-nav {overflow:hidden;}
-    #ks-sidebar-content {min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--ks-visual-border,#72573f) transparent;padding:0 5px;}
+    #ks-panel #ks-nav {overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;}
+    #ks-sidebar-content {min-height:94px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--ks-visual-border,#72573f) transparent;padding:0 5px;}
     #ks-sidebar-bottom {flex:none;margin-top:auto;padding:9px 9px 0;min-width:0;}
     #ks-sidebar-bottom .ks-sidebar-foot {padding:8px 0 0;}
     .ks-sidebar-language {display:grid;gap:4px;padding-bottom:4px;}
@@ -1348,7 +1348,10 @@
       #ks-panel #ks-close {width:36px;height:36px;font-size:21px;}
       #ks-panel .ks-top-discord {font-size:10px;padding:6px 8px;}
       #ks-main {display:flex;flex-direction:column;}
-      #ks-nav {display:flex;flex-direction:column;max-height:155px;overflow-y:auto;flex:none;padding:6px 9px;}
+      #ks-nav {display:flex;flex-direction:column;max-height:178px;overflow-y:auto;flex:none;padding:6px 9px;}
+      #ks-sidebar-bottom {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px;}
+      .ks-sidebar-language {grid-column:1/-1;}
+      #ks-sidebar-content {min-height:82px;}
       #ks-sidebar-groups {display:flex;flex-direction:row;gap:5px;overflow-x:auto;}
       #ks-panel .ks-tab {flex:0 0 auto;min-height:36px;width:auto;border-radius:9px;gap:6px;padding:6px 9px;font-size:11px;}
       #ks-panel .ks-tab.active {width:auto;transform:none;min-height:36px;clip-path:none;border-radius:9px;padding:6px 9px;}
@@ -1363,9 +1366,15 @@
       #ks-body .ks-card {padding:8px 12px;}
       #ks-body .ks-row {flex-wrap:wrap;}
       #ks-foot {min-height:65px;padding:8px 12px;gap:6px;}
-      #ks-panel :is(#ks-bug-report,#ks-reset-main) {min-height:32px;padding:5px 8px;font-size:10px;}
+      #ks-panel :is(#ks-bug-report,#ks-reset-main) {min-height:32px;padding:5px 8px;font-size:10px;margin-top:4px;}
       #ks-foot-actions {gap:6px;}
       #ks-panel #ks-cancel,#ks-panel #ks-apply {min-width:65px;min-height:35px;padding:5px 9px;font-size:11px;}
+    }
+    @media(min-width:651px) and (max-height:720px){
+      #ks-nav .ks-sidebar-caption,#ks-sidebar-bottom .ks-sidebar-foot {display:none;}
+      #ks-sidebar-bottom {padding:5px 2px 0;}
+      #ks-panel :is(#ks-bug-report,#ks-reset-main) {min-height:32px;padding:5px 6px;font-size:12px;margin-top:4px;}
+      #ks-menu-search-wrap {padding:0 0 6px;}
     }
     @media(prefers-reduced-motion:reduce){
       #ks-panel .ks-tab,#ks-body .ks-graphic-preset,#ks-body input[type="checkbox"],

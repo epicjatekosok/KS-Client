@@ -124,7 +124,7 @@ with sync_playwright() as p:
    assert page.locator('#ks-panel').get_attribute('lang')==code
    page.locator('[data-group="Graphics"]').click()
    description=page.locator('[data-preset="Performance"] .ks-preset-detail').inner_text()
-   key=next(key for key in locales[code] if key.startswith('720p, uncapped match FPS'))
+   key=next(key for key in locales[code] if key.startswith('720p, uncapped match FPS, no extra edge smoothing'))
    assert description==locales[code][key] and description!=key, code
    page.locator('[data-group="Updates"]').click()
    page.locator('[data-tab="Version History"]').click()

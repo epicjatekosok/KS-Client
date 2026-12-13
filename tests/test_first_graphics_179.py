@@ -67,6 +67,11 @@ with sync_playwright() as driver:
     assert saved()['fpsLimit']==360 and saved()['gpuPreference']=='low-power'
     assert not page.evaluate('sent.some(m=>m.type==="browser-save")')
     page.evaluate('__KS_CLIENT__.open()')
+    for width in (620,800):
+        page.set_viewport_size(dict(width=width,height=500))
+        assert page.locator('#ks-sidebar-content').bounding_box()['height'] >= 80
+        page.locator('[data-group="Graphics"]').click()
+        page.locator('[data-group="Display"]').click()
     page.locator('#ks-bug-report').click()
     assert page.evaluate('sent.filter(m=>m.type==="discord-community").length')==1
     page.set_viewport_size(dict(width=1550,height=950))
