@@ -5,7 +5,18 @@ const path=require('node:path');
 const os=require('node:os');
 const vm=require('node:vm');
 const host=require('../electron-app/graphics-host.cjs');
-const defaults={angle:'default',gpu:'enabled',uncapFps:false,contextMenu:true};
+const defaults={angle:'default',gpu:'enabled',uncapFps:false,adapter:'default',contextMenu:true};
+const gpu={id:'1002-164e-d0001458-c4-1',luid:'0,123',name:'Integrated GPU',kind:'integrated'};
+const rows=host.parseAdapters(JSON.stringify([gpu,{...gpu,luid:'bad'},{...gpu,id:'unspecified'}]));
+assert.deepEqual(rows,[gpu]);
+assert.deepEqual(host.parseAdapters('no devices'),[]);
+const args=[],mockApp={commandLine:{appendSwitch:(...entry)=>args.push(entry)}};
+for(const active of [defaults,{...defaults,adapter:'missing'},{adapter:gpu.id,gpu:'disabled'},{adapter:gpu.id,angle:'software'}]){
+  host.configureAdapter(mockApp,active,rows);
+}
+assert.deepEqual(args,[]);
+host.configureAdapter(mockApp,{...defaults,adapter:gpu.id},[{...gpu,luid:'0,456'}]);
+assert.deepEqual(args,[['use-adapter-luid','0,456']]);
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'ks-recovery-test-'));
 try {
   const desired={...defaults,angle:'vulkan'};
@@ -25,6 +36,10 @@ try {
   host.recovery(tmp,desired,defaults,true).close();
   assert.equal(host.recovery(tmp,desired,defaults,true).message,'');
   assert.equal(desired.angle,'software');
+  Object.assign(desired,defaults,{adapter:gpu.id});
+  host.recovery(tmp,desired,defaults,true);crash();
+  assert(host.recovery(tmp,desired,defaults,true).message);
+  assert.equal(desired.adapter,'default');
 } finally { fs.rmSync(tmp,{recursive:true,force:true}); }
 const hardware=host.describe({gpuDevice:[{active:false,vendorId:32902},{active:true,vendorId:4318,deviceString:'fixture RTX',driverVersion:'123'}],auxAttributes:{glRenderer:'ANGLE (NVIDIA, Direct3D11 vs_5_0)'}},{gpu_compositing:'enabled'});
 assert.equal(hardware.vendor,'NVIDIA');assert.equal(hardware.backend,'d3d11');

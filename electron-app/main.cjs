@@ -1,5 +1,5 @@
 'use strict';
-// KS Client Beta 1.0.78: real Electron host. No WebView2 dependency.
+// KS Client Beta 1.0.79: real Electron host. No WebView2 dependency.
 const { app, BrowserWindow, ipcMain, screen, dialog, session, shell } = require('electron');
 const {execFile,spawn}=require('node:child_process');
 const fs = require('node:fs');
@@ -12,7 +12,7 @@ if (probeArg) {
   graphicsHost.runProbe(app,BrowserWindow,probeArg.slice('--ks-probe-angle='.length));
   return;
 }
-const APP_VERSION = 'Beta 1.0.78';
+const APP_VERSION = 'Beta 1.0.79';
 const GAME = 'https://kirka.io/';
 const STATS = 'https://kirka-stats.lovable.app/';
 const CLANS = 'https://kirka-clan-tracker-notpro9.lovable.app/';
@@ -23,7 +23,7 @@ const ROOT = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppDa
 const PROFILE = path.join(ROOT,'ElectronProfile');
 const PREFS_FILE = path.join(ROOT, 'browser-settings.json');
 const UPDATE_PREFS_FILE = path.join(ROOT, 'updater-preferences.json');
-const LOG_FILE = path.join(ROOT, 'electron-1.0.78.log');
+const LOG_FILE = path.join(ROOT, 'electron-1.0.79.log');
 fs.mkdirSync(ROOT,{recursive:true});
 fs.mkdirSync(PROFILE,{recursive:true});
 app.setPath('userData', PROFILE);
@@ -122,7 +122,7 @@ const freezeJS=fs.readFileSync(path.join(__dirname,'overlay','freeze_guard.js'),
 const earlyGameJS=[noTextureJS,frameJS,integrationBootJS,drawTelemetryJS,graphicsJS,freezeJS,gameRuntimeJS].join('\n;\n');
 const SWAPPER=require('./swapper.cjs');
 SWAPPER.registerSchemes();
-const DEFAULT_PREFS = Object.freeze({gpu:'enabled',angle:'default',devTools:false,contextMenu:false,uncapFps:false,fullscreenOnStartup:true});
+const DEFAULT_PREFS = Object.freeze({gpu:'enabled',angle:'default',adapter:'default',devTools:false,contextMenu:false,uncapFps:false,fullscreenOnStartup:true});
 function validURL(value, gameOnly=false) {
   try {
     const u = new URL(value);
@@ -154,7 +154,7 @@ function openKSDiscord(){
 function normPrefs(o) {
   if (!o || typeof o !== 'object') o={};
   return {gpu:o.gpu==='disabled'?'disabled':'enabled',angle:Object.hasOwn(graphicsHost.backends,o.angle)?o.angle:'default',
-    devTools:o.devTools===true,contextMenu:o.contextMenu===true,uncapFps:o.uncapFps===true,
+    adapter:graphicsHost.adapterKey(o.adapter),devTools:o.devTools===true,contextMenu:o.contextMenu===true,uncapFps:o.uncapFps===true,
     fullscreenOnStartup:o.fullscreenOnStartup!==false};
 }
 function loadPrefs(){ try{return normPrefs(JSON.parse(fs.readFileSync(PREFS_FILE,'utf8')))}catch(_){return {...DEFAULT_PREFS}} }
@@ -213,7 +213,7 @@ function updateSplashStatus(status){
 function emitUpdateStatus(payload){
   if(!payload || typeof payload!=='object'||Array.isArray(payload))return;
   const safe={state:String(payload.state||'error').slice(0,40),
-      current:String(payload.current||'1.0.78').slice(0,40),
+      current:String(payload.current||'1.0.79').slice(0,40),
       version:String(payload.version||'').slice(0,40),
       channel:String(payload.channel||nativeUpdatePreferences.channel).slice(0,12),
       message:String(payload.message||'').slice(0,380),
@@ -430,12 +430,14 @@ let fixedTarget=fs.existsSync(fixedMarker);
 let aboveRefresh=false;
 try { aboveRefresh=fs.readFileSync(fixedMarker,'utf8')==='above-refresh'; } catch {}
 let desired=loadPrefs();
-if(safeMode) desired={...desired,gpu:'enabled',angle:'default',uncapFps:false};
+if(safeMode) desired={...desired,gpu:'enabled',angle:'default',adapter:'default',uncapFps:false};
 const startup=graphicsHost.recovery(ROOT,desired,DEFAULT_PREFS,!selfTest&&!switchProbe&&!safeMode);
 app.once('will-quit',()=>startup.close());
 if(startup.message) { try { savePrefs(desired); } catch(e) { log(e.message); } log(startup.message); }
 const wantsUnlock=()=>!safeMode && desired.gpu!=='disabled' && (fixedTarget ? aboveRefresh : desired.uncapFps);
 const active={...desired,uncapFps:wantsUnlock()};
+let adapters=active.adapter==='default'?[]:graphicsHost.startupAdapters(updaterPath());
+graphicsHost.configureAdapter(app,active,adapters);
 if(active.gpu==='disabled')app.disableHardwareAcceleration();
 else if(graphicsHost.backends[active.angle])app.commandLine.appendSwitch('use-angle',graphicsHost.backends[active.angle]);
 // Chromium 156 Viz disables begin-frame throttling in cc and display;
@@ -564,14 +566,15 @@ let currentURL=GAME;
 let menuResolution='native';
 let gameDisplay;
 const RES={720:[1280,720],1080:[1920,1080],1440:[2560,1440],2160:[3840,2160]};
-function needsRestart(){return active.gpu!==desired.gpu||active.angle!==desired.angle||active.uncapFps!==wantsUnlock()}
+function needsRestart(){return active.gpu!==desired.gpu||active.angle!==desired.angle||active.adapter!==desired.adapter||active.uncapFps!==wantsUnlock()}
 function jsCall(name,...args){
   if(!win || win.isDestroyed() || !validURL(win.webContents.getURL()))return;
   const script=`window.__KS_CLIENT__?.${name}?.apply(window.__KS_CLIENT__, ${JSON.stringify(args)});`;
   win.webContents.executeJavaScript(script,true).catch(()=>{});
 }
 function browserConfig(status='') {
-  jsCall('setBrowserConfig',desired,active,needsRestart(),status||startup.message,verifiedBackends);
+  jsCall('setBrowserConfig',desired,active,needsRestart(),status||startup.message,verifiedBackends,
+    adapters.map(({id,name,kind})=>({id,name,kind})));
 }
 function sendDisplay() {
   if(win&&!win.isDestroyed())jsCall('setDisplayInfo',graphicsHost.displayInfo(screen,win));
@@ -659,7 +662,7 @@ function createWindow(){
     if(switchProbe)return;
     if(!validURL(win.webContents.getURL()))return;
     // Frame pacer is also installed at document start by preload where possible.
-    // The overlay runs after the page DOM exists, retaining its 1.0.78 settings UI.
+    // The overlay runs after the page DOM exists, retaining its 1.0.79 settings UI.
     try{
       // Let Kirka's original email/password and OAuth buttons handle their
       // own events without any injected KS listeners or render hooks.
@@ -697,6 +700,7 @@ function createWindow(){
       sendActivityStatus();
       jsCall('setEngineInfo','Electron');
       sendDisplay();browserConfig();
+      if(validURL(win.webContents.getURL(),true)&&!safeMode&&!selfTest&&!switchProbe)jsCall('offerGraphicsProfile');
     }catch(e){log('Overlay: '+e.message)}
 
     closeSplash();
@@ -922,17 +926,20 @@ function receiveMessage(event, raw){
     case 'browser-config':browserConfig();break;
     case 'browser-save':{
       const next=normPrefs(raw.browser);
+      if(raw.browser?.adapter===undefined)next.adapter=desired.adapter;
+      if(next.adapter!=='default' && next.adapter!==desired.adapter && !adapters.some(d=>d.id===next.adapter)){
+        browserConfig('Selected GPU unavailable.');break;
+      }
       if(next.angle!==desired.angle && next.angle!=='default' && !verifiedBackends.includes(next.angle)){
         browserConfig('Check available backends before selecting this renderer.'); break;
       }
-      desired=next;
-      try{savePrefs(desired);browserConfig(needsRestart()?'Saved. Restart to apply Chromium launch switches.':'Browser preferences saved.');}
+      try{savePrefs(next);desired=next;browserConfig(needsRestart()?'Saved. Restart to apply Chromium launch switches.':'Browser preferences saved.');}
       catch(e){browserConfig('Could not save: '+e.message)}
       break;
     }
     case 'browser-reset':{
       const section=String(raw.section||'');
-      if(section==='graphics'){desired={...desired,gpu:'enabled',angle:'default',uncapFps:false}}
+      if(section==='graphics'){desired={...desired,gpu:'enabled',angle:'default',adapter:'default',uncapFps:false}}
       else if(section==='controls'){desired={...desired,devTools:false,contextMenu:false}}
       else if(section==='display'){desired={...desired,fullscreenOnStartup:DEFAULT_PREFS.fullscreenOnStartup}}
       else if(section==='all'){desired={...DEFAULT_PREFS}}
@@ -1082,6 +1089,8 @@ ipcMain.on('ks:early-pacer',(event)=>{
   event.returnValue=(win && event.sender===win.webContents && validURL(source,true))?frameJS:'';
 });
 app.whenReady().then(async()=>{
+  if(active.adapter==='default'&&!selfTest&&!switchProbe&&!safeMode&&!legacyWindows)
+    graphicsHost.listAdapters(updaterPath(),rows=>{adapters=rows;browserConfig();});
   if(selfTest){
     if(legacyWindows){
       if(!process.versions.electron.startsWith('22.'))throw Error('Legacy setup requires Electron 22');

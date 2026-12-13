@@ -1,6 +1,6 @@
 //go:build windows
 
-// KS Client Beta 1.0.78: engine-neutral Windows launcher.
+// KS Client Beta 1.0.79: engine-neutral Windows launcher.
 // A switch is committed only after the newly started native host acknowledges
 // its own readiness. A transient game page/network failure is not engine failure.
 package main
@@ -19,7 +19,7 @@ import (
  "time"
 )
 
-const version = "1.0.78"
+const version = "1.0.79"
 const releaseTrack = "beta" // Release lifecycle: alpha -> beta -> stable.
 const switchTimeout = 45 * time.Second
 
@@ -108,6 +108,10 @@ func awaitEngineSwitch(cmd *exec.Cmd,engine,token string)error{
  }
 }
 func main(){
+ if len(os.Args)==2 && os.Args[1]=="--ks-list-gpus" {
+  printGraphicsAdapters()
+  return
+ }
  if handleUpdateCLI(os.Args[1:]) {return}
  own,err:=os.Executable()
  if err!=nil{message("KS Client - Launch Error",err.Error(),0);return}
@@ -184,7 +188,7 @@ func main(){
    appendLog("Switch failure: "+err.Error())
    reportSwitchFailure(token,err.Error())
    if explicitEngine && !probe {
-    message("KS Client - Engine Launch Error",err.Error()+"\nCheck %LOCALAPPDATA%\\KSClient\\launcher-1.0.78.log",0)
+    message("KS Client - Engine Launch Error",err.Error()+"\nCheck %LOCALAPPDATA%\\KSClient\\launcher-1.0.79.log",0)
    }
   }
   return

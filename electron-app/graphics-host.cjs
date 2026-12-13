@@ -2,7 +2,29 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const {execFile} = require('node:child_process');
+const {execFile,execFileSync} = require('node:child_process');
+
+const adapterKey = id => typeof id==='string' && /^[a-f0-9]{4,8}-[a-f0-9]{4,8}-[a-f0-9]{8}-[a-f0-9]{2,8}-[1-9]\d?$/.test(id) ? id : 'default';
+const listOptions = {windowsHide:true,encoding:'utf8',timeout:3000,maxBuffer:65536};
+function parseAdapters(raw) {
+  try {
+    return JSON.parse(raw).filter(d=>adapterKey(d?.id)!=='default' && typeof d.name==='string' && d.name.length<=128 &&
+      typeof d.luid==='string' && /^-?\d{1,10},\d{1,10}$/.test(d.luid) && ['','integrated','dedicated'].includes(d.kind));
+  } catch { return []; }
+}
+// Only an explicit preference needs enumeration before Chromium initialization.
+function startupAdapters(launcher) {
+  try { return parseAdapters(execFileSync(launcher,['--ks-list-gpus'],listOptions)); }
+  catch { return []; }
+}
+function listAdapters(launcher,done) {
+  execFile(launcher,['--ks-list-gpus'],listOptions,(error,raw)=>done(error ? [] : parseAdapters(raw)));
+}
+function configureAdapter(app,active,adapters) {
+  const selected=adapters.find(d=>d.id===active.adapter);
+  if(!selected || active.gpu==='disabled' || active.angle==='software')return;
+  app.commandLine.appendSwitch('use-adapter-luid',selected.luid);
+}
 
 const backends = {
   d3d11: 'd3d11', d3d11on12: 'd3d11on12', vulkan: 'vulkan', opengl: 'gl', software: 'd3d11-warp'
@@ -100,13 +122,13 @@ function displayInfo(screen,win) {
 }
 function recovery(root, prefs, defaults, enabled) {
   const file = path.join(root,'graphics-startup.json');
-  const graphics = p => ({gpu:p.gpu,angle:p.angle,uncapFps:p.uncapFps});
+  const graphics = p => ({gpu:p.gpu,angle:p.angle,uncapFps:p.uncapFps,adapter:adapterKey(p.adapter)});
   let record = {};
   try { record = JSON.parse(fs.readFileSync(file,'utf8')) || {}; } catch {}
   const normalize = data => ({
     gpu:data?.gpu==='disabled'?'disabled':'enabled',
     angle:Object.hasOwn(backends,data?.angle)?data.angle:'default',
-    uncapFps:data?.uncapFps===true
+    uncapFps:data?.uncapFps===true,adapter:adapterKey(data?.adapter)
   });
   let last = normalize(record.last||defaults);
   const save = data => {
@@ -115,7 +137,7 @@ function recovery(root, prefs, defaults, enabled) {
     fs.writeFileSync(tmp,JSON.stringify(data)); fs.renameSync(tmp,file);
   };
   let message = '';
-  if (enabled && record.trial && JSON.stringify(record.trial) === JSON.stringify(graphics(prefs))) {
+  if (enabled && record.trial && JSON.stringify(normalize(record.trial)) === JSON.stringify(graphics(prefs))) {
     let alive = false;
     try { process.kill(record.pid,0); alive = true; } catch {}
     if (!alive) {
@@ -145,4 +167,5 @@ function recovery(root, prefs, defaults, enabled) {
     if (enabled) { store({last:selected,fallback,trial:selected,pid:owner}); confirmed=false; }
   }};
 }
-module.exports = {backends,identify,runProbe,probeInstalled,describe,displayInfo,recovery,nvidiaSensors,parseNvidiaSensors};
+module.exports = {backends,identify,runProbe,probeInstalled,describe,displayInfo,recovery,nvidiaSensors,parseNvidiaSensors,
+  adapterKey,parseAdapters,startupAdapters,listAdapters,configureAdapter};

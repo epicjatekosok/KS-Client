@@ -30,9 +30,9 @@ async function benchmark() {
   for(const hz of [125,250,500,1000,2000,4000]){
     const caps=hz===1000 || hz===4000 ? [0,180,280,360,600] : [0,180];
     for(const cap of caps){
-      const versions=cap===180?['1.0.78','1.0.77']:['1.0.77','1.0.78'];
+      const versions=cap===180?['1.0.79','1.0.78']:['1.0.78','1.0.79'];
       for(const version of versions){
-        const baseline=version==='1.0.77';
+        const baseline=version==='1.0.78';
         useBaseline=baseline;
         const preload=baseline ? path.join(__dirname,'baseline-preload.cjs') : path.join(appDir,'preload.cjs');
         win=new BrowserWindow({width:800,height:580,show:true,webPreferences:{session:local,sandbox:true,preload}});
@@ -140,11 +140,11 @@ async function benchmark() {
   }
   assert.equal(rows.length,36);
   for(const cap of [180,280,360,600]){
-    const before=rows.find(row=>row.version==='1.0.77'&&row.cap===cap&&row.targetHz===1000);
-    const after=rows.find(row=>row.version==='1.0.78'&&row.cap===cap&&row.targetHz===1000);
-    const capacity=rows.find(row=>row.version==='1.0.78'&&row.cap===0&&row.targetHz===1000).fps;
-    const high=rows.find(row=>row.version==='1.0.78' && row.cap===cap && row.targetHz===4000);
-    const highCapacity=rows.find(row=>row.version==='1.0.78' && !row.cap && row.targetHz===4000).fps;
+    const before=rows.find(row=>row.version==='1.0.78'&&row.cap===cap&&row.targetHz===1000);
+    const after=rows.find(row=>row.version==='1.0.79'&&row.cap===cap&&row.targetHz===1000);
+    const capacity=rows.find(row=>row.version==='1.0.79'&&row.cap===0&&row.targetHz===1000).fps;
+    const high=rows.find(row=>row.version==='1.0.79' && row.cap===cap && row.targetHz===4000);
+    const highCapacity=rows.find(row=>row.version==='1.0.79' && !row.cap && row.targetHz===4000).fps;
     assert(high.fps>=.8*Math.min(cap,after.fps,highCapacity),'High-rate throughput lost under motion '+JSON.stringify({high,after,highCapacity}));
     assert(after.fps>=.88*Math.min(before.fps,cap,capacity),'Capped throughput lost under pointer motion '+JSON.stringify({before,after}));
     assert(after.p95<=Math.max(1000/cap*1.9,before.p95*1.5),'High frame-time tail under pointer motion '+JSON.stringify({before,after}));

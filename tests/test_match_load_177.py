@@ -120,7 +120,7 @@ if __name__ == '__main__':
                     finally:
                         client.close()
                     row['periodicRead'] = periodic
-                    row.update(revision='177' if source==previous else '178', cpus=len(cpus), slowdown=slowdown, heapLimitMB=heap)
+                    row.update(revision='178' if source==previous else '179', cpus=len(cpus), slowdown=slowdown, heapLimitMB=heap)
                     print('KSBENCH', json.dumps(row), flush=True)
                     assert row['intervals']>60 and row['checks']>0 and row['uploads']>=row['changed']
                     if source==root:

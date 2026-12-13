@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.78 – Electron unified game overlay. */
+/* KS Client Beta 1.0.79 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.78';
+  const CLIENT_VERSION='1.0.79';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -140,6 +140,13 @@
   const qualityKeys=new Set([...Object.keys(qualityPacing),
     ...Object.values(graphicsProfiles).flatMap(profile=>Object.keys(profile.settings))]);
   const previousSettings=stored();
+  // Check before migrations write defaults. Existing installs never get a new preset.
+  const offerKey='ksclient.first-graphics';
+  let canOfferProfile=false,profileRequested=false;
+  try {
+    const seen=localStorage.getItem(offerKey);
+    canOfferProfile=isGamePage && (seen==='pending' || (seen===null && localStorage.getItem(KEY)===null));
+  } catch {}
   let state={...defaults,...previousSettings};
   // Keep the unaccelerated preference from 1.0.73 without its timing override.
   if(state.lookInputMode==='raw4k'){
@@ -590,6 +597,30 @@
       background: rgba(0,0,0,.70); backdrop-filter: none;
     }
     #ks-dimmer::backdrop {background:transparent;}
+    #ks-first-graphics {
+      pointer-events:auto;width:min(840px,94vw);max-width:94vw;max-height:92vh;margin:auto;
+      box-sizing:border-box;overflow:auto;overscroll-behavior:contain;color:#f6f7fa;background:#12141b;
+      border:1px solid #363942;border-radius:20px;padding:clamp(16px,3vw,32px);text-align:left;
+      box-shadow:0 24px 80px #0009;scrollbar-width:thin;color-scheme:dark;
+    }
+    #ks-first-graphics::backdrop {background:rgba(5,6,9,.82);pointer-events:auto;}
+    #ks-first-graphics header {display:flex;align-items:center;justify-content:space-between;gap:14px;}
+    #ks-first-graphics small {color:var(--ks-accent);font-weight:800;letter-spacing:2px;}
+    #ks-first-title {font-size:clamp(20px,3vw,29px);line-height:1.2;margin:4px 0 0;}
+    #ks-first-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:22px;}
+    #ks-first-graphics button {font:inherit;cursor:pointer;background:#20232d;color:inherit;border:1px solid #393c47;
+      border-radius:12px;padding:9px 14px;min-height:40px;}
+    #ks-first-graphics button:hover,#ks-first-graphics button:focus-visible {
+      outline:2px solid var(--ks-accent);outline-offset:1px;background:#282c37;}
+    #ks-first-graphics [data-first-profile] {display:flex;flex-direction:column;align-items:flex-start;text-align:left;
+      gap:6px;padding:18px;line-height:1.45;overflow-wrap:anywhere;}
+    #ks-first-options strong {font-size:19px;line-height:1.2;}
+    #ks-first-options b {color:var(--ks-accent);font-size:14px;}
+    #ks-first-options span {color:#ced1db;font-size:14px;}
+    @media(max-width:650px){#ks-first-options {grid-template-columns:1fr;}}
+    #ks-panel #ks-adapter-row .ks-row {display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:8px;}
+    #ks-panel #ks-adapter-row .ks-select-shell {width:100%;min-width:0;max-width:100%;}
+    #ks-adapter-row .ks-hint {overflow-wrap:anywhere;}
     #ks-dimmer.visible { display: flex; align-items: center; justify-content: center; }
     #ks-panel {
       width: min(980px, calc(100vw - 46px)); max-height: min(820px, calc(100vh - 46px));
@@ -1245,7 +1276,7 @@
     }
     #ks-foot-actions {display:flex;align-items:center;gap:14px;margin-inline-start:auto;}
     #ks-autosave-status {font-size:11px;color:#a0a2ae;margin-right:6px;}
-    #ks-panel #ks-reset-main {width:100%;margin-top:7px;min-height:36px;white-space:normal;}
+    #ks-panel :is(#ks-bug-report,#ks-reset-main) {width:100%;margin-top:7px;min-height:36px;white-space:normal;}
     #ks-panel #ks-cancel {min-width:150px;min-height:48px;font-size:14px;}
     #ks-panel #ks-apply {min-width:177px;min-height:48px;font-size:14px;}
     #ks-discord-quick {
@@ -1302,7 +1333,7 @@
       #ks-body .ks-graphic-preset-grid {gap:8px;}
       #ks-body .ks-graphic-preset {min-height:112px;}
       #ks-body .ks-preset-landscape {height:65px;}
-      #ks-panel #ks-reset-main {min-height:40px;}
+      #ks-panel :is(#ks-bug-report,#ks-reset-main) {min-height:40px;}
       #ks-panel #ks-cancel,#ks-panel #ks-apply {min-width:95px;}
       #ks-autosave-status {display:none;}
     }
@@ -1332,7 +1363,7 @@
       #ks-body .ks-card {padding:8px 12px;}
       #ks-body .ks-row {flex-wrap:wrap;}
       #ks-foot {min-height:65px;padding:8px 12px;gap:6px;}
-      #ks-panel #ks-reset-main {min-height:32px;padding:5px 8px;font-size:10px;}
+      #ks-panel :is(#ks-bug-report,#ks-reset-main) {min-height:32px;padding:5px 8px;font-size:10px;}
       #ks-foot-actions {gap:6px;}
       #ks-panel #ks-cancel,#ks-panel #ks-apply {min-width:65px;min-height:35px;padding:5px 9px;font-size:11px;}
     }
@@ -1480,6 +1511,11 @@
       <button type="button" id="ks-discord-quick" class="ks-quick-btn" aria-label="Open KS Client Discord in default browser">KS Discord</button>
     </div>
     <div id="ks-community-status" role="status" aria-live="polite" hidden></div>
+    <dialog id="ks-first-graphics" aria-labelledby="ks-first-title">
+      <header><div><small>KS CLIENT</small><h2 id="ks-first-title"></h2></div>
+        <button type="button" id="ks-first-skip" autofocus></button></header>
+      <div id="ks-first-options"></div><div role="status" id="ks-first-error"></div>
+    </dialog>
     <dialog id="ks-dimmer" aria-label="KS Client Settings"><div id="ks-panel">
       <div id="ks-top">
         <div id="ks-brand"><img id="ks-brand-icon" alt="KS Client Logo"><span id="ks-brand-rule"></span><div id="ks-brand-copy"><div id="ks-brand-main">Settings</div><div id="ks-brand-sub">Customize your game experience</div></div></div>
@@ -1542,7 +1578,8 @@
     pt:'Português',it:'Italiano',ru:'Русский',zh:'简体中文',ja:'日本語',
     hi:'हिन्दी',bn:'বাংলা',id:'Bahasa Indonesia',ko:'한국어',tr:'Türkçe'
   };
-  let browserPrefs = { gpu:'enabled', angle:'default', devTools:false, contextMenu:false, uncapFps:false, fullscreenOnStartup:true };
+  let graphicsAdapters=[];
+  let browserPrefs = { gpu:'enabled', adapter:'default', angle:'default', devTools:false, contextMenu:false, uncapFps:false, fullscreenOnStartup:true };
   let browserActive = { ...browserPrefs };
   let browserPrefsLoaded = false;
   let browserPendingRestart = false;
@@ -1579,7 +1616,20 @@
   let browserWebGL = { webgl:'Not tested', webgl2:'Not tested', renderer:'Not checked', compositing:'Not accessible from WebGL' };
   const browserGroups = new Set(['Browser Graphics','Browser GPU Info','Display']);
   function browserSelect(label, description, key, options) {
-    return `<div class="ks-row"><div><div class="ks-label">${label}</div><div class="ks-desc">${description}</div></div><select class="ks-input" data-browser="${key}" ${!browserPrefsLoaded?'disabled':''}>${options.map(o=>`<option value="${esc(o.value)}" ${o.disabled?'disabled':''} ${browserPrefs[key]===o.value?'selected':''}>${o.label}</option>`).join('')}</select></div>`;
+    return `<div class="ks-row"><div><div class="ks-label">${label}</div><div class="ks-desc">${description}</div></div><select class="ks-input" data-browser="${key}" ${!browserPrefsLoaded?'disabled':''}>${options.map(o=>`<option value="${esc(o.value)}" ${o.disabled?'disabled':''} ${browserPrefs[key]===o.value?'selected':''}>${esc(o.label)}</option>`).join('')}</select></div>`;
+  }
+  function adapterSelector(){
+    const choices=[{value:'default',label:L('Automatic – Recommended')}];
+    const current=graphicsAdapters.find(d=>d.id===browserPrefs.adapter);
+    for(const device of graphicsAdapters){
+      const kind=device.kind==='integrated'?'Integrated':device.kind==='dedicated'?'Dedicated':'';
+      const index=graphicsAdapters.filter(d=>d.name===device.name).length>1 ? ' #'+(graphicsAdapters.indexOf(device)+1) : '';
+      choices.push({value:device.id,label:device.name+index+(kind?' · '+L(kind):'')});
+    }
+    if(!current && browserPrefs.adapter!=='default')choices.push({value:browserPrefs.adapter,label:L('Unavailable')+' · '+L('Automatic'),disabled:true});
+    const software=browserPrefs.gpu==='disabled'||browserPrefs.angle==='software';
+    return '<div id="ks-adapter-row">'+browserSelect('Graphics card','Automatic keeps your current GPU preference. Restart KS Client after switching.','adapter',choices)+
+      (software?'<p class="ks-hint">'+esc(L('Hardware acceleration required.'))+'</p>':'')+'</div>';
   }
   function browserCheckbox(label, description, key) {
     return `<div class="ks-row"><div><div class="ks-label">${label}</div><div class="ks-desc">${description}</div></div><input type="checkbox" data-browser="${key}" ${browserPrefs[key]?'checked':''} ${!browserPrefsLoaded?'disabled':''} aria-label="${label}"></div>`;
@@ -2622,6 +2672,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.79',en:["Choose a GPU by name in Graphics → Browser Settings.", "Pick a graphics preset on first launch.", "Bug report opens KS Discord."],hu:[]},
     {v:'Beta 1.0.78',en:["The FPS limiter leaves the game thread free to process input and network events between frames. Menu previews can no longer pause a shared match callback.","Reduced idle CPU use in the lobby and menus. KS settings reclaim focus over game dialogs and can be closed from the search field."],hu:[]},
     {v:'Beta 1.0.77',en:["Matches skip unchanged data texture uploads and pause covered previews while the game captures the mouse.", "Adaptive resolution avoids redundant resizes and tests a further step sooner if 720p helps but remains slow.", "Fixed FPS pacing accounts for time spent reaching Electron. Mouse timing includes the final movement in each sample."],hu:[]},
     {v:'Beta 1.0.76',en:["Adaptive resolution responds sooner to sustained low FPS. Spatial audio skips repeated updates while stationary.", "Mouse input now reaches capped frames sooner. Diagnostics show how recent the movement is at draw time.", "Setup and Portable ask you to review the KS Client license once per license version. You can reopen it in Settings under Other."],hu:[]},
@@ -3630,6 +3681,7 @@
       case 'Browser Graphics':
         return title('Chromium / Electron Graphics', 'Chrome flags are applied to the embedded Electron process, not your installed Google Chrome.') +
           `<div class="ks-settings-columns ks-related-groups" id="ks-browser-columns"><div class="ks-card"><h3 class="ks-section-heading">GPU hardware acceleration</h3>`+
+          adapterSelector()+
           browserSelect('GPU hardware acceleration','Disable GPU acceleration only to troubleshoot rendering defects; Kirka.io 3D can become slow or stop working.','gpu',[
             {value:'enabled',label:'Enabled (recommended)'},{value:'disabled',label:'Disabled (compatibility test)'}])+
           `<p class="ks-hint">chrome://settings/system — the equivalent settings for this embedded runtime are here.</p></div>`+
@@ -4103,10 +4155,12 @@
         <label id="ks-language-label" for="ks-language"></label>
         <select class="ks-input" id="ks-language" data-setting="language">${Object.entries(languageNames).map(([value,label])=>
           `<option value="${value}" lang="${value}">${esc(label)}</option>`).join('')}</select>
-        </div><button type="button" id="ks-reset-main" class="ks-btn danger"></button><div class="ks-sidebar-foot">KS CLIENT <span>${esc(CLIENT_LABEL.toUpperCase())}</span>
+        </div><button type="button" id="ks-bug-report" class="ks-btn"></button>
+        <button type="button" id="ks-reset-main" class="ks-btn danger"></button><div class="ks-sidebar-foot">KS CLIENT <span>${esc(CLIENT_LABEL.toUpperCase())}</span>
         <div id="ks-sidebar-shortcuts" style="opacity:.7;margin-top:5px"></div></div>`;
     }
     $('ks-language-label').textContent=L('Display language');
+    $('ks-bug-report').textContent=L('Bug report');
     $('ks-language').value=Object.hasOwn(languageNames,state.language)?state.language:'en';
     $('ks-sidebar-shortcuts').textContent=[keys().Settings,L('Right Shift')].filter(Boolean).join(' / ')+' · '+L('Settings')+'   '+(keys().HUD||'—')+' · HUD';
   }
@@ -4262,7 +4316,7 @@
     });
     $('ks-dimmer').appendChild(popup);
     const r=trigger.getBoundingClientRect();
-    const maxWidth=Math.max(165,Math.min(310,window.innerWidth-26));
+    const maxWidth=Math.max(165,Math.min(select.dataset.browser==='adapter'?550:310,window.innerWidth-26));
     const width=Math.min(maxWidth,Math.max(r.width,215));
     const height=Math.min(275,popup.scrollHeight+12);
     const below=window.innerHeight-r.bottom-14,above=r.top-14;
@@ -4970,6 +5024,50 @@
     state.qualityProfile=name;
     save();applySelectedResolution();applyGameTarget();apply();renderTab();
   }
+  function offerGraphicsProfile(){
+    if(!canOfferProfile)return;
+    if(!profileRequested){
+      try { localStorage.setItem(offerKey,'pending'); } catch {return;}
+      profileRequested=true;
+    }
+    const dialog=$('ks-first-graphics');
+    if(dialog.open || open || !browserPrefsLoaded || document.pointerLockElement ||
+      /^\/games(?:\/|$)/.test(location.pathname) || window.__KS_GAME_RUNTIME__?.scene==='match')return;
+    const audience={
+      Performance:'For older PCs and players who prioritize FPS',
+      Balanced:'For everyday play on mid-range PCs',
+      High:'For powerful GPUs and detailed visuals',
+      Custom:'For players who prefer manual settings'
+    };
+    const details={
+      Performance:'720p, uncapped match FPS, minimal effects and reduced menu rendering.',
+      Custom:'Keep the current settings and adjust each option yourself.'
+    };
+    $('ks-first-title').textContent=L('Choose a graphics preset');
+    $('ks-first-skip').textContent=L('Skip');
+    $('ks-first-options').innerHTML=Object.entries(graphicsProfiles).map(([name,profile])=>
+      `<button type="button" data-first-profile="${name}"><strong>${esc(L(name))}</strong><b>${esc(L(audience[name]))}</b><span>${esc(L(details[name]||profile.description))}</span></button>`).join('');
+    dialog.showModal();
+  }
+  function finishGraphicsOffer(name){
+    if(name){
+      applyGraphicsProfile(name);
+      if(!save()){
+        $('ks-first-error').textContent=L('Could not save settings. Try again.');
+        return;
+      }
+    }
+    canOfferProfile=profileRequested=false;
+    try{localStorage.setItem(offerKey,'done');}catch{}
+    $('ks-first-graphics').close();
+    if(name && name!=='Custom' && (browserPendingRestart || graphicsReloadNeeded()))requestBrowserRestart();
+  }
+  $('ks-first-options').addEventListener('click',event=>{
+    const button=event.target.closest('[data-first-profile]');
+    if(button)finishGraphicsOffer(button.dataset.firstProfile);
+  });
+  $('ks-first-skip').addEventListener('click',()=>finishGraphicsOffer());
+  $('ks-first-graphics').addEventListener('cancel',e=>{e.preventDefault();finishGraphicsOffer();});
   function markCustomGraphics(){
     if(state.qualityProfile==='Custom')return;
     state.qualityProfile='Custom';
@@ -5374,6 +5472,7 @@
     settingsSnapshot=null;save();show(false);
   });
   $('ks-sidebar-bottom').addEventListener('click',e=>{
+    if(e.target.closest('#ks-bug-report'))openCommunity();
     if(e.target.closest('#ks-reset-main')){updateShellLanguage();$('ks-reset-dialog').showModal();}
   });
   $('ks-reset-cancel').addEventListener('click',()=>$('ks-reset-dialog').close());
@@ -5750,6 +5849,11 @@
   $('ks-body').addEventListener('click',e=>{const b=e.target.closest('[data-bind]');if(b){recording=b; b.textContent='Press keys…';}});
   window.addEventListener('keydown',e=>{
     if(!e.isTrusted||e.isComposing||e.metaKey)return;
+    if($('ks-first-graphics').open){
+      if(e.key==='Escape'){e.preventDefault();finishGraphicsOffer();}
+      e.stopImmediatePropagation();
+      return;
+    }
     if($('ks-reset-dialog').open){
       if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();$('ks-reset-dialog').close();}
       return;
@@ -6015,6 +6119,7 @@
     const matchRoute=/^\/games(?:\/|$)/.test(location.pathname);
     const locked=!!document.pointerLockElement;
     const playing=matchRoute || scene==='match' || locked;
+    if(profileRequested && !playing)offerGraphicsProfile();
     if(isGamePage && playing!==reportedMatch && notify('match-activity',{playing}))reportedMatch=playing;
     // Vue swaps .interface and #view asynchronously. Keep the ceiling through
     // an empty loading shell, including same-scene remounts and new Hub routes.
@@ -6147,7 +6252,7 @@
       ...(state.communityThemes||[]).map(parseTheme).filter(Boolean).map(t=>({name:t.name,kind:'shared',author:t.author,version:t.version,accent:t.colors.customAccent}))];
   }
   window.__KS_CLIENT__ = {
-    galleryThemes,openCommunity,
+    galleryThemes,openCommunity,offerGraphicsProfile,
     settingsAppearance(){
       const prefs=visualsEnabled()?state:defaults;
       return {logo:$('ks-brand-icon').getAttribute('src'),theme:resolvedPalette(prefs),
@@ -6213,10 +6318,11 @@
     setDisplayInfo: info=>{
       monitorInfo=info;window.__KS_FRAME_PACER__?.setRefreshRate?.(currentHz());applyGameTarget();syncFixedMode();
     },
-    setBrowserConfig: (desired,active,needsRestart,status,backends) => {
+    setBrowserConfig: (desired,active,needsRestart,status,backends,adapters) => {
+      if(Array.isArray(adapters))graphicsAdapters=adapters;
       if(Array.isArray(backends))availableBackends=backends;
       if (desired && ['enabled','disabled'].includes(desired.gpu) && ['default','d3d11','d3d11on12','opengl','vulkan','software'].includes(desired.angle)) {
-        browserPrefs={gpu:desired.gpu,angle:desired.angle,devTools:!!desired.devTools,
+        browserPrefs={gpu:desired.gpu,angle:desired.angle,adapter:desired.adapter||'default',devTools:!!desired.devTools,
           contextMenu:!!desired.contextMenu,uncapFps:!!desired.uncapFps,fullscreenOnStartup:desired.fullscreenOnStartup!==false};
         const fullscreenToggle=shadow.querySelector('[data-browser="fullscreenOnStartup"]');
         if(fullscreenToggle){fullscreenToggle.checked=browserPrefs.fullscreenOnStartup;fullscreenToggle.disabled=false;}
