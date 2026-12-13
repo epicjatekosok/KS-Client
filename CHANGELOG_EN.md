@@ -4,6 +4,7 @@
 
 - Skip byte-identical 8×8 floating-point data uploads on the game canvas and pause covered previews during pointer lock.
 - Avoid overlapping resolution calibration. Adaptive can try 540p sooner after a useful but still slow 720p trial.
+- Track unfinished software rendering on game-sized canvases and release completion markers when animation stops.
 - Account for Electron message time when pacing fixed FPS. Count the last movement in mouse timing even if several reports arrived in one frame.
 - Keep manual FPS choices separate from graphics presets.
 

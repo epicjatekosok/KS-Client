@@ -311,6 +311,10 @@ assert(p.getStats().gpuYields>healthyLarge);
 assert(fences-deleted<=3);
 win.cancelAnimationFrame(pending);
 assert.equal(fences,deleted);
+timeout=false;
+win.requestAnimationFrame(()=>{});
+advance(1,180);
+assert.equal(fences,deleted,'a naturally completed animation must release its marker');
 p.trackGameContext(null);
 assert.equal(raf.size+timers.size,0);
 

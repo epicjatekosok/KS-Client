@@ -446,6 +446,7 @@
     delivering = false;
     if (!hasRequests()) {
       deadline = null;
+      if(probe || pendingGPU.length)resetQueueGuard();
       if (paint !== null || timer !== null || taskPending) cancel();
     } else {
       schedule();

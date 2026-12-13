@@ -67,6 +67,11 @@ with sync_playwright() as p:
   assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).qualityProfile")=='High'
   page.evaluate('window.__KS_CLIENT__.open()')
   page.locator('[data-group="Display"]').click()
+  # Monitor sync and unlimited both store the numeric cap as zero.
+  # Changing just the mode must still detach the saved quality preset.
+  page.locator('select[data-setting="fpsLimit"]').evaluate('el => {el.value="unlimited"; el.dispatchEvent(new Event("change",{bubbles:true}));}')
+  saved=page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha'))")
+  assert (saved['qualityProfile'],saved['fpsMode'],saved['fpsLimit'])==('Custom','fixed',0)
   page.locator('select[data-setting="gameResolution"]').evaluate('el => {el.value="1440"; el.dispatchEvent(new Event("change",{bubbles:true}));}')
   page.locator('[data-group="Graphics"]').click()
   page.locator('[data-preset="Performance"]').click()
