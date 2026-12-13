@@ -9,6 +9,8 @@ Az előző korlátozó késő képkocka után szinkron hívásokkal várhatott a
 
 Feloldott Chromium-korlát és beállított meccs-FPS mellett a kliens a bemeneti eseményekhez igazítja a megjelenítő munkáját. A korábbi tesztváltozat folyamatos láthatatlan animációját megszüntettük. 60 FPS felett egy megkésett böngészős képkocka két további megjelenítőfrissítést kérhet. A korlátlan mód nem kapott új FPS-határt.
 
+Ez a működés a szoftveres WebGL-rajzolásra is kiterjed. Egy Windows WARP-próbában, szimulált egérmozgás mellett a korábbi 1.0.78-as tesztváltozat 180, 280 és 360 FPS-es cél esetén egyaránt körülbelül 55 FPS-re esett vissza. A javított változat ugyanebben a jelenetben mindhárom célértéket elérte. A tényleges sebesség a processzortól és a jelenet összetettségétől is függ.
+
 Ilyen korlátozott meccsben az életerő- és állóképességsáv azonnal a játék aktuális értékét mutatja. A rövid értesítések és a sebzésjelző animációja a játék képkockáihoz igazodik. A kliens így kevesebbet dolgozik két rajzolás között. Az egér adatait, a mozgást és a találatok feldolgozását nem módosítja.
 
 Az 1.0.77-ben egy takart előnézet és a játék által közösen használt frissítőfüggvény leállhatott. Ezt külön teszt reprodukálta. Amíg a játék rögzíti az egeret, a kliens a meccs összes frissítését átengedi.

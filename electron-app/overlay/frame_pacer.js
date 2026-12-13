@@ -215,7 +215,7 @@
   // leave a no-damage frame waiting ~17 ms. Invalidate an empty, offscreen
   // transform on input instead of spinning an unlimited compositor animation.
   // No event is consumed, changed, queued or re-dispatched to the game.
-  let tickLayer = null, inputStep = 0, software = false;
+  let tickLayer = null, inputStep = 0;
   const inputEvents = ['pointerrawupdate','mousemove','pointerdown','pointerup','keydown','keyup'];
   const transforms = Array.from({length:31},(_,i)=>'translateX('+i+'px)');
   function inputTick() {
@@ -284,7 +284,10 @@
     noticeFallback = notices.size ? setTimeout(releaseNotices,150) : null;
   }
   function syncCompositorTicks() {
-    const needed = !synced && !software && !gameGL && effectiveCap > 0 &&
+    // Software WebGL still uses Chromium's compositor. Without input damage
+    // a capped match can fall back to ~19 ms per paint on WARP. The software
+    // queue guard above is independent and only runs on uncapped draws.
+    const needed = !synced && effectiveCap > 0 &&
       !activityLimit && !menuLimited && document.pointerLockElement &&
       !document.hidden && document.hasFocus?.() && document.body &&
       typeof window.__KS_FRAME_CLOCK__?.wake === 'function';
@@ -535,8 +538,8 @@
       if (tickLayer && el?.getRootNode?.().host?.id === 'ks-client-root') paceNotice(el,effect);
     },
     setLimit(n) { if (!valid(n)) return false; if (n !== target) { target = n; reset(); } return true; },
-    setDisplaySync(value, useSoftware = false) {
-      if (synced !== value || software !== useSoftware) { synced = value; software = useSoftware; reset(); }
+    setDisplaySync(value) {
+      if (synced !== value) { synced = value; reset(); }
     },
     setRefreshRate(hz) { if (valid(hz) && hz !== refresh) { refresh = hz; reset(); } },
     setActivityLimit(n) { startupLobby=false; if (valid(n) && n !== activityLimit) { activityLimit = n; reset(); } },

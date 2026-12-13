@@ -6221,7 +6221,7 @@
         const fullscreenToggle=shadow.querySelector('[data-browser="fullscreenOnStartup"]');
         if(fullscreenToggle){fullscreenToggle.checked=browserPrefs.fullscreenOnStartup;fullscreenToggle.disabled=false;}
         browserActive=active||browserPrefs;
-        window.__KS_FRAME_PACER__?.setDisplaySync?.(active?.uncapFps===false,browserActive.angle==='software');
+        window.__KS_FRAME_PACER__?.setDisplaySync?.(active?.uncapFps===false);
         browserPrefsLoaded=true;
         if(advancedQualityBrowser!==undefined){
           const uncap=advancedQualityBrowser;advancedQualityBrowser=undefined;setQualityBrowser(uncap);

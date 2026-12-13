@@ -11,6 +11,8 @@ After a late frame, the previous limiter could repeatedly wait for the next draw
 
 With Chromium unlocked and a match limit set, input now requests compositor work only when needed. A late native draw above 60 FPS can request two compositor updates. This replaces the continuous invisible animation used by an earlier test build. Unlimited mode has no new FPS cap.
 
+The same input handling now applies to software WebGL. In a Windows WARP test with generated mouse movement, an earlier 1.0.78 candidate dropped to about 55 FPS at 180, 280 and 360 FPS targets. The corrected build reached all three targets in that scene. Actual throughput still depends on the CPU and scene complexity.
+
 Health and stamina bars show the current fill immediately on that capped path. Short notification and damage effects update alongside scheduled game paints. This reduces extra work between frames without changing input, movement or how the server processes a hit.
 
 A separate regression test reproduced a case in which a covered menu preview stopped a callback shared with the game in 1.0.77. Preview throttling now stays out of the match while the game holds pointer lock.

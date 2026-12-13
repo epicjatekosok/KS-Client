@@ -171,8 +171,31 @@ with sync_playwright() as pw, pw.chromium.launch() as browser:
         if(count()!==1)return false;
       }
       pacer.setLimit(0);if(count() || duration()!=='0.6s')return false;
-      pacer.setLimit(280);pacer.setDisplaySync(false,true);if(count())return false;
-      pacer.setDisplaySync(false);lock(null);return !count();
+      // A software WebGL context needs the same passive input updates under
+      // a cap. No persistent animation or ticks in menus or unlimited mode.
+      const softwareGL={canvas:game,fenceSync(){},clientWaitSync(){}};
+      pacer.trackGameContext(softwareGL);
+      for(const cap of [60,180,280,360,600]){
+        pacer.setLimit(cap);
+        const tick=document.querySelector('[data-ks-input-tick]');
+        if(count()!==1 || tick.getAnimations().length)return false;
+        const previous=tick.style.transform;
+        document.dispatchEvent(new MouseEvent('mousemove'));
+        if(tick.style.transform===previous)return false;
+        pacer.setDisplaySync(true);
+        if(count())return false;
+        pacer.setDisplaySync(false);
+        pacer.setMenuLimited(true,20);
+        if(count())return false;
+        pacer.setMenuLimited(false);
+        if(count()!==1)return false;
+        pacer.setLimit(0);
+        if(count())return false;
+      }
+      pacer.setLimit(280);
+      lock(null);
+      pacer.trackGameContext(null);
+      return !count();
     }""")
     page.route('https://www.youtube.com/**', lambda route: route.fulfill(content_type='text/html', body='fixture'))
     page.add_script_tag(path=scripts / 'kirka_menu_scope.js')
