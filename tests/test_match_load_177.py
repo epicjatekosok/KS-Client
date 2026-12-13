@@ -8,7 +8,7 @@ import time
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
-scene = """async () => {
+scene = """async periodicRead => {
     const pacer=window.__KS_FRAME_PACER__;
     pacer.setDisplaySync(false);
     pacer.setLimit(0);
@@ -50,14 +50,15 @@ scene = """async () => {
           gl.texImage2D(t,0,gl.RGBA32F,8,8,0,gl.RGBA,gl.FLOAT,a);
           gl.drawArrays(gl.TRIANGLES,0,3);
           // Read infrequently at changing phases of the upload cycle.
-          if(frame%53===0){
+          const done=last && last-first>=12000;
+          if(!frame || (periodicRead && frame%53===0) || done){
             gl.readPixels(20,20,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
             if(gl.isContextLost() || gl.getError() || Math.abs(pixel[0]-255*value)>1 || pixel[1]<126)
               throw Error('Lost context, stale texture or black frame at '+frame);
             if(last)checks++;
           }
           if((frame++%4)===0)score.textContent=String(frame%60);
-          if(last && last-first>=12000)resolve();else requestAnimationFrame(draw);
+          if(done)resolve();else requestAnimationFrame(draw);
         }catch(e){reject(e);}
       }
       requestAnimationFrame(draw);
@@ -71,7 +72,7 @@ scene = """async () => {
 }"""
 
 
-def measure(browser, source, throttle):
+def measure(browser, source, throttle, periodic):
     page = browser.new_page()
     page.route('**/*', lambda route: route.fulfill(content_type='text/html',
         body='<canvas id="game" width="1280" height="720"></canvas><b id="score"></b>'))
@@ -89,7 +90,7 @@ def measure(browser, source, throttle):
     cdp.send('Emulation.setCPUThrottlingRate', {'rate': throttle})
     cdp.send('Performance.enable')
     start = time.monotonic()
-    result = page.evaluate(scene)
+    result = page.evaluate(scene, periodic)
     wall = time.monotonic() - start
     metrics = {m['name']:m['value'] for m in cdp.send('Performance.getMetrics')['metrics']}
     result['mainTaskPct'] = 100*metrics['TaskDuration']/wall
@@ -107,8 +108,10 @@ if __name__ == '__main__':
             with sync_playwright() as pw:
                 client = pw.chromium.launch(args=['--use-angle=swiftshader','--enable-unsafe-swiftshader',
                     '--disable-frame-rate-limit', '--enable-precise-memory-info', f'--js-flags=--max-old-space-size={heap}'])
-                for source in (previous, root, root, previous):
-                    row = measure(client, source, slowdown)
+                for source, periodic in [(previous, True), (root, True), (root, True), (previous, True),
+                                         (previous, False), (root, False)]:
+                    row = measure(client, source, slowdown, periodic)
+                    row['periodicRead'] = periodic
                     row.update(revision='176' if source==previous else '177', cpus=len(cpus), slowdown=slowdown, heapLimitMB=heap)
                     print('KSBENCH', json.dumps(row), flush=True)
                     assert row['intervals']>60 and row['checks']>0 and row['uploads']>=row['changed']

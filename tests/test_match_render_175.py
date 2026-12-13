@@ -63,6 +63,25 @@ with sync_playwright() as pw:
       put(gl,data);
       preview.bindTexture(preview.TEXTURE_2D,preview.createTexture());
       put(preview,data);put(preview,data);
+      if(calls[0]!==7 || calls[1]!==3)throw Error('Storage reset or preview isolation failed');
+      const slice=new Float32Array(new ArrayBuffer(2048),128,256);
+      put(gl,slice);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+      put(gl,slice);
+      if(calls[0]!==8 || calls[1]!==3)throw Error('Repeated unpack state reset the cache');
+      slice[255]=-0;
+      put(gl,slice);
+      if(calls[1]!==4)throw Error('Sign bit change ignored');
+      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS,1);
+      put(gl,slice);
+      if(gl.getError()!==gl.INVALID_OPERATION)throw Error('Invalid subview was silently accepted');
+      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS,0);
+      put(gl,slice);
+      const fb2=gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER,fb2);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,b,0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      put(gl,slice);put(gl,slice);
       if(gl.getError() || preview.getError())throw Error('Invalid upload');
       listener.setPosition(0,0,0);
       lock(game);
@@ -85,7 +104,7 @@ with sync_playwright() as pw:
       game.addEventListener('webglcontextrestored',()=>events.push('rebuilt'));
       return calls;
     }""")
-    assert result==[7,3],result
+    assert result==[12,4],result
     page.evaluate('lose.loseContext()')
     page.wait_for_function("events.includes('game-context-lost')")
     page.wait_for_timeout(300)

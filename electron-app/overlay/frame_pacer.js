@@ -92,8 +92,9 @@
         // for a whole batch would deliver alternating fast and slow frames.
         const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
         if(!fence){resetQueueGuard();return false;}
-        pendingGPU.push({fence,at:ts});
-        gl.flush();
+        // The game is about to submit a real frame. Chromium flushes these
+        // commands together, without splitting the command buffer per marker.
+        pendingGPU.push({fence,waitingSince:null});
         return softwareBusy(gl,ts);
       }catch(_){trackGameContext(null);return false;}
     }
@@ -144,9 +145,14 @@
     if(pendingGPU.length<3)return false;
     const entry=pendingGPU[0];
     const status=gl.clientWaitSync(entry.fence,0,0);
-    if(status===gl.TIMEOUT_EXPIRED && now-entry.at<96){
-      backlogUntil=now+2500;
-      return true;
+    if(status===gl.TIMEOUT_EXPIRED){
+      // On a slow device the marker can already be several frame times old
+      // when we first check it. Bound only time spent waiting on the marker.
+      entry.waitingSince??=now;
+      if(now-entry.waitingSince<96){
+        backlogUntil=now+2500;
+        return true;
+      }
     }
     if(status===gl.WAIT_FAILED || status===gl.TIMEOUT_EXPIRED){
       resetQueueGuard();
@@ -197,6 +203,7 @@
   function cancel() {
     if (paint !== null) nativeCancel(paint);
     if (timer !== null) clearTimeout(timer);
+    if(pendingGPU.length)clearPendingGPU();
     paint = timer = null;
     taskPending = false;
     wakeGeneration++;
