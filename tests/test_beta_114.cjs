@@ -271,6 +271,16 @@ const at=deliveries;
 advance(120,2000);
 assert.equal(deliveries-at,120);
 assert.equal(p.getStats().gpuYields,healthy);
+// A backlogged software renderer can also stall below the burst threshold.
+p.trackGameContext(mockGL);
+timeout=true;
+advance(12,180);
+advance(1,12);
+advance(10,180);
+assert(p.getStats().gpuYields>healthy);
+const stalled=deliveries;
+advance(50,180);
+assert(deliveries>stalled,'an unsignalled fence must eventually release the frame');
 p.setLimit(180);
 assert.equal(fences,deleted);
 advance(300,2000);

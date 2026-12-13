@@ -43,6 +43,7 @@
   let gameGL=null,probe=null,probeAt=0,probeFrame=0,nextProbe=0,gpuYields=0;
   let lockedGame=false,tightUntil=0;
   let burstStart=null,burstFrames=0,guardUntil=0;
+  let quickFrames=0,backlogUntil=0;
   function discardProbe(){
     if(probe){
       try{gameGL?.deref()?.deleteSync(probe);}catch(_){}
@@ -53,7 +54,7 @@
   function resetQueueGuard(){
     discardProbe();
     burstStart=null;
-    burstFrames=guardUntil=tightUntil=0;
+    burstFrames=guardUntil=tightUntil=quickFrames=backlogUntil=0;
   }
   function trackGameContext(gl){
     resetQueueGuard();
@@ -64,8 +65,14 @@
   function gpuBehind(ts){
     // Software rasterizers can build up a long queue during submission
     // bursts. At ordinary CPU-limited rates even probing can slow the game.
-    // Require 24 frames per 20 ms, then recheck after a short guard window.
-    if(ts>=guardUntil){
+    // Software drivers can also accept a series of fast submissions then
+    // stall for hundreds of milliseconds. Require a burst AND a stall before
+    // probing at ordinary rates. A sustained slow CPU alone never qualifies.
+    const gap=last===null?0:ts-last;
+    if(gap>35 && quickFrames>=4)backlogUntil=ts+2500;
+    quickFrames=gap>0 && gap<12?Math.min(4,quickFrames+1):0;
+    const recovering=ts<backlogUntil;
+    if(!recovering && ts>=guardUntil){
       if(probe)discardProbe();
       burstStart??=ts;
       if(ts-burstStart<20){burstFrames++;return false;}
@@ -76,7 +83,7 @@
       guardUntil=ts+300;
     }
     if(!probe && ts<nextProbe)return false;
-    if(probe && (completedFrames-probeFrame<3 || ts-probeAt<2))return false;
+    if(probe && (completedFrames-probeFrame<(recovering?1:3) || (!recovering && ts-probeAt<2)))return false;
     const gl=gameGL?.deref();
     if(!gl || !gl.canvas.isConnected || gl.canvas!==document.pointerLockElement){
       trackGameContext(null);
@@ -87,7 +94,8 @@
         const status=gl.clientWaitSync(probe,0,0);
         // Yield to input only when work submitted several frames ago is
         // still unfinished. Never wait indefinitely for a failed driver.
-        if(status===gl.TIMEOUT_EXPIRED && ts-probeAt<24){
+        if(status===gl.TIMEOUT_EXPIRED && ts-probeAt<(recovering?80:24)){
+          if(recovering && ts-probeAt<80)backlogUntil=ts+2500;
           tightUntil=ts+250;
           return true;
         }
@@ -96,16 +104,35 @@
           nextProbe=ts+1000;
           return false;
         }
-        nextProbe=ts+(ts<tightUntil?2:24);
-      }else{
-        probe=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
-        if(!probe){nextProbe=ts+1000;return false;}
-        gl.flush();
-        probeAt=ts;
-        probeFrame=completedFrames;
+        if(!recovering){
+          nextProbe=ts+(ts<tightUntil?2:24);
+          return false;
+        }
       }
+      probe=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+      if(!probe){nextProbe=ts+1000;return false;}
+      gl.flush();
+      probeAt=ts;
+      probeFrame=completedFrames;
     }catch(_){trackGameContext(null);}
     return false;
+  }
+  // Only for a known software renderer after a burst/stall. Poll with a
+  // zero timeout off the draw stack, leaving input and network tasks free.
+  // A lost/stuck device cannot hold the next request indefinitely.
+  function resumeWhenReady(){
+    timer=null;
+    if(!hasRequests() || paint!==null)return;
+    const gl=gameGL?.deref(), now=performance.now();
+    if(probe && gl && lockedGame && now<backlogUntil && now-probeAt<80){
+      try{
+        if(gl.clientWaitSync(probe,0,0)===gl.TIMEOUT_EXPIRED){
+          timer=setTimeout(resumeWhenReady,2);
+          return;
+        }
+      }catch(_){trackGameContext(null);}
+    }
+    requestPaint();
   }
   // Kirka keeps separate self-scheduling WebGL loops for the lobby,
   // inventory and podium. Only slow a loop that cleared a known preview and queued
@@ -267,7 +294,7 @@
       // Always use this grant. Delay only the request for the next one.
       // An empty paint can send the compositor back to desktop cadence.
       gpuYields++;
-      timer=setTimeout(()=>{timer=null;if(hasRequests() && paint===null)requestPaint();},1);
+      timer=setTimeout(resumeWhenReady,1);
     }
     if(cap)observeLateFrame(cap,ts);
     delayedPaint=false;

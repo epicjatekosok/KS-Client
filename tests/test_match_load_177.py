@@ -9,6 +9,9 @@ from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
 scene = """async () => {
+    const pacer=window.__KS_FRAME_PACER__;
+    pacer.setDisplaySync(false);
+    pacer.setLimit(0);
     const gl=game.getContext('webgl2',{antialias:false});
     if(!gl)throw Error('Missing test rasterizer');
     const program=gl.createProgram();
@@ -62,7 +65,7 @@ scene = """async () => {
     const n=gaps.length;
     gaps.sort((a,b)=>b-a);
     const low=p=>{const k=Math.ceil(n*p);return 1000*k/gaps.slice(0,k).reduce((a,b)=>a+b,0);};
-    return {fps:1000*n/(last-first),low1:low(.01),low01:low(.001),p95:gaps[Math.floor(n*.05)],
+    return {yields:pacer.getStats().gpuYields,fps:1000*n/(last-first),low1:low(.01),low01:low(.001),p95:gaps[Math.floor(n*.05)],
       p99:gaps[Math.floor(n*.01)],worst:gaps[0],over33:gaps.filter(d=>d>33.33).length,
       intervals:n,checks,uploads:window.uploads,changed,heapMB:performance.memory.usedJSHeapSize/1048576};
 }"""
