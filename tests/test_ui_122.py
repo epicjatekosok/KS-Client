@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 r=Path(__file__).resolve().parents[1]
-release_messages = [line[2:] for line in (r/'RELEASE_BETA_175_EN.md').read_text(encoding='utf-8').splitlines() if line.startswith('- ')]
+release_messages = [line[2:] for line in (r/'RELEASE_BETA_176_EN.md').read_text(encoding='utf-8').splitlines() if line.startswith('- ')]
 with sync_playwright() as p:
  browser=p.chromium.launch(headless=True)
  for engine in ('Electron',):
@@ -125,7 +125,7 @@ with sync_playwright() as p:
    page.locator('[data-tab="Version History"]').click()
    history=page.locator('.ks-release').first
    history.locator('summary').click()
-   assert 'Beta 1.0.75' in history.locator('summary').inner_text()
+   assert 'Beta 1.0.76' in history.locator('summary').inner_text()
    assert history.locator('li').all_text_contents() == [locales[code][message] for message in release_messages], code
   page.locator('button[data-group="Display"]').click()
   assert 'yeniden başlat' in page.locator('#ks-unlimited-restart-note').text_content()
@@ -218,6 +218,27 @@ with sync_playwright() as p:
  advance(6)
  assert page.evaluate("targets.at(-1)")=='540'
  advance(12)
+ assert page.evaluate("targets.at(-1)")=='native'
+ # A persistently slow GPU should bypass the intermediate 900p allocation.
+ # Verify reversion, cooldown and a new trial after a substantial load change.
+ page.evaluate("""()=>{
+   __KS_GAME_RUNTIME__.scene='lobby';refreshMatch();__KS_GAME_RUNTIME__.scene='match';
+   __KS_RENDER_OBSERVER__.getGameBufferHeight=()=>1080;
+   weighted=34;
+   __KS_FRAME_PACER__.getStats=()=>({estimatedCallbackFPS:weighted,timeWeightedCallbackFPS:weighted});
+ }""")
+ advance(4)
+ assert page.evaluate("targets.at(-1)")=='native'
+ advance(1)
+ assert page.evaluate("targets.at(-1)")=='720'
+ advance(6)
+ assert page.evaluate("targets.at(-1)")=='native'
+ advance(32)
+ assert page.evaluate("targets.at(-1)")=='native'
+ page.evaluate("weighted=20")
+ advance(3)
+ assert page.evaluate("targets.at(-1)")=='540'
+ page.evaluate("__KS_GAME_RUNTIME__.scene='lobby';refreshMatch()")
  assert page.evaluate("targets.at(-1)")=='native'
  page.close()
  browser.close()

@@ -1,5 +1,5 @@
 'use strict';
-// KS Beta 1.0.75 regression: independent FPS controls, external status
+// KS Beta 1.0.76 regression: independent FPS controls, external status
 // always clears, CEF fullscreen native command exists and Settings translations.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -10,7 +10,7 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const ui=read('electron-app/overlay/overlay.js');
 const pacer=read('electron-app/overlay/frame_pacer.js');
 const workflow=read('.github/workflows/windows-build.yml');
-assert(ui.includes("const CLIENT_VERSION='1.0.75'"));
+assert(ui.includes("const CLIENT_VERSION='1.0.76'"));
 for(const cap of [30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,600,1000,2000])
   assert(ui.match(/const fpsOptions=\[([^\]]+)/)[1].split(',').map(Number).includes(cap));
 assert(ui.includes('canvas.width!==Math.round(width*dpr)'));
@@ -34,7 +34,7 @@ assert(ui.includes('Object.entries(languageNames).map'));
 assert(!read('installer/main_windows.go').includes('extraLocales'));
 assert(!read('uninstaller/main_windows.go').includes('extraLocales'));
 assert(workflow.includes('node tests/test_beta_114.cjs'));
-console.log('PASS Beta 1.0.75: fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
+console.log('PASS Beta 1.0.76: fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
 
 // Simulate a 180 Hz browser clock, including timeout wakeups, cancellation and menu transitions.
 let now=0,next=0,clockReadCost=0;
@@ -278,3 +278,33 @@ assert.equal(fences,deleted);
 win.cancelAnimationFrame(pending);
 p.trackGameContext(null);
 assert.equal(raf.size+timers.size,0);
+
+// Keep the newest movement available to the game before any recovery wait.
+// A stale task must not sleep after cancelling a frame or changing the cap.
+const tasks=[],order=[];
+win.__KS_FRAME_CLOCK__.waitPrecise=ms=>{
+  assert(ms>0 && ms<=8);order.push('wait');now+=ms;return true;
+};
+const off=p.observeFrameStart(()=>order.push('sample'));
+function moveFrame(){order.push('draw');pending=win.requestAnimationFrame(moveFrame);}
+p.setLimit(180);
+pending=win.requestAnimationFrame(moveFrame);
+for(let i=0;i<8 && !p.getStats().precisionRecovery;i++){advance(80,4000);advance(1,20);}
+win.scheduler={postTask(fn){tasks.push(fn);return Promise.resolve();}};
+advance(1,2000);
+assert(p.getStats().precisionRecovery && tasks.length);
+order.length=0;
+advance(1,2000);
+assert.deepEqual(order,['sample','draw']);
+for(const fn of tasks.splice(0))fn();
+assert.deepEqual(order,['sample','draw','wait']);
+off();
+order.length=0;
+advance(1,2000);
+assert(tasks.length);
+p.setLimit(0);
+for(const fn of tasks.splice(0))fn();
+assert.deepEqual(order,['draw']);
+win.cancelAnimationFrame(pending);
+assert.equal(raf.size+timers.size,0);
+console.log('PASS recovery draws before pacing and discards stale deadlines');

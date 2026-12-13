@@ -29,7 +29,8 @@ cards = {
     'Updates': ['Software Updates', 'Update download source'],
     'Frame Stability': ['FPS history (last ~60 samples)', 'Frametime history (milliseconds)', 'Frame Stability Monitor',
                         'Anti-aliasing / WebGL inspector', 'Adaptive Sync & Camera Comfort'],
-    'Lobby': ['Convenience tools']
+    'Lobby': ['Convenience tools'],
+    'Other': ['About KS Client', 'Kirka.io Game Integration']
 }
 
 with sync_playwright() as pw, pw.chromium.launch() as browser:
@@ -84,9 +85,12 @@ with sync_playwright() as pw, pw.chromium.launch() as browser:
                     expect(page.locator('[data-setting="performancePreset"]')).to_have_count(0)
                     assert section.locator('.ks-card').count() == 2
                     assert section.locator('.ks-card').first.locator('[data-setting="customVisualsEnabled"],[data-setting="textureFiltering"]').count() == 2
+            if tab == 'Other':
+                page.get_by_role('button', name='View licenses').click()
+                assert page.evaluate("sent.some(event=>event.type==='open-license')")
             if tab == 'Version History':
-                expect(page.locator('.ks-release').first).to_contain_text('1.0.75')
-                for index, version in enumerate(['1.0.74', '1.0.73', '1.0.72', '1.0.71', '1.0.70', '1.0.69', '1.0.68', '1.0.67', '1.0.66', '1.0.65', '1.0.64', '1.0.63', '1.0.62', '1.0.61'], start=1):
+                expect(page.locator('.ks-release').first).to_contain_text('1.0.76')
+                for index, version in enumerate(['1.0.75', '1.0.74', '1.0.73', '1.0.72', '1.0.71', '1.0.70', '1.0.69', '1.0.68', '1.0.67', '1.0.66', '1.0.65', '1.0.64', '1.0.63', '1.0.62', '1.0.61'], start=1):
                     expect(page.locator('.ks-release').nth(index)).to_contain_text(version)
             expect(page.locator('[data-setting="gameStats"],[data-action^="wk-room-"],[data-action="wk-regions"]')).to_have_count(0)
     page.locator('#ks-sidebar-groups [data-group="Graphics"]').click()

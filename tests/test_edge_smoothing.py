@@ -35,8 +35,11 @@ with sync_playwright() as playwright:
           await game.requestPointerLock();
           await other.requestPointerLock({unadjustedMovement:false});
           observer.setLookMode('game');
-          return Element.prototype.requestPointerLock===originalLock &&
-            JSON.stringify(requests.map(x=>x[1].unadjustedMovement))===JSON.stringify([true,false,true,true,true,true,false,true,false]);
+          await game.requestPointerLock();
+          await game.requestPointerLock({unadjustedMovement:false});
+          await other.requestPointerLock({unadjustedMovement:true});
+          return Element.prototype.requestPointerLock!==originalLock &&
+            JSON.stringify(requests.map(x=>x[1].unadjustedMovement))===JSON.stringify([true,false,true,true,true,true,false,true,false,true,false,true]);
         }""")
         values=page.evaluate("""() => {
           const options=Object.freeze({antialias:false,alpha:false,stencil:true});
@@ -79,6 +82,7 @@ with sync_playwright() as playwright:
             assert linear==[supported if enabled else 1,9987] and nearest==[1,9984] and error==0
             assert stepped==([supported,9987] if enabled else [1,9985])
             print(f'WebGL smoothing={enabled}: antialias={values[0]["antialias"]}, linear={linear}x, nearest={nearest}x')
+        assert page.evaluate("()=>{__KS_RENDER_OBSERVER__.restore();return Element.prototype.requestPointerLock===originalLock}")
         page.close()
     browser.close()
 print('PASS: native WebGL game edge smoothing on/off and unrelated canvas unchanged')

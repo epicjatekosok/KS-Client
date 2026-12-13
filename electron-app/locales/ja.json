@@ -1,4 +1,7 @@
 {
+  "Setup and Portable ask you to review the KS Client license once per license version. You can reopen it in Settings under Other.": "インストーラーとポータブル版では、ライセンスのバージョンごとに一度、KS Client の利用条件の確認を求められます。設定 → その他から再度確認できます。",
+  "Adaptive resolution responds sooner to sustained low FPS. Spatial audio skips repeated updates while stationary.": "低い FPS が続くと適応解像度がより早く反応します。静止時は空間オーディオの重複更新を省きます。",
+  "Mouse input now reaches capped frames sooner. Diagnostics show how recent the movement is at draw time.": "FPS 制限時のマウス入力がより早く描画に反映されます。診断で描画開始時の最新のマウス移動からの経過時間を確認できます。",
   "Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.": "テクスチャメモリを再利用し、空間オーディオの更新をまとめて試合中のカクつきを抑えます。",
   "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.": "ソフトウェア描画では GPU の処理待ちが増えると送信を抑えます。適応解像度に 2 段階を追加しました。",
   "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most.": "WebGL の復旧を改善しました。試合中の描画プロセスの異常終了時は、1 分に 1 回まで再読み込みします。",

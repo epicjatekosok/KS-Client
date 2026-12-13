@@ -4,13 +4,18 @@ $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $exe=Join-Path $root 'KS-Client.exe'
 if(-not (Test-Path $exe -PathType Leaf)){throw "Launcher missing: $exe"}
-$folder=Join-Path $env:LOCALAPPDATA 'KSClient'
-New-Item -ItemType Directory -Path $folder -Force|Out-Null
-$selected=Join-Path $folder 'selected-engine.txt'
-$prefs=Join-Path $folder 'browser-settings.json'
-$selectedBackup=if(Test-Path $selected){[IO.File]::ReadAllBytes($selected)}else{$null}
-$prefsBackup=if(Test-Path $prefs){[IO.File]::ReadAllBytes($prefs)}else{$null}
+# Give the launcher a dedicated profile with an existing acceptance.
+# This probe tests engine migration and never accepts terms for a real user.
+$tempRoot = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path
+$localData = Join-Path $tempRoot ('ks-switch-' + [guid]::NewGuid().ToString('N'))
+$folder = Join-Path $localData 'KSClient'
+$selected = Join-Path $folder 'selected-engine.txt'
+$prefs = Join-Path $folder 'browser-settings.json'
+$license = Get-Content -Raw -LiteralPath (Join-Path $root 'electron-app/licensing.json') | ConvertFrom-Json
+$acceptance = Join-Path $folder 'LicenseAcceptance'
+New-Item -ItemType Directory -Path $acceptance | Out-Null
 try {
+  [IO.File]::WriteAllText((Join-Path $acceptance "$($license.status)-$($license.version)"), "KS Client license $($license.version) ($($license.status))`n")
   # Verify startup flags are requested, not that a GPU renders unlimited FPS.
   '{"gpu":"enabled","angle":"default","devTools":false,"contextMenu":false,"uncapFps":true}' | Set-Content -LiteralPath $prefs -Encoding utf8
   foreach($scenario in @(
@@ -23,6 +28,7 @@ try {
     Write-Host "Testing native window: $($scenario.from) -> $($scenario.to)"
     $info=[Diagnostics.ProcessStartInfo]::new()
     $info.FileName=$exe
+    $info.Environment['LOCALAPPDATA']=$localData
     $info.Arguments="$($scenario.to) --ks-switch-probe --ks-switch-token=$token"
     $info.WorkingDirectory=$root
     $info.UseShellExecute=$false
@@ -60,8 +66,8 @@ try {
     if(-not (Test-Path (Join-Path $folder $source) -PathType Leaf)){throw "Missing engine log: $source"}
   }
 }finally{
-  if($null -eq $selectedBackup){Remove-Item -LiteralPath $selected -ErrorAction SilentlyContinue}
-  else{[IO.File]::WriteAllBytes($selected,$selectedBackup)}
-  if($null -eq $prefsBackup){Remove-Item -LiteralPath $prefs -ErrorAction SilentlyContinue}
-  else{[IO.File]::WriteAllBytes($prefs,$prefsBackup)}
+  $created = Get-Item -LiteralPath $localData -ErrorAction SilentlyContinue
+  if ($created -and $created.Parent.FullName -eq $tempRoot -and $created.Name -match '^ks-switch-[0-9a-f]{32}$' -and !$created.LinkType) {
+    Remove-Item -LiteralPath $created.FullName -Recurse -Force -ErrorAction SilentlyContinue
+  }
 }

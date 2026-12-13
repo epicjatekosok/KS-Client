@@ -13,12 +13,14 @@ on:
       - 'electron-app/**'
       - 'launcher/**'
       - 'installer/**'
+      - 'ksui/**'
       - 'uninstaller/**'
       - 'ksui/**'
       - 'ci/**'
       - 'tests/**'
       - '.github/workflows/windows-build.yml'
       - 'LICENSE'
+      - 'LICENSE.MIT'
       - '*.md'
       - 'resources/**'
   push:
@@ -27,6 +29,7 @@ on:
       - 'electron-app/**'
       - 'launcher/**'
       - 'installer/**'
+      - 'ksui/**'
       - 'uninstaller/**'
       - 'ksui/**'
       - 'tools/**'
@@ -34,6 +37,7 @@ on:
       - 'tests/**'
       - '.github/workflows/windows-build.yml'
       - 'LICENSE'
+      - 'LICENSE.MIT'
       - '*.md'
       - 'resources/**'
 
@@ -91,6 +95,7 @@ jobs:
           node tests/test_workshop_128.cjs
           node tests/test_packs_125.cjs
           python ci/check_source.py
+          python ci/check_licensing.py
           python tests/test_ci_release_gates.py
           python tests/test_release_117.py
           python tests/test_release_118.py
@@ -226,6 +231,9 @@ jobs:
       - name: Validate launcher switch-token and updater version selection
         working-directory: _verified_source/launcher
         run: go test -timeout 5m -v .
+      - name: Verify the shared installer and launcher license gates
+        working-directory: _verified_source/ksui
+        run: go test -timeout 5m -v .
       - name: Check native update command and JSON response
         shell: pwsh
         run: ./ci/Test-Updater.ps1
@@ -274,7 +282,7 @@ jobs:
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') ||
           (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.75'))
+          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.76'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

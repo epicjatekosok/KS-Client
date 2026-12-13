@@ -13,7 +13,7 @@ def add(path,content=b'test'):
  path.write_bytes(content)
 def mark(folder,engine,filename):
  blob=(folder/filename).read_bytes()
- value={'version':'1.0.75','engine':engine,'exeName':filename,
+ value={'version':'1.0.76','engine':engine,'exeName':filename,
         'exeSha256':sha256(blob).hexdigest(),'runner':'windows','result':'PASS'}
  add(folder/'ks-smoke-pass.json',json.dumps(value).encode('utf8'))
 with TemporaryDirectory() as temp:
@@ -45,6 +45,10 @@ with TemporaryDirectory() as temp:
              'runtime/Electron/resources/app/overlay/frame_pacer.js','runtime/Electron/resources/app/overlay/overlay.js'):
   add(root/rel)
  (root/'installer').mkdir()
+ for name in ('ci/check_licensing.py','LICENSE','LICENSE.MIT','electron-app/LICENSE','electron-app/licensing.json','electron-app/package.json'):
+  add(root/name,(repo/name).read_bytes())
+ for name in ('LICENSE','licensing.json'):
+  add(root/'runtime/Electron/resources/app'/name,(repo/'electron-app'/name).read_bytes())
  def run():
   return subprocess.run([sys.executable,str(root/'ci/package_offline.py')],
                         capture_output=True,text=True)
@@ -55,5 +59,7 @@ with TemporaryDirectory() as temp:
  mark(root/'runtime/Electron','Electron','KSClientGame.exe')
  ok=run()
  assert ok.returncode==0,(ok.stdout,ok.stderr)
- assert (root/'KS-Client-beta-1.0.75-Portable.zip').is_file()
+ assert (root/'KS-Client-beta-1.0.76-Portable.zip').is_file()
+ (root/'LICENSE.MIT').unlink()
+ assert run().returncode!=0,'missing historical MIT notice must block packaging'
  print('PASS: release requires a matching Electron Windows smoke marker')

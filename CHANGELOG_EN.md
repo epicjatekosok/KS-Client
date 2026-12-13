@@ -1,5 +1,13 @@
 # KS Client
 
+## Beta 1.0.76
+
+- Adaptive resolution responds sooner to sustained low FPS. Spatial audio skips repeated updates while stationary.
+- Mouse input now reaches capped frames sooner. Diagnostics show how recent the movement is at draw time.
+- Setup and Portable ask you to review the KS Client license once per license version. You can reopen it in Settings under Other.
+
+[Performance measurements and update details](RELEASE_BETA_176_EN.md) · [Magyar változáslista](RELEASE_BETA_176_HU.md)
+
 ## Beta 1.0.75
 
 - Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.

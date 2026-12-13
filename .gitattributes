@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+/LICENSE text eol=lf
+/LICENSE.MIT text eol=lf
+/electron-app/LICENSE text eol=lf

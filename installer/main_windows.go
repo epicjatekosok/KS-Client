@@ -28,7 +28,7 @@ var installationVersion string // supplied by the embedded tested installer payl
 const uninstallKey = "KSClientTwoEngine"
 const oldUninstallKey = "KSClient"
 
-//go:embed KS-Client-beta-1.0.75-Portable.zip
+//go:embed KS-Client-beta-1.0.76-Portable.zip
 var archive []byte
 
 // Read the version actually present in the embedded, smoke-tested offline
@@ -490,6 +490,10 @@ func main() {
   var versionError error
   installationVersion,versionError=bundledVersion()
   if versionError!=nil{message("KS Client Setup - Error","Cannot verify the installer version: "+versionError.Error(),0);return}
+  payload,err:=zip.NewReader(bytes.NewReader(archive),int64(len(archive)))
+  if err!=nil{message("KS Client License",err.Error(),0);return}
+  terms,err:=ksui.ParseLicense(func(name string)(io.ReadCloser,error){return payload.Open(name)})
+  if err!=nil{message("KS Client License",err.Error(),0);return}
   releaseLabel:="Beta "+installationVersion
  automaticUpdate:=false
  var waitPID uint32
@@ -512,6 +516,11 @@ func main() {
   message("KS Client Update - Error","Automatic updates require an existing KS Client folder.",0)
   return
  }
+ localData:=os.Getenv("LOCALAPPDATA")
+ if localData==""{message("KS Client License","LOCALAPPDATA is unavailable.",0);return}
+ accepted,err:=terms.EnsureAccepted(filepath.Join(localData,"KSClient"))
+ if err!=nil{message("KS Client License",err.Error(),0);return}
+ if !accepted{return}
  var parent syscall.Handle
  if automaticUpdate&&waitPID>0{
   var err error

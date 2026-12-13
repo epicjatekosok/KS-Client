@@ -1,0 +1,174 @@
+# KS CLIENT – PROPRIETARY SOFTWARE LICENSE AND END-USER LICENSE AGREEMENT (EULA)
+
+**License Version: 1.0**
+
+**Copyright © 2026 – Remzső Dániel. All Rights Reserved.**
+
+## 1. Scope and Applicability
+
+This license applies to the entire KS Client project and all its proprietary, legally protected components, including current and future releases, updates, development versions, experimental builds, editions, platforms, and distributions released under these terms.
+
+This license is not limited to any specific software version or release number.
+
+Protected KS Client materials include, but are not limited to:
+
+- Complete and partial source code.
+- Compiled code, binaries, and executable files.
+- Scripts, libraries, modules, and programming files.
+- Proprietary features and their implementations.
+- Graphical user interface implementations.
+- Original designs, layouts, visual effects, and animations.
+- Images, icons, logos, textures, and graphical assets.
+- Performance optimization implementations.
+- Rendering and frame-pacing implementations.
+- Input-processing and mouse-handling implementations.
+- Proprietary browser and game integration components.
+- Configuration files and protected data structures.
+- Installers, launchers, updaters, and uninstallers.
+- Documentation, translations, and other original written materials.
+- Testing frameworks, build systems, packaging tools, and release infrastructure.
+- Original components distributed through GitHub, official websites, application packages, and other official distribution channels.
+
+This license applies only to materials for which the applicable KS Client rights holders possess the necessary legal rights.
+
+## 2. Ownership and Intellectual Property
+
+All applicable copyrights, intellectual property rights, and ownership rights in protected KS Client materials remain with their respective lawful rights holders.
+
+KS Client is proprietary software.
+
+Downloading, installing, purchasing, accessing, or using KS Client does not transfer ownership or intellectual property rights to the user.
+
+All rights not expressly granted under this license are reserved.
+
+## 3. Permitted End-User Use
+
+Users are granted a limited, non-exclusive, non-transferable, and non-sublicensable license to install and use a lawfully obtained official copy of KS Client for its intended purpose, subject to applicable law.
+
+The availability of KS Client free of charge does not constitute permission to copy, modify, redistribute, or reuse its proprietary components.
+
+Access to proprietary source code, whether through a repository, distributed application, or another authorized channel, does not automatically grant permission to reuse that source code.
+
+## 4. Prohibited Reuse and Redistribution
+
+Without prior written authorization from the applicable rights holder, and except where expressly permitted by mandatory applicable law, no person or organization may:
+
+1. Incorporate any protected part of KS Client into another game client, application, software product, or development project.
+
+2. Copy, extract, reproduce, distribute, or reuse proprietary source code or code fragments.
+
+3. Modify, rewrite, translate, adapt, restructure, or convert protected KS Client code into another programming language for unauthorized reuse.
+
+4. Create derivative programs based on protected KS Client implementations.
+
+5. Reproduce proprietary graphical user interfaces, designs, layouts, assets, icons, logos, animations, or other protected visual materials.
+
+6. Extract and reuse proprietary modules, features, optimizations, scripts, or other protected components.
+
+7. Repackage, redistribute, publish, sell, sublicense, or commercially exploit protected KS Client materials without authorization.
+
+8. Publish unofficial copies or modified editions of KS Client.
+
+9. Distribute KS Client or its protected components under another name, brand, or identity.
+
+10. Claim proprietary KS Client materials as another person's or organization's original work.
+
+11. Remove, conceal, replace, or alter copyright notices, ownership information, licensing information, or other legally required notices without authorization.
+
+12. Use artificial intelligence, automated tools, or other technologies to reproduce, adapt, translate, or transfer protected KS Client materials into another project without authorization.
+
+13. Distribute or make available unauthorized derivative software containing protected KS Client materials.
+
+14. Circumvent or remove legally protected technical protection measures for the purpose of unauthorized copying, extraction, redistribution, or reuse.
+
+These restrictions apply equally to individuals, developers, companies, organizations, and commercial or non-commercial projects.
+
+## 5. No Permission Through Modification or Attribution
+
+Unauthorized reuse does not become permitted merely because protected KS Client materials have been:
+
+- Renamed.
+- Redesigned.
+- Partially modified.
+- Reorganized.
+- Obfuscated.
+- Translated into another programming language.
+- Rewritten using artificial intelligence.
+- Combined with independently developed software.
+- Distributed under a different software name.
+- Included in a larger application.
+- Published with attribution or acknowledgement.
+
+Providing credit to KS Client does not constitute permission to reproduce or reuse its protected materials.
+
+## 6. Third-Party Software and Assets
+
+Third-party software, libraries, frameworks, assets, services, and technologies used by KS Client remain subject to their respective licenses and intellectual property rights.
+
+This includes, where applicable:
+
+- Electron.
+- Chromium.
+- Node.js.
+- Go.
+- NVIDIA technologies.
+- Kirka.io.
+- External dependencies and libraries.
+- Third-party assets and services.
+
+Nothing in this license replaces, restricts, or revokes permissions independently granted under applicable third-party licenses.
+
+All required third-party licenses, copyright notices, and acknowledgements must remain intact.
+
+## 7. Statutory Rights and Exceptions
+
+Nothing in this license shall exclude or restrict rights that cannot lawfully be waived or limited under applicable legislation.
+
+This includes legally permitted backup copies, observation and study of software functionality, interoperability-related activities, and other mandatory statutory exceptions, subject to their applicable legal conditions.
+
+Ideas, general principles, independently developed implementations, and other materials that are not protected by copyright are not made exclusive by this license.
+
+## 8. Enforcement and Unauthorized Use
+
+The applicable KS Client rights holders reserve the right to take lawful action against unauthorized use of protected materials.
+
+Available actions may include:
+
+- Requesting the cessation of infringing activities.
+- Requesting the removal of infringing content.
+- Submitting valid copyright infringement notices to relevant platforms and service providers.
+- Seeking compensation, injunctions, or other remedies available under applicable law.
+
+Enforcement actions shall be undertaken in accordance with applicable legislation and the actual rights held by the relevant rights holders.
+
+## 9. Termination
+
+To the extent permitted by applicable law, the permissions granted under this license may be terminated following a material violation of its terms.
+
+Termination does not affect liability arising from prior unauthorized activities or mandatory statutory rights.
+
+## 10. Warranty and Liability
+
+To the maximum extent permitted by applicable law, KS Client is provided without additional express or implied warranties unless expressly stated otherwise.
+
+Nothing in this license excludes liability or consumer protection rights that cannot legally be excluded or limited.
+
+## 11. Applicable Law
+
+This license shall be governed by Hungarian law, without prejudice to mandatory European Union legislation, applicable consumer protection requirements, and other statutory rights.
+
+## 12. Previous Licenses and Existing Rights
+
+This license applies to proprietary KS Client materials lawfully released under these terms.
+
+It does not retroactively revoke, invalidate, or restrict permissions previously and validly granted under the MIT License or other applicable licenses.
+
+Previously licensed materials remain subject to the permissions lawfully granted for those materials.
+
+## 13. Future Releases
+
+Unless expressly stated otherwise by the applicable rights holders, this license shall apply to all future proprietary KS Client releases, updates, editions, platforms, development builds, and distributions.
+
+A change in the KS Client version number does not require the creation of a new license.
+
+**KS Client is proprietary software. All rights reserved. Unauthorized reuse of its protected components in other clients, applications, or software projects is prohibited.**

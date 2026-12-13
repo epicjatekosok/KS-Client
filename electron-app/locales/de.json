@@ -1,4 +1,7 @@
 {
+  "Setup and Portable ask you to review the KS Client license once per license version. You can reopen it in Settings under Other.": "Setup und Portable zeigen die KS Client-Lizenz einmal pro Lizenzversion zur Bestätigung an. Du kannst sie in den Einstellungen unter Sonstiges erneut öffnen.",
+  "Adaptive resolution responds sooner to sustained low FPS. Spatial audio skips repeated updates while stationary.": "Die adaptive Auflösung reagiert früher auf anhaltend niedrige FPS. Raumklang überspringt wiederholte Aktualisierungen im Stillstand.",
+  "Mouse input now reaches capped frames sooner. Diagnostics show how recent the movement is at draw time.": "Bei begrenzten FPS wird die Mausbewegung früher verarbeitet. Die Diagnose zeigt das Alter der Bewegung zu Beginn der Bildberechnung.",
   "Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.": "Im Match wird Texturspeicher wiederverwendet und die Aktualisierung des Raumklangs gebündelt, um Ruckler zu verringern.",
   "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.": "Beim Software-Rendering kann die Ausgabe bei voller GPU-Warteschlange gebremst werden. Die adaptive Auflösung hat zwei neue Stufen.",
   "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most.": "Die WebGL-Wiederherstellung wurde verbessert. Bei einem Renderer-Absturz im Match wird höchstens einmal pro Minute neu geladen.",

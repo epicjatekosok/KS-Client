@@ -2,6 +2,8 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $root = Split-Path -Parent $PSScriptRoot
+python (Join-Path $root 'ci/check_licensing.py')
+if ($LASTEXITCODE -ne 0) { throw 'License validation failed' }
 $package = Get-Content -Raw (Join-Path $root 'electron-app/package.json') | ConvertFrom-Json
 $version = ([string]$package.version) -replace '-beta$', ''
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
@@ -29,7 +31,10 @@ Rename-Item (Join-Path $payload 'electron.exe') 'KSClientGame.exe'
 $app = Join-Path $payload 'resources/app'
 Copy-Item (Join-Path $root 'electron-app') $app -Recurse
 New-Item -ItemType File -Path (Join-Path $app 'windows7-legacy') | Out-Null
-Copy-Item (Join-Path $root 'THIRD_PARTY_NOTICES.md') $payload
+Rename-Item -LiteralPath (Join-Path $payload 'LICENSE') 'LICENSE.Electron'
+foreach ($notice in 'LICENSE','LICENSE.MIT','THIRD_PARTY_NOTICES.md') {
+    Copy-Item -LiteralPath (Join-Path $root $notice) -Destination $payload
+}
 
 $manifest = Join-Path $work 'uninstall.nsh'
 $lines = foreach ($file in Get-ChildItem -LiteralPath $payload -Recurse -File) {

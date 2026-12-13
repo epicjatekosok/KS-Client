@@ -62,6 +62,14 @@ with sync_playwright() as pw:
       for(let i=1;i<=2000;i++)listener.setPosition(i,0,0);
       await new Promise(resolve=>setTimeout(resolve,60));
       if(positions.at(-1)[0]!==2000 || positions.length>=100)throw Error('Audio batching');
+      const before=positions.length;
+      for(let i=0;i<2000;i++)listener.setPosition(2000,0,0);
+      if(positions.length!==before)throw Error('Stationary pose was resent');
+      listener.setPosition(2001,0,0);
+      listener.setPosition(2200,0,0);
+      listener.setPosition(2001,0,0);
+      await new Promise(resolve=>setTimeout(resolve,25));
+      if(positions.at(-1)[0]!==2001)throw Error('Stale trailing position');
       listener.setPosition(2001,0,0);listener.setPosition(2002,0,0);
       lock(null);
       if(positions.at(-1)[0]!==2002 || AudioListener.prototype.setPosition!==recordPosition)

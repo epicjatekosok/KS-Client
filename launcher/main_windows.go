@@ -1,6 +1,6 @@
 //go:build windows
 
-// KS Client Beta 1.0.75: engine-neutral Windows launcher.
+// KS Client Beta 1.0.76: engine-neutral Windows launcher.
 // A switch is committed only after the newly started native host acknowledges
 // its own readiness. A transient game page/network failure is not engine failure.
 package main
@@ -10,6 +10,7 @@ import (
  "crypto/rand"
  "errors"
  "fmt"
+ "io"
  "ksclient/ksui"
  "os"
  "os/exec"
@@ -18,7 +19,7 @@ import (
  "time"
 )
 
-const version = "1.0.75"
+const version = "1.0.76"
 const releaseTrack = "beta" // Release lifecycle: alpha -> beta -> stable.
 const switchTimeout = 45 * time.Second
 
@@ -111,6 +112,13 @@ func main(){
  own,err:=os.Executable()
  if err!=nil{message("KS Client - Launch Error",err.Error(),0);return}
  base:=filepath.Dir(own)
+ terms,err:=ksui.ParseLicense(func(name string)(io.ReadCloser,error){
+  return os.Open(filepath.Join(base,filepath.FromSlash(name)))
+ })
+ if err!=nil{message("KS Client License",err.Error(),0);return}
+ accepted,err:=terms.EnsureAccepted(dataDir())
+ if err!=nil{message("KS Client License",err.Error(),0);return}
+ if !accepted{return}
  engine:=chosenEngine()
  token:=""
  explicitEngine:=false
@@ -176,7 +184,7 @@ func main(){
    appendLog("Switch failure: "+err.Error())
    reportSwitchFailure(token,err.Error())
    if explicitEngine && !probe {
-    message("KS Client - Engine Launch Error",err.Error()+"\nCheck %LOCALAPPDATA%\\KSClient\\launcher-1.0.75.log",0)
+    message("KS Client - Engine Launch Error",err.Error()+"\nCheck %LOCALAPPDATA%\\KSClient\\launcher-1.0.76.log",0)
    }
   }
   return

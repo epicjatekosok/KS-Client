@@ -75,7 +75,21 @@
       const pacer=window.__KS_FRAME_PACER__;
       let timeout, recording=false, firstTime=0, lastTime=0, firstFrame=0, lastFrame=-1, movingFrames=0;
       let pointerSamples=0, firstPointer, lastPointer;
-      const gaps=[];
+      let releaseFrame, latestStamp=null;
+      const gaps=[],dispatchAges=[],drawAges=[],drawGaps=[];
+      let lastDraw=null;
+      function frameStart(now){
+        if(latestStamp===null)return;
+        if(now>=latestStamp)drawAges.push(now-latestStamp);
+        if(lastDraw!==null)drawGaps.push(now-lastDraw);
+        lastDraw=now;
+        latestStamp=null;
+      }
+      function p95(values){
+        if(!values.length)return null;
+        values.sort((a,b)=>a-b);
+        return values[Math.ceil(values.length*.95)-1];
+      }
       // Only count reports Chromium exposes during the requested five
       // seconds. One dispatch may include many samples at high polling rates.
       // Neither this count nor the moving frame rate measures the USB clock.
@@ -89,6 +103,7 @@
       }
       function finish() {
         clearTimeout(timeout);
+        releaseFrame?.();
         document.removeEventListener(pointerEvent,countPointer,true);
         document.removeEventListener('mousemove',move,true);
         window.removeEventListener('ks-performance-mode',check);
@@ -97,19 +112,25 @@
         window.removeEventListener('blur',finish);
         motionPending=false;
         if(movingFrames<3 || lastTime-firstTime<1000){resolve(null);return;}
-        gaps.sort((a,b)=>a-b);
         const seconds=(lastTime-firstTime)/1000;
         resolve({inputFramesPerSecond:(movingFrames-1)/seconds,frameRate:(lastFrame-firstFrame)/seconds,
-          p95Gap:gaps[Math.ceil(gaps.length*.95)-1],relativeMoves,
+          p95Gap:p95(drawGaps.length?drawGaps:gaps),relativeMoves,
+          dispatch95:p95(dispatchAges),drawAge95:p95(drawAges),
+          mouseEventsPerSecond:(relativeMoves-1)/seconds,
+          sampleSource:firstPointer!==undefined?pointerEvent:'mousemove',
           browserSamplesPerSecond:lastPointer-firstPointer>=1000
             ? 1000*(pointerSamples-1)/(lastPointer-firstPointer) : (relativeMoves-1)/seconds});
       }
       function move(event) {
         if(!event.isTrusted || (!event.movementX && !event.movementY))return;
         relativeMoves++;
+        const now=performance.now();
+        if(Number.isFinite(event.timeStamp) && now>=event.timeStamp){
+          latestStamp=event.timeStamp;
+          dispatchAges.push(now-latestStamp);
+        }
         const frame=pacer.getFrameCount();
         if(frame===lastFrame)return;
-        const now=performance.now();
         if(movingFrames)gaps.push(now-lastTime);
         else {firstTime=now;firstFrame=frame;}
         lastTime=now; lastFrame=frame; movingFrames++;
@@ -121,6 +142,7 @@
         if(!lock || !canvas || (lock!==canvas&&!lock.contains(canvas))){if(recording)finish();return;}
         if(recording)return;
         recording=true;relativeMoves=0;
+        releaseFrame=pacer.observeFrameStart?.(frameStart);
         document.addEventListener(pointerEvent,countPointer,{capture:true,passive:true});
         document.addEventListener('mousemove',move,{capture:true,passive:true});
         clearTimeout(timeout);timeout=setTimeout(finish,5000);

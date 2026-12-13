@@ -1,4 +1,7 @@
 {
+  "Setup and Portable ask you to review the KS Client license once per license version. You can reopen it in Settings under Other.": "安装版和便携版会在每个许可协议版本首次使用时提示你阅读 KS Client 许可协议。可在「设置 → 其他」中再次查看。",
+  "Adaptive resolution responds sooner to sustained low FPS. Spatial audio skips repeated updates while stationary.": "帧率持续偏低时，自适应分辨率会更快响应。静止时，空间音频会跳过重复更新。",
+  "Mouse input now reaches capped frames sooner. Diagnostics show how recent the movement is at draw time.": "限制帧率时，鼠标输入能更快用于渲染。诊断面板会显示开始绘制时距最近一次鼠标移动的时间。",
   "Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.": "对局中复用纹理存储并合并空间音频更新，减少帧时间突增。",
   "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.": "软件渲染在 GPU 队列积压时会放缓提交。自适应分辨率新增两档。",
   "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most.": "改进了 WebGL 恢复机制。对局中渲染进程崩溃后，每分钟最多重新加载一次。",

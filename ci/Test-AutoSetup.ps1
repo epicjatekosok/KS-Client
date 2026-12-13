@@ -21,6 +21,11 @@ try {
     Set-Content -LiteralPath $kept -Value 'preserve this'
     $previousHash = (Get-FileHash -LiteralPath $launcher).Hash
     $env:LOCALAPPDATA = $localData
+    # This fixture represents a user who has accepted these terms already.
+    $license = Get-Content -Raw -LiteralPath (Join-Path $root 'electron-app/licensing.json') | ConvertFrom-Json
+    $acceptance = Join-Path $localData 'KSClient/LicenseAcceptance'
+    New-Item -ItemType Directory -Path $acceptance | Out-Null
+    [IO.File]::WriteAllText((Join-Path $acceptance "$($license.status)-$($license.version)"), "KS Client license $($license.version) ($($license.status))`n")
     $previousClient = Start-Process -FilePath (Join-Path $PSHOME 'pwsh.exe') -ArgumentList '-NoProfile -Command Start-Sleep 120' -WindowStyle Hidden -PassThru
     $installer = Start-Process -FilePath $setup -ArgumentList @("--ks-update-target=`"$folder`"", '--ks-auto-update', "--ks-update-wait-pid=$($previousClient.Id)") -PassThru
     $setupLog = Join-Path $localData "KSClient/setup-$version.log"

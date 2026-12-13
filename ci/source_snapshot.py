@@ -104,7 +104,8 @@ def source_tree(repository, commit):
         names.add(name.casefold())
         parent = "/".join(parts[:-1])
         allowed_text = (
-            len(parts) == 1 and (name in {".gitattributes", "LICENSE"} or name.endswith(".md"))
+            len(parts) == 1 and (name in {".gitattributes", "LICENSE", "LICENSE.MIT"} or name.endswith(".md"))
+            or name == "electron-app/LICENSE"
             or parts[:2] == (".github", "workflows") and len(parts) == 3 and name.endswith((".yml", ".yaml"))
             or parts[0] in SOURCE_DIRS and PurePosixPath(name).suffix in TEXT_SUFFIXES
             or name in {"ci/ui-test-requirements.txt", "ci/windows-build-requirements.txt", "ci/Win7-Setup.nsi"}

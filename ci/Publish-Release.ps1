@@ -1,4 +1,4 @@
-# Publish the Windows downloads, source snapshot and checksums after all build gates pass.
+# Publish Windows downloads, licensing documents and checksums after all build gates pass.
 [CmdletBinding()]
 param()
 $ErrorActionPreference='Stop'
@@ -7,39 +7,31 @@ if($env:GITHUB_REF -ne 'refs/heads/main'){
     return
 }
 if(-not $env:GH_TOKEN){throw 'GITHUB_TOKEN is required to publish verified binaries'}
-$repo=$env:GITHUB_REPOSITORY
-if(-not $repo){throw 'GitHub repository not provided'}
 # The Windows build has already run inside the verified Source ZIP's files.
 # Validate the exact archive and rebuild inputs again before release credentials
 # are used. A different checkout, archive, checksum or input fails closed.
-$tag='v1.0.75-beta'
-& python ci/source_snapshot.py verify --repository $env:GITHUB_WORKSPACE --commit $env:GITHUB_SHA --version '1.0.75' --output . --rebuild-directory .
+$tag='v1.0.76-beta'
+& python ci/source_snapshot.py verify --repository $env:GITHUB_WORKSPACE --commit $env:GITHUB_SHA --version '1.0.76' --output . --rebuild-directory .
 if($LASTEXITCODE -ne 0){throw 'Source provenance verification failed'}
-$paths=@(
-  'KS-Client-beta-1.0.75-Portable.zip',
-  'KS-Client-beta-1.0.75-Setup.exe',
-  'KS-Client-beta-1.0.75-Source.zip','KS-Client-beta-1.0.75-Source.sha256.txt',
+& python ci/check_licensing.py --publish
+if($LASTEXITCODE -ne 0){throw 'Publication stopped by license validation'}
+$publicPaths=@(
+  'KS-Client-beta-1.0.76-Portable.zip',
+  'KS-Client-beta-1.0.76-Setup.exe',
+  'LICENSE','LICENSE.MIT','THIRD_PARTY_NOTICES.md',
   'SHA256SUMS.txt','RELEASE-MANIFEST.json',
   'CI-TEST-RESULT.txt','SIGNING-STATUS.txt'
 )
-foreach($path in $paths){if(-not (Test-Path $path -PathType Leaf)){throw "Cannot publish missing file $path"}}
-& gh release view $tag --repo $repo *> $null
-if($LASTEXITCODE -eq 0){
-    # Preserve previously validated release binaries.
-    & gh release edit $tag --repo $repo --notes-file 'RELEASE_BETA_175_EN.md'
-    if($LASTEXITCODE -ne 0){throw "Could not refresh $tag release notes"}
-    Write-Host "Private release already exists; verified assets preserved."
-} else {
-    & gh release create $tag @paths --repo $repo --target $env:GITHUB_SHA --title 'KS Client Beta 1.0.75 (Audited source release)' --prerelease --notes-file 'RELEASE_BETA_175_EN.md'
-    if($LASTEXITCODE -ne 0){throw "GitHub private release $tag publishing failed"}
-}
-Write-Host "Verified source release: https://github.com/$repo/releases/tag/$tag"
-
-# Use explicit verified files. The public tag points to the public updates
-# repository, and the source ZIP contains only the checked release tree.
-$publicPaths=@($paths)
+foreach($path in $publicPaths){if(-not (Test-Path $path -PathType Leaf)){throw "Cannot publish missing file $path"}}
 $publicNotes = Join-Path $env:RUNNER_TEMP 'ks-public-notes.md'
-Copy-Item 'RELEASE_BETA_175_EN.md' $publicNotes
+Copy-Item 'RELEASE_BETA_176_EN.md' $publicNotes
+Add-Content -LiteralPath $publicNotes -Encoding utf8 -Value @'
+
+## Licensing
+
+This release includes the [KS Client proprietary license](https://github.com/epicjatekosok/KS-Client-Updates/blob/main/LICENSE), historical MIT permissions and third-party notices. The setup and portable packages contain the same documents.
+'@
+
 if(-not $env:KS_PUBLIC_RELEASE_TOKEN){
     throw 'Beta releases require KS_PUBLIC_RELEASE_TOKEN and the public KS-Client-Updates repo; refusing to report an auto-update-ready build without them.'
 }
@@ -50,13 +42,20 @@ try{
     $state=(& gh api "repos/$publicRepo" --jq '.private' 2>$null)
     if($LASTEXITCODE -ne 0){throw "Public update repository does not exist or publishing token lacks permission: $publicRepo"}
     if(($state | Out-String).Trim() -ne 'false'){throw "Refusing to publish updates in a non-public repository"}
+    $publishedLicense = & gh api "repos/$publicRepo/contents/LICENSE?ref=main" | ConvertFrom-Json
+    if($LASTEXITCODE -ne 0 -or -not $publishedLicense.content){throw 'Add the approved LICENSE to the distribution repository before releasing'}
+    $remoteBytes = [Convert]::FromBase64String($publishedLicense.content)
+    $localBytes = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath 'LICENSE').Path)
+    if([Convert]::ToBase64String($remoteBytes) -ne [Convert]::ToBase64String($localBytes)){
+        throw 'Public license differs from the approved release LICENSE'
+    }
     # Stage and verify the assets before switching the public updater feed.
     # A failed final PATCH can leave a complete draft behind.
     $lookup = '.[] | select(.tag_name=="{0}") | .id' -f $tag
     $releaseId = & gh api "repos/$publicRepo/releases?per_page=100" --paginate --jq $lookup
     if($LASTEXITCODE -ne 0){throw "Could not look up the public release"}
     if(-not $releaseId){
-        & gh release create $tag @publicPaths --repo $publicRepo --target main --title 'KS Client Beta 1.0.75 (Windows binaries)' --prerelease --draft --notes-file $publicNotes
+        & gh release create $tag @publicPaths --repo $publicRepo --target main --title 'KS Client Beta 1.0.76 (Windows binaries)' --prerelease --draft --notes-file $publicNotes
         if($LASTEXITCODE -ne 0){throw "Could not upload the public release draft"}
         $releaseId = & gh api "repos/$publicRepo/releases?per_page=100" --paginate --jq $lookup
     }
@@ -87,7 +86,7 @@ try{
         if($assets[0].digest -ne ('sha256:'+$sha) -or $assets[0].size -ne (Get-Item -LiteralPath $required).Length){
             throw "Published asset differs from the verified CI build: $required"
         }
-        if($required -match '(Setup\.exe|-(Portable|Source)\.zip)$'){
+        if($required -match '(Setup\.exe|-Portable\.zip)$'){
             $headers=Invoke-WebRequest -Method Head -Uri $assets[0].browser_download_url -TimeoutSec 60
             if($headers.StatusCode -ne 200){throw "Anonymous download check failed: $required"}
         }

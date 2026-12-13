@@ -40,7 +40,9 @@ def vblock(key,value=b'',children=(),text=False):
   start=align4(start)+b''.join(children)
   return struct.pack('<H',len(start))+start[2:]
 fileinfo=struct.pack('<13I', 0xFEEF04BD,0x00010000,(major<<16)|minor,patch<<16,(major<<16)|minor,patch<<16,0x3f,0,0x40004,1,0,0,0)
-strings={'CompanyName':'KS Client', 'FileDescription':desc, 'FileVersion':file_version, 'InternalName':'KS Client', 'OriginalFilename':targetName, 'ProductName':'KS Client', 'ProductVersion':release, 'LegalCopyright':'Unofficial Kirka.io client'}
+holders = json.loads((root/'electron-app'/'licensing.json').read_text(encoding='utf-8'))['rightsHolders']
+copyright_notice = f"Copyright © 2026 – {', '.join(holders)}. All Rights Reserved."
+strings={'CompanyName':'KS Client', 'FileDescription':desc, 'FileVersion':file_version, 'InternalName':'KS Client', 'OriginalFilename':targetName, 'ProductName':'KS Client', 'ProductVersion':release, 'LegalCopyright':copyright_notice}
 stri=vblock('StringFileInfo',children=[vblock('040904B0',children=[vblock(k,wstr(v),text=True) for k,v in strings.items()])])
 trans=vblock('VarFileInfo',children=[vblock('Translation',struct.pack('<HH',0x409,1200))])
 version=vblock('VS_VERSION_INFO',fileinfo,[stri,trans])

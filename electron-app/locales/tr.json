@@ -1,4 +1,7 @@
 {
+  "Setup and Portable ask you to review the KS Client license once per license version. You can reopen it in Settings under Other.": "Kurulum ve taşınabilir sürüm, her lisans sürümünde KS Client lisansını bir kez incelemenizi ister. Lisansı Ayarlar → Diğer bölümünden tekrar açabilirsiniz.",
+  "Adaptive resolution responds sooner to sustained low FPS. Spatial audio skips repeated updates while stationary.": "Uyarlanabilir çözünürlük uzun süren düşük FPS değerlerine daha erken tepki verir. Uzamsal ses hareketsizken tekrarlanan güncellemeleri atlar.",
+  "Mouse input now reaches capped frames sooner. Diagnostics show how recent the movement is at draw time.": "FPS sınırı etkinken fare hareketi kareye daha erken yansır. Tanılama, çizim başlarken son hareketin üzerinden geçen süreyi gösterir.",
   "Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.": "Maçta takılmaları azaltmak için doku belleği yeniden kullanılır ve uzamsal ses güncellemeleri birleştirilir.",
   "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.": "GPU kuyruğu dolduğunda yazılımsal çizim kare gönderimini yavaşlatır. Uyarlanabilir çözünürlüğe iki kademe eklendi.",
   "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most.": "WebGL kurtarma iyileştirildi. Maç sırasında görüntüleyici çökerse sayfa dakikada en fazla bir kez yenilenir.",

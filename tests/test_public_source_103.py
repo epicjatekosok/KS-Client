@@ -54,8 +54,8 @@ with TemporaryDirectory() as work:
 
 release = (root / "ci/Publish-Release.ps1").read_text(encoding="utf-8")
 workflow = (root / ".github/workflows/windows-build.yml").read_text(encoding="utf-8")
-assert "$publicPaths=@($paths)" in release
-assert "-Source.zip" in release and "-Source.sha256.txt" in release
+assert "'LICENSE'" in release and "'LICENSE.MIT'" in release
+assert "-Source.zip" not in release and "-Source.sha256.txt" not in release
 assert "gh release create $tag @publicPaths --repo $publicRepo" in release
 assert "source_snapshot.py verify" in release and "--target main" in release
 assert "working-directory: _verified_source" in workflow and "-RebuildDirectory $rebuild" in workflow

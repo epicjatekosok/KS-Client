@@ -289,13 +289,14 @@ with sync_playwright() as pw:
       for(let i=0;i<500;i++){
         t=i*4;
         count({isTrusted:true,pointerType:'mouse',getCoalescedEvents:()=>Array.from({length:16},(_,j)=>({timeStamp:t+j*.25}))});
-        move({isTrusted:true,movementX:1,movementY:0});
+        move({isTrusted:true,movementX:1,movementY:0,timeStamp:t-.5});
         if(i%100===0)await new Promise(r=>requestAnimationFrame(r));
       }
       performance.now=original;
       window.dispatchEvent(new Event('blur'));
       const sample=await reading;
-      return !motion.size && sample?.relativeMoves===500 && sample.browserSamplesPerSecond===4000;
+      return !motion.size && sample?.relativeMoves===500 && sample.browserSamplesPerSecond===4000 &&
+        sample.dispatch95===.5 && sample.drawAge95>=.5 && sample.mouseEventsPerSecond>240;
     }""")
     print('PASS: startup, SPA navigation, covered previews, cancellation and unlimited match recovery')
     browser.close()

@@ -30,7 +30,12 @@
     if (!canvas || (this !== canvas && !(isMatch && this.contains(canvas)))) {
       return Reflect.apply(originalLock, this, arguments);
     }
-    const raw = lookMode === 'raw';
+    // Respect an explicit choice by the game. With no preference use
+    // unaccelerated pointer lock at every polling rate. Leave Windows
+    // acceleration available to users who deliberately select it.
+    if(lookMode==='game' && options?.unadjustedMovement!==undefined)
+      return Reflect.apply(originalLock,this,arguments);
+    const raw = lookMode !== 'standard';
     const args = [{...options, unadjustedMovement:raw}];
     const fallback = error => {
       if (!raw || error?.name !== 'NotSupportedError') throw error;
@@ -44,9 +49,7 @@
   function setLookMode(mode) {
     lookMode = ['raw','standard'].includes(mode) ? mode : 'game';
     if (!originalLock) return;
-    if (lookMode === 'game') {
-      if (lockPrototype.requestPointerLock === gameLock) lockPrototype.requestPointerLock = originalLock;
-    } else if (lockPrototype.requestPointerLock === originalLock) lockPrototype.requestPointerLock = gameLock;
+    if (lockPrototype.requestPointerLock === originalLock) lockPrototype.requestPointerLock = gameLock;
   }
   setLookMode(lookMode);
   // Kirka sends position and orientation to Web Audio on every video
@@ -61,38 +64,62 @@
       return;
     }
     if(releaseListener)return;
-    const undo=[];
+    // Both parts of a listener pose usually arrive in the same game tick.
+    // Share a trailing task and avoid resending stationary coordinates.
+    const undo=[],pending=new Set();
+    let timer=null;
+    function drain(){
+      timer=null;
+      const now=performance.now();
+      for(const deliver of pending){
+        pending.delete(deliver);
+        deliver(now);
+      }
+    }
     for(const [name,size] of [['setPosition',3],['setOrientation',6]]){
       const original=proto[name];
       if(typeof original!=='function')continue;
-      let owner=null,last=-Infinity,timer=null;
-      const latest=new Array(size);
-      function flush(){
-        timer=null;
-        last=performance.now();
+      let owner=null,last=-Infinity;
+      const latest=new Array(size),sent=new Array(size);
+      function deliver(now){
+        last=now;
         original.apply(owner,latest);
+        for(let i=0;i<size;i++)sent[i]=latest[i];
       }
       function update(){
         if(arguments.length!==size || !(this instanceof window.AudioListener) ||
            (owner && this!==owner))return original.apply(this,arguments);
-        for(let i=0;i<size;i++)if(!Number.isFinite(arguments[i]))return original.apply(this,arguments);
+        let changed=false;
+        for(let i=0;i<size;i++){
+          if(!Number.isFinite(arguments[i]))return original.apply(this,arguments);
+          if(arguments[i]!==sent[i])changed=true;
+        }
         owner=this;
         const now=performance.now(),remaining=1000/360-(now-last);
-        if(remaining<=0){
-          if(timer!==null){clearTimeout(timer);timer=null;}
-          last=now;
-          return original.apply(this,arguments);
+        // A move back to the last delivered pose also cancels a stale tail.
+        // Periodic resync covers external changes to the Web Audio parameters.
+        if(!changed && now-last<100){
+          if(pending.size)pending.delete(deliver);
+          return;
         }
         for(let i=0;i<size;i++)latest[i]=arguments[i];
-        if(timer===null)timer=setTimeout(flush,remaining);
+        if(remaining<=0){
+          if(pending.size)pending.delete(deliver);
+          return deliver(now);
+        }
+        pending.add(deliver);
+        if(timer===null)timer=setTimeout(drain,Math.ceil(remaining));
       }
       try{proto[name]=update;}catch(_){continue;}
       undo.push(()=>{
         if(proto[name]===update)proto[name]=original;
-        if(timer!==null){clearTimeout(timer);flush();}
       });
     }
-    releaseListener=()=>{for(const restore of undo)restore();};
+    releaseListener=()=>{
+      if(timer!==null)clearTimeout(timer);
+      for(const restore of undo)restore();
+      drain();
+    };
   }
   document.addEventListener('pointerlockchange',syncListener);
   document.addEventListener('visibilitychange',syncListener);
@@ -369,7 +396,7 @@
     getStatus: () => ({ ...seen, installed: proto.getContext === wrappedGetContext,
       mode: 'passive', trackedContexts: liveContexts().length, subscribers: subscribers.size }),
     restore: () => {
-      setLookMode('game');
+      if(originalLock && lockPrototype.requestPointerLock===gameLock)lockPrototype.requestPointerLock=originalLock;
       window.__KS_FRAME_PACER__?.trackGameContext?.(null);
       document.removeEventListener('pointerlockchange',syncListener);
       document.removeEventListener('visibilitychange',syncListener);

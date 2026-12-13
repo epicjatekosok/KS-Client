@@ -8,13 +8,15 @@ import json
 import os
 from pathlib import Path
 from zipfile import ZipFile
+from check_licensing import validate
 
 root=Path(__file__).resolve().parents[1]
 files=[
-    "KS-Client-beta-1.0.75-Portable.zip",
-    "KS-Client-beta-1.0.75-Setup.exe",
-    "KS-Client-beta-1.0.75-Source.zip",
-    "KS-Client-beta-1.0.75-Source.sha256.txt",
+    "KS-Client-beta-1.0.76-Portable.zip",
+    "KS-Client-beta-1.0.76-Setup.exe",
+    "LICENSE",
+    "LICENSE.MIT",
+    "THIRD_PARTY_NOTICES.md",
     "CI-TEST-RESULT.txt",
     "SIGNING-STATUS.txt",
 ]
@@ -36,12 +38,13 @@ with ZipFile(root/files[0]) as package:
             digest=hashlib.file_digest(stream,'sha256').hexdigest()
         components.append({"path":name,"bytes":package.getinfo(name).file_size,"sha256":digest})
 manifest={
-    "product":"KS Client","version":"1.0.75","release":"beta",
+    "product":"KS Client","version":"1.0.76","release":"beta",
     "source_repo":"epicjatekosok/KS-Client",
     "source_commit":os.getenv("GITHUB_SHA","unknown"),
     "github_run":os.getenv("GITHUB_RUN_ID","local"),
     "generated_utc":datetime.datetime.now(datetime.timezone.utc).isoformat(),
     "signing_audit":"SIGNING-STATUS.txt",
+    "license":validate(root),
     "warning":"SHA256 checks confirm integrity, not absence of malware or Chrome/SmartScreen trust.",
     "files":records,
     "portable_executables":components,

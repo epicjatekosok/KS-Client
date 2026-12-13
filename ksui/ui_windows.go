@@ -1,7 +1,7 @@
 //go:build windows
 
 // Package ksui provides a DPI-aware, non-selectable, dark KS Client setup UI.
-// All content is GDI painted. No EDIT control, console, or select/copy interaction.
+// The license dialog uses a native read-only editor for keyboard scrolling.
 package ksui
 
 import (
@@ -31,6 +31,8 @@ type Window struct {
 	chosen                                        string
 	tick                                          int
 	dirty                                         bool
+	licenseText                                   string
+	licenseEdit, acceptButton, declineButton      uintptr
 }
 type point struct{ X, Y int32 }
 type rect struct{ Left, Top, Right, Bottom int32 }
@@ -120,6 +122,10 @@ var (
 	setDPIAware            = usr.NewProc("SetProcessDPIAware")
 	getDpiForWindow        = usr.NewProc("GetDpiForWindow")
 	moveWindow             = usr.NewProc("MoveWindow")
+	sendMessage            = usr.NewProc("SendMessageW")
+	isDialogMessage        = usr.NewProc("IsDialogMessageW")
+	setFocus               = usr.NewProc("SetFocus")
+	getStockObject         = gdi.NewProc("GetStockObject")
 	callback               = syscall.NewCallback(wndProc)
 	runningWindow          *Window
 )
@@ -224,12 +230,27 @@ func (w *Window) Run() error {
 		dpi = 96
 	}
 	moveWindow.Call(h, 190, 110, uintptr(scale(dpi, 900)), uintptr(scale(dpi, 660)), 1)
-	setTimer.Call(h, 1, 60, 0)
+	if w.licenseText != "" {
+		if err := w.createLicenseControls(h, inst); err != nil {
+			destroy.Call(h)
+			var quit msg
+			getMessage.Call(uintptr(unsafe.Pointer(&quit)), 0, 0, 0)
+			runningWindow = nil
+			return err
+		}
+	} else {
+		setTimer.Call(h, 1, 60, 0)
+	}
 	var m msg
 	for {
 		r, _, _ := getMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
 		if int32(r) <= 0 {
 			break
+		}
+		if w.licenseEdit != 0 {
+			if handled, _, _ := isDialogMessage.Call(h, uintptr(unsafe.Pointer(&m))); handled != 0 {
+				continue
+			}
 		}
 		translate.Call(uintptr(unsafe.Pointer(&m)))
 		dispatch.Call(uintptr(unsafe.Pointer(&m)))
@@ -243,6 +264,19 @@ func wndProc(hwnd, message, wp, lp uintptr) uintptr {
 		return def(hwnd, message, wp, lp)
 	}
 	switch message {
+	case 0x111: // WM_COMMAND
+		if w.licenseEdit != 0 && wp>>16 == 0 {
+			switch {
+			case wp&0xffff == 101 && lp == w.acceptButton:
+				w.chosen = "accept"
+			case wp&0xffff == 102 && lp == w.declineButton, wp&0xffff == 2 && lp == 0:
+				w.chosen = "decline"
+			default:
+				return 0
+			}
+			w.Close()
+		}
+		return def(hwnd, message, wp, lp)
 	case wmPaint:
 		drawWindow(w, hwnd)
 		return 0
@@ -255,6 +289,7 @@ func wndProc(hwnd, message, wp, lp uintptr) uintptr {
 		w.mu.Unlock()
 		return 0
 	case wmSize:
+		w.layoutLicenseControls(hwnd)
 		invalidate.Call(hwnd, 0, 0)
 		return 0
 	case wmDpiChanged:
@@ -411,6 +446,9 @@ func drawWindow(w *Window, h uintptr) {
 	label(dc, heading, rect{left, y, right, y + unit(40)}, 25, bright, dtLeft|dtSingleLine, true)
 	y += unit(43)
 	label(dc, subtitle, rect{left, y, right, y + unit(50)}, 13, muted, dtWordBreak, false)
+	if w.licenseEdit != 0 {
+		return
+	}
 	y += unit(63)
 	if showProg {
 		label(dc, stage, rect{left, y, right, y + unit(23)}, 12, orange, dtSingleLine, true)

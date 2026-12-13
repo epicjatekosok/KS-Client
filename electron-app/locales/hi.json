@@ -1,4 +1,7 @@
 {
+  "Setup and Portable ask you to review the KS Client license once per license version. You can reopen it in Settings under Other.": "इंस्टॉलर और पोर्टेबल संस्करण में KS Client लाइसेंस के हर संस्करण को एक बार पढ़ने के लिए कहा जाता है। इसे सेटिंग्स → अन्य में फिर से खोल सकते हैं।",
+  "Adaptive resolution responds sooner to sustained low FPS. Spatial audio skips repeated updates while stationary.": "FPS लगातार कम रहने पर अनुकूली रिज़ॉल्यूशन जल्दी प्रतिक्रिया देता है। स्थिर रहने पर स्थानिक ऑडियो बार-बार एक ही अपडेट नहीं करता।",
+  "Mouse input now reaches capped frames sooner. Diagnostics show how recent the movement is at draw time.": "FPS सीमा के साथ माउस की गति जल्दी फ़्रेम तक पहुँचती है। डायग्नोस्टिक्स दिखाता है कि ड्रॉ शुरू होने पर आखिरी गति कितनी पुरानी थी।",
   "Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.": "मैच में रुकावटें घटाने के लिए टेक्सचर मेमोरी का दोबारा इस्तेमाल होता है और स्थानिक ऑडियो के अपडेट एक साथ भेजे जाते हैं।",
   "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.": "GPU की कतार भरने पर सॉफ़्टवेयर रेंडरिंग में फ़्रेम भेजने की दर घटती है। अनुकूली रिज़ॉल्यूशन के दो नए स्तर हैं।",
   "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most.": "WebGL की रिकवरी बेहतर हुई है। मैच में रेंडरर क्रैश होने पर पेज एक मिनट में अधिकतम एक बार फिर से लोड होता है।",

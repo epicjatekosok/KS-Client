@@ -1,4 +1,7 @@
 {
+  "Setup and Portable ask you to review the KS Client license once per license version. You can reopen it in Settings under Other.": "A telepítő és a Portable licencverziónként egyszer kéri a KS Client feltételeinek elfogadását. A licenc a Beállítások → Egyéb menüben újra megnyitható.",
+  "Adaptive resolution responds sooner to sustained low FPS. Spatial audio skips repeated updates while stationary.": "Az adaptív felbontás hamarabb reagál a tartósan alacsony FPS-re. A térhangzás álló helyzetben kevesebb ismételt frissítést végez.",
+  "Mouse input now reaches capped frames sooner. Diagnostics show how recent the movement is at draw time.": "FPS-korlát mellett az egérmozgás hamarabb eljut a rajzolásig. A diagnosztika mutatja a legutóbbi mozgás korát a rajzolás kezdetén.",
   "Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.": "Meccs közben a kliens újrahasználja a textúrák tárhelyét, és összevonja a térhangzás frissítéseit a megakadások csökkentéséhez.",
   "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.": "Szoftveres grafika mellett a kliens lassítja a képküldést, ha feltorlódnak a rajzolási feladatok. Az adaptív felbontás két új lépcsőt kapott.",
   "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most.": "Javult a WebGL helyreállítása. Ha meccs közben összeomlik a megjelenítő, a kliens percenként legfeljebb egyszer újratölti az oldalt.",

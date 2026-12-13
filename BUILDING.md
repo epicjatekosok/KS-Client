@@ -14,23 +14,15 @@
 
 Allow access to GitHub Releases, PyPI and the Playwright browser download host when preparing dependencies. The Electron app has no npm packages to install. The Go programs use the standard library and the included `ksui` module. Git and GitHub CLI are useful for maintainers and are optional for rebuilding the downloadable archive.
 
-## Verify and extract the source
+## Prepare the authorized source tree
 
-Download the project Source ZIP and accompanying `Source.sha256.txt` from the same [release](https://github.com/epicjatekosok/KS-Client-Updates/releases). In a directory with the downloads, run:
+Check out the reviewed commit from the KS Client source repository with an authorized maintainer account. CI still builds from a verified archive of that commit. Future public releases distribute Windows binaries, licensing documents and integrity checksums. Historical releases retain their original source downloads and terms.
 
-```powershell
-$zip = 'KS-Client-beta-1.0.75-Source.zip'
-$expected = ((Get-Content ($zip -replace '\.zip$', '.sha256.txt') -Raw).Trim() -split '\s+')[0]
-if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) { throw 'Source checksum mismatch' }
-Expand-Archive $zip -DestinationPath .\ks-client-source
-Set-Location .\ks-client-source
-```
-
-Use a fresh extraction for each release and put build outputs in that working copy. The source archive contains committed source files, including the tests and build scripts. The ZIP comment records the source commit. Its SHA-256 is also in the release manifest.
+Before building, run `python ci/check_licensing.py`. The root `LICENSE` and `electron-app/LICENSE` must match. The notice in `LICENSE.MIT` and all applicable third-party notices must accompany the binaries. The independent license version in `electron-app/licensing.json` changes when the terms materially change. Keep the same license version for ordinary software releases.
 
 ## Build the Portable ZIP and Setup EXE
 
-Use an x64 PowerShell 7 session in the extracted source root. The Windows smoke test writes a successful startup marker that the packager verifies against the exact Electron executable.
+Use an x64 PowerShell 7 session in the authorized source root. The Windows smoke test writes a successful startup marker that the packager verifies against the exact Electron executable.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -48,7 +40,7 @@ python ci/verify_offline.py
 ./ci/Verify-Signing.ps1
 ```
 
-The root contains `KS-Client-beta-1.0.75-Portable.zip` and `KS-Client-beta-1.0.75-Setup.exe`. The setup embeds the portable payload. For a manual smoke test, extract the portable build into a separate directory and launch `KS-Client.exe`. Use a disposable Windows account for installation and engine-migration tests that interact with the local profile. Setup works offline, though connecting to Kirka.io requires internet access.
+The root contains `KS-Client-beta-1.0.76-Portable.zip` and `KS-Client-beta-1.0.76-Setup.exe`. The setup embeds the portable payload. For a manual smoke test, extract the portable build into a separate directory and launch `KS-Client.exe`. Use a disposable Windows account for installation and engine-migration tests that interact with the local profile. Setup works offline, though connecting to Kirka.io requires internet access.
 
 ## Run tests
 
@@ -77,7 +69,7 @@ Run the installer Go tests after `package_offline.py` creates the embedded porta
 
 Local developer builds work unsigned. To use your own publisher certificate, provide `KS_SIGNING_PFX_BASE64` and `KS_SIGNING_PFX_PASSWORD` through a secure, temporary environment. Run `./ci/Sign-Release.ps1 -Stage native` immediately after `Build-Native.ps1`, before packaging, and `./ci/Sign-Release.ps1 -Stage setup` immediately after `Build-Setup.ps1`. Verify with `./ci/Verify-Signing.ps1`. SignTool uses a timestamp service, and the signing script deletes its temporary key file.
 
-GitHub Actions packages and scans the exact checked-out commit before building from the extracted archive on Windows. Release credentials are supplied only to their respective workflow steps. A successful maintainer release supplies the source and binary downloads, SHA-256 checksums, a manifest, test results and the actual signing status. A local build may differ at the byte level due to ZIP metadata, tool patch versions and signatures. The public release checksums identify the original artifacts.
+GitHub Actions packages and scans the exact checked-out commit before building from the extracted archive on Windows. Release credentials are supplied only to their respective workflow steps. A successful maintainer release publishes the binaries, licensing documents, SHA-256 checksums, a manifest, test results and the signing status. The release step requires approved license metadata and matching terms in the public updates repository. A local build may differ at the byte level due to ZIP metadata, tool patch versions and signatures. The public release checksums identify the original artifacts.
 
 From an authorized maintainer checkout, `./ci/Package-Source.ps1` uses Git, Python and a pinned Gitleaks binary to verify and package the committed tree. The packager requires network access for the verified scanner download. The publication step is reserved for a successful build on the maintainer repository's main branch.
 

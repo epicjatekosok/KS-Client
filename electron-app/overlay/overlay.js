@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.75 – Electron unified game overlay. */
+/* KS Client Beta 1.0.76 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.75';
+  const CLIENT_VERSION='1.0.76';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -2619,6 +2619,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.76',en:["Adaptive resolution responds sooner to sustained low FPS. Spatial audio skips repeated updates while stationary.", "Mouse input now reaches capped frames sooner. Diagnostics show how recent the movement is at draw time.", "Setup and Portable ask you to review the KS Client license once per license version. You can reopen it in Settings under Other."],hu:[]},
     {v:'Beta 1.0.75',en:["Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.", "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.", "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most."],hu:[]},
     {v:'Beta 1.0.74',en:["Damage indicators update at a limited rate to reduce frame drops during turns.", "Adaptive resolution now considers frame time spikes and avoids unnecessary buffer resets.", "High polling rate mice use the same frame pacing automatically. The separate 4000 Hz option is gone."],hu:[]},
     {v:'Beta 1.0.73',en:["Kirka menus and loading indicators use less rendering time when switching tabs.", "Controls now offers a nonblocking raw input mode for 4000 Hz mice.", "Performance mode simplifies HUD updates. The client avoids unnecessary render buffer resets."],hu:[]},
@@ -3384,7 +3385,7 @@
           settingsCard('Mouse & keyboard',
           `<div class="ks-row"><div><div class="ks-label">Pointer lock status</div><div class="ks-desc">The cursor disappears only after the game canvas receives real browser pointer lock.</div></div><span id="ks-pointer-status" class="ks-code">Checking…</span></div>`+
           selectRow('Mouse look input','Takes effect when you next click into the match.','lookInputMode',[
-            {value:'game',label:'Game default'},{value:'raw',label:'Raw input (unaccelerated)'},
+            {value:'game',label:state.language==='hu'?'Automatikus (játék vagy nyers bevitel)':'Automatic (game or raw input)'},{value:'raw',label:'Raw input (unaccelerated)'},
             {value:'standard',label:'Standard Windows input'}])+
           toggleRow('Keystroke overlay','Show held movement keys (WASD, space, shift) while playing.','gameKeystrokes')+
           selectRow('Keystroke position','Where the keys appear on top of the game.','gameKeysPosition',[
@@ -3400,7 +3401,11 @@
           `<div class="ks-row"><div><div class="ks-label">Join a Kirka.io room URL</div><input id="ks-join-link" class="ks-input" placeholder="https://kirka.io/games/..." maxlength="400"><button class="ks-btn" data-action="quick-join">Join</button></div>`+
           `<div class="ks-row"><div><div class="ks-label">Screenshot</div><div class="ks-desc">Save the browser surface as a PNG in Pictures/KSClient.</div></div><button class="ks-btn" data-action="game-screenshot">Save screenshot</button></div>`);
       case 'Other':
-        return settingsCard('Kirka.io Game Integration',
+        return settingsCard(state.language==='hu'?'A KS Client névjegye':'About KS Client',
+          (state.language==='hu'
+            ? '<div class="ks-row"><div><div class="ks-label">Szerzői jog és licencek</div><div class="ks-desc">A teljes angol licenc, a korábbi MIT-jogosultságok és a külső összetevők értesítői.</div></div><button class="ks-btn" data-action="open-license">Licencek megtekintése</button></div>'
+            : '<div class="ks-row"><div><div class="ks-label">Copyright and licenses</div><div class="ks-desc">Review the complete license, historical MIT permissions and third-party notices.</div></div><button class="ks-btn" data-action="open-license">View licenses</button></div>'))+
+          settingsCard('Kirka.io Game Integration',
           `<p class="ks-hint">Deep integration: ${esc(JSON.stringify(window.__KS_DEEP__?.getStatus?.()||{}).slice(0,360))}</p>`+
           `<p class="ks-hint">KS Game Runtime 2.0 (shared scene + events): ${esc(JSON.stringify(window.__KS_GAME_RUNTIME__?.getStatus?.()||{}).slice(0,680))}</p>`+
           `<p class="ks-hint">Kirka UI compatibility fingerprint (not an official game version): ${esc(window.__KS_GAME_RUNTIME__?.getStatus?.()?.compatibility?.signature||'Not available')}</p>`+
@@ -3454,7 +3459,7 @@
           '<div id="ks-hardware-details"></div>'+
           '<div class="ks-row"><div>Chromium compositor output<div class="ks-desc">Closes Settings and samples buffer swaps for 2.5 seconds. Reopen Diagnostics for the result. Physical display FPS requires presentation feedback.</div></div><button class="ks-btn" data-action="sample-compositor">Measure game window</button></div>'+
           '<div class="ks-row"><div><div class="ks-label">Mouse look timing</div><div class="ks-desc">Click back into the match and turn continuously for five seconds. Reopen Diagnostics for the result.</div></div><button class="ks-btn" data-action="sample-look">Measure mouse look</button></div>'+
-          '<p class="ks-code" id="ks-look-result">'+esc(lookResult)+'</p>'+
+          '<p class="ks-code" style="white-space:pre-line;overflow-wrap:anywhere;line-height:1.55" id="ks-look-result">'+esc(lookResult)+'</p>'+
           '<p class="ks-code" id="ks-compositor-sample">'+esc(compositorResult)+'</p>'+
           '<label class="ks-row">Recorded PresentMon measurement <input id="ks-capture-file" type="file" accept=".json"></label>'+
           '<p class="ks-hint" id="ks-capture-result">'+esc(importedCapture||'Select a JSON report exported by analyze_presentmon.py.')+'</p>'+
@@ -5613,14 +5618,26 @@
     if (a === 'game-screenshot') notify('game-screenshot');
     if (a === 'fullscreen') notify('fullscreen');
     if (a === 'driver-limit') notify('nvidia-frame-limit',{fps:Math.round(gameTarget())||0});
+    if (a === 'open-license') notify('open-license');
     if (a === 'sample-look') {
       show(false);
       const hu=state.language==='hu';
       lookResult=hu?'Mérés folyamatban…':'Sampling…';
       Promise.resolve(window.__KS_GAME_EXTRAS__?.sampleLook?.()).then(sample=>{
-        if(sample)lookResult=hu
-          ? `Böngészőbeli egérminták: ${sample.browserSamplesPerSecond.toFixed(0)}/s · Egérmozgással frissült: ${sample.inputFramesPerSecond.toFixed(1)} képkocka/s · Játékciklus: ${sample.frameRate.toFixed(1)}/s · P95 egérfrissítési időköz: ${sample.p95Gap.toFixed(1)} ms`
-          : `Browser mouse samples: ${sample.browserSamplesPerSecond.toFixed(0)}/s · Frames receiving mouse motion: ${sample.inputFramesPerSecond.toFixed(1)}/s · Game callbacks: ${sample.frameRate.toFixed(1)}/s · P95 motion interval: ${sample.p95Gap.toFixed(1)} ms`;
+        if(sample){
+          const ms=value=>Number.isFinite(value)?value.toFixed(2)+' ms':'—';
+          lookResult=(hu?[
+            `Böngészőbeli egérminták ${sample.browserSamplesPerSecond.toFixed(0)}/s · Mozgási események ${sample.mouseEventsPerSecond.toFixed(0)}/s`,
+            `Mozgással frissült képkockák ${sample.inputFramesPerSecond.toFixed(1)}/s · Játékciklusok ${sample.frameRate.toFixed(1)}/s`,
+            `P95 · Esemény fogadása ${ms(sample.dispatch95)} · Legutóbbi mozgás kora rajzoláskor ${ms(sample.drawAge95)} · Mozgási időköz ${ms(sample.p95Gap)}`,
+            'A böngésző több mintát összevonhat. Az USB lekérdezési sebessége és a kijelző késése itt nem mérhető.'
+          ]:[
+            `Browser mouse samples ${sample.browserSamplesPerSecond.toFixed(0)}/s · Mouse events ${sample.mouseEventsPerSecond.toFixed(0)}/s`,
+            `Frames receiving mouse motion ${sample.inputFramesPerSecond.toFixed(1)}/s · Game callbacks ${sample.frameRate.toFixed(1)}/s`,
+            `P95 · Event delivery ${ms(sample.dispatch95)} · Latest motion age at draw ${ms(sample.drawAge95)} · Motion interval ${ms(sample.p95Gap)}`,
+            'The browser can group samples. USB polling and display latency cannot be measured here.'
+          ]).join('\n');
+        }
         else lookResult=hu?'Kevés minta. Kattints a játékba és nézz körbe öt másodpercig.':'Too few samples. Click into the match and turn for five seconds.';
         const node=$('ks-look-result');if(node)node.textContent=lookResult;
       });
@@ -5860,57 +5877,75 @@
   }
   // Adaptive is an explicit quality choice. Keep the persistent resolution
   // intact and discard the temporary target when the match ends.
-  let adaptiveHeight='native', slowSamples=0, slowTotal=0, nextAdaptiveSample=0, trial=null, adaptiveDone=false;
+  let adaptiveHeight='native',slowSamples=0,slowTotal=0,nextAdaptiveSample=0,trial=null;
+  let criticalSamples=0, rejectedRate=0;
+  function resetAdaptiveSamples(){
+    slowSamples=slowTotal=criticalSamples=0;
+  }
   function applySelectedResolution(){
-    adaptiveHeight='native'; slowSamples=slowTotal=0; trial=null; adaptiveDone=false;
+    adaptiveHeight='native';resetAdaptiveSamples();trial=null;rejectedRate=0;
     nextAdaptiveSample=performance.now()+3000;
     notify('game-resolution',{preset:state.gameResolution==='adaptive'?'native':state.gameResolution});
   }
   function sampleAdaptiveResolution(){
     if(state.gameResolution!=='adaptive')return;
     if(window.__KS_GAME_RUNTIME__?.scene!=='match'){
-      if(adaptiveHeight!=='native'||trial||adaptiveDone||slowSamples)applySelectedResolution();
+      if(adaptiveHeight!=='native'||trial||rejectedRate||slowSamples)applySelectedResolution();
       return;
     }
     const now=performance.now();
     if(document.hidden||!document.hasFocus()||open||document.documentElement.hasAttribute('data-ks-native-menu-open')||
        document.documentElement.hasAttribute('data-ks-modal-open')){
-      slowSamples=slowTotal=0; nextAdaptiveSample=now+3000; return;
+      resetAdaptiveSamples();nextAdaptiveSample=now+3000;return;
     }
-    if(adaptiveDone||now<nextAdaptiveSample)return;
+    if(now<nextAdaptiveSample)return;
     nextAdaptiveSample=now+950;
     const stats=window.__KS_FRAME_PACER__?.getStats?.();
     const fps=stats?.estimatedCallbackFPS;
     const rate=Math.min(fps,stats?.timeWeightedCallbackFPS||fps);
-    const goal=gameTarget()||currentHz();
-    if(!(goal>0&&rate>0)){slowSamples=slowTotal=0;return;}
+    const goal=gameTarget()||currentHz()||60;
+    if(!(rate>0) || !Number.isFinite(rate)){resetAdaptiveSamples();return;}
     if(trial){
       trial.total+=rate;
-      if(++trial.samples<5)return;
+      if(++trial.samples<trial.window)return;
       // Revert a change that bought neither sufficient headroom nor the target.
-      if(trial.total/5<Math.min(goal*.93,trial.before*1.07)){
-        adaptiveHeight=trial.previous;adaptiveDone=true;
+      if(trial.total/trial.samples<Math.min(goal*.93,trial.before*1.07)){
+        adaptiveHeight=trial.previous;
+        // A CPU-bound scene can become GPU-bound in the same match.
+        // Do not repeatedly resize unless the load has changed materially.
+        rejectedRate=trial.before;
+        nextAdaptiveSample=now+30000;
         notify('game-resolution',{preset:adaptiveHeight});
       }
-      trial=null;slowSamples=slowTotal=0;return;
+      trial=null;resetAdaptiveSamples();return;
     }
     // Adaptive only. Require sustained load, and compare the trial against
     // the whole preceding window rather than its last (possibly worst) second.
-    if(rate>=goal*.85){slowSamples=slowTotal=0;return;}
+    if(rate>=goal*.85 || (rejectedRate && rate>rejectedRate*.75)){
+      resetAdaptiveSamples();return;
+    }
     slowTotal+=rate;
-    if(++slowSamples<6)return;
+    // Fast path requires several full samples of low throughput too.
+    // One long frame in an otherwise fast scene never qualifies.
+    criticalSamples=fps<Math.min(50,goal*.75)?criticalSamples+1:0;
+    const critical=criticalSamples>=3;
+    if(++slowSamples<6 && !critical)return;
     const before=slowTotal/slowSamples;
-    slowSamples=slowTotal=0;
+    resetAdaptiveSamples();
     const height=window.__KS_RENDER_OBSERVER__?.getGameBufferHeight?.()||0;
     // Try a smaller step at 1080p. Reserve the lowest raster size for
     // persistent sub-50 FPS on Adaptive, never for a high refresh target alone.
     const sizes=before<50?[1440,1080,900,720,540]:[1440,1080,900,720];
-    const next=sizes.find(n=>n<height*.90&&(adaptiveHeight==='native'||n<Number(adaptiveHeight)));
+    // Pixel cost scales with area. Skip intermediate sizes under severe
+    // load to avoid paying for multiple reallocations and shader warm-ups.
+    const limit=critical?Math.max(540,height*Math.sqrt(before/Math.min(60,goal))):height;
+    const next=sizes.find(n=>n<height*.90&&n<=limit&&(adaptiveHeight==='native'||n<Number(adaptiveHeight)));
     if(!next)return;
-    trial={previous:adaptiveHeight,before,samples:0,total:0};
+    rejectedRate=0;
+    trial={previous:adaptiveHeight,before,samples:0,total:0,window:critical?3:5};
     adaptiveHeight=String(next);
     notify('game-resolution',{preset:adaptiveHeight});
-    nextAdaptiveSample=now+4000;
+    nextAdaptiveSample=now+(critical?2500:4000);
   }
   let reportedMatch=null;
   function syncActivityLimit(){

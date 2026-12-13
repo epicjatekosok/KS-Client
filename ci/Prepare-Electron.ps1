@@ -4,6 +4,8 @@ param([string]$Version = '45.6.1')
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $repo = Split-Path -Parent $PSScriptRoot
+python (Join-Path $repo 'ci/check_licensing.py')
+if ($LASTEXITCODE -ne 0) { throw 'License validation failed' }
 $dest = Join-Path $repo 'runtime\Electron'
 $tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
 $temp = Join-Path $tempRoot 'ks-electron-download'

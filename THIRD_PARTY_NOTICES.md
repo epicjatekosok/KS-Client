@@ -1,11 +1,12 @@
 # Third-party notices
 
-The KS Client source uses the MIT license in [LICENSE](LICENSE). Components used alongside KS Client have their own terms.
+The [KS Client proprietary license](LICENSE) applies to eligible KS Client material released under it. The [historical MIT notice](LICENSE.MIT) preserves the prior grant for the material it covered. Third-party components retain their own copyright and license terms.
 
 | Component | Use and license |
 | --- | --- |
 | Electron 45.6.1 and bundled Chromium, Node.js and runtime dependencies | The official Windows x64 distribution is fetched during the build and retained in Windows downloads. See [Electron's MIT license](https://github.com/electron/electron/blob/v45.6.1/LICENSE) and the full `runtime/Electron/LICENSE` and `runtime/Electron/LICENSES.chromium.html` files installed with the client. |
 | Go runtime and standard library | The Windows launcher, installer and uninstaller incorporate portions of Go. The Go license is reproduced below. |
+| Licensed damage digits | The bundled glyph outlines and their sources are documented in [Damage digit font licenses](electron-app/assets/damage-digits-licenses.md) and in `runtime/Electron/resources/app/assets/damage-digits-licenses.md` in the Windows package. Those notices and license terms are retained. |
 | Pillow, Playwright, and Gitleaks | Developer build, test and source-verification tools downloaded separately. See [Pillow terms](https://github.com/python-pillow/Pillow/blob/main/LICENSE), [Playwright Python terms](https://github.com/microsoft/playwright-python/blob/main/LICENSE), and [Gitleaks MIT terms](https://github.com/gitleaks/gitleaks/blob/v8.24.3/LICENSE). |
 | Kirka.io, Discord and the public data providers | Kirka.io game content is loaded from the service. Public statistics and price data are fetched from KirkaStats, KirkaHub, KirkaTrades and Kirka.io. Those services and their data retain their own terms. |
 

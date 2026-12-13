@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Pack ONLY prebuilt, locally smoke-tested Windows runtimes (no builds on user PCs)."""
 from pathlib import Path
+from check_licensing import DOCUMENTS, validate
 from zipfile import ZipFile, ZIP_DEFLATED
 import hashlib, json
 root=Path(__file__).resolve().parents[1]
-version='1.0.75'
+version='1.0.76'
 zipname=f'KS-Client-beta-{version}-Portable.zip'
 zipfile=root/zipname
 def verify_engine(name, exe_name):
@@ -14,10 +15,15 @@ def verify_engine(name, exe_name):
  if not exe.is_file() or not marker.is_file():raise SystemExit(f'{name}: missing smoke-test marker; refusing release')
  data=json.loads(marker.read_text(encoding='utf-8-sig'))
  digest=hashlib.sha256(exe.read_bytes()).hexdigest()
- if not (data.get('version')=='1.0.75' and data.get('engine')==name and data.get('exeName')==exe_name and data.get('runner')=='windows' and data.get('result')=='PASS' and data.get('exeSha256')==digest):
+ if not (data.get('version')=='1.0.76' and data.get('engine')==name and data.get('exeName')==exe_name and data.get('runner')=='windows' and data.get('result')=='PASS' and data.get('exeSha256')==digest):
   raise SystemExit(f'{name}: test marker does not match executable')
  return folder
 verify_engine('Electron','KSClientGame.exe')
+validate(root)
+app=root/'runtime/Electron/resources/app'
+for name in ('licensing.json','LICENSE'):
+ if (app/name).read_bytes()!=(root/'electron-app'/name).read_bytes():
+  raise SystemExit(f'Runtime {name} differs from the source')
 required=[
  'runtime/Electron/ks-smoke-pass.json','runtime/Electron/resources/app/overlay/frame_pacer.js','runtime/Electron/resources/app/overlay/overlay.js',
  'runtime/Electron/resources/app/overlay/damage_art.js','runtime/Electron/resources/app/assets/damage-digits.json',
@@ -30,7 +36,7 @@ for rel in required:
  p=root/rel
  if not p.is_file() or p.stat().st_size==0: raise SystemExit(f'Missing/empty build dependency: {rel}')
 with ZipFile(zipfile,'w',ZIP_DEFLATED,compresslevel=6,allowZip64=True) as z:
- for rel in ['KS-Client.exe','Uninstall-KS-Client.exe','README_EN.md','LICENSE','THIRD_PARTY_NOTICES.md','tools/Measure-KSClient.ps1','tools/analyze_presentmon.py','WORKSHOP_125.md','PERFORMANCE_131_HU.md']:
+ for rel in ['KS-Client.exe','Uninstall-KS-Client.exe','README_EN.md',*DOCUMENTS,'tools/Measure-KSClient.ps1','tools/analyze_presentmon.py','WORKSHOP_125.md','PERFORMANCE_131_HU.md']:
   z.write(root/rel,rel)
  for file in sorted((root/'runtime'/'Electron').rglob('*')):
   if file.is_file(): z.write(file,file.relative_to(root).as_posix())

@@ -19,6 +19,7 @@ VIAddVersionKey "LegalCopyright" "KS Client contributors"
 !define MUI_UNICON "${ICON_FILE}"
 !define MUI_WELCOMEPAGE_TEXT "This separate edition includes Electron 22 for Windows 7 SP1 x64. That browser engine no longer receives security fixes. Install it only if you need to run KS Client on a legacy system. Setup works offline. Future versions must be installed manually from GitHub Releases."
 !insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_LICENSE "${PAYLOAD_DIRECTORY}\LICENSE"
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM

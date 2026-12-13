@@ -1,4 +1,7 @@
 {
+  "Setup and Portable ask you to review the KS Client license once per license version. You can reopen it in Settings under Other.": "Penginstal dan versi portabel meminta Anda meninjau lisensi KS Client sekali untuk setiap versi lisensi. Anda dapat membukanya kembali di Pengaturan → Lainnya.",
+  "Adaptive resolution responds sooner to sustained low FPS. Spatial audio skips repeated updates while stationary.": "Resolusi adaptif merespons lebih cepat saat FPS terus rendah. Audio spasial melewati pembaruan berulang saat diam.",
+  "Mouse input now reaches capped frames sooner. Diagnostics show how recent the movement is at draw time.": "Saat FPS dibatasi, gerakan mouse lebih cepat diproses untuk gambar berikutnya. Diagnostik menunjukkan waktu sejak gerakan terakhir saat penggambaran dimulai.",
   "Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.": "Memori tekstur dipakai ulang dan pembaruan audio spasial dikelompokkan untuk mengurangi tersendatnya permainan.",
   "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.": "Perenderan perangkat lunak memperlambat pengiriman saat antrean GPU penuh. Resolusi adaptif memiliki dua tingkat tambahan.",
   "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most.": "Pemulihan WebGL ditingkatkan. Jika perender berhenti saat pertandingan, halaman dimuat ulang maksimal sekali per menit.",

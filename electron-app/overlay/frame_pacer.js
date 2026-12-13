@@ -28,6 +28,7 @@
   let nativeWakes = 0, timerWakes = 0, nextId = 1, epoch = 0;
   let last = null, first = null, anchor = null, callbacks = 0, countSinceAnchor = 0;
   let completedFrames = 0, current = 0, frameMs = 0, sampling = false;
+  let motionProbe=null;
   let squaredIntervals = 0, timeWeightedRate = 0;
   let count = 0, cursor = 0, refresh = 0, synced = true;
   const intervals = new Float64Array(4096);
@@ -177,6 +178,26 @@
     return (!prioritizeInput || precisionRecovery) && !synced && cap>=30 && ((cap>=120 && cap<1000) || typeof window.__KS_FRAME_CLOCK__?.waitPrecise==='function') && !activityLimit && !menuLimited && !document.hidden &&
       document.pointerLockElement && !clockUnavailable && typeof window.__KS_FRAME_CLOCK__?.wait==='function';
   }
+  // When Chromium falls back to desktop cadence, it needs a productive
+  // frame on every grant. A synchronous wait between mouse dispatch and
+  // the game callback makes that input a frame old. Let Chromium submit
+  // the draw first, then pace the next grant in a separate task.
+  function paceAfterDraw(cap) {
+    return precisionRecovery && prioritizeInput && cap>=120 && cap<1000 &&
+      typeof window.scheduler?.postTask==='function' &&
+      typeof window.__KS_FRAME_CLOCK__?.waitPrecise==='function' && useFrameClock(cap);
+  }
+  function queueDeadline(){
+    const token=wakeGeneration,frame=completedFrames;
+    const until=deadline-.28;
+    if(until<=performance.now())return;
+    window.scheduler.postTask(()=>{
+      if(token!==wakeGeneration || frame!==completedFrames || paint===null ||
+         !hasRequests() || document.hidden || !document.pointerLockElement)return;
+      const remaining=Math.min(8,until-performance.now());
+      if(remaining>0 && !window.__KS_FRAME_CLOCK__.waitPrecise(remaining))clockUnavailable=true;
+    },{priority:'user-blocking'}).catch(()=>{if(token===wakeGeneration)clockUnavailable=true;});
+  }
   function schedule() {
     if (!hasRequests() || paint !== null || timer !== null || taskPending) return;
     const cap = effectiveCap;
@@ -254,7 +275,7 @@
     if (cap && !(synced && refresh && cap >= refresh - 0.5)) {
       let clock = synced ? ts : performance.now();
       const grantTime = clock;
-      if (deadline !== null && useFrameClock(cap)) {
+      if (deadline !== null && useFrameClock(cap) && !paceAfterDraw(cap)) {
         const precise=typeof window.__KS_FRAME_CLOCK__.waitPrecise === 'function';
         const wait=Math.min(8,precise ? deadline-clock : Math.floor(deadline-clock));
         if(wait>0) {
@@ -321,6 +342,9 @@
     last = ts;
     completedFrames++;
     delivering = true;
+    if(motionProbe){
+      try{motionProbe(performance.now());}catch{motionProbe=null;}
+    }
     const end = nextId - 1;
     if (firstCallback !== null && (!budgetPreviews || previewDue(firstCallback,ts))) {
       const fn = firstCallback;
@@ -337,7 +361,10 @@
     if (!hasRequests()) {
       deadline = null;
       if (paint !== null || timer !== null || taskPending) cancel();
-    } else schedule();
+    } else {
+      schedule();
+      if(cap && deadline!==null && paint!==null && paceAfterDraw(cap))queueDeadline();
+    }
   }
   window.requestAnimationFrame = function(callback) {
     if (typeof callback !== 'function') throw new TypeError('Expected an animation callback');
@@ -387,6 +414,11 @@
     },
     setSampling(value) { if (sampling !== value) { sampling = value; count = cursor = 0; } },
     getFrameCount: () => completedFrames,
+    observeFrameStart(fn){
+      if(typeof fn!=='function' || motionProbe)return null;
+      motionProbe=fn;
+      return ()=>{if(motionProbe===fn)motionProbe=null;};
+    },
     getIntervals: () => Array.from({length: count}, (_, i) => intervals[(cursor - count + i + intervals.length) % intervals.length]),
     getStats() {
       const recent = last !== null && performance.now() - last < 1500;
