@@ -278,6 +278,7 @@ advance(12,180);
 advance(1,12);
 advance(10,180);
 assert(p.getStats().gpuYields>healthy);
+assert(fences-deleted<=3);
 const stalled=deliveries;
 advance(50,180);
 assert(deliveries>stalled,'an unsignalled fence must eventually release the frame');
@@ -318,3 +319,29 @@ assert.deepEqual(order,['draw']);
 win.cancelAnimationFrame(pending);
 assert.equal(raf.size+timers.size,0);
 console.log('PASS recovery draws before pacing and discards stale deadlines');
+
+// An IPC deadline can expire before reaching the browser process.
+// Verify both the absolute worker deadline and the sender checks.
+{
+  const handlers={},posted=[];
+  class Clock {
+    on(name,listener){if(name==='message')listener('ready');}
+    unref(){}
+    postMessage(deadline){posted.push(deadline);}
+  }
+  const module={exports:{}};
+  vm.runInNewContext(read('electron-app/frame-wait.cjs'),{module,__filename:'test',require:id=>
+    id==='node:worker_threads'?{Worker:Clock,isMainThread:true}:{performance:{timeOrigin:200,now:()=>30}}});
+  const win={webContents:{mainFrame:{url:'https://kirka.io/games/test'}},isDestroyed:()=>false,isFocused:()=>true,isMinimized:()=>false};
+  module.exports({handle(){},on:(name,fn)=>{handlers[name]=fn;}},()=>win,()=>true);
+  const event={sender:win.webContents,senderFrame:win.webContents.mainFrame};
+  const wait=handlers['ks:frame-deadline'];
+  wait({...event,sender:{}},4,229);
+  wait(event,9,229);
+  assert.equal(event.returnValue,false);
+  wait(event,3,226);
+  assert.equal(event.returnValue,true);
+  assert.deepEqual(posted,[]);
+  wait(event,4,228.5);
+  assert.deepEqual(posted,[232.5]);
+}

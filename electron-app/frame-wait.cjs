@@ -33,13 +33,17 @@ module.exports = function installFrameWait(ipcMain, getWindow, enabled) {
     pending = null;
     reply?.(ok);
   }
-  function wait(event, ms, reply) {
+  function wait(event, ms, reply, sentAt) {
     if (!Number.isFinite(ms) || ms < 0 || ms > 32 || !allowed(event)) {
       reply(false);
       return;
     }
+    // The renderer's budget starts before IPC. Never add transit time to
+    // a short wait or extend it when two process clocks differ slightly.
+    const received = now();
+    const deadline = (Number.isFinite(sentAt) ? Math.min(received, sentAt) : received) + ms;
+    if (deadline <= received) { reply(true); return; }
     if (pending) { reply(null); return; }
-    const deadline = now() + ms;
     if (!worker) {
       try {
         const active = new Worker(__filename, {workerData:'ks-frame-clock'});
@@ -64,15 +68,8 @@ module.exports = function installFrameWait(ipcMain, getWindow, enabled) {
   }
   ipcMain.handle('ks:frame-wake', (event, ms) => new Promise(resolve => wait(event, ms, resolve)));
   ipcMain.on('ks:frame-deadline', (event, ms, sentAt) => {
-    if (!Number.isFinite(ms) || ms < 0 || ms > 8 || !allowed(event)) {
-      event.returnValue = false;
-      return;
-    }
-    // The renderer's deadline starts before IPC. A busy main process may
-    // have used up the entire budget by the time the request arrives.
-    if (Number.isFinite(sentAt)) ms -= Math.max(0, now() - sentAt);
-    if (ms <= 0) { event.returnValue = true; return; }
-    wait(event, ms, ok => { event.returnValue = ok !== false; });
+    if (ms > 8) { event.returnValue = false; return; }
+    wait(event, ms, ok => { event.returnValue = ok !== false; }, sentAt);
   });
   // Previous pacing implementations use an integer millisecond clock.
   ipcMain.on('ks:frame-wait', (event, ms) => {

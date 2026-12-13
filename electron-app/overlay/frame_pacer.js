@@ -44,6 +44,14 @@
   let lockedGame=false,tightUntil=0;
   let burstStart=null,burstFrames=0,guardUntil=0;
   let quickFrames=0,backlogUntil=0;
+  const pendingGPU=[];
+  function clearPendingGPU(){
+    const gl=gameGL?.deref();
+    for(const entry of pendingGPU){
+      try{gl?.deleteSync(entry.fence);}catch(_){}
+    }
+    pendingGPU.length=0;
+  }
   function discardProbe(){
     if(probe){
       try{gameGL?.deref()?.deleteSync(probe);}catch(_){}
@@ -53,6 +61,7 @@
   }
   function resetQueueGuard(){
     discardProbe();
+    clearPendingGPU();
     burstStart=null;
     burstFrames=guardUntil=tightUntil=quickFrames=backlogUntil=0;
   }
@@ -71,8 +80,25 @@
     const gap=last===null?0:ts-last;
     if(gap>35 && quickFrames>=4)backlogUntil=ts+2500;
     quickFrames=gap>0 && gap<12?Math.min(4,quickFrames+1):0;
-    const recovering=ts<backlogUntil;
-    if(!recovering && ts>=guardUntil){
+    if(ts<backlogUntil){
+      if(probe)discardProbe();
+      const gl=gameGL?.deref();
+      if(!gl || !gl.canvas.isConnected || gl.canvas!==document.pointerLockElement){
+        trackGameContext(null);
+        return false;
+      }
+      try{
+        // Keep a rolling completion marker per frame. Waiting on one marker
+        // for a whole batch would deliver alternating fast and slow frames.
+        const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+        if(!fence){resetQueueGuard();return false;}
+        pendingGPU.push({fence,at:ts});
+        gl.flush();
+        return softwareBusy(gl,ts);
+      }catch(_){trackGameContext(null);return false;}
+    }
+    if(pendingGPU.length)clearPendingGPU();
+    if(ts>=guardUntil){
       if(probe)discardProbe();
       burstStart??=ts;
       if(ts-burstStart<20){burstFrames++;return false;}
@@ -83,7 +109,7 @@
       guardUntil=ts+300;
     }
     if(!probe && ts<nextProbe)return false;
-    if(probe && (completedFrames-probeFrame<(recovering?1:3) || (!recovering && ts-probeAt<2)))return false;
+    if(probe && (completedFrames-probeFrame<3 || ts-probeAt<2))return false;
     const gl=gameGL?.deref();
     if(!gl || !gl.canvas.isConnected || gl.canvas!==document.pointerLockElement){
       trackGameContext(null);
@@ -94,8 +120,7 @@
         const status=gl.clientWaitSync(probe,0,0);
         // Yield to input only when work submitted several frames ago is
         // still unfinished. Never wait indefinitely for a failed driver.
-        if(status===gl.TIMEOUT_EXPIRED && ts-probeAt<(recovering?80:24)){
-          if(recovering && ts-probeAt<80)backlogUntil=ts+2500;
+        if(status===gl.TIMEOUT_EXPIRED && ts-probeAt<24){
           tightUntil=ts+250;
           return true;
         }
@@ -104,10 +129,8 @@
           nextProbe=ts+1000;
           return false;
         }
-        if(!recovering){
-          nextProbe=ts+(ts<tightUntil?2:24);
-          return false;
-        }
+        nextProbe=ts+(ts<tightUntil?2:24);
+        return false;
       }
       probe=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
       if(!probe){nextProbe=ts+1000;return false;}
@@ -117,6 +140,22 @@
     }catch(_){trackGameContext(null);}
     return false;
   }
+  function softwareBusy(gl,now){
+    if(pendingGPU.length<3)return false;
+    const entry=pendingGPU[0];
+    const status=gl.clientWaitSync(entry.fence,0,0);
+    if(status===gl.TIMEOUT_EXPIRED && now-entry.at<96){
+      backlogUntil=now+2500;
+      return true;
+    }
+    if(status===gl.WAIT_FAILED || status===gl.TIMEOUT_EXPIRED){
+      resetQueueGuard();
+      return false;
+    }
+    gl.deleteSync(entry.fence);
+    pendingGPU.shift();
+    return false;
+  }
   // Only for a known software renderer after a burst/stall. Poll with a
   // zero timeout off the draw stack, leaving input and network tasks free.
   // A lost/stuck device cannot hold the next request indefinitely.
@@ -124,9 +163,9 @@
     timer=null;
     if(!hasRequests() || paint!==null)return;
     const gl=gameGL?.deref(), now=performance.now();
-    if(probe && gl && lockedGame && now<backlogUntil && now-probeAt<80){
+    if(gl && lockedGame && pendingGPU.length){
       try{
-        if(gl.clientWaitSync(probe,0,0)===gl.TIMEOUT_EXPIRED){
+        if(softwareBusy(gl,now)){
           timer=setTimeout(resumeWhenReady,2);
           return;
         }
