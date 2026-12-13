@@ -39,11 +39,12 @@
   const hasRequests = () => firstCallback !== null || queue.size > 0;
   // An unlocked compositor can accept work much faster than a slow GPU
   // can finish it. Sample completion without a blocking read or gl.finish().
-  // A single outstanding fence is enough to detect a growing backlog.
+  // Only software renderers are registered by the game integration.
   let gameGL=null,probe=null,probeAt=0,probeFrame=0,nextProbe=0,gpuYields=0;
   let lockedGame=false,tightUntil=0;
   let burstStart=null,burstFrames=0,guardUntil=0;
   let quickFrames=0,backlogUntil=0,lastBurstStall=-Infinity;
+  let nextSizeCheck=0,largeBuffer=false;
   const pendingGPU=[];
   function clearPendingGPU(){
     const gl=gameGL?.deref();
@@ -64,6 +65,8 @@
     clearPendingGPU();
     burstStart=null;
     lastBurstStall=-Infinity;
+    nextSizeCheck=0;
+    largeBuffer=false;
     burstFrames=guardUntil=tightUntil=quickFrames=backlogUntil=0;
   }
   function trackGameContext(gl){
@@ -73,18 +76,21 @@
     lockedGame=!!gameGL && document.pointerLockElement?.id==='game';
   }
   function gpuBehind(ts){
-    // Software rasterizers can build up a long queue during submission
-    // bursts. At ordinary CPU-limited rates even probing can slow the game.
-    // Software drivers can also accept a series of fast submissions then
-    // stall for hundreds of milliseconds. Require repeated stalls after
-    // bursts so a single GC pause or a slow CPU cannot turn on recovery.
+    // At game resolutions software rendering can queue seconds of work
+    // without a single late callback. Inspect actual completion from the
+    // start. Small surfaces retain the cheaper burst/stall detection.
+    if(ts>=nextSizeCheck){
+      const canvas=gameGL?.deref()?.canvas;
+      largeBuffer=!!canvas && canvas.width*canvas.height>=960*540;
+      nextSizeCheck=ts+250;
+    }
     const gap=last===null?0:ts-last;
     if(gap>80 && quickFrames>=4){
       if(ts-lastBurstStall<2500)backlogUntil=ts+2500;
       lastBurstStall=ts;
     }
     quickFrames=gap>0 && gap<12?Math.min(4,quickFrames+1):0;
-    if(ts<backlogUntil){
+    if(largeBuffer || ts<backlogUntil){
       if(probe)discardProbe();
       const gl=gameGL?.deref();
       if(!gl || !gl.canvas.isConnected || gl.canvas!==document.pointerLockElement){
@@ -158,15 +164,17 @@
         return true;
       }
     }
-    if(status===gl.WAIT_FAILED || status===gl.TIMEOUT_EXPIRED){
+    if(status===gl.WAIT_FAILED){
       resetQueueGuard();
       return false;
     }
+    // Retire only the expired marker. Dropping every marker at once can
+    // immediately build another burst when a slow device is catching up.
     gl.deleteSync(entry.fence);
     pendingGPU.shift();
     return false;
   }
-  // Only for a known software renderer after a burst/stall. Poll with a
+  // Only for a known software renderer with unfinished work. Poll with a
   // zero timeout off the draw stack, leaving input and network tasks free.
   // A lost/stuck device cannot hold the next request indefinitely.
   function resumeWhenReady(){

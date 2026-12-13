@@ -294,6 +294,23 @@ assert.equal(fences,deleted);
 advance(300,2000);
 assert.equal(fences,deleted);
 win.cancelAnimationFrame(pending);
+// A large software surface may build a queue without any late callbacks.
+// Completed markers must never slow it down, even with no configured cap.
+canvas.width=1280;canvas.height=720;
+p.trackGameContext(mockGL);
+p.setLimit(0);timeout=false;
+deliveries=0;
+pending=win.requestAnimationFrame(game);
+const healthyLarge=p.getStats().gpuYields;
+advance(120,180);
+assert.equal(p.getStats().gpuYields,healthyLarge);
+assert.equal(deliveries,120);
+timeout=true;
+advance(10,180);
+assert(p.getStats().gpuYields>healthyLarge);
+assert(fences-deleted<=3);
+win.cancelAnimationFrame(pending);
+assert.equal(fences,deleted);
 p.trackGameContext(null);
 assert.equal(raf.size+timers.size,0);
 
