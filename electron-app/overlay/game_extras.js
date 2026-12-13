@@ -74,7 +74,7 @@
     return new Promise(resolve=>{
       const pacer=window.__KS_FRAME_PACER__;
       let timeout, recording=false, firstTime=0, lastTime=0, firstFrame=0, lastFrame=-1, movingFrames=0;
-      let pointerSamples=0, firstPointer, lastPointer;
+      let pointerSamples=0, firstPointer, lastPointer, lastMove;
       let releaseFrame, latestStamp=null;
       const gaps=[],dispatchAges=[],drawAges=[],drawGaps=[];
       let lastDraw=null;
@@ -116,15 +116,16 @@
         resolve({inputFramesPerSecond:(movingFrames-1)/seconds,frameRate:(lastFrame-firstFrame)/seconds,
           p95Gap:p95(drawGaps.length?drawGaps:gaps),relativeMoves,
           dispatch95:p95(dispatchAges),drawAge95:p95(drawAges),
-          mouseEventsPerSecond:(relativeMoves-1)/seconds,
+          mouseEventsPerSecond:1000*(relativeMoves-1)/(lastMove-firstTime),
           sampleSource:firstPointer!==undefined?pointerEvent:'mousemove',
           browserSamplesPerSecond:lastPointer-firstPointer>=1000
-            ? 1000*(pointerSamples-1)/(lastPointer-firstPointer) : (relativeMoves-1)/seconds});
+            ? 1000*(pointerSamples-1)/(lastPointer-firstPointer) : 1000*(relativeMoves-1)/(lastMove-firstTime)});
       }
       function move(event) {
         if(!event.isTrusted || (!event.movementX && !event.movementY))return;
         relativeMoves++;
         const now=performance.now();
+        lastMove=now; // Multiple reports can arrive in the same game frame.
         if(Number.isFinite(event.timeStamp) && now>=event.timeStamp){
           latestStamp=event.timeStamp;
           dispatchAges.push(now-latestStamp);

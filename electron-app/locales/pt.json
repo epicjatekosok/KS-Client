@@ -1,4 +1,7 @@
 {
+  "Matches skip unchanged data texture uploads and pause covered previews while the game captures the mouse.": "Durante a partida, texturas de dados idênticas não são reenviadas. As prévias ocultas são pausadas quando o jogo captura o mouse.",
+  "Adaptive resolution avoids redundant resizes and tests a further step sooner if 720p helps but remains slow.": "A resolução adaptativa evita redimensionamentos redundantes e testa antes o próximo nível se 720p ajudar, mas os FPS continuarem baixos.",
+  "Fixed FPS pacing accounts for time spent reaching Electron. Mouse timing includes the final movement in each sample.": "O limite de FPS considera o tempo de envio ao Electron. A medição do mouse inclui o último movimento.",
   "Setup and Portable ask you to review the KS Client license once per license version. You can reopen it in Settings under Other.": "O instalador e a edição portátil pedem que você leia a licença do KS Client uma vez por versão da licença. Para consultá-la novamente, abra Configurações → Outros.",
   "Adaptive resolution responds sooner to sustained low FPS. Spatial audio skips repeated updates while stationary.": "A resolução adaptativa reage mais cedo quando os FPS continuam baixos. O áudio espacial evita atualizações repetidas em repouso.",
   "Mouse input now reaches capped frames sooner. Diagnostics show how recent the movement is at draw time.": "Com limite de FPS, o movimento do mouse chega antes ao quadro. O diagnóstico mostra a idade do movimento no início da renderização.",

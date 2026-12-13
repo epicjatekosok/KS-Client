@@ -1,4 +1,7 @@
 {
+  "Matches skip unchanged data texture uploads and pause covered previews while the game captures the mouse.": "ম্যাচে অপরিবর্তিত ডেটা টেক্সচার আবার আপলোড হয় না। মাউস লক হলে ঢাকা প্রিভিউ থেমে যায়।",
+  "Adaptive resolution avoids redundant resizes and tests a further step sooner if 720p helps but remains slow.": "অভিযোজিত রেজোলিউশন অপ্রয়োজনীয় আকার পরিবর্তন এড়ায়। 720p-তে উন্নতির পরেও FPS কম থাকলে পরের ধাপটি আগে পরীক্ষা করে।",
+  "Fixed FPS pacing accounts for time spent reaching Electron. Mouse timing includes the final movement in each sample.": "নির্দিষ্ট FPS-এ Electron-এ অনুরোধ পাঠানোর সময় ধরা হয়। মাউসের মাপে শেষ নড়াচড়াও অন্তর্ভুক্ত থাকে।",
   "Setup and Portable ask you to review the KS Client license once per license version. You can reopen it in Settings under Other.": "ইনস্টলার ও পোর্টেবল সংস্করণে KS Client লাইসেন্সের প্রতিটি সংস্করণ একবার পর্যালোচনা করতে বলা হয়। সেটিংস → অন্যান্য থেকে এটি আবার খুলতে পারবেন।",
   "Adaptive resolution responds sooner to sustained low FPS. Spatial audio skips repeated updates while stationary.": "FPS দীর্ঘ সময় কম থাকলে অভিযোজিত রেজোলিউশন দ্রুত সাড়া দেয়। স্থির অবস্থায় স্থানিক অডিও একই আপডেট বারবার করে না।",
   "Mouse input now reaches capped frames sooner. Diagnostics show how recent the movement is at draw time.": "FPS সীমা থাকলে মাউসের নড়াচড়া দ্রুত ফ্রেমে পৌঁছায়। আঁকা শুরুর সময় শেষ নড়াচড়ার পর কতটা সময় কেটেছে তা ডায়াগনস্টিকসে দেখা যায়।",

@@ -1,4 +1,7 @@
 {
+  "Matches skip unchanged data texture uploads and pause covered previews while the game captures the mouse.": "मैच में एक जैसे डेटा टेक्सचर दोबारा अपलोड नहीं होते। माउस लॉक होने पर ढके हुए प्रीव्यू रुक जाते हैं।",
+  "Adaptive resolution avoids redundant resizes and tests a further step sooner if 720p helps but remains slow.": "अनुकूली रिज़ॉल्यूशन बार-बार आकार बदलने से बचता है। 720p पर सुधार के बाद भी FPS कम रहे तो अगला स्तर जल्दी आज़माता है।",
+  "Fixed FPS pacing accounts for time spent reaching Electron. Mouse timing includes the final movement in each sample.": "तय FPS पर Electron तक अनुरोध भेजने का समय भी गिना जाता है। माउस के माप में अंतिम हलचल शामिल है।",
   "Setup and Portable ask you to review the KS Client license once per license version. You can reopen it in Settings under Other.": "इंस्टॉलर और पोर्टेबल संस्करण में KS Client लाइसेंस के हर संस्करण को एक बार पढ़ने के लिए कहा जाता है। इसे सेटिंग्स → अन्य में फिर से खोल सकते हैं।",
   "Adaptive resolution responds sooner to sustained low FPS. Spatial audio skips repeated updates while stationary.": "FPS लगातार कम रहने पर अनुकूली रिज़ॉल्यूशन जल्दी प्रतिक्रिया देता है। स्थिर रहने पर स्थानिक ऑडियो बार-बार एक ही अपडेट नहीं करता।",
   "Mouse input now reaches capped frames sooner. Diagnostics show how recent the movement is at draw time.": "FPS सीमा के साथ माउस की गति जल्दी फ़्रेम तक पहुँचती है। डायग्नोस्टिक्स दिखाता है कि ड्रॉ शुरू होने पर आखिरी गति कितनी पुरानी थी।",

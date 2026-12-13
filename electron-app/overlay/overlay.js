@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.76 – Electron unified game overlay. */
+/* KS Client Beta 1.0.77 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.76';
+  const CLIENT_VERSION='1.0.77';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -2619,6 +2619,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.77',en:["Matches skip unchanged data texture uploads and pause covered previews while the game captures the mouse.", "Adaptive resolution avoids redundant resizes and tests a further step sooner if 720p helps but remains slow.", "Fixed FPS pacing accounts for time spent reaching Electron. Mouse timing includes the final movement in each sample."],hu:[]},
     {v:'Beta 1.0.76',en:["Adaptive resolution responds sooner to sustained low FPS. Spatial audio skips repeated updates while stationary.", "Mouse input now reaches capped frames sooner. Diagnostics show how recent the movement is at draw time.", "Setup and Portable ask you to review the KS Client license once per license version. You can reopen it in Settings under Other."],hu:[]},
     {v:'Beta 1.0.75',en:["Matches reuse texture storage and batch spatial audio updates to reduce frame time spikes.", "Software rendering can now slow down submissions when the GPU queue fills up. Adaptive resolution has two extra steps.", "The client improves recovery from WebGL loss and retries a crashed match renderer once per minute at most."],hu:[]},
     {v:'Beta 1.0.74',en:["Damage indicators update at a limited rate to reduce frame drops during turns.", "Adaptive resolution now considers frame time spikes and avoids unnecessary buffer resets.", "High polling rate mice use the same frame pacing automatically. The separate 4000 Hz option is gone."],hu:[]},
@@ -5004,7 +5005,11 @@
       if(selector) {selector.value='Custom';const choice=selector.options[selector.selectedIndex];const label=selector.parentNode.querySelector('.ks-select-value');if(choice&&label)label.textContent=choice.textContent;}
     }
     if(k==='lookInputMode'&&!['game','raw','standard'].includes(value))return;
-    if(k==='fpsLimit'){state.smoothPreset='Native';state.fpsMode='fixed';}
+    if(k==='fpsLimit'){
+      if(state.fpsMode!=='fixed')markCustomGraphics();
+      state.smoothPreset='Native';
+      state.fpsMode='fixed';
+    }
     if(k==='language' && !Object.hasOwn(languageNames,value))return;
     if(state[k]!==value&&qualityKeys.has(k))markCustomGraphics();
     state[k] = value;
@@ -5522,6 +5527,7 @@
         return;
       }
       if((value==='unlimited'||value==='0')&&browserPrefsLoaded){
+        if(browserPrefs.uncapFps!==(value==='unlimited'))markCustomGraphics();
         browserPrefs={...browserPrefs,uncapFps:value==='unlimited'};notify('browser-save',{browser:browserPrefs});
       }
       setSetting(k,value==='unlimited'?0:Number(value));return;
@@ -5881,6 +5887,7 @@
   let criticalSamples=0, rejectedRate=0;
   function resetAdaptiveSamples(){
     slowSamples=slowTotal=criticalSamples=0;
+    if(trial)trial.total=trial.samples=trial.critical=0;
   }
   function applySelectedResolution(){
     adaptiveHeight='native';resetAdaptiveSamples();trial=null;rejectedRate=0;
@@ -5901,12 +5908,20 @@
     if(now<nextAdaptiveSample)return;
     nextAdaptiveSample=now+950;
     const stats=window.__KS_FRAME_PACER__?.getStats?.();
+    // A focus change or cap switch resets the pacer's measurement epoch.
+    // Do not mix frames from different budgets in one resolution trial.
+    if(stats?.activityLimit || stats?.menuLimited){
+      resetAdaptiveSamples();
+      nextAdaptiveSample=now+3000;
+      return;
+    }
     const fps=stats?.estimatedCallbackFPS;
     const rate=Math.min(fps,stats?.timeWeightedCallbackFPS||fps);
     const goal=gameTarget()||currentHz()||60;
     if(!(rate>0) || !Number.isFinite(rate)){resetAdaptiveSamples();return;}
     if(trial){
       trial.total+=rate;
+      if(fps<Math.min(50,goal*.75))trial.critical++;
       if(++trial.samples<trial.window)return;
       // Revert a change that bought neither sufficient headroom nor the target.
       if(trial.total/trial.samples<Math.min(goal*.93,trial.before*1.07)){
@@ -5916,6 +5931,16 @@
         rejectedRate=trial.before;
         nextAdaptiveSample=now+30000;
         notify('game-resolution',{preset:adaptiveHeight});
+      }else if(adaptiveHeight==='720' && trial.critical===trial.samples &&
+               Math.abs((window.__KS_RENDER_OBSERVER__?.getGameBufferHeight?.()||0)-720)<=1){
+        // A successful trial already contains a complete slow window. Reuse
+        // those samples only if the GPU actually reached the requested size.
+        // The second trial has its own baseline and can roll back to 720p.
+        trial={previous:adaptiveHeight,before:trial.total/trial.samples,samples:0,total:0,critical:0,window:3};
+        adaptiveHeight='540';
+        notify('game-resolution',{preset:adaptiveHeight});
+        nextAdaptiveSample=now+2500;
+        return;
       }
       trial=null;resetAdaptiveSamples();return;
     }
@@ -5942,7 +5967,7 @@
     const next=sizes.find(n=>n<height*.90&&n<=limit&&(adaptiveHeight==='native'||n<Number(adaptiveHeight)));
     if(!next)return;
     rejectedRate=0;
-    trial={previous:adaptiveHeight,before,samples:0,total:0,window:critical?3:5};
+    trial={previous:adaptiveHeight,before,samples:0,total:0,critical:0,window:critical?3:5};
     adaptiveHeight=String(next);
     notify('game-resolution',{preset:adaptiveHeight});
     nextAdaptiveSample=now+(critical?2500:4000);

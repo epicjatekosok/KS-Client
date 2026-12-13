@@ -12,8 +12,8 @@ from check_licensing import validate
 
 root=Path(__file__).resolve().parents[1]
 files=[
-    "KS-Client-beta-1.0.76-Portable.zip",
-    "KS-Client-beta-1.0.76-Setup.exe",
+    "KS-Client-beta-1.0.77-Portable.zip",
+    "KS-Client-beta-1.0.77-Setup.exe",
     "LICENSE",
     "LICENSE.MIT",
     "THIRD_PARTY_NOTICES.md",
@@ -38,7 +38,7 @@ with ZipFile(root/files[0]) as package:
             digest=hashlib.file_digest(stream,'sha256').hexdigest()
         components.append({"path":name,"bytes":package.getinfo(name).file_size,"sha256":digest})
 manifest={
-    "product":"KS Client","version":"1.0.76","release":"beta",
+    "product":"KS Client","version":"1.0.77","release":"beta",
     "source_repo":"epicjatekosok/KS-Client",
     "source_commit":os.getenv("GITHUB_SHA","unknown"),
     "github_run":os.getenv("GITHUB_RUN_ID","local"),

@@ -11,7 +11,7 @@ if os.environ.get("GITHUB_ACTIONS") != "true":
     raise SystemExit("This input fixture runs only on the Windows CI worker.")
 window = int(sys.argv[1])
 rate = int(sys.argv[2])
-if rate not in (250, 1000, 1250, 4000):
+if rate not in (125, 250, 500, 1000, 1250, 2000, 4000):
     raise SystemExit("Unsupported test input rate")
 user = ctypes.WinDLL("user32", use_last_error=True)
 user.GetForegroundWindow.restype = wintypes.HWND

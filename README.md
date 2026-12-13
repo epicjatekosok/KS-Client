@@ -8,7 +8,7 @@ It includes a self-contained Electron runtime, graphics and frame-rate controls,
 
 Get the Windows x64 Setup EXE or Portable ZIP from [KS Client releases](https://github.com/epicjatekosok/KS-Client-Updates/releases). The ready-to-run packages include Electron and require no separate Node.js installation. The Portable ZIP starts through `KS-Client.exe` after extraction.
 
-See the [Beta 1.0.76 release notes](RELEASE_BETA_176_EN.md) or the [Hungarian patch notes](RELEASE_BETA_176_HU.md).
+See the [Beta 1.0.77 release notes](RELEASE_BETA_177_EN.md) or the [Hungarian patch notes](RELEASE_BETA_177_HU.md).
 
 Proprietary Windows releases provide verified binaries, licensing documents and SHA-256 checksums in the public updates repository. Authorized developers build from the KS Client source repository. Historical source archives retain their original terms.
 

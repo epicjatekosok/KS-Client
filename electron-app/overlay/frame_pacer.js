@@ -119,6 +119,7 @@
     const covered = panelCovered || (record.lobby && lobbyCovered);
     // Keep an occasional update for changes to the hidden scene. A pending
     // callback retains its original cancellation handle and resumes on reveal.
+    if(covered && document.pointerLockElement?.id==='game')return false;
     return !covered || ts - record.last >= 500;
   }
   function invoke(fn, ts) {

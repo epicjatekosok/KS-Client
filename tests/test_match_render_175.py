@@ -52,6 +52,13 @@ with sync_playwright() as pw:
       gl.bindTexture(gl.TEXTURE_2D,b);
       put(gl,data);
       put(gl,data);
+      if(calls[0]!==2 || calls[1]!==1)throw Error('Repeated data uploaded');
+      data[255]=0.5;
+      put(gl,data);
+      if(calls[1]!==2)throw Error('Last component change dropped');
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,1,1,gl.RGBA,gl.FLOAT,new Float32Array(4));
+      put(gl,data);
+      if(calls[0]!==3)throw Error('External write was ignored');
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,4,4,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
       put(gl,data);
       preview.bindTexture(preview.TEXTURE_2D,preview.createTexture());
@@ -78,7 +85,7 @@ with sync_playwright() as pw:
       game.addEventListener('webglcontextrestored',()=>events.push('rebuilt'));
       return calls;
     }""")
-    assert result==[6,2],result
+    assert result==[7,3],result
     page.evaluate('lose.loseContext()')
     page.wait_for_function("events.includes('game-context-lost')")
     page.wait_for_timeout(300)

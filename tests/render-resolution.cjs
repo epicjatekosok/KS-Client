@@ -22,7 +22,12 @@ app.whenReady().then(async()=>{
   // Simulate a GPU still rebuilding the primary buffer at the first probe.
   await wc.executeJavaScript(`window.settled=false;
     __KS_RENDER_OBSERVER__.getGameBufferHeight=()=>settled?gl.drawingBufferHeight:540;void 0`);
+  let emulations=0;
+  const enable=wc.enableDeviceEmulation.bind(wc);
+  wc.enableDeviceEmulation=options=>{emulations++;return enable(options);};
   display.select('720');
+  await Promise.all([display.bufferReady(),display.bufferReady()]);
+  assert.equal(emulations,1,'buffer-ready restarted the pending resize');
   await sleep(520);
   await wc.executeJavaScript('settled=true;resize()');
   await sleep(500);

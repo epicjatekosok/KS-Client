@@ -108,7 +108,9 @@
           return deliver(now);
         }
         pending.add(deliver);
-        if(timer===null)timer=setTimeout(drain,Math.ceil(remaining));
+        // A continuous stream delivers on the first update after the deadline.
+        // Leave one trailing wake as a fallback if the stream stops.
+        if(timer===null)timer=setTimeout(drain,8);
       }
       try{proto[name]=update;}catch(_){continue;}
       undo.push(()=>{
@@ -126,7 +128,7 @@
   syncListener();
   // The match updates the same tiny floating-point data textures thousands
   // of times a second. Only reuse storage allocated by this context, for
-  // the exact same format, level and source. Always upload the new values.
+  // the exact same format, level and source. Always upload changed values.
   const uploadHooks=new WeakMap();
   function trackSoftwareQueue(gl){
     // Native GPU drivers already manage frames in flight. A fence that is
@@ -144,7 +146,32 @@
     if(uploadHooks.has(gl) || !gl.RGBA32F || typeof gl.texSubImage2D!=='function')return;
     const image=gl.texImage2D,sub=gl.texSubImage2D;
     let sources=null,active=true;
+    const renderTargets=new WeakSet();
+    // An 8x8 data texture can be resubmitted unchanged for hundreds of
+    // consecutive frames. Compare bits, including signed zero and NaN payloads.
+    // Keep at most one snapshot per live texture and never read GPU pixels.
+    function snapshot(data){
+      const words=new Uint32Array(data.buffer,data.byteOffset,256);
+      return {data,words,previous:words.slice()};
+    }
+    function unchanged(record){
+      const {words,previous}=record;
+      for(let i=0;i<256;i++){
+        if(words[i]!==previous[i])return false;
+      }
+      return true;
+    }
+    let unpackBuffer=false;
+    const unpackState=new Map();
+    // Nonzero row/skip offsets can move an otherwise identical upload outside
+    // this view. Leave validation and error reporting to WebGL in that case.
+    const offsets=new Set([gl.UNPACK_ROW_LENGTH,gl.UNPACK_SKIP_PIXELS,gl.UNPACK_SKIP_ROWS]);
     const reset=()=>{sources=null;};
+    function resetContext(){
+      reset();
+      unpackBuffer=false;
+      unpackState.clear();
+    }
     const hooks=[];
     function replace(key,fn){
       const native=gl[key];
@@ -159,35 +186,86 @@
          format===gl.RGBA && type===gl.FLOAT && data instanceof Float32Array && data.length===256){
         const texture=gl.getParameter(gl.TEXTURE_BINDING_2D);
         if(texture){
-          if(sources?.get(texture)===data){
-            return sub.call(gl,target,0,0,0,width,height,format,type,data);
+          if(unpackBuffer || unpackState.size || renderTargets.has(texture) ||
+             data.buffer.resizable || !(data.buffer instanceof ArrayBuffer)){
+            sources?.delete(texture);
+            return image.apply(gl,arguments);
+          }
+          const record=sources?.get(texture);
+          if(record?.data===data){
+            if(unchanged(record))return;
+            const result=sub.call(gl,target,0,0,0,width,height,format,type,data);
+            record.previous.set(record.words);
+            return result;
           }
           const result=image.apply(gl,arguments);
           sources??=new WeakMap();
-          sources.set(texture,data);
+          sources.set(texture,snapshot(data));
           return result;
         }
       }
       // Another definition could change a previously tracked target.
-      if(target===gl.TEXTURE_2D && level===0)reset();
+      if(sources && target===gl.TEXTURE_2D && level===0)
+        sources.delete(gl.getParameter(gl.TEXTURE_BINDING_2D));
       return image.apply(gl,arguments);
     }
     function restore(){
       active=false;
       reset();
       for(const undo of hooks)undo();
-      canvas.removeEventListener('webglcontextlost',reset);
-      canvas.removeEventListener('webglcontextrestored',reset);
+      canvas.removeEventListener('webglcontextlost',resetContext);
+      canvas.removeEventListener('webglcontextrestored',resetContext);
       uploadHooks.delete(gl);
     }
     try{
-      for(const name of ['copyTexImage2D','compressedTexImage2D','texStorage2D']){
+      // A render target can change without another texture upload. Other
+      // writers and changes to unpack state invalidate the CPU snapshot.
+      const attach=gl.framebufferTexture2D;
+      replace('framebufferTexture2D',function(target,attachment,face,texture){
+        if(this===gl && texture && typeof texture==='object'){
+          renderTargets.add(texture);
+          sources?.delete(texture);
+        }
+        return attach.apply(this,arguments);
+      });
+      const pixelStore=gl.pixelStorei;
+      replace('pixelStorei',function(parameter,value){
+        const result=pixelStore.apply(this,arguments);
+        if(this===gl){
+          if(offsets.has(parameter)){
+            if(value)unpackState.set(parameter,true);
+            else unpackState.delete(parameter);
+          }
+          // A change in the interpretation of the source must be observed.
+          // PACK state and 1/2/4/8 alignment cannot affect 128-byte rows.
+          if(parameter===gl.UNPACK_FLIP_Y_WEBGL || parameter===gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL){
+            if(!!value!==unpackState.has(parameter))reset();
+            if(value)unpackState.set(parameter,true);
+            else unpackState.delete(parameter);
+          }
+        }
+        return result;
+      });
+      const bind=gl.bindBuffer;
+      replace('bindBuffer',function(target,buffer){
+        if(this===gl && target===gl.PIXEL_UNPACK_BUFFER){
+          unpackBuffer=!!buffer;
+          reset();
+        }
+        return bind.apply(this,arguments);
+      });
+      for(const name of ['copyTexImage2D','compressedTexImage2D','texStorage2D',
+                         'copyTexSubImage2D','compressedTexSubImage2D','texSubImage2D']){
         const original=gl[name];
-        replace(name,function(){reset();return original.apply(this,arguments);});
+        replace(name,function(target){
+          if(this===gl && sources && target===gl.TEXTURE_2D)
+            sources.delete(gl.getParameter(gl.TEXTURE_BINDING_2D));
+          return original.apply(this,arguments);
+        });
       }
       replace('texImage2D',upload);
-      canvas.addEventListener('webglcontextlost',reset);
-      canvas.addEventListener('webglcontextrestored',reset);
+      canvas.addEventListener('webglcontextlost',resetContext);
+      canvas.addEventListener('webglcontextrestored',resetContext);
       uploadHooks.set(gl,restore);
     }catch(_){restore();}
   }

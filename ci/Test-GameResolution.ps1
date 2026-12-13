@@ -26,14 +26,17 @@ try {
         }
         if ($Test -eq 'match') {
             Copy-Item "$repo/tests/motion-input-windows.py" "$appFolder/tests"
-            $baseline='fca2a94018ede5504e0783aafff14939850ff2c7'
+            $baseline='75f5ba3103158d24b5535a0c16407780ca37fcbb'
             $digests=@{
-                'frame_pacer.js'='aad2c7b32240062a6128753912e550467fc3f11d06cb097edf7403ec44bcb91e'
-                'game_runtime.js'='29c76e233c46f8ed1866fec7f410eca45089c842c105707cc17b2ab318f3846b'
+                'preload.cjs'='8bec6891f766e0888029292af8114c04474cdeadb20b21e51b8870de2fdcd945'
+                'frame_pacer.js'='f8cc7467f16798525c64e72d490efd4652e9ddc97ee6927ccdbfe52758afef51'
+                'game_runtime.js'='e9f0129a153e55a203e1e85b26c3fb5bf2dee7f26fd22386138c871eaa1989c5'
+                'integration_bootstrap.js'='2478b08de4df94a92da7fc0c29c2213adf161d943fcc9f9ffa690770593b8a53'
             }
             foreach ($name in $digests.Keys) {
                 $dest=Join-Path "$appFolder/tests" "baseline-$name"
-                Invoke-WebRequest "https://raw.githubusercontent.com/epicjatekosok/KS-Client/$baseline/electron-app/overlay/$name" -OutFile $dest
+                $file = if ($name -eq 'preload.cjs') { $name } else { "overlay/$name" }
+                Invoke-WebRequest "https://raw.githubusercontent.com/epicjatekosok/KS-Client/$baseline/electron-app/$file" -OutFile $dest
                 if ((Get-FileHash $dest).Hash -ne $digests[$name]) { throw "Benchmark baseline mismatch: $name" }
             }
         }
@@ -42,8 +45,8 @@ try {
         Copy-Item "$original/game-resolution.cjs","$repo/tests/render-resolution.cjs" $appFolder
     }
     $process=Start-Process "$runtime/KSClientGame.exe" -PassThru
-    # The match fixture runs twelve input samples, including four at 4000 Hz.
-    $timeoutMs = if ($Test -eq 'match') { 135000 } else { 90000 }
+    # The match fixture runs six input rates on both revisions.
+    $timeoutMs = if ($Test -eq 'match') { 300000 } else { 90000 }
     if(-not $process.WaitForExit($timeoutMs)){
         $process.Kill()
         if (Test-Path $env:KS_RESOLUTION_RESULT) { Get-Content $env:KS_RESOLUTION_RESULT }

@@ -51,7 +51,8 @@ assert "shared.onContext" in graphics
 assert "tests/test_runtime_integration.py" in (root/'.github/workflows/windows-build.yml').read_text()
 assert 'tests/test_game_integration_112.py' in (root/'.github/workflows/windows-build.yml').read_text()
 workflow=(root/'.github/workflows/windows-build.yml').read_text()
-assert 'needs: [source-check]' in workflow
+assert 'needs: [source-check, constrained-render]' in workflow
+assert 'python tests/test_match_load_177.py baseline-176' in workflow
 assert 'actions/upload-artifact@' not in workflow and 'actions/download-artifact@' not in workflow
 assert 'tests/test_ci_release_gates.py' in workflow
 print('PASS: Beta 1.0.0 source, runtimes and gated offline package')

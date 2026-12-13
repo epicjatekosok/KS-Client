@@ -1,10 +1,10 @@
-# KS Client Beta 1.0.76
+# KS Client Beta 1.0.77
 
 Copyright © 2026 – Remzső Dániel. All Rights Reserved. Eligible proprietary components are governed by the [KS Client EULA](LICENSE). Historically granted permissions and component notices are available in [LICENSE.MIT](LICENSE.MIT) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 This release ships Electron only. Older engine selections open Electron automatically. The previous releases below are historical.
 
-[Beta 1.0.76 release notes](https://github.com/epicjatekosok/KS-Client-Updates/releases/tag/v1.0.76-beta) · [Magyar változáslista](https://github.com/epicjatekosok/KS-Client-Updates/blob/main/RELEASE_BETA_176_HU.md)
+[Beta 1.0.77 release notes](https://github.com/epicjatekosok/KS-Client-Updates/releases/tag/v1.0.77-beta) · [Magyar változáslista](https://github.com/epicjatekosok/KS-Client-Updates/blob/main/RELEASE_BETA_177_HU.md)
 
 # KS Client Beta 1.0.14 — new FPS limits, CEF fullscreen and Settings languages
 

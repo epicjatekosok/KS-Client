@@ -1,4 +1,7 @@
 {
+  "Matches skip unchanged data texture uploads and pause covered previews while the game captures the mouse.": "Maçta değişmeyen veri dokuları yeniden yüklenmez. Oyun fareyi yakaladığında gizli önizlemeler duraklar.",
+  "Adaptive resolution avoids redundant resizes and tests a further step sooner if 720p helps but remains slow.": "Uyarlanabilir çözünürlük gereksiz boyut değişimlerini önler. 720p ile FPS artsa da düşük kalırsa sonraki adımı daha erken dener.",
+  "Fixed FPS pacing accounts for time spent reaching Electron. Mouse timing includes the final movement in each sample.": "Sabit FPS zamanlaması Electron’a iletim süresini hesaba katar. Fare ölçümü son hareketi de içerir.",
   "Setup and Portable ask you to review the KS Client license once per license version. You can reopen it in Settings under Other.": "Kurulum ve taşınabilir sürüm, her lisans sürümünde KS Client lisansını bir kez incelemenizi ister. Lisansı Ayarlar → Diğer bölümünden tekrar açabilirsiniz.",
   "Adaptive resolution responds sooner to sustained low FPS. Spatial audio skips repeated updates while stationary.": "Uyarlanabilir çözünürlük uzun süren düşük FPS değerlerine daha erken tepki verir. Uzamsal ses hareketsizken tekrarlanan güncellemeleri atlar.",
   "Mouse input now reaches capped frames sooner. Diagnostics show how recent the movement is at draw time.": "FPS sınırı etkinken fare hareketi kareye daha erken yansır. Tanılama, çizim başlarken son hareketin üzerinden geçen süreyi gösterir.",

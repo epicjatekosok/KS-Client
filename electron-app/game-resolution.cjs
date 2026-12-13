@@ -6,12 +6,14 @@ function createGameResolution(win, getDisplayScale, isGame) {
   const contents = win.webContents;
   const heights = new Set(['540', '720', '900', '1080', '1440', '2160']);
   let preset = 'native';
+  let calibrating = false;
   let timer, resizeTimer, generation = 0, key = '', active = false, lost = false;
 
   function reset() {
     clearTimeout(timer);
     clearTimeout(resizeTimer);
     generation++;
+    calibrating = false;
     key = '';
     if (active && !contents.isDestroyed()) contents.disableDeviceEmulation();
     active = false;
@@ -41,6 +43,7 @@ function createGameResolution(win, getDisplayScale, isGame) {
       contents.enableDeviceEmulation({screenPosition:'desktop',deviceScaleFactor:1,
         viewSize:{width:viewWidth,height:viewHeight},scale});
       active = true;
+      calibrating = true;
       contents.executeJavaScript('window.__KS_OUTPUT_PIXEL_RATIO__=' + (scale * displayScale)).catch(()=>{});
       // Games may choose their own internal render density. Calibrate against
       // the actual primary WebGL output after the game's resize handler settles.
@@ -53,7 +56,10 @@ function createGameResolution(win, getDisplayScale, isGame) {
           if (current !== generation) return;
           // A resize handler often writes canvas.width/height, clearing the
           // buffer even when the requested size was already reached.
-          if (sample.view === viewHeight && Math.abs(sample.buffer-target)<=1)return;
+          if (sample.view === viewHeight && Math.abs(sample.buffer-target)<=1){
+            calibrating=false;
+            return;
+          }
           if (sample.view === viewHeight && sample.buffer >= 64 && sample.buffer === previousBuffer) {
             if(!resized){
               // A slow GPU can still be building its new render targets on
@@ -62,6 +68,7 @@ function createGameResolution(win, getDisplayScale, isGame) {
               await contents.executeJavaScript("window.dispatchEvent(new Event('resize'))");
               if (current !== generation) return;
             }else{
+              calibrating=false;
               const corrected = Math.round(viewHeight * target / sample.buffer);
               if (corrected >= 240) fit(corrected);
               return;
@@ -69,7 +76,10 @@ function createGameResolution(win, getDisplayScale, isGame) {
           }
           previousBuffer=sample.view===viewHeight ? sample.buffer : 0;
           if(retries)timer=setTimeout(()=>measure(retries-1),400);
-        } catch (_) { /* A navigation or window close invalidates this sample. */ }
+          else calibrating=false;
+        } catch (_) {
+          if(current===generation)calibrating=false;
+        }
       }
       timer = setTimeout(()=>measure(8),350);
     }
@@ -86,6 +96,10 @@ function createGameResolution(win, getDisplayScale, isGame) {
   async function bufferReady(){
     lost=false;
     if(preset==='native' || win.isDestroyed() || !isGame())return;
+    // A context can report ready while the first resize is still in flight.
+    // The existing measurement will see it. Starting over clears the buffer
+    // and postpones convergence on a slow driver.
+    if(calibrating && active && key)return;
     const when=generation;
     if(active && key){
       try{
@@ -97,6 +111,7 @@ function createGameResolution(win, getDisplayScale, isGame) {
   }
   function select(value) {
     if (value !== 'native' && !heights.has(value)) return;
+    if(value===preset && value==='native' && !active && !lost && isGame() && contents.getZoomFactor()===1)return;
     const restoring = value === 'native' && active;
     preset = value;
     if (isGame() && contents.getZoomFactor() !== 1) contents.setZoomFactor(1);
@@ -123,6 +138,7 @@ function createGameResolution(win, getDisplayScale, isGame) {
     select, apply, boundsChanged, bufferReady,
     contextLost(){
       lost=true;
+      calibrating=false;
       key='';
       clearTimeout(timer);
       clearTimeout(resizeTimer);

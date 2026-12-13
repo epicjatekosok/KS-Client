@@ -1,4 +1,7 @@
 {
+  "Matches skip unchanged data texture uploads and pause covered previews while the game captures the mouse.": "对局中跳过未变化的数据纹理上传，游戏锁定鼠标时暂停被遮挡的预览。",
+  "Adaptive resolution avoids redundant resizes and tests a further step sooner if 720p helps but remains slow.": "自适应分辨率可避免重复调整大小。如果 720p 有所改善但帧率仍低，会更早尝试下一档。",
+  "Fixed FPS pacing accounts for time spent reaching Electron. Mouse timing includes the final movement in each sample.": "固定帧率调度会计入向 Electron 发送请求的时间。鼠标测量包含最后一次移动。",
   "Setup and Portable ask you to review the KS Client license once per license version. You can reopen it in Settings under Other.": "安装版和便携版会在每个许可协议版本首次使用时提示你阅读 KS Client 许可协议。可在「设置 → 其他」中再次查看。",
   "Adaptive resolution responds sooner to sustained low FPS. Spatial audio skips repeated updates while stationary.": "帧率持续偏低时，自适应分辨率会更快响应。静止时，空间音频会跳过重复更新。",
   "Mouse input now reaches capped frames sooner. Diagnostics show how recent the movement is at draw time.": "限制帧率时，鼠标输入能更快用于渲染。诊断面板会显示开始绘制时距最近一次鼠标移动的时间。",

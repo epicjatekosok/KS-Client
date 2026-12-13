@@ -63,8 +63,15 @@ module.exports = function installFrameWait(ipcMain, getWindow, enabled) {
     try { worker.postMessage(deadline); } catch { finish(false); }
   }
   ipcMain.handle('ks:frame-wake', (event, ms) => new Promise(resolve => wait(event, ms, resolve)));
-  ipcMain.on('ks:frame-deadline', (event, ms) => {
-    if (ms > 8) { event.returnValue = false; return; }
+  ipcMain.on('ks:frame-deadline', (event, ms, sentAt) => {
+    if (!Number.isFinite(ms) || ms < 0 || ms > 8 || !allowed(event)) {
+      event.returnValue = false;
+      return;
+    }
+    // The renderer's deadline starts before IPC. A busy main process may
+    // have used up the entire budget by the time the request arrives.
+    if (Number.isFinite(sentAt)) ms -= Math.max(0, now() - sentAt);
+    if (ms <= 0) { event.returnValue = true; return; }
     wait(event, ms, ok => { event.returnValue = ok !== false; });
   });
   // Previous pacing implementations use an integer millisecond clock.
