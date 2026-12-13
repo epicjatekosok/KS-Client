@@ -21,12 +21,23 @@ html[data-ks-quiet-menus] :is(#nprogress, #nprogress *,
 html[data-ks-quiet-menus] #nprogress .spinner-icon { animation: none !important; }
 html[data-ks-quiet-menus] .loader-container > svg#L4 circle { opacity: 1 !important; }
 
+/* Notifications behind the pause/settings panel kept submitting compositor
+   frames during a live match even at a 30 FPS menu limit. Apply the final
+   styles only while covered. Do not change active gameplay transitions. */
+html[data-ks-covered-match] .game-interface :is(.animate-cont,.kill-bar-item),
+html[data-ks-covered-match] .desktop-game-interface :is(.hp-progress,.endurance-progress) {
+  transition: none !important;
+}
+
 /* Kirka's desktop fills transition over 600 ms and 300 ms. Limit their
    intermediate widths to about 60 updates/s on an unlocked renderer. */
 .desktop-game-interface .cont-endurance > .endurance-progress { transition-timing-function:steps(36, end); }
 .desktop-game-interface .cont-hp > .hp-progress { transition-timing-function:steps(18, end); }
-/* The Performance profile paints the exact current values immediately.
-   No intermediate width changes compete with the game for layout time. */
+/* A width transition on the unlocked Chromium clock can make every
+   scheduled draw wait a desktop interval. During capped matches show
+   the game's current fill directly, just as on the low-end path. */
+html[data-ks-paced-match] .desktop-game-interface :is(.cont-hp > .hp-progress,
+  .cont-endurance > .endurance-progress),
 html[data-ks-ultra-low] .desktop-game-interface :is(.cont-hp > .hp-progress,
   .cont-endurance > .endurance-progress) { transition: none !important; }
 /* Keep the native lifetime and end events. Action notifications can
@@ -797,7 +808,13 @@ html[data-ks-game-theme] .game-interface .weapons-container .weapon-cont:is(.act
 }
 
 /* These dialogs can be mounted on their own or teleported outside the lobby. */
-html[data-ks-still-menus] { --ks-native-menu-duration: 0s; }
+html:is([data-ks-still-menus],[data-ks-quiet-menus]) { --ks-native-menu-duration: 0s; }
+
+/* The shop mounts an entire catalogue, including the rows outside the
+   scrollport. Avoid a separate blur and shadow pass on every thumbnail. */
+html[data-ks-menu-budget] #view .store .skin-wrapper > :is(.rarity-circle,.skin-render) {
+  filter:none !important;
+}
 
 @scope (:is(html[data-ks-kirka-menu]:not([data-ks-ultra-low],[data-ks-visuals-off],[data-ks-match-mounted]) #app,
   html[data-ks-lobby-mounted]:not([data-ks-ultra-low],[data-ks-visuals-off]) #app > .interface > :is(#lobby-group,#play),

@@ -205,15 +205,15 @@ with sync_playwright() as pw:
     page.locator('#ks-apply').click()
     assert page.evaluate("JSON.parse(localStorage.getItem('ksclient.settings.alpha')).lookInputMode")=='raw'
     assert page.evaluate(cap)==0
-    # A mounted podium preview must not switch to unlimited rendering
-    # behind a locked match. Its original callback resumes on unlock.
+    # Kirka can reuse a podium callback during a match. Never stop it
+    # while playing, even with a mounted lobby canvas.
     page.evaluate("""()=>{
       Object.defineProperty(document,'pointerLockElement',{value:{id:'game'},configurable:true});
       document.dispatchEvent(new Event('pointerlockchange'));
       window.startCounts=counts.slice();
     }""")
     page.wait_for_function('counts[2]-startCounts[2]>=12')
-    assert page.evaluate('counts[1]-startCounts[1]<counts[2]-startCounts[2] && counts[0]===cancelled')
+    assert page.evaluate('counts[1]-startCounts[1]===counts[2]-startCounts[2] && counts[0]===cancelled')
     assert page.evaluate(cap)==0
     page.evaluate("""()=>{
       delete document.pointerLockElement;

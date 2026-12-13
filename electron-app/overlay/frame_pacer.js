@@ -7,7 +7,7 @@
   const nativeRAF = window.requestAnimationFrame.bind(window);
   const nativeCancel = window.cancelAnimationFrame.bind(window);
   const valid = n => Number.isFinite(n) && n >= 0 && n <= 2000;
-  let target = 0, prioritizeInput = true;
+  let target = 0;
   // The Electron preload runs before Vue mounts the lobby and before the
   // Settings overlay can take over. Do not start that first scene uncapped.
   let startupLobby = window.__KS_RUNTIME__?.engine === 'Electron' &&
@@ -16,7 +16,6 @@
   try {
     const prefs = JSON.parse(localStorage.getItem('ksclient.settings.alpha') || '{}') || {};
     const value = prefs.fpsLimit;
-    prioritizeInput = prefs.prioritizeMatchInput !== false;
     if (valid(value)) target = value;
     if (startupLobby) {
       if (prefs.limitLobbyFPS === false) activityLimit = 0;
@@ -201,9 +200,9 @@
     const record = previews.get(fn);
     if (!record || !record.canvas.isConnected || record.canvas.id === 'game') return true;
     const covered = panelCovered || (record.lobby && lobbyCovered);
-    // Keep an occasional update for changes to the hidden scene. A pending
-    // callback retains its original cancellation handle and resumes on reveal.
-    if(covered && document.pointerLockElement?.id==='game')return false;
+    // A renderer may reuse a function across canvases. Never suppress
+    // animation or simulation callbacks while the match owns input.
+    if (document.pointerLockElement) return true;
     return !covered || ts - record.last >= 500;
   }
   function invoke(fn, ts) {
@@ -212,6 +211,104 @@
     if (running) { running = null; clearedPreview = null; }
   }
   let effectiveCap=activityLimit ? Math.min(target||Infinity,activityLimit) : target;
+  // On unlocked Chromium, mouse input between two scheduled paints can
+  // leave a no-damage frame waiting ~17 ms. Invalidate an empty, offscreen
+  // transform on input instead of spinning an unlimited compositor animation.
+  // No event is consumed, changed, queued or re-dispatched to the game.
+  let tickLayer = null, inputStep = 0, software = false;
+  const inputEvents = ['pointerrawupdate','mousemove','pointerdown','pointerup','keydown','keyup'];
+  const transforms = Array.from({length:31},(_,i)=>'translateX('+i+'px)');
+  function inputTick() {
+    if (tickLayer) tickLayer.style.transform = transforms[++inputStep % transforms.length];
+  }
+  // CSS opacity/transform transitions are not paced by requestAnimationFrame.
+  // A single reward animation can otherwise present thousands of duplicate
+  // frames/s. Sample only these short UI transitions on real game paints.
+  const notices = new Map();
+  let noticeFallback = null, nextNotice = 0, noticeCommit = null;
+  // Cover a transition boundary or a delayed native paint and its commit.
+  // Coalesce requests. Never start a free-running compositor animation.
+  function requestCommit() {
+    if (noticeCommit === null) noticeCommit = nativeRAF(() => {
+      inputTick();
+      noticeCommit = nativeRAF(() => {
+        noticeCommit = null;
+        inputTick();
+      });
+    });
+  }
+  function resumeNotice(effect) {
+    try {
+      if (effect.playState === 'paused' && effect.effect?.target?.isConnected) effect.play();
+    } catch { /* The owning element or animation may have gone away. */ }
+  }
+  function releaseNotices() {
+    if (noticeCommit !== null) nativeCancel(noticeCommit);
+    noticeCommit = null;
+    clearTimeout(noticeFallback);
+    noticeFallback = null;
+    for (const effect of notices.keys()) resumeNotice(effect);
+    notices.clear();
+  }
+  function paceNotice(node, effect) {
+    if (!tickLayer || effect.effect?.target !== node || effect.playState !== 'running' ||
+        effect.playbackRate !== 1 || notices.has(effect)) return;
+    const end = effect.effect.getComputedTiming().endTime;
+    if (!(end > 0 && end <= 5000 && typeof effect.currentTime === 'number')) return;
+    notices.set(effect,{node, start:performance.now()-effect.currentTime, end});
+    effect.pause();
+    requestCommit();
+    // Let native playback resume if the game stops requesting frames.
+    if (noticeFallback === null) noticeFallback = setTimeout(releaseNotices,150);
+  }
+  function noticeStarted(event) {
+    const node = event.target;
+    if (!node.matches?.('.game-interface :is(.animate-cont,.kill-bar-item,.hitmark,.death-cont),.damage-indicator-container svg.damage-svg > g.damage-group')) return;
+    for (const effect of node.getAnimations({subtree:true})) paceNotice(node,effect);
+  }
+  function advanceNotices(now) {
+    if (now < nextNotice) return;
+    nextNotice = now + 1000/60;
+    for (const [effect, info] of notices) {
+      const elapsed = now-info.start;
+      if (effect.playState !== 'paused' || !info.node.isConnected || effect.playbackRate !== 1) {
+        resumeNotice(effect);
+        notices.delete(effect);
+      } else if (elapsed >= info.end) {
+        effect.finish();
+        requestCommit();
+        notices.delete(effect);
+      } else effect.currentTime = Math.max(0,elapsed);
+    }
+    clearTimeout(noticeFallback);
+    noticeFallback = notices.size ? setTimeout(releaseNotices,150) : null;
+  }
+  function syncCompositorTicks() {
+    const needed = !synced && !software && !gameGL && effectiveCap > 0 &&
+      !activityLimit && !menuLimited && document.pointerLockElement &&
+      !document.hidden && document.hasFocus?.() && document.body &&
+      typeof window.__KS_FRAME_CLOCK__?.wake === 'function';
+    if (needed && !tickLayer?.isConnected) {
+      const layer = document.createElement('div');
+      layer.setAttribute('aria-hidden','true');
+      layer.setAttribute('data-ks-input-tick','');
+      layer.style.cssText = 'position:fixed;left:-32px;top:-2px;width:1px;height:1px;will-change:transform;pointer-events:none!important';
+      document.body.appendChild(layer);
+      tickLayer = layer;
+      document.documentElement.setAttribute('data-ks-paced-match','');
+      for (const type of inputEvents) document.addEventListener(type,inputTick,{passive:true,capture:true});
+      document.addEventListener('transitionrun',noticeStarted,true);
+      document.addEventListener('animationstart',noticeStarted,true);
+    } else if (!needed && tickLayer) {
+      document.removeEventListener('transitionrun',noticeStarted,true);
+      document.removeEventListener('animationstart',noticeStarted,true);
+      for (const type of inputEvents) document.removeEventListener(type,inputTick,true);
+      document.documentElement.removeAttribute('data-ks-paced-match');
+      tickLayer.remove();
+      tickLayer = null;
+      releaseNotices();
+    }
+  }
   function cancel() {
     if (paint !== null) nativeCancel(paint);
     if (timer !== null) clearTimeout(timer);
@@ -230,10 +327,8 @@
     resetQueueGuard();
     const cap=Math.min(target||Infinity,activityLimit||Infinity,menuLimited&&menuCap||Infinity);
     effectiveCap=Number.isFinite(cap)?cap:0;
+    syncCompositorTicks();
     nativeLatency = 1;
-    precisionRecovery = false; lateWakes = 0; lastLateWake = -Infinity; delayedPaint = false;
-    skippedHighFrameAt = null;
-    keepHighFrameProductive = false;
     wakeDelay = 0;
     cancel();
     deadline = null;
@@ -241,105 +336,75 @@
     schedule();
   }
   let requestedAt = 0, nativeLatency = 1;
-  let skippedHighFrameAt = null, keepHighFrameProductive = false;
   function requestPaint() {
     requestedAt = performance.now();
     paint = nativeRAF(onPaint);
-  }
-  let clockUnavailable=false, precisionRecovery=false, delayedPaint=false;
-  let lateWakes=0, lastLateWake=-Infinity;
-  function observeLateFrame(cap,ts){
-    // Some unlocked Windows compositors return to desktop cadence whenever
-    // a delayed request leaves no native repaint pending during mouse input.
-    // The trigger is missed paint deadlines. Neither mouse polling rate
-    // nor the pointer-lock acceleration preference changes this policy.
-    if(!prioritizeInput || precisionRecovery || (!delayedPaint && cap<1000) || synced || cap<30 ||
-       !document.pointerLockElement || document.hidden || activityLimit || menuLimited || last===null)return;
-    if(ts-last<Math.max(12,2000/cap))return;
-    if(ts-lastLateWake>600)lateWakes=0;
-    lastLateWake=ts;
-    if(++lateWakes>=2)precisionRecovery=true;
-  }
-  function useFrameClock(cap) {
-    return (!prioritizeInput || precisionRecovery) && !synced && cap>=30 && ((cap>=120 && cap<1000) || typeof window.__KS_FRAME_CLOCK__?.waitPrecise==='function') && !activityLimit && !menuLimited && !document.hidden &&
-      document.pointerLockElement && !clockUnavailable && typeof window.__KS_FRAME_CLOCK__?.wait==='function';
-  }
-  // When Chromium falls back to desktop cadence, it needs a productive
-  // frame on every grant. A synchronous wait between mouse dispatch and
-  // the game callback makes that input a frame old. Let Chromium submit
-  // the draw first, then pace the next grant in a separate task.
-  function paceAfterDraw(cap) {
-    return precisionRecovery && prioritizeInput && cap>=120 && cap<1000 &&
-      typeof window.scheduler?.postTask==='function' &&
-      typeof window.__KS_FRAME_CLOCK__?.waitPrecise==='function' && useFrameClock(cap);
-  }
-  function queueDeadline(){
-    const token=wakeGeneration,frame=completedFrames;
-    const until=deadline-.28;
-    if(until<=performance.now())return;
-    window.scheduler.postTask(()=>{
-      if(token!==wakeGeneration || frame!==completedFrames || paint===null ||
-         !hasRequests() || document.hidden || !document.pointerLockElement)return;
-      const remaining=Math.min(8,until-performance.now());
-      if(remaining>0 && !window.__KS_FRAME_CLOCK__.waitPrecise(remaining))clockUnavailable=true;
-    },{priority:'user-blocking'}).catch(()=>{if(token===wakeGeneration)clockUnavailable=true;});
+    // Apply the sample while requesting the paint. Updating the animation
+    // inside the game callback would schedule a second, empty frame.
+    if (notices.size) {
+      try { advanceNotices(requestedAt); }
+      catch { releaseNotices(); }
+    }
   }
   function schedule() {
     if (!hasRequests() || paint !== null || timer !== null || taskPending) return;
     const cap = effectiveCap;
-    // In unlocked Chromium an empty native frame can put the compositor back
-    // on its idle cadence. Request one productive native frame near its deadline.
-    // At 1000 FPS and above the entire frame budget is at most one millisecond.
-    if (!cap) { paint = nativeRAF(onPaint); return; }
-    const precise = useFrameClock(cap);
-    if ((!synced && cap >= 1000 && !prioritizeInput) || (precise && (cap>=120 || deadline===null || deadline-performance.now()<=8))) { requestPaint(); return; }
-    // Following a delayed native grant, do not treat that outlier as spare time
-    // on every subsequent frame. Wake before the deadline without blocking input.
-    // A long Vue mount is not a prediction of future timer latency. In
-    // menus, sleep up to the deadline instead of issuing a burst of paints.
+    if (!cap || deadline === null) {
+      requestPaint();
+      return;
+    }
     const limitedUI = activityLimit || menuLimited;
+    const period = 1000 / cap;
+    const now = performance.now();
+    const clock = window.__KS_FRAME_CLOCK__;
+    const match = !synced && !limitedUI && document.pointerLockElement && !document.hidden;
+    const worker = match && typeof clock?.wake === 'function';
+    // Reserve time for IPC delivery and one native repaint. The worker
+    // carries the fractional deadline without holding the game's event loop.
+    // A missed native repaint must not inflate the next lead to a whole
+    // period. Otherwise a run of early empty requests can starve real draws.
     const lead = synced ? (refresh ? 1000 / refresh : 16.7) : limitedUI ? 0 :
-      Math.min(1000 / cap, nativeLatency + (precisionRecovery ? Math.min(wakeDelay, 1) : wakeDelay));
-    const remaining = cap && deadline !== null ? deadline - performance.now() - lead - (precise ? 2 : 0) : 0;
-    // Sub-millisecond targets can share a millisecond of timer resolution.
-    // Carry fractional deadlines forward instead of blocking inside a repaint.
-    const shortPeriod = !synced && prioritizeInput && cap >= 1000;
-    const sleep = synced || shortPeriod ? Math.floor(remaining) :
-      remaining > 0.35 ? Math.ceil(remaining) : 0;
-    if (sleep >= (synced ? 2 : 1)) {
-      const due = performance.now() + sleep;
-      const wake = () => {
-        timer = null;
-        taskPending = false;
-        if (!synced) {
-          const late = Math.max(0, Math.min(1000 / cap, performance.now() - due));
-          wakeDelay += (late - wakeDelay) * 0.25;
-        }
-        timerWakes++;
-        delayedPaint=true;
-        requestPaint();
-      };
-      if (!synced && sleep<=32 && document.pointerLockElement && typeof window.__KS_FRAME_CLOCK__?.wake==='function' && !clockUnavailable) {
-        const token = wakeGeneration;
-        taskPending = true;
-        const finishWake = ok => {
-          if (token !== wakeGeneration) return;
-          const timeLeft = due - performance.now();
-          if (!ok && timeLeft > 0) timer = setTimeout(wake, timeLeft);
-          else wake();
-        };
-        window.__KS_FRAME_CLOCK__.wake(sleep).then(finishWake, () => finishWake(false));
-      } else if (!synced && cap >= 60 && document.pointerLockElement && window.scheduler?.postTask) {
-        // A short repaint request competes with continuous input on the main
-        // thread. Only the request is prioritized. The game still runs in rAF.
-        const token = wakeGeneration;
-        taskPending = true;
-        window.scheduler.postTask(() => { if (token === wakeGeneration) wake(); },
-          {priority:'user-blocking', delay:sleep}).catch(() => {
-            if (token === wakeGeneration && taskPending) wake();
-          });
-      } else timer = setTimeout(wake, sleep);
-    } else requestPaint();
+      tickLayer ? 0.06 : Math.min(period, nativeLatency + wakeDelay);
+    const remaining = deadline - now - lead;
+    const precise = worker && remaining <= 32;
+    let delay = remaining;
+    if (!precise) delay = synced || cap >= 1000 ? Math.floor(remaining) : Math.ceil(remaining);
+    const minSleep = precise ? 0.2 : synced ? 2 : 1;
+    if (delay < minSleep || (!precise && !synced && remaining <= 0.35)) {
+      requestPaint();
+      return;
+    }
+
+    const due = now + delay;
+    const token = ++wakeGeneration;
+    function wake() {
+      if (token !== wakeGeneration) return;
+      timer = null;
+      taskPending = false;
+      if (!synced) {
+        const late = Math.max(0, Math.min(1, period, performance.now() - due));
+        wakeDelay += (late - wakeDelay) * 0.25;
+      }
+      timerWakes++;
+      requestPaint();
+    }
+    if (!precise) {
+      timer = setTimeout(wake, delay);
+      return;
+    }
+    taskPending = true;
+    // A stopped or busy worker must never strand a pending animation.
+    // Invalidate late replies even when the frame already ran via timeout.
+    function finish(ok) {
+      if (token !== wakeGeneration || !taskPending) return;
+      clearTimeout(timer);
+      taskPending = false;
+      const left = due - performance.now();
+      if (!ok && left >= 1) timer = setTimeout(wake, left);
+      else wake();
+    }
+    timer = setTimeout(() => finish(false), delay + 8);
+    clock.wake(delay).then(finish, () => finish(false));
   }
   function onPaint(ts) {
     paint = null;
@@ -354,45 +419,21 @@
       gpuYields++;
       timer=setTimeout(resumeWhenReady,1);
     }
-    if(cap)observeLateFrame(cap,ts);
-    delayedPaint=false;
     // For a synchronized target at the display rate every native repaint
     // is usable, including an early one after a delayed frame.
     if (cap && !(synced && refresh && cap >= refresh - 0.5)) {
-      let clock = synced ? ts : performance.now();
-      const grantTime = clock;
-      if (deadline !== null && useFrameClock(cap) && !paceAfterDraw(cap)) {
-        const precise=typeof window.__KS_FRAME_CLOCK__.waitPrecise === 'function';
-        const wait=Math.min(8,precise ? deadline-clock : Math.floor(deadline-clock));
-        if(wait>0) {
-          // Sleeping inside the granted frame keeps a continuous sequence of
-          // productive repaints during pointer input. Never spin or replay input.
-          if(!(precise ? window.__KS_FRAME_CLOCK__.waitPrecise(wait) : window.__KS_FRAME_CLOCK__.wait(wait))) clockUnavailable=true;
-          clock=performance.now();
-          if(!precise && !clockUnavailable && clock + 1 < deadline) { schedule(); return; }
-        }
-      }
+      const clock = synced ? ts : performance.now();
       const period = 1000 / cap;
       const tolerance = synced && refresh ? Math.min(period * 0.45, 450 / refresh) : 0.15;
       if (!synced) {
-        const latency = Math.max(0, Math.min(2 * period, grantTime - requestedAt));
+        if (tickLayer && cap > 60 && clock - requestedAt > 8) requestCommit();
+        const latency = Math.max(0, Math.min(2 * period, clock - requestedAt));
         nativeLatency += (latency - nativeLatency) * 0.25;
       }
-      // Some unlocked compositors fall back to desktop cadence after a skipped
-      // repaint. Detect that on this window before paying any precision cost.
-      if (!prioritizeInput && !synced && cap >= 1000 && skippedHighFrameAt !== null) {
-        if (clock - skippedHighFrameAt > Math.max(4, 4 * period)) keepHighFrameProductive = true;
-        skippedHighFrameAt = null;
-      }
-      if (!prioritizeInput && !synced && cap >= 1000 && keepHighFrameProductive && document.pointerLockElement &&
-          !document.hidden && deadline !== null && clock + tolerance < deadline) {
-        // Keep this native grant when its target is less than one frame away.
-        // Bound both elapsed time and reads for low-resolution or frozen clocks.
-        const until = Math.min(deadline - tolerance, clock + period);
-        for (let reads = 0; reads < 32768 && clock < until; reads++) clock = performance.now();
-      }
-      if ((synced || activityLimit || menuLimited || (!prioritizeInput && cap >= 1000)) && deadline !== null && clock + tolerance < deadline) {
-        if (!synced && cap >= 1000) skippedHighFrameAt = clock;
+      const canSkip = synced || activityLimit || menuLimited ||
+        (document.pointerLockElement && typeof window.__KS_FRAME_CLOCK__?.wake === 'function');
+      if (canSkip && deadline !== null && clock + tolerance < deadline) {
+        inputTick();
         schedule();
         return;
       }
@@ -450,7 +491,6 @@
       if (paint !== null || timer !== null || taskPending) cancel();
     } else {
       schedule();
-      if(cap && deadline!==null && paint!==null && paceAfterDraw(cap))queueDeadline();
     }
   }
   window.requestAnimationFrame = function(callback) {
@@ -478,22 +518,31 @@
     if (!hasRequests() && !delivering) { cancel(); deadline = null; }
   };
   document.addEventListener('visibilitychange', reset);
+  window.addEventListener?.('blur',syncCompositorTicks);
+  window.addEventListener?.('focus',syncCompositorTicks);
   document.addEventListener('pointerlockchange',()=>{
     lockedGame=!!gameGL && document.pointerLockElement?.id==='game';
+    budgetPreviews = (lobbyCovered || panelCovered) && !document.pointerLockElement;
     if(startupLobby && document.pointerLockElement){startupLobby=false;activityLimit=0;}
-    clockUnavailable=false;reset();
+    reset();
   });
-  window.addEventListener?.('focus',()=>{clockUnavailable=false;});
   Object.defineProperty(window, '__KS_FRAME_PACER__', {value: Object.freeze({
     trackGameContext,
+    paceOverlayAnimation(effect) {
+      // Programmatic animations inside KS's shadow root have no CSS
+      // animationstart event on the document. Handle only the live symbol.
+      const el = effect?.effect?.target;
+      if (tickLayer && el?.getRootNode?.().host?.id === 'ks-client-root') paceNotice(el,effect);
+    },
     setLimit(n) { if (!valid(n)) return false; if (n !== target) { target = n; reset(); } return true; },
-    setInputPriority(value) { if (typeof value === 'boolean' && value !== prioritizeInput) { prioritizeInput = value; reset(); } },
-    setDisplaySync(value) { if (synced !== value) { synced = value; reset(); } },
+    setDisplaySync(value, useSoftware = false) {
+      if (synced !== value || software !== useSoftware) { synced = value; software = useSoftware; reset(); }
+    },
     setRefreshRate(hz) { if (valid(hz) && hz !== refresh) { refresh = hz; reset(); } },
     setActivityLimit(n) { startupLobby=false; if (valid(n) && n !== activityLimit) { activityLimit = n; reset(); } },
     setPreviewCoverage(lobby, panel) {
       lobbyCovered = lobby; panelCovered = panel;
-      budgetPreviews = lobby || panel;
+      budgetPreviews = (lobby || panel) && !document.pointerLockElement;
     },
     previewCleared(canvas) { if (running) clearedPreview = canvas; },
     setMenuLimited(enabled, cap = 30) {
@@ -509,7 +558,7 @@
     getIntervals: () => Array.from({length: count}, (_, i) => intervals[(cursor - count + i + intervals.length) % intervals.length]),
     getStats() {
       const recent = last !== null && performance.now() - last < 1500;
-      return { target, precisionRecovery, clockUnavailable, effectiveLimit: effectiveCap, menuLimited, activityLimit, nativeWakes, timerWakes, gpuYields, epoch,
+      return { target, effectiveLimit: effectiveCap, menuLimited, activityLimit, nativeWakes, timerWakes, gpuYields, epoch,
         completedFrames, requestCount: queue.size + Number(firstCallback !== null), averageCallbackFPS: recent && last - first >= 1000 ? Math.round(callbacks * 1000 / (last - first)) : 0,
         estimatedCallbackFPS: recent ? current : 0, estimatedCallbackFrameMs: recent ? frameMs : 0,
         timeWeightedCallbackFPS: recent ? timeWeightedRate : 0,

@@ -1,4 +1,6 @@
 {
+  "Reduced idle CPU use in the lobby and menus. KS settings reclaim focus over game dialogs and can be closed from the search field.": "ロビーやメニューの待機時の CPU 使用率を抑えました。ゲームのダイアログが開いていても KS 設定にフォーカスが戻り、検索欄から設定を閉じられます。",
+  "The FPS limiter leaves the game thread free to process input and network events between frames. Menu previews can no longer pause a shared match callback.": "FPS 制限中もフレーム間に入力と通信イベントを処理できます。メニューのプレビューが試合と共有するフレーム更新処理を停止する問題を修正しました。",
   "Matches skip unchanged data texture uploads and pause covered previews while the game captures the mouse.": "試合中は変化のないデータテクスチャの転送を省き、マウスの捕捉中は隠れたプレビューを一時停止します。",
   "Adaptive resolution avoids redundant resizes and tests a further step sooner if 720p helps but remains slow.": "自動解像度の重複変更を防ぎ、720p で改善しても FPS が低い場合は次の段階を早めに試します。",
   "Fixed FPS pacing accounts for time spent reaching Electron. Mouse timing includes the final movement in each sample.": "固定 FPS の制御で Electron への送信時間を考慮します。マウスの計測には最後の動きも含まれます。",

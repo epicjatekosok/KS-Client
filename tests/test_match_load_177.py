@@ -109,17 +109,21 @@ if __name__ == '__main__':
             cpus = available[:cores]
             os.sched_setaffinity(0, cpus)
             with sync_playwright() as pw:
-                client = pw.chromium.launch(args=['--use-angle=swiftshader','--enable-unsafe-swiftshader',
-                    '--disable-frame-rate-limit', '--enable-precise-memory-info', f'--js-flags=--max-old-space-size={heap}'])
+                flags = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+                         '--disable-frame-rate-limit', '--enable-precise-memory-info', f'--js-flags=--max-old-space-size={heap}']
                 for source, periodic in [(previous, True), (root, True), (root, True), (previous, True),
                                          (previous, False), (root, False)]:
-                    row = measure(client, source, slowdown, periodic)
+                    # The explicit software backend keeps the normal compositor.
+                    client = pw.chromium.launch(args=flags)
+                    try:
+                        row = measure(client, source, slowdown, periodic)
+                    finally:
+                        client.close()
                     row['periodicRead'] = periodic
-                    row.update(revision='176' if source==previous else '177', cpus=len(cpus), slowdown=slowdown, heapLimitMB=heap)
+                    row.update(revision='177' if source==previous else '178', cpus=len(cpus), slowdown=slowdown, heapLimitMB=heap)
                     print('KSBENCH', json.dumps(row), flush=True)
                     assert row['intervals']>60 and row['checks']>0 and row['uploads']>=row['changed']
                     if source==root:
                         assert row['uploads']<=row['changed']+1, row
-                client.close()
     finally:
         os.sched_setaffinity(0, available)

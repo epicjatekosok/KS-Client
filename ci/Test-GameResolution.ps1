@@ -26,16 +26,17 @@ try {
         }
         if ($Test -eq 'match') {
             Copy-Item "$repo/tests/motion-input-windows.py" "$appFolder/tests"
-            $baseline='75f5ba3103158d24b5535a0c16407780ca37fcbb'
+            $baseline='2ae377ef145de99a4523bab8198d73b32e4d91f2'
             $digests=@{
-                'preload.cjs'='8bec6891f766e0888029292af8114c04474cdeadb20b21e51b8870de2fdcd945'
-                'frame_pacer.js'='f8cc7467f16798525c64e72d490efd4652e9ddc97ee6927ccdbfe52758afef51'
+                'preload.cjs'='dbce1501fabc7bac69b037eac25a9550f4460aedb4039a01417f84966afe1250'
+                'frame-wait.cjs'='3d1d0f259333f0a4bd0bdc2f02810dda124f5bf5b83cb2e628f8dca2fa5e7d22'
+                'frame_pacer.js'='8a6acf664d9708bc9e84def7ae6cb2e09c20548c3b44d33b2ce7b14f8d406903'
                 'game_runtime.js'='e9f0129a153e55a203e1e85b26c3fb5bf2dee7f26fd22386138c871eaa1989c5'
-                'integration_bootstrap.js'='2478b08de4df94a92da7fc0c29c2213adf161d943fcc9f9ffa690770593b8a53'
+                'integration_bootstrap.js'='db236341d6df851ad4b1b97e8b3880ade92b45abf2b34ac5639b231147dabac5'
             }
             foreach ($name in $digests.Keys) {
                 $dest=Join-Path "$appFolder/tests" "baseline-$name"
-                $file = if ($name -eq 'preload.cjs') { $name } else { "overlay/$name" }
+                $file = if ($name -like '*.cjs') { $name } else { "overlay/$name" }
                 Invoke-WebRequest "https://raw.githubusercontent.com/epicjatekosok/KS-Client/$baseline/electron-app/$file" -OutFile $dest
                 if ((Get-FileHash $dest).Hash -ne $digests[$name]) { throw "Benchmark baseline mismatch: $name" }
             }

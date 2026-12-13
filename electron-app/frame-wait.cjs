@@ -66,17 +66,6 @@ module.exports = function installFrameWait(ipcMain, getWindow, enabled) {
     pending = reply;
     try { worker.postMessage(deadline); } catch { finish(false); }
   }
-  ipcMain.handle('ks:frame-wake', (event, ms) => new Promise(resolve => wait(event, ms, resolve)));
-  ipcMain.on('ks:frame-deadline', (event, ms, sentAt) => {
-    if (ms > 8) { event.returnValue = false; return; }
-    wait(event, ms, ok => { event.returnValue = ok !== false; }, sentAt);
-  });
-  // Previous pacing implementations use an integer millisecond clock.
-  ipcMain.on('ks:frame-wait', (event, ms) => {
-    if (!Number.isInteger(ms) || ms < 1 || ms > 8 || !allowed(event)) {
-      event.returnValue = false;
-      return;
-    }
-    setTimeout(() => { event.returnValue = true; }, ms);
-  });
+  ipcMain.handle('ks:frame-wake', (event, ms, sentAt) =>
+    new Promise(resolve => wait(event, ms, resolve, sentAt)));
 };

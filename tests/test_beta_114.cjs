@@ -1,5 +1,5 @@
 'use strict';
-// KS Beta 1.0.77 regression: independent FPS controls, external status
+// KS Beta 1.0.78 regression: independent FPS controls, external status
 // always clears, CEF fullscreen native command exists and Settings translations.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -10,7 +10,19 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const ui=read('electron-app/overlay/overlay.js');
 const pacer=read('electron-app/overlay/frame_pacer.js');
 const workflow=read('.github/workflows/windows-build.yml');
-assert(ui.includes("const CLIENT_VERSION='1.0.77'"));
+assert(ui.includes("const CLIENT_VERSION='1.0.78'"));
+{
+  const source=read('electron-app/main.cjs');
+  const startup=source.slice(source.indexOf('if (active.uncapFps) {'),source.indexOf('let verifiedBackends='));
+  for(const [angle,uncapFps,expected] of [
+    ['default',false,[]],['software',true,['disable-frame-rate-limit']],
+    ['d3d11',true,['disable-frame-rate-limit']]
+  ]){
+    const flags=[];
+    vm.runInNewContext(startup,{active:{angle,uncapFps},app:{commandLine:{appendSwitch:key=>flags.push(key)}}});
+    assert.deepEqual(flags,expected);
+  }
+}
 for(const cap of [30,60,75,90,120,144,165,180,200,240,280,300,360,480,500,600,1000,2000])
   assert(ui.match(/const fpsOptions=\[([^\]]+)/)[1].split(',').map(Number).includes(cap));
 assert(ui.includes('canvas.width!==Math.round(width*dpr)'));
@@ -34,12 +46,13 @@ assert(ui.includes('Object.entries(languageNames).map'));
 assert(!read('installer/main_windows.go').includes('extraLocales'));
 assert(!read('uninstaller/main_windows.go').includes('extraLocales'));
 assert(workflow.includes('node tests/test_beta_114.cjs'));
-console.log('PASS Beta 1.0.77: fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
+console.log('PASS Beta 1.0.78: fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
 
 // Simulate a 180 Hz browser clock, including timeout wakeups, cancellation and menu transitions.
 let now=0,next=0,clockReadCost=0;
 const raf=new Map(),timers=new Map();
-const testDocument={hidden:false,addEventListener(){},pointerLockElement:null};
+const listeners={};
+const testDocument={hidden:false,addEventListener(type,fn){listeners[type]=fn;},pointerLockElement:null};
 const win={requestAnimationFrame:fn=>(raf.set(++next,fn),next),cancelAnimationFrame:id=>raf.delete(id)};
 vm.runInNewContext(pacer,{window:win,location:{hostname:'kirka.io',protocol:'https:'},
  document:testDocument,localStorage:{getItem:()=>null},performance:{now:()=>now+=clockReadCost},
@@ -205,39 +218,15 @@ advance(950,95);const settled=p.getStats();
 assert.equal(settled.completedFrames-busy.completedFrames,950);
 assert.equal(settled.timerWakes-busy.timerWakes,0);
 win.cancelAnimationFrame(pending);
-p.setInputPriority(false);
-p.setLimit(180);pending=win.requestAnimationFrame(game);advance(500,2500);win.cancelAnimationFrame(pending);
-assert(waits>0,'the previous pacing mode remains available');
-
-// An idle compositor returns the next grant at desktop cadence after a skip.
-clockReadCost=.002;
-for (const cap of [1000,2000]) {
- p.setLimit(cap); deliveries=0; const start=now;
- pending=win.requestAnimationFrame(game);
- let interval=.4;
- while (now-start<2500) {
-   const before=deliveries;
-   advance(1,1000/interval);
-   interval=before===deliveries ? 16 : .4;
- }
- win.cancelAnimationFrame(pending);
- const rate=deliveries*1000/(now-start);
- assert(rate>cap*.93 && rate<cap*1.03,JSON.stringify({cap,rate}));
-}
-
-// Automatic input priority must recover from repeated missed deadlines.
-// Unlimited presentation never waits on the frame clock.
-clockReadCost=0;
-p.setInputPriority(true);
-for(const cap of [180,360,600,0]){
+// A late compositor grant must never switch on synchronous recovery.
+win.__KS_FRAME_CLOCK__.waitPrecise=()=>assert.fail('synchronous IPC');
+for (const cap of [60,144,240,280,360,500,1000,0]) {
   p.setLimit(cap);
-  const oldWaits=waits;
   deliveries=0;
   pending=win.requestAnimationFrame(game);
   for(let i=0;i<8;i++){advance(80,4000);advance(1,20);}
   assert(deliveries>0);
-  assert.equal(p.getStats().precisionRecovery,cap!==0,'recovery under motion at '+cap);
-  if(!cap)assert.equal(waits,oldWaits);
+  assert.equal(waits,0);
   win.cancelAnimationFrame(pending);
 }
 
@@ -318,38 +307,64 @@ assert.equal(fences,deleted,'a naturally completed animation must release its ma
 p.trackGameContext(null);
 assert.equal(raf.size+timers.size,0);
 
-// Keep the newest movement available to the game before any recovery wait.
-// A stale task must not sleep after cancelling a frame or changing the cap.
-const tasks=[],order=[];
-win.__KS_FRAME_CLOCK__.waitPrecise=ms=>{
-  assert(ms>0 && ms<=8);order.push('wait');now+=ms;return true;
+// The lobby renderer may reuse its callback to simulate the match.
+// Even a stale coverage notification must not suppress a game tick.
+const preview={id:'players-lobby',isConnected:true};
+testDocument.pointerLockElement=null;
+listeners.pointerlockchange();
+p.setPreviewCoverage(true,true);
+let draws=0;
+function shared() {
+  draws++;
+  p.previewCleared(preview);
+  pending=win.requestAnimationFrame(shared);
+}
+pending=win.requestAnimationFrame(shared);
+advance(4,180);
+assert.equal(draws,1,'covered preview should wait while in the menu');
+testDocument.pointerLockElement=canvas;
+listeners.pointerlockchange();
+p.setPreviewCoverage(true,true);
+advance(60,180);
+assert.equal(draws,61,'reusing the same callback must not cost any match frames');
+win.cancelAnimationFrame(pending);
+p.setPreviewCoverage(false,false);
+
+// Resolve an asynchronous clock reply after cancelling, changing the
+// limit or reaching the timeout. Each request must run at most once.
+const replies=[];
+win.__KS_FRAME_CLOCK__.wake=ms=>{
+  assert(ms>0 && ms<=32);
+  return {then(ok){replies.push(ok);}};
 };
-const off=p.observeFrameStart(()=>order.push('sample'));
-function moveFrame(){order.push('draw');pending=win.requestAnimationFrame(moveFrame);}
-p.setLimit(180);
-pending=win.requestAnimationFrame(moveFrame);
-for(let i=0;i<8 && !p.getStats().precisionRecovery;i++){advance(80,4000);advance(1,20);}
-win.scheduler={postTask(fn){tasks.push(fn);return Promise.resolve();}};
+p.setLimit(280);
+deliveries=0;
+pending=win.requestAnimationFrame(game);
 advance(1,2000);
-assert(p.getStats().precisionRecovery && tasks.length);
-order.length=0;
+assert.equal(replies.length,1);
+win.cancelAnimationFrame(pending);
+replies.shift()(true);
+assert.equal(raf.size+timers.size,0);
+pending=win.requestAnimationFrame(game);
 advance(1,2000);
-assert.deepEqual(order,['sample','draw']);
-for(const fn of tasks.splice(0))fn();
-assert.deepEqual(order,['sample','draw','wait']);
-off();
-order.length=0;
-advance(1,2000);
-assert(tasks.length);
 p.setLimit(0);
-for(const fn of tasks.splice(0))fn();
-assert.deepEqual(order,['draw']);
+replies.shift()(true);
+assert.equal(raf.size,1);
+win.cancelAnimationFrame(pending);
+p.setLimit(280);
+pending=win.requestAnimationFrame(game);
+advance(1,2000);
+const before=deliveries;
+advance(28,2000);
+assert(deliveries>before);
+const outstanding=timers.size+raf.size;
+replies.shift()(true);
+assert.equal(timers.size+raf.size,outstanding);
 win.cancelAnimationFrame(pending);
 assert.equal(raf.size+timers.size,0);
-console.log('PASS recovery draws before pacing and discards stale deadlines');
+assert(!read('electron-app/preload.cjs').match(/sendSync\(['"]ks:frame/));
 
-// An IPC deadline can expire before reaching the browser process.
-// Verify both the absolute worker deadline and the sender checks.
+// Account for IPC time, and reject unrelated frames or invalid delays.
 {
   const handlers={},posted=[];
   class Clock {
@@ -361,15 +376,13 @@ console.log('PASS recovery draws before pacing and discards stale deadlines');
   vm.runInNewContext(read('electron-app/frame-wait.cjs'),{module,__filename:'test',require:id=>
     id==='node:worker_threads'?{Worker:Clock,isMainThread:true}:{performance:{timeOrigin:200,now:()=>30}}});
   const win={webContents:{mainFrame:{url:'https://kirka.io/games/test'}},isDestroyed:()=>false,isFocused:()=>true,isMinimized:()=>false};
-  module.exports({handle(){},on:(name,fn)=>{handlers[name]=fn;}},()=>win,()=>true);
+  module.exports({handle:(name,fn)=>{handlers[name]=fn;}},()=>win,()=>true);
   const event={sender:win.webContents,senderFrame:win.webContents.mainFrame};
-  const wait=handlers['ks:frame-deadline'];
-  wait({...event,sender:{}},4,229);
-  wait(event,9,229);
-  assert.equal(event.returnValue,false);
-  wait(event,3,226);
-  assert.equal(event.returnValue,true);
+  const wake=handlers['ks:frame-wake'];
+  Promise.all([wake({...event,sender:{}},4,229),wake(event,33,229),wake(event,3,226)])
+    .then(results=>assert.deepEqual(results,[false,false,true]));
   assert.deepEqual(posted,[]);
-  wait(event,4,228.5);
+  wake(event,4,228.5);
   assert.deepEqual(posted,[232.5]);
 }
+console.log('PASS asynchronous deadlines, stale replies and shared match callback');

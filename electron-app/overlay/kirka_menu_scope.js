@@ -174,9 +174,51 @@
     },150);
   });
   let observedApp, observedLayout;
+  // Only defer new offscreen YouTube previews, never an active player.
+  // Native iframe lazy loading can still start an entire list at once.
+  const pendingVideos=new Map();
+  function loadPreview(frame){
+    const url=pendingVideos.get(frame);
+    pendingVideos.delete(frame);
+    videoViewport?.unobserve(frame);
+    if(url && !frame.hasAttribute('src') && !frame.hasAttribute('srcdoc'))frame.src=url;
+  }
+  const videoViewport=typeof IntersectionObserver==='function' && new IntersectionObserver(entries=>{
+    for(const entry of entries)if(entry.isIntersecting)loadPreview(entry.target);
+  },{rootMargin:'80px 0px'});
+  const videoCards='.card .img-cont > iframe.image';
+  function deferPreview(frame){
+    if(!frame.isConnected || pendingVideos.has(frame) || !frame.src.startsWith('https://www.youtube.com/embed/'))return;
+    const box=frame.getBoundingClientRect();
+    if(box.top<innerHeight+80 && box.bottom>-80)return;
+    pendingVideos.set(frame,frame.src);
+    frame.removeAttribute('src');
+    videoViewport.observe(frame);
+  }
+  const lazyVideos=new MutationObserver(records=>{
+    for(const frame of pendingVideos.keys())if(!frame.isConnected)loadPreview(frame);
+    for (const record of records) for(const node of record.addedNodes) {
+      if(node.nodeType!==1)continue;
+      if(node.matches(videoCards))deferPreview(node);
+      else if(node.childElementCount)node.querySelectorAll(videoCards).forEach(deferPreview);
+    }
+  });
+  let videoRoot;
   function refresh() {
     syncShell();
     const path=location.pathname.toLowerCase();
+    const videos=videoViewport && /^\/hub\/(?:live|kirkatv|kirka-tv)(?:\/|$)/.test(path)?appRoot:null;
+    if(videoRoot!==videos){
+      lazyVideos.disconnect();
+      // Vue may leave the outgoing tab mounted until after navigation.
+      // Do not start its off-screen players while switching to another tab.
+      for(const frame of pendingVideos.keys())if(!frame.isConnected)loadPreview(frame);
+      if(pendingVideos.size)setTimeout(()=>{
+        for(const frame of pendingVideos.keys())if(!frame.isConnected)loadPreview(frame);
+      },500);
+      videoRoot=videos;
+      if(videos)lazyVideos.observe(videos,{childList:true,subtree:true});
+    }
     const isMenu=menuRoutes.has(path.split('/')[1]);
     root.toggleAttribute('data-ks-kirka-menu',isMenu&&!cosmeticsOff());
     const kind=layoutKind();

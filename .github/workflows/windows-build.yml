@@ -128,6 +128,7 @@ jobs:
           python tests/test_features_128.py
           python tests/test_workshop_125.py
           python tests/test_menu_pacing_118.py
+          python tests/test_settings_recovery_178.py
           python tests/test_no_texture_160.py
           python tests/test_custom_visuals_162.py
           python tests/test_settings_navigation_161.py
@@ -161,7 +162,7 @@ jobs:
           node tests/test_beta_114.cjs
 
   constrained-render:
-    name: Compare restricted CPU and software rendering with Beta 1.0.76
+    name: Compare restricted CPU and software rendering with Beta 1.0.77
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -170,8 +171,8 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 75f5ba3103158d24b5535a0c16407780ca37fcbb
-          path: baseline-176
+          ref: 2ae377ef145de99a4523bab8198d73b32e4d91f2
+          path: baseline-177
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
@@ -179,7 +180,7 @@ jobs:
       - run: |
           python -m pip install --only-binary=:all: --require-hashes -r ci/ui-test-requirements.txt
           python -m playwright install --with-deps chromium
-          python tests/test_match_load_177.py baseline-176
+          python tests/test_match_load_177.py baseline-177
 
   offline-installer:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
@@ -228,7 +229,7 @@ jobs:
       - name: Test Kirka Stats in the Windows KS Client window
         shell: pwsh
         run: ./ci/Test-GameResolution.ps1 -Test stats
-      - name: Compare match frames, input and HUD work with Beta 1.0.76 on Windows
+      - name: Compare match frames, input and HUD work with Beta 1.0.77 on Windows
         shell: pwsh
         run: ./ci/Test-GameResolution.ps1 -Test match
       - name: Measure actual WebGL output at fixed resolutions
@@ -303,7 +304,7 @@ jobs:
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') ||
           (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.77'))
+          startsWith(github.event.head_commit.message, 'Publish verified KS Client Beta 1.0.78'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

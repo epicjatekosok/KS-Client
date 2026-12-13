@@ -1,4 +1,6 @@
 {
+  "Reduced idle CPU use in the lobby and menus. KS settings reclaim focus over game dialogs and can be closed from the search field.": "लॉबी और मेन्यू में निष्क्रिय रहने पर CPU का उपयोग घटा है। गेम के डायलॉग के ऊपर KS सेटिंग्स को फिर से फ़ोकस मिलता है और इन्हें खोज फ़ील्ड से बंद किया जा सकता है।",
+  "The FPS limiter leaves the game thread free to process input and network events between frames. Menu previews can no longer pause a shared match callback.": "FPS सीमित होने पर भी गेम फ़्रेम के बीच इनपुट और नेटवर्क इवेंट संसाधित कर सकता है। मेन्यू का प्रीव्यू अब मैच के साथ साझा फ़्रेम अपडेट को नहीं रोकता।",
   "Matches skip unchanged data texture uploads and pause covered previews while the game captures the mouse.": "मैच में एक जैसे डेटा टेक्सचर दोबारा अपलोड नहीं होते। माउस लॉक होने पर ढके हुए प्रीव्यू रुक जाते हैं।",
   "Adaptive resolution avoids redundant resizes and tests a further step sooner if 720p helps but remains slow.": "अनुकूली रिज़ॉल्यूशन बार-बार आकार बदलने से बचता है। 720p पर सुधार के बाद भी FPS कम रहे तो अगला स्तर जल्दी आज़माता है।",
   "Fixed FPS pacing accounts for time spent reaching Electron. Mouse timing includes the final movement in each sample.": "तय FPS पर Electron तक अनुरोध भेजने का समय भी गिना जाता है। माउस के माप में अंतिम हलचल शामिल है।",

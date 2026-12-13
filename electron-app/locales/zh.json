@@ -1,4 +1,6 @@
 {
+  "Reduced idle CPU use in the lobby and menus. KS settings reclaim focus over game dialogs and can be closed from the search field.": "降低了大厅和菜单空闲时的 CPU 占用。KS 设置能在游戏对话框上方重新获得焦点，也可以在搜索框中关闭设置。",
+  "The FPS limiter leaves the game thread free to process input and network events between frames. Menu previews can no longer pause a shared match callback.": "限制帧率时，游戏主线程可在两帧之间处理输入和网络事件。菜单预览不再暂停与对局共用的帧更新回调。",
   "Matches skip unchanged data texture uploads and pause covered previews while the game captures the mouse.": "对局中跳过未变化的数据纹理上传，游戏锁定鼠标时暂停被遮挡的预览。",
   "Adaptive resolution avoids redundant resizes and tests a further step sooner if 720p helps but remains slow.": "自适应分辨率可避免重复调整大小。如果 720p 有所改善但帧率仍低，会更早尝试下一档。",
   "Fixed FPS pacing accounts for time spent reaching Electron. Mouse timing includes the final movement in each sample.": "固定帧率调度会计入向 Electron 发送请求的时间。鼠标测量包含最后一次移动。",

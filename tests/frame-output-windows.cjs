@@ -6,7 +6,9 @@ const { promisify } = require('node:util');
 const execute = promisify(require('node:child_process').execFile);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const unlocked = process.argv.includes('--ks-benchmark-unlocked');
-if (unlocked) app.commandLine.appendSwitch('disable-frame-rate-limit');
+if (unlocked) {
+  app.commandLine.appendSwitch('disable-frame-rate-limit');
+}
 const directory = process.env.KS_CAPTURE_DIRECTORY;
 const mode = unlocked ? 'unlocked' : 'normal';
 const output = path.join(directory, mode + '.json');

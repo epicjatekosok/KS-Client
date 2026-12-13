@@ -586,7 +586,12 @@
   }
   function close(){if(host.hidden)return;clearTimeout(timer);generation++;busy=false;host.hidden=true;window.dispatchEvent(new Event('ks-stats-visibility'));state=null;stack=[];main.replaceChildren();
     if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});}
-  host.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close();}
+  // Refreshes can replace the focused button, moving focus back to the page.
+  window.addEventListener('keydown',e=>{
+    if(host.hidden || e.key!=='Escape' || e.isComposing)return;
+    e.preventDefault();e.stopImmediatePropagation();close();
+  },true);
+  host.addEventListener('keydown',e=>{e.stopPropagation();
     if(e.key==='Tab'){const nodes=[...root.querySelectorAll('button:not(:disabled),input,select,summary,[tabindex="0"]')];
       if(e.shiftKey&&root.activeElement===nodes[0]){e.preventDefault();nodes.at(-1)?.focus();}
       if(!e.shiftKey&&root.activeElement===nodes.at(-1)){e.preventDefault();nodes[0]?.focus();}}});

@@ -18,14 +18,22 @@ async function benchmark() {
   let win;
   const run=js=>win.webContents.executeJavaScript(js,true);
   ipcMain.on('ks:early-bundle',event=>{event.returnValue='';});
-  require(path.join(appDir,'frame-wait.cjs'))(ipcMain,()=>win,()=>true);
+  // Keep the old synchronous channels confined to the baseline window.
+  let useBaseline=false;
+  const clocks=[path.join(appDir,'frame-wait.cjs'),require.resolve('./baseline-frame-wait.cjs')].map((file,index)=>{
+    let wake;
+    require(file)({handle:(_,fn)=>{wake=fn;},on:ipcMain.on.bind(ipcMain)},()=>win,()=>index===Number(useBaseline));
+    return wake;
+  });
+  ipcMain.handle('ks:frame-wake',(...args)=>clocks[Number(useBaseline)](...args));
   const localURL='https://kirka.io/games/performance-fixture';
   for(const hz of [125,250,500,1000,2000,4000]){
-    const caps=hz===1000 || hz===4000 ? [0,180,360,600] : [0,180];
+    const caps=hz===1000 || hz===4000 ? [0,180,280,360,600] : [0,180];
     for(const cap of caps){
-      const versions=cap===180?['1.0.77','1.0.76']:['1.0.76','1.0.77'];
+      const versions=cap===180?['1.0.78','1.0.77']:['1.0.77','1.0.78'];
       for(const version of versions){
-        const baseline=version==='1.0.76';
+        const baseline=version==='1.0.77';
+        useBaseline=baseline;
         const preload=baseline ? path.join(__dirname,'baseline-preload.cjs') : path.join(appDir,'preload.cjs');
         win=new BrowserWindow({width:800,height:580,show:true,webPreferences:{session:local,sandbox:true,preload}});
         const hwnd=win.getNativeWindowHandle().readBigUInt64LE().toString();
@@ -46,6 +54,15 @@ async function benchmark() {
           await canvas.requestPointerLock();
           const score=document.querySelector('.cell-value'),marker=document.createElement('i');
           const gaps=[],input=[];let previous=0,frames=0,turn=0,checks=0,enabled=false;
+          // A separate task source must keep running even when rAF looks steady.
+          // This measures dispatch to JS, not network latency.
+          const dispatch=[];
+          const url=URL.createObjectURL(new Blob(['setInterval(()=>postMessage(performance.timeOrigin+performance.now()),16)'],{type:'text/javascript'}));
+          const producer=new Worker(url);
+          URL.revokeObjectURL(url);
+          producer.onmessage=e=>{
+            if(enabled)dispatch.push(performance.timeOrigin+performance.now()-e.data);
+          };
           const texture=gl.createTexture(),data=new Float32Array(256);
           gl.bindTexture(gl.TEXTURE_2D,texture);
           let lastTurn=0,movingFrames=0,pointerSamples=0,lastMotion;
@@ -89,7 +106,9 @@ async function benchmark() {
               return n?1000*n/gaps.slice(0,n).reduce((a,b)=>a+b,0):null;
             };
             const low1=low(.01),low01=low(.001);
-            return {low1,low01,eventsPerSec:1000*input.length/duration,glError:gl.getError(),fps:1000*frames/duration,p95:pct(gaps,.95),p99:pct(gaps,.99),input95:pct(input,.95),
+            producer.terminate();
+            return {low1,low01,p999:pct(gaps,.999),tasks:dispatch.length,dispatch95:pct(dispatch,.95),dispatchMax:pct(dispatch,1),
+              eventsPerSec:1000*input.length/duration,glError:gl.getError(),fps:1000*frames/duration,p95:pct(gaps,.95),p99:pct(gaps,.99),input95:pct(input,.95),
               events:input.length,turn,drawAge95:pct(ages,.95),pointerSamplesPerSec:1000*pointerSamples/duration,
               framesWithMovementPerSec:1000*movingFrames/duration,
               precisionRecovery:window.__KS_FRAME_PACER__.getStats().precisionRecovery??false,checksPerSec:1000*checks/duration,locked:document.pointerLockElement===canvas};
@@ -109,7 +128,7 @@ async function benchmark() {
           const row={version,cap,...result,targetHz:hz,osHz:os.sentHz};
           if(!result.turn || !result.framesWithMovementPerSec || !result.pointerSamplesPerSec || os.targetHz!==hz || result.glError)
             throw Error('High-rate input did not reach the locked fixture '+JSON.stringify(row));
-          if(!result.locked || !(result.events>0 && result.fps>0 && result.p99>0 && os.sentHz>0))throw Error('Invalid run '+JSON.stringify(row));
+          if(!result.locked || !(result.tasks>0 && result.events>0 && result.fps>0 && result.p99>0 && os.sentHz>0))throw Error('Invalid run '+JSON.stringify(row));
           if(!baseline && (result.checksPerSec>2 || (cap && result.fps>cap*1.08+1)))throw Error('Match pacing out of bounds '+JSON.stringify(row));
           row.swapFPS=swaps?.fps??null;
           row.swapP95Ms=swaps?.p95Ms??null;
@@ -119,13 +138,13 @@ async function benchmark() {
       }
     }
   }
-  assert.equal(rows.length,32);
-  for(const cap of [180,360,600]){
-    const before=rows.find(row=>row.version==='1.0.76'&&row.cap===cap&&row.targetHz===1000);
-    const after=rows.find(row=>row.version==='1.0.77'&&row.cap===cap&&row.targetHz===1000);
-    const capacity=rows.find(row=>row.version==='1.0.77'&&row.cap===0&&row.targetHz===1000).fps;
-    const high=rows.find(row=>row.version==='1.0.77' && row.cap===cap && row.targetHz===4000);
-    const highCapacity=rows.find(row=>row.version==='1.0.77' && !row.cap && row.targetHz===4000).fps;
+  assert.equal(rows.length,36);
+  for(const cap of [180,280,360,600]){
+    const before=rows.find(row=>row.version==='1.0.77'&&row.cap===cap&&row.targetHz===1000);
+    const after=rows.find(row=>row.version==='1.0.78'&&row.cap===cap&&row.targetHz===1000);
+    const capacity=rows.find(row=>row.version==='1.0.78'&&row.cap===0&&row.targetHz===1000).fps;
+    const high=rows.find(row=>row.version==='1.0.78' && row.cap===cap && row.targetHz===4000);
+    const highCapacity=rows.find(row=>row.version==='1.0.78' && !row.cap && row.targetHz===4000).fps;
     assert(high.fps>=.8*Math.min(cap,after.fps,highCapacity),'High-rate throughput lost under motion '+JSON.stringify({high,after,highCapacity}));
     assert(after.fps>=.88*Math.min(before.fps,cap,capacity),'Capped throughput lost under pointer motion '+JSON.stringify({before,after}));
     assert(after.p95<=Math.max(1000/cap*1.9,before.p95*1.5),'High frame-time tail under pointer motion '+JSON.stringify({before,after}));
