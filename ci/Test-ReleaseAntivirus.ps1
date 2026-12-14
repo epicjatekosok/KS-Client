@@ -29,8 +29,15 @@ foreach($file in $builds) {
     if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { throw "Scan input missing: $file" }
     # For this custom scan, report detections without quarantining build outputs.
     # Never change real-time protection, exclusions or security policy.
-    & $command -Scan -ScanType 3 -File $target -DisableRemediation
-    if ($LASTEXITCODE -ne 0) { throw "Microsoft Defender scan did not pass for $file (exit $LASTEXITCODE)." }
+    $target = (Get-Item -LiteralPath $target).FullName
+    $output = & $command -Scan -ScanType 3 -File $target -DisableRemediation
+    $exitCode = $LASTEXITCODE
+    $output | Write-Host
+    # MpCmdRun can return exit 0 for skipped files. Require the per-file verdict
+    # on the English Windows build runner before reporting a clean scan.
+    if ($exitCode -ne 0 -or ($output -join [Environment]::NewLine) -notmatch '(?im)^Scanning .+ found no threats\.\s*$') {
+        throw "Microsoft Defender did not confirm a clean scan for $file (exit $exitCode)."
+    }
 }
 $message="Microsoft Defender Antivirus reported no detections for the scanned release artifacts and executables (definitions $($state.AntivirusSignatureVersion)). Bkav and Trapmine were not run."
 Write-Host $message

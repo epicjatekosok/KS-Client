@@ -52,7 +52,7 @@ assert "tests/test_runtime_integration.py" in (root/'.github/workflows/windows-b
 assert 'tests/test_game_integration_112.py' in (root/'.github/workflows/windows-build.yml').read_text()
 workflow=(root/'.github/workflows/windows-build.yml').read_text()
 assert 'needs: [source-check, constrained-render]' in workflow
-assert 'python tests/test_match_load_177.py baseline-178' in workflow
+assert 'python tests/test_match_load_177.py baseline-179' in workflow
 assert 'actions/upload-artifact@' not in workflow and 'actions/download-artifact@' not in workflow
 assert 'tests/test_ci_release_gates.py' in workflow
 print('PASS: Beta 1.0.0 source, runtimes and gated offline package')

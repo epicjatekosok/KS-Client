@@ -15,7 +15,11 @@ function createGameResolution(win, getDisplayScale, isGame) {
     generation++;
     calibrating = false;
     key = '';
-    if (active && !contents.isDestroyed()) contents.disableDeviceEmulation();
+    if (active && !contents.isDestroyed()) {
+      contents.disableDeviceEmulation();
+      contents.executeJavaScript(`document.documentElement?.style.removeProperty('--ks-game-view-scale');
+        delete window.__KS_OUTPUT_PIXEL_RATIO__;`).catch(()=>{});
+    }
     active = false;
   }
 
@@ -44,7 +48,9 @@ function createGameResolution(win, getDisplayScale, isGame) {
         viewSize:{width:viewWidth,height:viewHeight},scale});
       active = true;
       calibrating = true;
-      contents.executeJavaScript('window.__KS_OUTPUT_PIXEL_RATIO__=' + (scale * displayScale)).catch(()=>{});
+      // KS dialogs cancel emulation scaling while retaining Windows DPI.
+      contents.executeJavaScript(`document.documentElement?.style.setProperty('--ks-game-view-scale', '${scale}');
+        window.__KS_OUTPUT_PIXEL_RATIO__=${scale * displayScale};`).catch(()=>{});
       // Games may choose their own internal render density. Calibrate against
       // the actual primary WebGL output after the game's resize handler settles.
       let resized=false, previousBuffer=0;
@@ -117,7 +123,6 @@ function createGameResolution(win, getDisplayScale, isGame) {
     if (isGame() && contents.getZoomFactor() !== 1) contents.setZoomFactor(1);
     apply();
     if (value === 'native' && isGame()) {
-      contents.executeJavaScript('delete window.__KS_OUTPUT_PIXEL_RATIO__').catch(()=>{});
       // Give Chromium's own resize time to finish. A second resize clears
       // an already correct WebGL buffer and can expose a blank frame.
       if(restoring && !lost){
