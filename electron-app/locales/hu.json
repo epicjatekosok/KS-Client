@@ -1,4 +1,5 @@
 {
+  "Setup keeps file replacement and rollback safe from window closure and simultaneous installs.": "A telepítő védi a fájlcserét és a visszaállítást az ablakbezárástól és a párhuzamos telepítésektől.",
   "KS Settings and Kirka Stats stay readable at lower game resolutions.": "A KS Settings és a Kirka Stats alacsonyabb játékfelbontáson is olvasható marad.",
   "720p, uncapped match FPS, minimal effects and reduced menu rendering.": "720p, korlátlan FPS a meccsben, minimális effektek és csökkentett menüterhelés.",
   "Keep the current settings and adjust each option yourself.": "Megtartja a jelenlegi beállításokat. Minden opciót külön módosíthatsz.",

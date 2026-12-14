@@ -10,21 +10,21 @@ if(-not $env:GH_TOKEN){throw 'GITHUB_TOKEN is required to publish verified binar
 # The Windows build has already run inside the verified Source ZIP's files.
 # Validate the exact archive and rebuild inputs again before release credentials
 # are used. A different checkout, archive, checksum or input fails closed.
-$tag='v1.0.80-beta'
-& python ci/source_snapshot.py verify --repository $env:GITHUB_WORKSPACE --commit $env:GITHUB_SHA --version '1.0.80' --output . --rebuild-directory .
+$tag='v1.0.81-beta'
+& python ci/source_snapshot.py verify --repository $env:GITHUB_WORKSPACE --commit $env:GITHUB_SHA --version '1.0.81' --output . --rebuild-directory .
 if($LASTEXITCODE -ne 0){throw 'Source provenance verification failed'}
 & python ci/check_licensing.py --publish
 if($LASTEXITCODE -ne 0){throw 'Publication stopped by license validation'}
 $publicPaths=@(
-  'KS-Client-beta-1.0.80-Portable.zip',
-  'KS-Client-beta-1.0.80-Setup.exe',
+  'KS-Client-beta-1.0.81-Portable.zip',
+  'KS-Client-beta-1.0.81-Setup.exe',
   'LICENSE','LICENSE.MIT','THIRD_PARTY_NOTICES.md',
   'SHA256SUMS.txt','RELEASE-MANIFEST.json',
   'CI-TEST-RESULT.txt','SIGNING-STATUS.txt'
 )
 foreach($path in $publicPaths){if(-not (Test-Path $path -PathType Leaf)){throw "Cannot publish missing file $path"}}
 $publicNotes = Join-Path $env:RUNNER_TEMP 'ks-public-notes.md'
-Copy-Item 'RELEASE_BETA_180_EN.md' $publicNotes
+Copy-Item 'RELEASE_BETA_181_EN.md' $publicNotes
 Add-Content -LiteralPath $publicNotes -Encoding utf8 -Value @'
 
 ## Licensing
@@ -55,7 +55,7 @@ try{
     $releaseId = & gh api "repos/$publicRepo/releases?per_page=100" --paginate --jq $lookup
     if($LASTEXITCODE -ne 0){throw "Could not look up the public release"}
     if(-not $releaseId){
-        & gh release create $tag @publicPaths --repo $publicRepo --target main --title 'KS Client Beta 1.0.80 (Windows binaries)' --prerelease --draft --notes-file $publicNotes
+        & gh release create $tag @publicPaths --repo $publicRepo --target main --title 'KS Client Beta 1.0.81 (Windows binaries)' --prerelease --draft --notes-file $publicNotes
         if($LASTEXITCODE -ne 0){throw "Could not upload the public release draft"}
         $releaseId = & gh api "repos/$publicRepo/releases?per_page=100" --paginate --jq $lookup
     }

@@ -27,6 +27,7 @@ type Window struct {
 	ShowProgress, ShowLog                         bool
 	OnButton                                      func(string)
 	closed                                        bool
+	closeBlocked bool
 	buttonRects                                   []rect
 	chosen                                        string
 	tick                                          int
@@ -178,6 +179,11 @@ func (w *Window) SetButtons(btns ...Button) {
 	w.Buttons = btns
 	w.mu.Unlock()
 	w.refresh()
+}
+func (w *Window) SetCloseBlocked(blocked bool) {
+	w.mu.Lock()
+	w.closeBlocked = blocked
+	w.mu.Unlock()
 }
 func (w *Window) Close() {
 	w.mu.Lock()
@@ -331,6 +337,10 @@ func wndProc(hwnd, message, wp, lp uintptr) uintptr {
 		return 0
 	case wmClose:
 		w.mu.Lock()
+		if w.closeBlocked {
+			w.mu.Unlock()
+			return 0
+		}
 		w.closed = true
 		w.mu.Unlock()
 		killTimer.Call(hwnd, 1)

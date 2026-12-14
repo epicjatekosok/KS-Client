@@ -26,9 +26,9 @@ try {
         }
         if ($Test -eq 'match') {
             Copy-Item "$repo/tests/motion-input-windows.py" "$appFolder/tests"
-            $baseline='37082e254d29e553262a95c31b46dd669bbdcad2'
+            $baseline='55fce279acb39ed4b3cdfe842549f853d084a46a'
             $digests=@{
-                'preload.cjs'='c9a3041c099a5d6d291aa24eea8f185115274ed82ef6de6efa906cacc7b5cd40'
+                'preload.cjs'='2422a5fd7cdd745787448dfcea539762abced0649776e9f4899866a7ab224883'
                 'frame-wait.cjs'='8aa99f40d6b0304469352ead95dec4033182d15c5f03578881b13ee2cbbb20d7'
                 'frame_pacer.js'='185343a712b25fe1b0a8c7bc740bb51ac4755c75a028df456b0fce6af30285ae'
                 'game_runtime.js'='e9f0129a153e55a203e1e85b26c3fb5bf2dee7f26fd22386138c871eaa1989c5'

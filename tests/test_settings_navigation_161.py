@@ -89,8 +89,8 @@ with sync_playwright() as pw, pw.chromium.launch() as browser:
                 page.get_by_role('button', name='View licenses').click()
                 assert page.evaluate("sent.some(event=>event.type==='open-license')")
             if tab == 'Version History':
-                expect(page.locator('.ks-release').first).to_contain_text('1.0.80')
-                for index, version in enumerate(['1.0.79', '1.0.78', '1.0.77', '1.0.76', '1.0.75', '1.0.74', '1.0.73', '1.0.72', '1.0.71', '1.0.70', '1.0.69', '1.0.68', '1.0.67', '1.0.66', '1.0.65', '1.0.64', '1.0.63', '1.0.62', '1.0.61'], start=1):
+                expect(page.locator('.ks-release').first).to_contain_text('1.0.81')
+                for index, version in enumerate(['1.0.80', '1.0.79', '1.0.78', '1.0.77', '1.0.76', '1.0.75', '1.0.74', '1.0.73', '1.0.72', '1.0.71', '1.0.70', '1.0.69', '1.0.68', '1.0.67', '1.0.66', '1.0.65', '1.0.64', '1.0.63', '1.0.62', '1.0.61'], start=1):
                     expect(page.locator('.ks-release').nth(index)).to_contain_text(version)
             expect(page.locator('[data-setting="gameStats"],[data-action^="wk-room-"],[data-action="wk-regions"]')).to_have_count(0)
     page.locator('#ks-sidebar-groups [data-group="Graphics"]').click()

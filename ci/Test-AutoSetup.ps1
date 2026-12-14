@@ -38,7 +38,9 @@ try {
         Start-Sleep -Milliseconds 250
     }
     if (-not $waiting -or $previousClient.HasExited) { throw 'Setup did not wait for the previous client' }
-    Start-Sleep -Milliseconds 500
+    $installer.Refresh()
+    if (-not $installer.CloseMainWindow()) { throw 'Could not test closing the busy Setup window' }
+    if ($installer.WaitForExit(600)) { throw 'Setup accepted a close request during its transaction' }
     if ((Get-FileHash -LiteralPath $launcher).Hash -ne $previousHash -or (Test-Path (Join-Path $runtime 'resources/app/package.json'))) {
         throw 'Setup replaced files before the previous client exited'
     }

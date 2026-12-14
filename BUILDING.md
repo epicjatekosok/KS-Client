@@ -40,7 +40,7 @@ python ci/verify_offline.py
 ./ci/Verify-Signing.ps1
 ```
 
-The root contains `KS-Client-beta-1.0.80-Portable.zip` and `KS-Client-beta-1.0.80-Setup.exe`. The setup embeds the portable payload. For a manual smoke test, extract the portable build into a separate directory and launch `KS-Client.exe`. Use a disposable Windows account for installation and engine-migration tests that interact with the local profile. Setup works offline, though connecting to Kirka.io requires internet access.
+The root contains `KS-Client-beta-1.0.81-Portable.zip` and `KS-Client-beta-1.0.81-Setup.exe`. The setup embeds the portable payload. For a manual smoke test, extract the portable build into a separate directory and launch `KS-Client.exe`. Use a disposable Windows account for installation and engine-migration tests that interact with the local profile. Setup works offline, though connecting to Kirka.io requires internet access.
 
 ## Run tests
 

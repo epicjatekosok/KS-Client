@@ -1,10 +1,10 @@
-/* KS Client Beta 1.0.80 – Electron unified game overlay. */
+/* KS Client Beta 1.0.81 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.80';
+  const CLIENT_VERSION='1.0.81';
   const CLIENT_LABEL='Beta '+CLIENT_VERSION;
 
   const allowedHosts = new Set([
@@ -2688,6 +2688,7 @@
 
 
   const releaseHistory = [
+    {v:'Beta 1.0.81',en:["Setup keeps file replacement and rollback safe from window closure and simultaneous installs."],hu:[]},
     {v:'Beta 1.0.80',en:["KS Settings and Kirka Stats stay readable at lower game resolutions."],hu:[]},
     {v:'Beta 1.0.79',en:["Choose a GPU by name in Graphics → Browser Settings.", "Pick a graphics preset on first launch.", "Bug report opens KS Discord."],hu:[]},
     {v:'Beta 1.0.78',en:["The FPS limiter leaves the game thread free to process input and network events between frames. Menu previews can no longer pause a shared match callback.","Reduced idle CPU use in the lobby and menus. KS settings reclaim focus over game dialogs and can be closed from the search field."],hu:[]},

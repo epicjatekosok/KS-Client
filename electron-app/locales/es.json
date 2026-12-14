@@ -1,4 +1,5 @@
 {
+  "Setup keeps file replacement and rollback safe from window closure and simultaneous installs.": "El instalador protege el reemplazo y la restauración de archivos frente al cierre de la ventana y las instalaciones simultáneas.",
   "KS Settings and Kirka Stats stay readable at lower game resolutions.": "Los ajustes de KS y Kirka Stats siguen siendo legibles con una resolución de juego más baja.",
   "720p, uncapped match FPS, minimal effects and reduced menu rendering.": "720p, FPS sin límite en partida, efectos mínimos y menor carga en los menús.",
   "Keep the current settings and adjust each option yourself.": "Conserva los ajustes actuales y cambia cada opción por separado.",

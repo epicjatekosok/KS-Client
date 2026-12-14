@@ -10,6 +10,7 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"regexp"
 	"fmt"
 	"io"
@@ -28,7 +29,7 @@ var installationVersion string // supplied by the embedded tested installer payl
 const uninstallKey = "KSClientTwoEngine"
 const oldUninstallKey = "KSClient"
 
-//go:embed KS-Client-beta-1.0.80-Portable.zip
+//go:embed KS-Client-beta-1.0.81-Portable.zip
 var archive []byte
 
 // Read the version actually present in the embedded, smoke-tested offline
@@ -293,16 +294,13 @@ func openInstallRoot(folder string) (*os.Root, error) {
 	return programs.OpenRoot(rel)
 }
 
+var errIncompleteRollback = errors.New("some original files could not be restored")
+
 // Stage all files, then replace them with rollback. Keep package writes inside
 // the opened installation directory, including when a subdirectory is a junction.
-func installFiles(staging, folder string) error {
-	root, err := openInstallRoot(folder)
-	if err != nil {
-		return err
-	}
-	defer root.Close()
+func installFiles(staging string, root *os.Root) error {
 	var staged []string
-	err = filepath.Walk(staging, func(file string, info os.FileInfo, err error) error {
+	err := filepath.Walk(staging, func(file string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}
@@ -318,7 +316,7 @@ func installFiles(staging, folder string) error {
 	applied := make([]appliedFile, 0, len(staged))
 	fail := func(original error) error {
 		if e := rollback(root, applied); e != nil {
-			return fmt.Errorf("%w; %v", original, e)
+			return fmt.Errorf("%w: %w; %v", errIncompleteRollback, original, e)
 		}
 		return original
 	}
@@ -387,12 +385,7 @@ func installFiles(staging, folder string) error {
 	return nil
 }
 
-func saveInstallMarker(folder string) error {
-	root, err := openInstallRoot(folder)
-	if err != nil {
-		return err
-	}
-	defer root.Close()
+func saveInstallMarker(root *os.Root) error {
 	const name = ".ks-installed"
 	if info, err := root.Lstat(name); err == nil {
 		if !info.Mode().IsRegular() {
@@ -549,6 +542,7 @@ func main() {
 	w := ksui.New("KS Client • Setup "+installationVersion, "Installing KS Client", "Dark / Amber · Electron included")
   w.Version=releaseLabel
 	w.SetButtons(ksui.Button{Label: "Close", ID: "close", Enabled: false})
+	w.SetCloseBlocked(true)
  launch:=func(skipUpdate bool){
   var args []string
   if skipUpdate{args=append(args,"--ks-skip-startup-update")}
@@ -565,21 +559,35 @@ func main() {
   case "launch-old": launch(true)
   }
  }
- failed:=func(){
+ failed:=func(allowPreviousLaunch bool){
   buttons:=[]ksui.Button{{Label:"Close",ID:"close",Enabled:true}}
-  if automaticUpdate{buttons=append(buttons,ksui.Button{Label:"Launch KS Client",ID:"launch-old",Enabled:true})}
+  if automaticUpdate&&allowPreviousLaunch{buttons=append(buttons,ksui.Button{Label:"Launch KS Client",ID:"launch-old",Enabled:true})}
   w.SetButtons(buttons...)
  }
 
 	progressSink = func(stage, status string, pct float64) { w.Update(stage, status, pct) }
 	go func() {
+		var installed, allowPreviousLaunch bool
+		defer func() {
+			// Wait for file replacement, rollback and staging cleanup before
+			// closing the UI or allowing a client to launch.
+			w.SetCloseBlocked(false)
+			if !installed {
+				failed(allowPreviousLaunch)
+				return
+			}
+			w.Update("INSTALLATION COMPLETE", "Electron was installed from the verified offline package.", 1)
+			w.SetButtons(ksui.Button{Label: "Close", ID: "close", Enabled: true}, ksui.Button{Label: "Launch KS Client", ID: "launch", Enabled: true})
+			if automaticUpdate {
+				launch(true)
+			}
+		}()
 		writeLog("Starting install to: " + folder)
 		w.Update("PREPARING", "Checking the installation package…", .02)
 		staging, err := os.MkdirTemp("", "ks-client-stage-114-")
 		if err != nil {
 			w.AddLog(err.Error())
 			w.Update("INSTALLATION FAILED", err.Error(), 0)
-			failed()
 			return
 		}
 		defer os.RemoveAll(staging)
@@ -587,26 +595,43 @@ func main() {
 			writeLog("Package extraction failed: " + err.Error())
 			w.AddLog(err.Error())
 			w.Update("PACKAGE ERROR", "Could not verify the installation package.", 0)
-			failed()
 			return
 		}
+		root, err := openInstallRoot(folder)
+		if err != nil {
+			writeLog("Installation directory: " + err.Error())
+			w.Update("INSTALLATION FAILED", err.Error(), 0)
+			return
+		}
+		defer root.Close()
+		lock, err := lockInstallation(root)
+		if err != nil {
+			writeLog("Installation lock: " + err.Error())
+			w.Update("INSTALLATION FAILED", err.Error(), 0)
+			return
+		}
+		defer lock.Close()
 		if parent!=0{
 			writeLog("Waiting for the previous client process before replacement")
 			w.Update("WAITING", "Waiting for KS Client to close before replacing its files…", .28)
 			result,waitErr:=syscall.WaitForSingleObject(parent,120000)
 			if waitErr!=nil||result!=syscall.WAIT_OBJECT_0{
 				w.Update("INSTALLATION FAILED","Could not confirm that KS Client had closed. Relaunch the client to retry.",0)
-				failed();return
+				return
 			}
 		}
 		// Existing runtimes/profiles remain untouched. installFiles rolls back on failure.
 		for attempt := 0; attempt < 2; attempt++ {
-			err = installFiles(staging, folder)
+			err = installFiles(staging, root)
 			if err == nil {
 				break
 			}
 			writeLog("Install attempt failed: " + err.Error())
 			w.AddLog("File replacement failed: " + err.Error())
+			if errors.Is(err, errIncompleteRollback) {
+				w.Update("INSTALLATION FAILED", "The previous files could not all be restored. Close KS Client and run Setup again before launching it.", 0)
+				return
+			}
 			if attempt == 0 {
 				w.Update("RETRYING FILE REPLACEMENT", "Close KS Client windows if they are running…", .3)
 				time.Sleep(1500 * time.Millisecond)
@@ -614,7 +639,7 @@ func main() {
 		}
 		if err != nil {
 			w.Update("INSTALLATION FAILED", "Could not replace locked files. Close KS Client and run Setup again.", 0)
-			failed()
+			allowPreviousLaunch = true
 			return
 		}
 		w.Update("REGISTERING", "Finalizing installed client…", .84)
@@ -632,7 +657,7 @@ func main() {
 			writeLog(warning)
 			w.AddLog(warning)
 		}
-		  if err:=saveInstallMarker(folder);err!=nil{
+		  if err:=saveInstallMarker(root);err!=nil{
             w.AddLog("Could not save installation marker: "+err.Error())
           }
         }
@@ -643,10 +668,8 @@ func main() {
 		for _, obsolete := range []string{"KS-Engine-Setup.exe", "Install-Engines.ps1", "Install-Engines.cmd"} {
 			_ = os.Remove(filepath.Join(folder, obsolete))
 		}
-		w.Update("INSTALLATION COMPLETE", "Electron was installed from the verified offline package.", 1)
 		w.AddLog("The prebuilt Electron runtime was included in this installer.")
-		w.SetButtons(ksui.Button{Label: "Close", ID: "close", Enabled: true}, ksui.Button{Label: "Launch KS Client", ID: "launch", Enabled: true})
-        if automaticUpdate{launch(true)}
+		installed = true
 	}()
 	_ = w.Run()
 }

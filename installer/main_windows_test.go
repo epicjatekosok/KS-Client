@@ -6,6 +6,7 @@ import (
  "archive/zip"
  "bytes"
  "encoding/json"
+ "errors"
  "ksclient/ksui"
  "syscall"
  "strings"
@@ -52,7 +53,12 @@ func TestInstallRejectsExternalJunction(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(stagedRuntime, "payload"), []byte("fixture"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := installFiles(staging, folder); err == nil {
+	root, err := openInstallRoot(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if err := installFiles(staging, root); err == nil {
 		t.Fatal("installer accepted a directory junction outside the installation")
 	}
 	if entries, err := os.ReadDir(external); err != nil || len(entries) != 0 {
@@ -70,9 +76,12 @@ func TestExtractAndCopyOfflinePayload(t *testing.T) {
   dir,err:=os.MkdirTemp(base,"KS Client CI Smoke-")
   if err!=nil {t.Fatal(err)}
   defer os.RemoveAll(dir)
+  root,err:=openInstallRoot(dir)
+  if err!=nil {t.Fatal(err)}
+  defer root.Close()
   stage:=t.TempDir()
   if err=extractPayload(stage);err!=nil {t.Fatal("cannot extract offline payload:",err)}
-  if err=installFiles(stage,dir);err!=nil {t.Fatal("cannot install offline payload:",err)}
+  if err=installFiles(stage,root);err!=nil {t.Fatal("cannot install offline payload:",err)}
   for _,rel:=range []string{"KS-Client.exe","runtime/Electron/KSClientGame.exe"} {
     info,err:=os.Stat(filepath.Join(dir,filepath.FromSlash(rel)))
     if err!=nil || info.Size()==0 {t.Errorf("installed runtime missing: %s: %v",rel,err)}
@@ -81,7 +90,7 @@ func TestExtractAndCopyOfflinePayload(t *testing.T) {
   if err=os.MkdirAll(legacy,0755);err!=nil{t.Fatal(err)}
   if err=os.WriteFile(filepath.Join(legacy,"KS.Cef.Client.exe"),[]byte("legacy"),0600);err!=nil{t.Fatal(err)}
   // Exercise the in-place replacement path without needing the GUI.
-  if err=installFiles(stage,dir);err!=nil {t.Fatal("in-place upgrade failed:",err)}
+  if err=installFiles(stage,root);err!=nil {t.Fatal("in-place upgrade failed:",err)}
   if _,err=os.Stat(legacy);!os.IsNotExist(err){t.Fatal("former runtime still installed")}
 }
 
@@ -168,4 +177,27 @@ func TestInstalledAppsNativeRegistry(t *testing.T) {
   if _,err:=ksui.ReadInstallValue(key,"InstallLocation");err==nil {
     t.Fatal("registry entry was not removed")
   }
+}
+
+func TestSetupLockExcludesAnotherWriter(t *testing.T) {
+	folder := t.TempDir()
+	first, err := os.OpenRoot(folder)
+	if err != nil { t.Fatal(err) }
+	defer first.Close()
+	second, err := os.OpenRoot(folder)
+	if err != nil { t.Fatal(err) }
+	defer second.Close()
+
+	lock, err := lockInstallation(first)
+	if err != nil { t.Fatal(err) }
+	defer lock.Close()
+	unexpected, err := lockInstallation(second)
+	if unexpected != nil { unexpected.Close() }
+	if !errors.Is(err, errInstallInProgress) {
+		t.Fatalf("concurrent setup must fail with busy, got %v", err)
+	}
+	if err = lock.Close(); err != nil { t.Fatal(err) }
+	next, err := lockInstallation(second)
+	if err != nil { t.Fatal(err) }
+	next.Close()
 }
