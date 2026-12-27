@@ -1,0 +1,92 @@
+# KS CLIENT – PROPRIETARY SOFTWARE LICENSE AND END-USER LICENSE AGREEMENT (EULA)
+
+**License Version: 1.1**
+
+**Revision date: 24 December 2026**
+
+**Copyright © 2026 – Remzső Dániel. All Rights Reserved.**
+
+## 1. Licensor, scope and acceptance
+
+Remzső Dániel is the Licensor for the KS Client material he owns or has authority to license. This agreement applies to official copies of KS Client expressly released under these terms. It covers the copyright-protected materials to which the Licensor can grant rights, including source code, object code, scripts, installers, launchers, updates, documentation, original artwork, designs, textures and other proprietary assets. In this agreement these are the **Proprietary Components**. **Proprietary Code** means the software among those components, in source, compiled or other form.
+
+The official distribution channels are the KS Client and KS Client Updates repositories operated by `epicjatekosok` on GitHub, and the updater supplied with official builds. The [release page](https://github.com/epicjatekosok/KS-Client-Updates/releases) identifies the files and terms for each distribution. The release license is available before acceptance. You accept this agreement by selecting the acceptance option presented for the release. You may decline and discontinue use of that release. Sections 7 and 12 preserve statutory rights and separate licenses, including for material found alongside Proprietary Components.
+
+## 2. Ownership and use of the KS Client identity
+
+All applicable intellectual property rights remain with their respective holders. Installation, use, access to a source file, and receipt of a copy do not transfer ownership. All rights in Proprietary Components beyond the permissions expressly granted are reserved, subject to Sections 7 and 12.
+
+You may accurately refer to KS Client to identify or discuss it, as permitted by law. Using the KS Client name, original logos or branding to market a different build, service or project as official, affiliated or endorsed requires the Licensor's prior written permission. Rebranding a copy does not give you rights in the copied material. The names, images and marks of Kirka.io and other third parties remain subject to their own rights and terms.
+
+## 3. Permitted end-user use
+
+The Licensor grants you a non-exclusive right to install and run a lawfully obtained official copy of KS Client worldwide for its intended purpose, for the duration of this agreement and subject to any applicable local law. You may use the settings, customization and import functions provided with the client. You may share a link to the official release. To the extent permitted by law, the grant is personal, non-transferable and non-sublicensable. A separate written agreement may grant additional rights under Section 4.
+
+## 4. Prior written permission for reuse of proprietary code
+
+**Except for the rights in Sections 3, 7 and 12, another person or organization may reuse Proprietary Code only with the prior, express written permission of Remzső Dániel. This applies to the whole codebase and to any copyright-protected part of it. Any permission is limited to material he has authority to license.**
+
+Subject to Sections 3, 7 and 12, you need that written permission to:
+
+1. Copy, extract, reproduce or incorporate Proprietary Code in another client, fork, application, library, plug-in or project, including a private or noncommercial project.
+2. Adapt, translate, port or modify Proprietary Code for such reuse, or build a derivative work based on its protected implementation. These restrictions apply to reused portions of compiled code and to adaptations made with automated tools or AI to the same extent as to manually copied or adapted code.
+3. Redistribute, publish, host a download of, repackage, sell or sublicense the proprietary release or its Proprietary Components, including modified builds and extracts. You may link to the official download under Section 3.
+4. Copy or republish protected layouts, artwork, assets or documentation for another product, or remove or alter applicable copyright, authorship or license notices on the Proprietary Components.
+
+Access to a repository, publication of a download, availability free of charge and credit to a developer do not grant permission to reuse Proprietary Code. Giving the code a different name, changing its format, reorganizing it or integrating it into a larger project does not expand the rights you hold.
+
+To request permission, identify the code or asset and its release or revision, the recipient and destination project, and the intended use, modifications and distribution. Any permission applies within the scope specified in the written grant, including any limits on purpose, recipients, distribution, duration and attribution. A request, an informal discussion or a lack of response does not constitute a grant. You may extend or pass on a written grant only where the grant or applicable law permits it. See Section 13 for contact details.
+
+## 5. User materials and customization
+
+You retain the rights you hold in the images, audio, fonts, themes and other materials you import. By importing them, you instruct the client to load and process them for the features you choose to use. Obtain any permissions required to use or share those materials and preserve applicable third-party notices when you distribute them. If you send material to an external service or community, that service's rules may apply. This agreement grants the Licensor no independent right to publish or sell your imported materials.
+
+## 6. Third-party components, services and game rules
+
+KS Client is an independent client for accessing Kirka.io. Kirka.io, Discord and external statistics providers each operate under their own rules and privacy terms. Follow the applicable rules when using their services. Kirka.io controls game accounts, gameplay rules and account enforcement. Changes to outside services may affect compatibility, access, functions or the accuracy of third-party statistics. The Licensor remains responsible for any obligations imposed on him by applicable law.
+
+The Third-Party Notices included with each release identify relevant components and where to find their terms. Bundled components, runtime libraries and third-party assets are licensed by their respective holders. Section 12 explains how those terms apply alongside this agreement.
+
+## 7. Statutory exceptions and independently developed software
+
+This agreement preserves rights and exceptions that applicable law makes mandatory. These include necessary backup copies by a lawful user, observation, study and testing of a program while lawfully operating it, and activities needed for interoperability under the conditions and limits set by applicable law.
+
+Ideas, general principles and independently developed implementations remain available for use to the extent allowed by law. The restrictions on adaptation in Section 4 apply to reuse of protected material, including protected expression in code.
+
+## 8. Updates, compatibility and support
+
+The client can check GitHub for updates, download them and install them according to your update preferences. You can review these choices in the client's update settings. Release notes identify substantial client changes, and published compatibility information describes the systems the particular build supports. Experimental builds may contain unfinished features and may have different support and compatibility from stable builds.
+
+Where applicable law requires notice, security or other necessary updates, continued availability or remedies for a change or defect, those obligations apply. A later license applies to a release offered under it as permitted by law. A change to this agreement for an existing installation is subject to any legal requirements for notice, consent and remedies.
+
+## 9. Duration, termination and reports of unauthorized use
+
+You may end your use of a proprietary release by discontinuing use and uninstalling it. Where permitted by law, the Licensor may terminate permissions under this agreement for a material breach. For a breach capable of remedy, the Licensor will provide notice and a reasonable opportunity to remedy it unless the circumstances justify immediate termination and applicable law permits it.
+
+After lawful termination, stop using the affected proprietary release and remove copies that you may no longer keep. You may retain materials to the extent permitted by law or by separate licenses. Termination does not extinguish accrued rights, available remedies, statutory rights or separate license permissions.
+
+The applicable rights holder may seek remedies available under law for unauthorized use of protected materials. Any copyright report should identify the affected material, its source, where the alleged use appears and the reporter's authority to act.
+
+## 10. Warranties, liability and consumer remedies
+
+Except for commitments expressly made for a release and obligations imposed by applicable law, the software is supplied as available. To the extent permitted by applicable law, no additional warranty is given for uninterrupted operation, future compatibility with a third-party service, or suitability for a particular purpose. To the extent permitted by applicable law, the Licensor is not liable for indirect or consequential loss from using or being unable to use the software.
+
+These terms preserve liability that cannot lawfully be restricted, including liability for intentional wrongdoing or for injury where applicable. You retain mandatory consumer protections and any applicable remedies for a failure to supply, lack of conformity, missing required updates or material changes to a digital product or service.
+
+## 11. Applicable law and disputes
+
+Hungarian law governs this agreement. Consumers retain the benefit of the mandatory protections of the country where they habitually reside where applicable conflict-of-law rules confer that protection. You may use the courts and consumer dispute resolution procedures available under applicable law. If a provision cannot be enforced, the remaining provisions apply to the extent that they can operate independently under applicable law.
+
+## 12. Earlier licenses and third-party permissions
+
+This agreement preserves valid rights already granted under the MIT License and other applicable licenses. Those grants remain available for the material they cover, even if a copy of that material also appears in a later release. The MIT notice supplied with KS Client preserves the original license text.
+
+Use the specific source archive, revision or release and the notices distributed with it to determine the scope of an earlier grant. For example, the [audited KS Client 1.0.75 beta source release](https://github.com/epicjatekosok/KS-Client/releases/tag/v1.0.75-beta) carries its own MIT terms. That historical grant does not, by itself, extend to later additions that have only been released as Proprietary Components.
+
+The separate terms of third-party components govern the use of those components, and their copyright and license notices must be preserved where required. If a provision of this agreement would restrict a valid permission under a separate license for specific material, the separate permission applies to that material.
+
+## 13. Contact and data handling
+
+For support or to request written permission from Remzső Dániel, use the [official KS Client support channel](https://discord.gg/cxP386yGjk) and ask for private contact with the maintainer. A message from the community is permission only if it meets the requirements in Section 4 and comes from the relevant rights holder. Send copyright, permissions and privacy enquiries privately and provide only the information needed to handle the request.
+
+KS Client uses a local browser profile for the game session and stores client preferences, locally imported resources and diagnostic logs on your device. The client connects to Kirka.io to load the game and to GitHub to check or download releases. Optional statistics features may contact external data providers with the relevant lookup, and optional Discord activity uses the local Discord application. When you use those services, consult their privacy information. Accepting this agreement does not constitute consent to unrelated processing. Any processing by the Licensor remains subject to applicable data protection law.
