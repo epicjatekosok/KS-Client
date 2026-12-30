@@ -32,13 +32,16 @@ with sync_playwright() as driver:
         return json.loads(page.evaluate("localStorage.getItem('ksclient.settings.alpha')"))
 
     prompt = page.locator('#ks-first-graphics')
-    for profile, resolution, filtering in [('Performance','720',0),('Balanced','native',4),('High','native',8),('Custom','native',None)]:
+    for profile, resolution, filtering in [('Performance','720',0),('Balanced','native',2),('High','native',8),('Custom','native',None)]:
         launch(True)
         expect(prompt).to_be_visible()
         expect(prompt.locator('button[data-first-profile]')).to_have_count(4)
         assert all(prompt.locator('button b').all_text_contents())
         assert all(prompt.locator('button span').all_text_contents())
         prompt.locator(f'[data-first-profile="{profile}"]').click()
+        prompt.locator('#ks-first-apply').click()
+        if prompt.locator('#ks-first-later').is_visible():
+            prompt.locator('#ks-first-later').click()
         expect(prompt).to_be_hidden()
         assert (saved()['qualityProfile'],saved()['gameResolution'])==(profile,resolution)
         if filtering is not None:

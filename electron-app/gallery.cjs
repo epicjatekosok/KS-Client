@@ -29,7 +29,7 @@ ipcMain.handle('ks:gallery',async(e,op,id,file,value)=>{
           items:[...(window.__KS_CLIENT__?.galleryThemes?.()||[]),...(window.__KS_WORKSHOP__?.styles?.()||[])],
           look:window.__KS_CLIENT__?.settingsAppearance?.()
         })`);
-        if(Array.isArray(items))catalog=items.slice(0,60).filter(x=>x&&['css','shared','builtin'].includes(x.kind)).map(x=>({name:String(x.name||'').slice(0,60),kind:x.kind,author:String(x.author||'').slice(0,60),version:String(x.version||'').slice(0,24),enabled:x.enabled!==false,active:x.active===true,accent:/^#[a-f0-9]{6}$/i.test(x.accent)?x.accent:null}));
+        if(Array.isArray(items))catalog=items.slice(0,77).filter(x=>x&&['css','shared','builtin'].includes(x.kind)).map(x=>({name:String(x.name||'').slice(0,60),kind:x.kind,author:String(x.author||'').slice(0,60),version:String(x.version||'').slice(0,24),enabled:x.enabled!==false,active:x.active===true,accent:/^#[a-f0-9]{6}$/i.test(x.accent)?x.accent:null}));
         if(look)appearance={theme:look.theme,font:look.font,fontScale:look.fontScale,radius:look.radius};
       }
       return {packs:store.list(),observed,catalog,appearance};

@@ -1,5 +1,4 @@
 {
-  "Setup keeps file replacement and rollback safe from window closure and simultaneous installs.": "A telepítő védi a fájlcserét és a visszaállítást az ablakbezárástól és a párhuzamos telepítésektől.",
   "KS Settings and Kirka Stats stay readable at lower game resolutions.": "A KS Settings és a Kirka Stats alacsonyabb játékfelbontáson is olvasható marad.",
   "720p, uncapped match FPS, minimal effects and reduced menu rendering.": "720p, korlátlan FPS a meccsben, minimális effektek és csökkentett menüterhelés.",
   "Keep the current settings and adjust each option yourself.": "Megtartja a jelenlegi beállításokat. Minden opciót külön módosíthatsz.",
@@ -470,7 +469,7 @@
   "Invalid profile.": "Nem érvényes profil.",
   "Invalid room address": "Hivatalos nem megfelelő cím",
   "Invalid updater preferences": "Hivatalos nem megfelelő frissítő preferenciák",
-  "Inventory & Market": "Raktár és piac raktar piac keszlet",
+  "Inventory & Market": "Leltár és piac",
   "Inventory / Market": "Inventárium / piac",
   "Isolated plugin preview": "A plugin előzetes megjelenítése",
   "Item / skin name": "Cél / húsként",
@@ -748,7 +747,7 @@
   "Reset section settings": "Ezen rész beállításainak visszaállítása",
   "Reset to Default": "Alapértékek visszaállítása",
   "Resets page zoom to 100%; does not change the game engine framebuffer.": "A böngésző oldalnagyítását 100%-ra állítja; a játékmotor képkockapufferét nem módosítja.",
-  "Resource Swapper": "Erőforráscsere eroforras csere",
+  "Resource Swapper": "Erőforráscsere",
   "Resource swapping here affects KS Client UI and optionally selected game HTML elements via CSS. It does not intercept Kirka.io network assets, replace 3D textures, or alter game data. Upload rights-cleared assets only.": "Az erőforráscsere a KS Client felületére és a CSS-sel kiválasztott játékbeli HTML-elemekre hat. Nem cseréli a Kirka.io hálózati fájljait, 3D textúráit vagy játékadatait. Csak jogtisztán használható fájlokat tölts fel.",
   "Resources": "Erőforrások",
   "Restart KS Client now": "KS Client újraindítása",

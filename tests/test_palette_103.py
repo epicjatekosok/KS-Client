@@ -1,10 +1,14 @@
-"""Beta 1.0.81 UI regression: complete palettes and advanced visual-only extras."""
+"""Beta 1.0.80 UI regression: complete palettes and advanced visual-only extras."""
+import json
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 r=Path(__file__).resolve().parents[1]
 js=(r/'electron-app/overlay/overlay.js').read_text(encoding='utf8')
-palettes=['Amber','Ember','Ice','Forest','Violet','Midnight','Ocean','Crimson','Cyber',
+palettes=['Christmas VFX','Santa VFX','Easter VFX','Halloween VFX',
+          'Fire VFX','Plasma VFX','Toxic VFX','Lightning VFX','Cryo VFX','Void VFX','Explosive VFX','Laser VFX',
+          'Standard VFX','Critical VFX','Headshot VFX','Armor Break VFX','Multi-kill VFX',
+          'Amber','Ember','Ice','Forest','Violet','Midnight','Ocean','Crimson','Cyber',
           'Rose','Sand','Monochrome','Copper','Obsidian','Graphite','Silver Mist','Moss','Ink','Parchment',
           'Sakura','Lavender','Sea Glass','Dune','Aurora','Twilight','Acid','Volt','Plasma','Circuit',
           'Ultraviolet','Synthwave','Inferno','Blood Moon','Tiger','Alloy','Toxic Waste','Blackout']
@@ -45,7 +49,7 @@ with sync_playwright() as p:
       version:root.querySelector('#ks-badge').textContent};
    }""")
   before=data()
-  assert before['version']=='KS · 1.0.81',before
+  assert before['version']=='KS · '+json.loads((r/'electron-app/package.json').read_text(encoding='utf8'))['version'],before
   assert before['paletteTiles']==palettes,before
   assert before['swatches']==17 and before['saved']['gameThemeEnabled'] and before['saved']['gameFontEnabled'],before
   original={key:before['saved'][key] for key in
@@ -123,5 +127,5 @@ with sync_playwright() as p:
   expect(page.locator('#ks-cancel')).to_have_css('background-color','rgb(38, 62, 87)')
   assert not errors,(engine,errors)
   page.close()
-  print('PASS: Beta 1.0.81 37 palettes + extra appearance without changing gameplay',engine)
+  print('PASS: 54 palettes + extra appearance without changing gameplay',engine)
  browser.close()

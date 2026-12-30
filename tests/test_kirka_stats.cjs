@@ -19,6 +19,7 @@ assert.throws(()=>rooms([{name:'DM'}]));
  const profile=logo+',u:100,s:"success",l:$R[1]={initial:{name:"Test",shortId:"ABC123",id:"'+playerId+'"}}';
  const browserAssets={
    '/player/ABC123':profile,
+   ['/player/'+playerId]:profile,
    '/assets/player._id-abc123.js':'import{r as l}from"./kirka.functions-c4.js";let a=b(l),c=d({queryKey:[`inv`,id]});',
    '/assets/kirka.functions-c4.js':'var a=x().handler(y(`'+sourceHash+'`));export{a as r};'
  };
@@ -32,6 +33,8 @@ assert.throws(()=>rooms([{name:'DM'}]));
      {name:'Fire',type:'BODY_SKIN',amount:1,price:0,value:0,selected:true}],total:48,priced:1};
    return JSON.stringify({t:10,p:{k:['result'],v:[{t:1,s:JSON.stringify(JSON.stringify(data)).slice(1,-1)}]}});
  });
+ const cold=await inventoryService.get('inventory',playerId);
+ assert.equal(cold.estimatedTotal,48);
  const inv=await inventoryService.get('inventory','ABC123');
  assert.equal(inv.source,'KirkaStats');assert.equal(inv.estimatedTotal,48);assert.equal(inv.priced,1);
  assert.deepEqual(inv.data.map(({name,type,average,value})=>[name,type,average,value]),[['Ice','AR9',16,48],['Fire','Character',null,null]]);

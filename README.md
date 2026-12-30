@@ -14,7 +14,7 @@ Proprietary Windows releases provide verified binaries, licensing documents and 
 
 ## Development and licensing
 
-Copyright © 2026 – Remzső Dániel. All Rights Reserved. The license covers eligible KS Client code, documentation and original artwork, including the KS logos, lobby backdrop and No Texture image. Previous MIT grants and third-party terms remain in effect.
+Copyright © 2026 – Remzső Dániel. All Rights Reserved. Reuse of proprietary KS Client code requires prior written permission from Remzső Dániel for material he has the authority to license. The EULA also covers eligible documentation and original artwork. Earlier MIT grants, third-party rights and mandatory legal exceptions continue to apply.
 
 - [Build the Windows client from the authorized source tree](BUILDING.md)
 - [Contribute to KS Client](CONTRIBUTING.md)

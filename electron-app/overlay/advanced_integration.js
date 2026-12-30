@@ -196,7 +196,8 @@ function inventorySnapshot(){
  const items=[],entries=[];
  for(const row of rows){
   if(!shown(row))continue;
-  const img=row.querySelector('img');
+  if(row.querySelector('.price,.item-price,.cost,.price-value'))continue;
+  const img=row.querySelector('.subj-img')||row.querySelector('img');
   const name=trim(row.querySelector('.name,.item-name,.name-skin,.subj-title,.subject-name')?.textContent||img?.alt||row.getAttribute('title'),70);
   if(!name)continue;
   const src=img?.currentSrc||img?.src||'';
@@ -207,17 +208,17 @@ function inventorySnapshot(){
  return {available:shown(document.querySelector('.inventory,.inventory-item')),visibleCount:items.length,items:items.slice(0,50),entries,source:'visible inventory elements, not a market API'};
 }
 function marketSnapshot(){
- const rows=[...document.querySelectorAll('.market .listing,.market .item-card,.marketplace .listing,.market-card')].slice(0,100);
+ const rows=[...document.querySelectorAll('.market .listing,.market .item-card,.marketplace .listing,.market-card,.market .subject,.marketplace .subject,.inventory .subjects>.subject')].slice(0,100);
  const listings=[];
  for(const row of rows){
   if(!shown(row))continue;
   const item=trim(row.querySelector('.name,.item-name,.name-skin,.subj-title,.subject-name')?.textContent||row.querySelector('img')?.alt||row.getAttribute('title'),70);
-  const price=trim(row.querySelector('.price,.item-price,.cost')?.textContent,55);
-  const unitNode=row.querySelector('.price img,.item-price img,.cost img');
+  const price=trim(row.querySelector('.price,.item-price,.cost,.price-value')?.textContent,55);
+  const unitNode=row.querySelector('.price img,.item-price img,.cost img,.price-value img');
   const unit=trim(unitNode?.alt||unitNode?.title,32);
   if(item&&price)listings.push({item,price,unit,source:'visible market listing'});
  }
- return {available:shown(document.querySelector('.market,.marketplace,.market-card')),visibleCount:listings.length,listings:listings.slice(0,50),note:'Read-only visible listings; not a quote or account valuation'};
+ return {available:!!listings.length||shown(document.querySelector('.market,.marketplace,.market-card')),visibleCount:listings.length,listings:listings.slice(0,50),note:'Read-only visible listings; not a quote or account valuation'};
 }
 function serverSnapshot(){
  const rows=[...document.querySelectorAll('.server-item,.servers .list > *, .server')].filter(shown).slice(0,70);

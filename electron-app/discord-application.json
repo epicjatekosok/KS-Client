@@ -1,5 +1,9 @@
 {
   "applicationId": "1577825706698612876",
   "name": "KS Client",
-  "largeImage": "https://raw.githubusercontent.com/epicjatekosok/KS-Client/95a85a80190f74ebd4d6f15e718b83c034ac4ebb/electron-app/assets/ks-logo.png"
+  "largeImage": "https://raw.githubusercontent.com/epicjatekosok/KS-Client/95a85a80190f74ebd4d6f15e718b83c034ac4ebb/electron-app/assets/ks-logo.png",
+  "buttons": [
+    { "label": "Discord", "url": "https://discord.gg/cxP386yGjk" },
+    { "label": "Download", "url": "https://github.com/epicjatekosok/KS-Client-Updates/releases/latest" }
+  ]
 }

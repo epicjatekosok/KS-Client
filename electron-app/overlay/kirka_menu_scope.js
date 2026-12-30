@@ -5,10 +5,36 @@
 
   const menuRoutes = new Set([
     'store', 'shop', 'crafting', 'servers', 'quests', 'friends', 'inventory',
-    'hub', 'today', 'ranked', 'clans', 'my-clan', 'clan-war', 'clan-wars', 'market', 'kirkatv', 'kirka-tv', 'live',
+    'hub', 'today', 'ranked', 'clans', 'my-clan', 'clan-war', 'clan-wars', 'market', 'auctions', 'kirkatv', 'kirka-tv', 'live',
     'news', 'terms', 'settings', 'leaderboard', 'profile', 'player', 'trade', 'trades', 'daily-streak', 'experiments'
   ]);
   const root = document.documentElement;
+  // The six blue surface tokens are renamed at each Kirka build. Identify
+  // the complete family by its default colors, never by a player/rarity hue.
+  // Read once per page (plus load if the stylesheet wasn't ready yet).
+  function bindMenuPalette(){
+    if(!document.body||document.getElementById('ks-kirka-surfaces'))return;
+    const style=getComputedStyle(document.body);
+    const colors=['#2f3957','#37477c','#202639','#3c4b68','#3b4975','#26335b'];
+    const roles=['card','control','panel','hover','card','bg'];
+    for(let i=0;i<style.length;i++){
+      const key=style.item(i);
+      if(!/^--[a-zA-Z0-9_-]+-1$/.test(key))continue;
+      const base=key.slice(0,-1);
+      if(!colors.every((hex,j)=>style.getPropertyValue(base+(j+1)).trim().toLowerCase()===hex))continue;
+      const sheet=document.createElement('style');
+      sheet.id='ks-kirka-surfaces';
+      sheet.textContent='html[data-ks-game-theme]:not([data-ks-visuals-off],[data-ks-ultra-low]) '+
+        ':is(#view,.vm--modal,.settings-holder,#settings-modal,.game-settings-holder,.in-game-settings,'+
+        '.trade-overlay,.trade-window,.chest-odds,.live-feed,.chest-opening,.chest-open,.open-chest,'+
+        '.auctions,.quests-container,.hub-container,#app > .interface){'+
+        roles.map((role,j)=>base+(j+1)+':var(--ks-game-'+role+')').join(';')+'}';
+      document.head.append(sheet);
+      return;
+    }
+  }
+  bindMenuPalette();
+  if(document.readyState!=='complete')window.addEventListener('load',bindMenuPalette,{once:true});
   // Kirka inserts hundreds of controls under .interface during a settings
   // mount. Resolve the shell once per structural change, outside style
   // matching. Watch only the immediate children that can change the shell.
@@ -31,7 +57,7 @@
     root.toggleAttribute('data-ks-lobby-ready',mounted && !!lobby.querySelector(':scope > #left-icons') && !!lobby.querySelector(':scope > #play'));
     root.toggleAttribute('data-ks-match-mounted',!!app?.querySelector('.desktop-game-interface,.game-interface canvas#game'));
   }
-  const cosmeticsOff=()=>root.matches('[data-ks-ultra-low],[data-ks-visuals-off]');
+  const cosmeticsOff=()=>root.matches('[data-ks-ultra-low],[data-ks-visuals-off],[data-ks-native-base]');
   const clanPanels = '.clans,.my-clan,.champions-list,.champions-container,.list-top:has(.clan-name)';
   const rosterLists = '.items,.list,.clan-list,.clan-members,.member-list,.members-list,.members,[role="list"],ul';
   const skinLists = '.subjects,.items,.item-list,.skins,.skin-list,.skin-grid,.inventory-grid,.inventory-list,.inventory-items,.inv-list';
@@ -174,29 +200,49 @@
     },150);
   });
   let observedApp, observedLayout;
-  // Only defer new offscreen YouTube previews, never an active player.
-  // Native iframe lazy loading can still start an entire list at once.
-  const pendingVideos=new Map();
+  // The main TV player starts normally. Space out the newly mounted
+  // YouTube cards so their renderers don't all start with the player.
+  const pendingVideos=new Map(), visibleVideos=new Set();
+  const videoCards='.card .img-cont > iframe.image';
+  const tvPage=()=>/^\/hub\/(?:live|kirkatv|kirka-tv)(?:\/|$)/.test(location.pathname);
+  let previewTimer=0;
   function loadPreview(frame){
     const url=pendingVideos.get(frame);
     pendingVideos.delete(frame);
+    visibleVideos.delete(frame);
     videoViewport?.unobserve(frame);
     if(url && !frame.hasAttribute('src') && !frame.hasAttribute('srcdoc'))frame.src=url;
   }
+  function queuePreview(){
+    if(previewTimer || !visibleVideos.size || !tvPage())return;
+    previewTimer=setTimeout(()=>{
+      previewTimer=0;
+      if(!tvPage())return;
+      for(const frame of visibleVideos){
+        if(!frame.isConnected){loadPreview(frame);continue;}
+        loadPreview(frame);
+        break;
+      }
+      queuePreview();
+    },750);
+  }
   const videoViewport=typeof IntersectionObserver==='function' && new IntersectionObserver(entries=>{
-    for(const entry of entries)if(entry.isIntersecting)loadPreview(entry.target);
+    for(const entry of entries){
+      if(entry.isIntersecting && pendingVideos.has(entry.target))visibleVideos.add(entry.target);
+      else visibleVideos.delete(entry.target);
+    }
+    queuePreview();
   },{rootMargin:'80px 0px'});
-  const videoCards='.card .img-cont > iframe.image';
   function deferPreview(frame){
-    if(!frame.isConnected || pendingVideos.has(frame) || !frame.src.startsWith('https://www.youtube.com/embed/'))return;
-    const box=frame.getBoundingClientRect();
-    if(box.top<innerHeight+80 && box.bottom>-80)return;
+    if(!frame.isConnected || pendingVideos.has(frame) || frame.hasAttribute('srcdoc') ||
+       !frame.src.startsWith('https://www.youtube.com/embed/'))return;
     pendingVideos.set(frame,frame.src);
     frame.removeAttribute('src');
     videoViewport.observe(frame);
   }
   const lazyVideos=new MutationObserver(records=>{
     for(const frame of pendingVideos.keys())if(!frame.isConnected)loadPreview(frame);
+    if(!tvPage())return;
     for (const record of records) for(const node of record.addedNodes) {
       if(node.nodeType!==1)continue;
       if(node.matches(videoCards))deferPreview(node);
@@ -207,9 +253,10 @@
   function refresh() {
     syncShell();
     const path=location.pathname.toLowerCase();
-    const videos=videoViewport && /^\/hub\/(?:live|kirkatv|kirka-tv)(?:\/|$)/.test(path)?appRoot:null;
+    const videos=videoViewport && tvPage()?appRoot:null;
     if(videoRoot!==videos){
       lazyVideos.disconnect();
+      clearTimeout(previewTimer);previewTimer=0;
       // Vue may leave the outgoing tab mounted until after navigation.
       // Do not start its off-screen players while switching to another tab.
       for(const frame of pendingVideos.keys())if(!frame.isConnected)loadPreview(frame);
@@ -217,7 +264,10 @@
         for(const frame of pendingVideos.keys())if(!frame.isConnected)loadPreview(frame);
       },500);
       videoRoot=videos;
-      if(videos)lazyVideos.observe(videos,{childList:true,subtree:true});
+      if(videos){
+        lazyVideos.observe(videos,{childList:true,subtree:true});
+        queuePreview();
+      }
     }
     const isMenu=menuRoutes.has(path.split('/')[1]);
     root.toggleAttribute('data-ks-kirka-menu',isMenu&&!cosmeticsOff());
@@ -241,6 +291,7 @@
   window.navigation?.addEventListener('currententrychange', refresh);
   window.addEventListener('popstate', refresh);
   window.addEventListener('ks-performance-mode',refresh);
+  window.addEventListener('ks-menu-base',refresh);
   window.addEventListener('resize', layout);
   window.__KS_GAME_RUNTIME__?.on('route', refresh);
 })();

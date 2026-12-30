@@ -5,9 +5,17 @@ const {app,session,protocol,shell} = require('electron');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {pathToFileURL}=require('node:url');
 const edition=fs.existsSync(path.join(__dirname,'windows7-legacy'))?'KSClientWindows7':'KSClient';
-const ROOT=path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),'AppData','Local'),edition);
+const previousRoot=path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),'AppData','Local'),edition);
+const ROOT=process.platform==='win32'?previousRoot:path.join(app.getPath('appData'),edition);
+// Existing experimental builds used a Windows-style directory even on Unix.
+// Keep their pack index and asset paths intact when upgrading.
+const packPath=dir=>path.join(dir,'resource-packs');
+const packRoot=ROOT!==previousRoot && !fs.existsSync(path.join(packPath(ROOT),'index.json')) &&
+  fs.existsSync(path.join(packPath(previousRoot),'index.json'))?packPath(previousRoot):packPath(ROOT);
 const SETTINGS=path.join(ROOT,'resource-swap.json');
-const FOLDER=path.join(app.getPath('documents'),edition,'Swapper','assets');
+let FOLDER;
+try{FOLDER=path.join(app.getPath('documents'),edition,'Swapper','assets');}
+catch{FOLDER=path.join(ROOT,'Swapper','assets');}
 const TYPES=Object.freeze({'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif',
  '.svg':'image/svg+xml','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf','.otf':'font/otf','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.css':'text/css'});
 const ALLOWED=Object.freeze({img:new Set(['.png','.jpg','.jpeg','.webp','.gif','.svg']),
@@ -17,13 +25,17 @@ const ALLOWED=Object.freeze({img:new Set(['.png','.jpg','.jpeg','.webp','.gif','
  media:new Set(['.mp3','.wav','.ogg']),css:new Set(['.css'])});
 const packTools=require('./resource-packs.cjs');
 let store=null;
-function packs(){return store??=packTools.createStore(path.join(ROOT,'resource-packs'));}
+function packs(){return store??=packTools.createStore(packRoot);}
 let cachedPreferences,readAfter=0;
 const counts={served:0,unmatched:0,failed:0};
 function settings(){
  if(Date.now()<readAfter)return cachedPreferences;
  let value;
- try{value=JSON.parse(fs.readFileSync(SETTINGS,'utf8'));}catch{}
+ try{value=JSON.parse(fs.readFileSync(SETTINGS,'utf8'));}catch(error){
+  if(error.code==='ENOENT'&&ROOT!==previousRoot){
+   try{value=JSON.parse(fs.readFileSync(path.join(previousRoot,'resource-swap.json'),'utf8'));}catch{}
+  }
+ }
  cachedPreferences={enabled:value?.enabled===true,visuals:value?.visuals!==false};
  readAfter=Date.now()+1000;
  return cachedPreferences;
@@ -85,10 +97,14 @@ function scan(){
  walk(FOLDER,0);return {count,bytes,folder:FOLDER,enabled:settings().enabled,...counts};
 }
 function registerSchemes(){
- protocol.registerSchemesAsPrivileged([{scheme:'ksclient-asset',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:false,stream:true}}]);
+ protocol.registerSchemesAsPrivileged([{scheme:'ksclient-asset',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true,stream:true}}]);
 }
 function install(log=()=>{}){
- folder();
+ // An inaccessible Documents folder must not prevent Kirka from starting.
+ try{folder();}catch(error){
+  log('Workshop folder unavailable: '+error.code);
+  FOLDER=path.join(ROOT,'Swapper','assets');
+ }
  async function readAsset(request){
   const original=new URL(request.url).searchParams.get('origin');
   const mapped=original&&swappingActive()?resolve(original):null;
@@ -96,7 +112,7 @@ function install(log=()=>{}){
    try{
     const data=await fs.promises.readFile(mapped.file);counts.served++;
     return {data,statusCode:200,mimeType:mapped.mime,headers:{
-     'Content-Type':mapped.mime,'Access-Control-Allow-Origin':'https://kirka.io','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"
+     'Content-Type':mapped.mime,'Access-Control-Allow-Origin':new URL(original).origin,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"
     }};
    }catch(e){counts.failed++;log('Local asset failed: '+e.message);}
   }
@@ -118,6 +134,7 @@ function install(log=()=>{}){
   const next='ksclient-asset://asset.local/?origin='+encodeURIComponent(details.url);
   done({redirectURL:next});
  });
- log('KS resource swapper ready; '+scan().count+' local files');
+ try{log('KS resource swapper ready; '+scan().count+' local files');}
+ catch(error){log('Workshop scan unavailable: '+error.code);}
 }
 module.exports={packs,fromFolder:packTools.fromFolder,install,folder,scan,setEnabled,setVisuals,registerSchemes,resolve};

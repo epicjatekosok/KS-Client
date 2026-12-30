@@ -26,7 +26,7 @@ void main(){ vec3 transformed = vec3( position );gl_Position=vec4(transformed*2.
           const fs=`#version 300 es
 #define varying in
 precision highp float;uniform vec3 diffuse;uniform float opacity;out vec4 color;
-void main(){vec4 diffuseColor=vec4(diffuse,opacity);color=diffuseColor;}`;
+void fxMain(){vec4 diffuseColor=vec4(diffuse,opacity);color=diffuseColor;}\nvoid main(){fxMain();}`;
           for(const [kind,source] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
             const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);gl.attachShader(p,s);
           }

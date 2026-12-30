@@ -6,7 +6,9 @@ const { performance } = require('node:perf_hooks');
 
 const MAX_FRAME = 65536;
 const RETRY_MS = 15000;
-const pipeName = index => '\\\\.\\pipe\\discord-ipc-' + index;
+const pipeName = index => process.platform!=='win32'
+  ? require('node:path').join(process.env.XDG_RUNTIME_DIR || require('node:os').tmpdir(),'discord-ipc-'+index)
+  : '\\\\.\\pipe\\discord-ipc-' + index;
 
 function ownershipPipe(profile) {
   const identity = createHash('sha256').update(profile.toLowerCase()).digest('hex').slice(0, 24);
@@ -24,12 +26,13 @@ function encode(opcode, payload) {
 
 function createPresence({ config, ownerPath, pipePath = pipeName, report = () => {},
   retryMs = RETRY_MS, startedAt = Math.floor(performance.timeOrigin), pid = process.pid }) {
-  const { applicationId, name, largeImage } = config;
+  const { applicationId, name, largeImage, buttons } = config;
   const activity = {
     type: 0,
     name,
     timestamps: { start: startedAt },
-    assets: { large_image: largeImage }
+    assets: { large_image: largeImage },
+    buttons
   };
   let session = null;
   let shutdown = null;
@@ -78,7 +81,15 @@ function createPresence({ config, ownerPath, pipePath = pipeName, report = () =>
       retry(current, () => attempt(current, 0));
       return;
     }
-    const pipe = net.createConnection(pipePath(index));
+    const address=pipePath(index);
+    if(process.platform!=='win32'&&pipePath===pipeName){
+      // Do not hand Discord activity to another user's socket in a shared /tmp.
+      try{
+        const endpoint=require('node:fs').lstatSync(address);
+        if(!endpoint.isSocket()||endpoint.uid!==process.getuid())return attempt(current,index+1);
+      }catch{return attempt(current,index+1);}
+    }
+    const pipe = net.createConnection(address);
     const setNonce = 'ks-set-' + pid;
     const clearNonce = 'ks-clear-' + pid;
     let pending = Buffer.alloc(0);

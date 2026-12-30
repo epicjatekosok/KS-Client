@@ -1,5 +1,5 @@
 'use strict';
-// KS Beta 1.0.81 regression: independent FPS controls, external status
+// KS 1.1.0 regression: independent FPS controls, external status
 // always clears, CEF fullscreen native command exists and Settings translations.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -10,7 +10,8 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const ui=read('electron-app/overlay/overlay.js');
 const pacer=read('electron-app/overlay/frame_pacer.js');
 const workflow=read('.github/workflows/windows-build.yml');
-assert(ui.includes("const CLIENT_VERSION='1.0.81'"));
+const releaseVersion=JSON.parse(read('electron-app/package.json')).version;
+assert(ui.includes("const CLIENT_VERSION='"+releaseVersion+"'"));
 {
   const source=read('electron-app/main.cjs');
   const startup=source.slice(source.indexOf('if (active.uncapFps) {'),source.indexOf('let verifiedBackends='));
@@ -46,7 +47,7 @@ assert(ui.includes('Object.entries(languageNames).map'));
 assert(!read('installer/main_windows.go').includes('extraLocales'));
 assert(!read('uninstaller/main_windows.go').includes('extraLocales'));
 assert(workflow.includes('node tests/test_beta_114.cjs'));
-console.log('PASS Beta 1.0.81: fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
+console.log('PASS '+releaseVersion+': fixed FPS caps, Settings GPU work, CEF fullscreen, Discord timer and 8 additional Settings languages');
 
 // Simulate a 180 Hz browser clock, including timeout wakeups, cancellation and menu transitions.
 let now=0,next=0,clockReadCost=0;
@@ -330,6 +331,25 @@ assert.equal(draws,61,'reusing the same callback must not cost any match frames'
 win.cancelAnimationFrame(pending);
 p.setPreviewCoverage(false,false);
 
+// Preview code can queue the next callback before it clears its canvas.
+testDocument.pointerLockElement=null;
+listeners.pointerlockchange();
+p.setPreviewCoverage(true,true);
+let queuedDraws=0;
+function queueThenClear(){
+  queuedDraws++;
+  pending=win.requestAnimationFrame(queueThenClear);
+  p.previewCleared(preview);
+}
+pending=win.requestAnimationFrame(queueThenClear);
+advance(4,180);
+assert.equal(queuedDraws,1);
+p.setPreviewCoverage(false,false);
+advance(4,180);
+assert.equal(queuedDraws,5);
+win.cancelAnimationFrame(pending);
+testDocument.pointerLockElement=canvas;
+listeners.pointerlockchange();
 // Resolve an asynchronous clock reply after cancelling, changing the
 // limit or reaching the timeout. Each request must run at most once.
 const replies=[];

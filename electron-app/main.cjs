@@ -1,5 +1,5 @@
 'use strict';
-// KS Client Beta 1.0.81: real Electron host. No WebView2 dependency.
+// KS Client 1.1.14: real Electron host. No WebView2 dependency.
 const { app, BrowserWindow, ipcMain, screen, dialog, session, shell } = require('electron');
 const {execFile,spawn}=require('node:child_process');
 const fs = require('node:fs');
@@ -12,21 +12,23 @@ if (probeArg) {
   graphicsHost.runProbe(app,BrowserWindow,probeArg.slice('--ks-probe-angle='.length));
   return;
 }
-const APP_VERSION = 'Beta 1.0.81';
+const APP_VERSION = '1.1.14';
 const GAME = 'https://kirka.io/';
 const STATS = 'https://kirka-stats.lovable.app/';
 const CLANS = 'https://kirka-clan-tracker-notpro9.lovable.app/';
 const ALLOWED = new Set(['kirka.io','www.kirka.io','kirka-stats.lovable.app','kirka-clan-tracker-notpro9.lovable.app']);
 const GAME_HOSTS = new Set(['kirka.io','www.kirka.io']);
 const legacyWindows=fs.existsSync(path.join(__dirname,'windows7-legacy'));
-const ROOT = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppData','Local'), legacyWindows?'KSClientWindows7':'KSClient');
+const windowsHost=process.platform==='win32';
+const ROOT = !windowsHost ? path.join(app.getPath('appData'),'KSClient') : path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'AppData','Local'), legacyWindows?'KSClientWindows7':'KSClient');
 const PROFILE = path.join(ROOT,'ElectronProfile');
 const PREFS_FILE = path.join(ROOT, 'browser-settings.json');
 const UPDATE_PREFS_FILE = path.join(ROOT, 'updater-preferences.json');
-const LOG_FILE = path.join(ROOT, 'electron-1.0.81.log');
+const LOG_FILE = path.join(ROOT, 'electron-1.1.14.log');
 fs.mkdirSync(ROOT,{recursive:true});
 fs.mkdirSync(PROFILE,{recursive:true});
 app.setPath('userData', PROFILE);
+if(process.platform==='win32')app.setAppUserModelId('KSClient.Desktop');
 const localeDirectory = path.join(__dirname,'locales');
 const bundledLocales = Object.fromEntries(fs.readdirSync(localeDirectory)
   .filter(file=>/^[a-z]{2}\.json$/.test(file))
@@ -36,10 +38,16 @@ for(const file of ['workshop-locales.json','stats-locales.json','effects-locales
   for(const [code,messages] of Object.entries(catalog))Object.assign(bundledLocales[code],messages);
 }
 const noTextureWebP = fs.readFileSync(path.join(__dirname,'assets','no-texture.webp')).toString('base64');
-const noTextureJS = 'window.__KS_NO_TEXTURE_ASSET__=' + JSON.stringify({textureUrl:'data:image/webp;base64,'+noTextureWebP}) + ';\n' +
+const noTexturePNG = fs.readFileSync(path.join(__dirname,'assets','kirkacolor.png')).toString('base64');
+const noTextureJS = 'window.__KS_NO_TEXTURE_ASSET__=' + JSON.stringify({textureUrl:'data:image/png;base64,'+noTexturePNG,legacyUrl:'data:image/webp;base64,'+noTextureWebP}) + ';\n' +
   fs.readFileSync(path.join(__dirname,'overlay','no_texture.js'),'utf8') +
   '\ndelete window.__KS_NO_TEXTURE_ASSET__;\n';
-const overlayJS = (legacyWindows?'window.__KS_LEGACY_WINDOWS__=true;\n':'')+'window.__KS_LOCALES__=' + JSON.stringify(bundledLocales) + ';\n' + noTextureJS +
+const effectSwatches=JSON.parse(fs.readFileSync(path.join(__dirname,'assets','effect-swatches.json'),'utf8'));
+const overlayJS = 'window.__KS_SWATCHES__='+JSON.stringify(effectSwatches)+';\n'+ (legacyWindows?'window.__KS_LEGACY_WINDOWS__=true;\n':'')+'window.__KS_LOCALES__=' + JSON.stringify(bundledLocales) + ';\n' + noTextureJS +
+  fs.readFileSync(path.join(__dirname,'overlay','model_import.js'),'utf8')+'\n;\n'+
+  'window.__KS_SKIN_LOGO__="data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'assets','ks-weapon-logo.png')).toString('base64')+'";\n'+
+  fs.readFileSync(path.join(__dirname,'overlay','skin_wrap.js'),'utf8')+'\n;\n'+
+  fs.readFileSync(path.join(__dirname,'overlay','creative_studio.js'),'utf8')+'\n;\n'+
   fs.readFileSync(path.join(__dirname,'overlay','overlay.js'),'utf8');
 const nativeLoginGateJS = fs.readFileSync(path.join(__dirname,'overlay','native_login_gate.js'),'utf8');
 const frameJS = fs.readFileSync(path.join(__dirname,'overlay','frame_pacer.js'),'utf8');
@@ -110,7 +118,9 @@ const workshopJS=['analytics.js','workshop.js'].map(file=>fs.readFileSync(path.j
 const damageDigits=JSON.parse(fs.readFileSync(path.join(__dirname,'assets','damage-digits.json'),'utf8'));
 const damageArtJS='if(location.protocol==="https:"&&["kirka.io","www.kirka.io"].includes(location.hostname)&&!window.__KS_DAMAGE_ART__){window.__KS_DAMAGE_DIGITS__='+JSON.stringify(damageDigits)+';\n'+
   fs.readFileSync(path.join(__dirname,'overlay','damage_art.js'),'utf8')+'\n}';
-const integrationBootJS=[fs.readFileSync(path.join(__dirname,'overlay','integration_bootstrap.js'),'utf8'),damageArtJS,
+const integrationBootJS=[fs.readFileSync(path.join(__dirname,'overlay','spatial_aa.js'),'utf8'),
+  fs.readFileSync(path.join(__dirname,'overlay','temporal_aa.js'),'utf8'),
+  fs.readFileSync(path.join(__dirname,'overlay','integration_bootstrap.js'),'utf8'),damageArtJS,
   fs.readFileSync(path.join(__dirname,'overlay','combat_graphics.js'),'utf8')].join('\n;\n');
 const integrationCoreJS=fs.readFileSync(path.join(__dirname,'overlay','integration_core.js'),'utf8');
 const gameRuntimeJS=fs.readFileSync(path.join(__dirname,'overlay','game_runtime.js'),'utf8');
@@ -153,8 +163,8 @@ function openKSDiscord(){
 }
 function normPrefs(o) {
   if (!o || typeof o !== 'object') o={};
-  return {gpu:o.gpu==='disabled'?'disabled':'enabled',angle:Object.hasOwn(graphicsHost.backends,o.angle)?o.angle:'default',
-    adapter:graphicsHost.adapterKey(o.adapter),devTools:o.devTools===true,contextMenu:o.contextMenu===true,uncapFps:o.uncapFps===true,
+  return {gpu:o.gpu==='disabled'?'disabled':'enabled',angle:windowsHost&&Object.hasOwn(graphicsHost.backends,o.angle)?o.angle:'default',
+    adapter:windowsHost?graphicsHost.adapterKey(o.adapter):'default',devTools:o.devTools===true,contextMenu:o.contextMenu===true,uncapFps:o.uncapFps===true,
     fullscreenOnStartup:o.fullscreenOnStartup!==false};
 }
 function loadPrefs(){ try{return normPrefs(JSON.parse(fs.readFileSync(PREFS_FILE,'utf8')))}catch(_){return {...DEFAULT_PREFS}} }
@@ -178,14 +188,14 @@ function readUpdatePreferences(){
     const raw=JSON.parse(fs.readFileSync(UPDATE_PREFS_FILE,'utf8'));
     if(!raw || typeof raw!=='object')throw Error('Invalid updater preferences');
     return {automatic:raw.automatic!==false,autoDownload:raw.autoDownload!==false,autoInstall:raw.autoInstall!==false,prioritizeMatchInput:raw.prioritizeMatchInput!==false,
-      channel:['alpha','beta','stable'].includes(raw.channel)?raw.channel:'beta'};
-  }catch(_){return {automatic:true,autoDownload:true,autoInstall:true,prioritizeMatchInput:true,channel:'beta'};}
+      channel:'stable'};
+  }catch(_){return {automatic:true,autoDownload:true,autoInstall:true,prioritizeMatchInput:true,channel:'stable'};}
 }
 let nativeUpdatePreferences=readUpdatePreferences();
 function saveUpdatePreferences(raw){
   const previous=nativeUpdatePreferences;
   nativeUpdatePreferences={automatic:raw.automatic===true,autoDownload:raw.autoDownload===true,autoInstall:raw.autoInstall!==false,prioritizeMatchInput:raw.prioritizeMatchInput!==false,
-    channel:['alpha','beta','stable'].includes(raw.channel)?raw.channel:'beta'};
+    channel:'stable'};
   const changed=['automatic','autoDownload','autoInstall','channel','prioritizeMatchInput']
     .some(key=>previous[key]!==nativeUpdatePreferences[key]);
   if(changed)prefetch.clear();
@@ -201,19 +211,26 @@ let updateCheckInProgress=false, deferredAutoCheck=false;
 function updaterPath(){
   return path.resolve(__dirname,'..','..','..','..','KS-Client.exe');
 }
+const languageFile=path.join(ROOT,'ui-language.txt');
+let selectedLanguage='';
+try{selectedLanguage=fs.readFileSync(languageFile,'utf8').trim();}catch{}
+const splashLanguage=()=>selectedLanguage||app.getLocale().split('-')[0];
 function updateSplashStatus(status){
   if(!splash||splash.isDestroyed())return;
-  const label=status.state==='checking'?'CHECKING UPDATES…':
+  let label=status.state==='checking'?'CHECKING UPDATES…':
     status.state==='available'?'UPDATE '+String(status.version||'')+' AVAILABLE':
     status.state==='downloading'?'DOWNLOADING VERIFIED UPDATE…':
     status.state==='installing'?'INSTALLING VERIFIED UPDATE…':
     status.state==='current'?'CLIENT UP TO DATE':'LOADING KS CLIENT';
+  const locale=splashLanguage();
+  const catalog=bundledLocales[locale];
+  if(catalog)label=status.state==='available'?(catalog['Update available']||'Update available')+' '+String(status.version||''):catalog[label]||label;
   splash.webContents.executeJavaScript(`document.getElementById('startup-update-status')?.replaceChildren(document.createTextNode(${JSON.stringify(label)}));`,true).catch(()=>{});
 }
 function emitUpdateStatus(payload){
   if(!payload || typeof payload!=='object'||Array.isArray(payload))return;
   const safe={state:String(payload.state||'error').slice(0,40),
-      current:String(payload.current||'1.0.81').slice(0,40),
+      current:String(payload.current||'1.1.14').slice(0,40),
       version:String(payload.version||'').slice(0,40),
       channel:String(payload.channel||nativeUpdatePreferences.channel).slice(0,12),
       message:String(payload.message||'').slice(0,380),
@@ -262,7 +279,7 @@ function execUpdater(args,callback,onProgress){
 }
 let matchBusy=false, manualInstallPending=false, startupWorker=null;
 let automaticLookup=null;
-const startupUpdatesAllowed=()=>!legacyWindows&&!skipStartupUpdate&&!safeMode&&!switchToken;
+const startupUpdatesAllowed=()=>windowsHost&&!legacyWindows&&!skipStartupUpdate&&!safeMode&&!switchToken;
 function automaticDownloadEnabled(channel){
   const prefs=nativeUpdatePreferences;
   return startupUpdatesAllowed()&&prefs.automatic&&prefs.autoDownload&&prefs.channel===channel;
@@ -332,7 +349,7 @@ function resumeAutoCheck(){
     checkKSUpdate(nativeUpdatePreferences.channel,true,nativeUpdatePreferences.autoDownload);
 }
 function checkKSUpdate(channel,automatic,autoDownload){
-  if(legacyWindows)return;
+  if(legacyWindows||!windowsHost)return;
   if(updateCheckInProgress){emitUpdateStatus({state:'checking',message:'A GitHub release check is already in progress…'});return;}
   if(automatic && Date.now()-lastAutoUpdateCheck<24*60*60*1000)return;
   if(automatic && matchBusy && nativeUpdatePreferences.prioritizeMatchInput){deferredAutoCheck=true;return;}
@@ -353,7 +370,7 @@ function checkKSUpdate(channel,automatic,autoDownload){
   if(lookup)lookup.worker=worker;
 }
 async function installKSUpdate(channel,language){
-  if(legacyWindows||!win||manualInstallPending)return;
+  if(legacyWindows||!windowsHost||!win||manualInstallPending)return;
   manualInstallPending=true;
   refreshUpdateBlocking();
   const catalog=typeof language==='string' && Object.hasOwn(bundledLocales,language)?bundledLocales[language]:null;
@@ -407,7 +424,7 @@ function driverLimit(command) {
     });
   });
 }
-let driverDialog=false;
+let driverDialog=false,driverAtLaunch,driverChanged=false;
 async function configureDriverLimit(value){
   if(driverDialog || !(value===0 || driverTarget(value)))return;
   driverDialog=true;
@@ -418,9 +435,12 @@ async function configureDriverLimit(value){
       message:action+' for KSClientGame.exe?',detail:'Current KS profile: '+(before||'inherited')+'. This affects installed and portable KS Client copies. Restart the client after applying. The game and monitor can still run at lower rates.',
       buttons:['Cancel','Apply'],defaultId:0,cancelId:0});
     if(choice.response!==1)return;
+    if(driverAtLaunch===undefined)driverAtLaunch=before;
     await driverLimit(value);
     const after=Number(await driverLimit('read'));
     if(after!==value)throw Error('Driver readback differs from the requested limit.');
+    driverChanged=after!==driverAtLaunch;
+    browserConfig();
     await dialog.showMessageBox(win,{message:after?'NVIDIA profile confirmed: '+after+' FPS.':'Inherited NVIDIA frame policy restored.',detail:'Restart KS Client to use the new driver profile.'});
   }catch(error){if(win&&!win.isDestroyed())await dialog.showMessageBox(win,{type:'info',message:'NVIDIA frame limit unavailable',detail:error.message});}
   finally{driverDialog=false;}
@@ -474,7 +494,7 @@ try{
 }catch{}
 const presence=createPresence({
   config:require('./discord-application.json'),
-  ownerPath:ownershipPipe(path.resolve(PROFILE)),
+  ownerPath:windowsHost?ownershipPipe(path.resolve(PROFILE)):null,
   report:sendActivityStatus
 });
 function sendActivityStatus(){
@@ -541,9 +561,18 @@ function startSplash(startup=false){
       backgroundColor:'#0d1015',
       webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true,webSecurity:true}
     });
-    splash.setMenu(null);
+    if(process.platform!=='darwin')splash.setMenu(null);
     splash.webContents.setWindowOpenHandler(()=>({action:'deny'}));
-    splash.webContents.once('did-finish-load',()=>{if(lastNativeUpdateStatus)updateSplashStatus(lastNativeUpdateStatus);});
+    splash.webContents.once('did-finish-load',()=>{
+      if(!splash||splash.isDestroyed())return;
+      const language=splashLanguage(), text=bundledLocales[language];
+      if(text){
+        const labels=[text['KIRKA.IO GAME INTEGRATION'],text['Your settings and profiles stay safe']];
+        splash.webContents.executeJavaScript(`document.documentElement.lang=${JSON.stringify(language)};
+          ['.sub','.helper'].forEach((q,i)=>{const label=${JSON.stringify(labels)}[i];if(label)document.querySelector(q).textContent=label;});`,true).catch(()=>{});
+      }
+      updateSplashStatus(lastNativeUpdateStatus||{});
+    });
     splash.loadFile(path.join(__dirname,'assets','loading.html')).catch(e=>log('Splash asset: '+e.message));
     splash.showInactive();
   }
@@ -574,7 +603,7 @@ function jsCall(name,...args){
 }
 function browserConfig(status='') {
   jsCall('setBrowserConfig',desired,active,needsRestart(),status||startup.message,verifiedBackends,
-    adapters.map(({id,name,kind})=>({id,name,kind})));
+    adapters.map(({id,name,kind})=>({id,name,kind})),driverChanged);
 }
 function sendDisplay() {
   if(win&&!win.isDestroyed())jsCall('setDisplayInfo',graphicsHost.displayInfo(screen,win));
@@ -607,7 +636,7 @@ function createWindow(){
     autoHideMenuBar:true, show:!startupFullscreen, backgroundColor:'#090a0f', icon:path.join(__dirname,'assets','ks-logo.png'),
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,nodeIntegration:false,contextIsolation:true,
       webSecurity:true,devTools:true,backgroundThrottling:true,defaultFontFamily:{standard:'Segoe UI'}}});
-  win.setMenu(null);
+  if(process.platform!=='darwin')win.setMenu(null);
   const gameWindow=win;
   let firstShowTimer;
   function showStartupFullscreen(){
@@ -662,7 +691,7 @@ function createWindow(){
     if(switchProbe)return;
     if(!validURL(win.webContents.getURL()))return;
     // Frame pacer is also installed at document start by preload where possible.
-    // The overlay runs after the page DOM exists, retaining its 1.0.81 settings UI.
+    // The overlay runs after the page DOM exists, retaining its 1.1.14 settings UI.
     try{
       // Let Kirka's original email/password and OAuth buttons handle their
       // own events without any injected KS listeners or render hooks.
@@ -673,6 +702,10 @@ function createWindow(){
         const authenticated=await win.webContents.executeJavaScript(
           "(()=>{try{return !!localStorage.getItem('token')}catch(_){return false}})()",true);
         if(!authenticated){
+          // This screen deliberately has no KS scripts or menu budget. The
+          // guest button's infinite shine still bypasses the unlocked clock.
+          if(active.uncapFps)await win.webContents.insertCSS(
+            '.guest-login-btn.shiny,.guest-login-btn.shiny::before,.guest-login-btn.shiny::after{animation:none!important}');
           log('Kirka sign-in: running original game login UI without KS injections');
           gameDisplay.select('native');
           closeSplash();
@@ -869,6 +902,14 @@ function receiveMessage(event, raw){
   const basic=new Set(['stats','clan','game','fullscreen','crash-status','diagnostics-poll','update-check','update-install','update-open-release','discord-community','auth-help','open-license']);
   if(!validURL(source,true)&&!basic.has(raw.type))return;
   switch(raw.type){
+    case 'appearance-language':{
+      const language=raw.language;
+      if(typeof language==='string'&&language!==selectedLanguage&&(language==='en'||Object.hasOwn(bundledLocales,language))){
+        selectedLanguage=language;
+        try{fs.writeFileSync(languageFile,language,'utf8');}catch{log('Could not store startup language');}
+      }
+      break;
+    }
     case 'open-license':
       void require('./license-viewer.cjs').open(win).catch(error=>{
         dialog.showErrorBox('KS Client License',error.message);
@@ -880,7 +921,8 @@ function receiveMessage(event, raw){
       break;
     case 'clan':navigate(CLANS);break;
     case 'game':navigate(GAME);break;
-    case 'update-open-release':void shell.openExternal('https://github.com/epicjatekosok/KS-Client-Updates/releases').catch(e=>log('Public release page: '+e.message));break;
+    case 'update-open-release':void shell.openExternal('https://github.com/epicjatekosok/KS-Client-Updates/releases'+
+      (windowsHost?'':'/tag/v'+APP_VERSION)).catch(e=>log('Public release page: '+e.message));break;
     case 'discord-community':openKSDiscord();break;
     case 'discord-activity-info':sendActivityStatus();break;
     case 'discord-activity-save':void saveActivity(raw);break;
@@ -898,21 +940,22 @@ function receiveMessage(event, raw){
       }).catch(e=>browserConfig('Backend check failed: '+e.message)).finally(()=>{probeRunning=false;});
       break;
     }
-    case 'game-resolution':gameDisplay.select(String(raw.preset||'native'));break;
+    case 'game-resolution':gameDisplay.select(String(raw.preset||'native'),raw.supersampling??100);break;
     case 'menu-resolution':setWindowSize(String(raw.preset||'native'));break;
     case 'engine-switch':switchEngine(raw.engine);break;
     case 'engine-info':jsCall('setEngineInfo','Electron');break;
     case 'match-activity':if(typeof raw.playing==='boolean')setMatchBusy(raw.playing || /^\/games(?:\/|$)/.test(new URL(source).pathname));break;
     case 'update-config': {
+      if(!windowsHost)break;
       saveUpdatePreferences(raw);
       if(lastNativeUpdateStatus)emitUpdateStatus(lastNativeUpdateStatus);
       else if(!updateCheckInProgress && startupUpdatesAllowed() && nativeUpdatePreferences.automatic && lastAutoUpdateCheck===0)
         checkKSUpdate(nativeUpdatePreferences.channel,true,nativeUpdatePreferences.autoDownload);
       break;
     }
-    case 'update-check':checkKSUpdate(['alpha','beta','stable'].includes(raw.channel)?raw.channel:'beta',raw.automatic===true,raw.autoDownload===true);break;
-    case 'update-install':void installKSUpdate(['alpha','beta','stable'].includes(raw.channel)?raw.channel:'beta',raw.language);break;
-    case 'nvidia-frame-limit':void configureDriverLimit(raw.fps);break;
+    case 'update-check':checkKSUpdate('stable',raw.automatic===true,raw.autoDownload===true);break;
+    case 'update-install':void installKSUpdate('stable',raw.language);break;
+    case 'nvidia-frame-limit':if(windowsHost)void configureDriverLimit(raw.fps);break;
     case 'frame-policy':{
       const above=raw.enabled===true && raw.aboveRefresh===true;
       if(typeof raw.enabled!=='boolean'||(raw.enabled===fixedTarget && above===aboveRefresh))break;
@@ -994,10 +1037,9 @@ function receiveMessage(event, raw){
       break;
     }
     case 'resource-folder':{
-      const folder=SWAPPER.folder();
-      shell.openPath(path.dirname(folder)).then(error=>{
+      Promise.resolve().then(()=>shell.openPath(SWAPPER.folder())).then(error=>{
         if(error)jsCall('setWorkshopStatus','Could not open swapper folder: '+error);
-      });
+      }).catch(()=>jsCall('setWorkshopStatus','Could not open swapper folder.'));
       break;
     }
     case 'resource-scan':{
@@ -1088,11 +1130,140 @@ ipcMain.on('ks:early-pacer',(event)=>{
   const source=event.senderFrame?.url||'';
   event.returnValue=(win && event.sender===win.webContents && validURL(source,true))?frameJS:'';
 });
+// The experimental desktop packages start Electron directly. Present the
+// same bundled terms as the Windows launcher before contacting the game.
+let readingTerms=false;
+async function desktopConsent(){
+  const terms=require('./licensing.json');
+  const file=path.join(ROOT,'accepted-license.json');
+  const viewer=require('./license-viewer.cjs');
+  const [text]=await viewer.loadDocuments();
+  const sha256=crypto.createHash('sha256').update(text).digest('hex');
+  try{
+    const old=JSON.parse(fs.readFileSync(file,'utf8'));
+    if(old.version===terms.version&&old.sha256===sha256)return true;
+  }catch{}
+  const hu=app.getLocale().startsWith('hu');
+  readingTerms=true;
+  try{
+    while(true){
+      const answer=await dialog.showMessageBox({
+        type:'question',title:'KS Client '+APP_VERSION,
+        message:hu?'Elfogadod a KS Client licencfeltételeit?':'Do you accept the KS Client license agreement?',
+        detail:hu?'Kísérleti kiadás. Az elfogadás csak erre a licencverzióra vonatkozik.':'Experimental build. Acceptance applies to this license version only.',
+        buttons:hu?['Feltételek megnyitása','Elfogadom','Kilépés']:['Read terms','Accept','Quit'],
+        defaultId:0,cancelId:2,noLink:true
+      });
+      if(answer.response===2)return false;
+      if(answer.response===1){
+        fs.writeFileSync(file,JSON.stringify({version:terms.version,sha256}),{mode:0o600});
+        return true;
+      }
+      await viewer.readBeforeLaunch();
+    }
+  }finally{readingTerms=false;}
+}
 app.whenReady().then(async()=>{
-  if(active.adapter==='default'&&!selfTest&&!switchProbe&&!safeMode&&!legacyWindows)
+  if(!windowsHost&&!selfTest&&!await desktopConsent()){app.quit();return;}
+  if(windowsHost&&active.adapter==='default'&&!selfTest&&!switchProbe&&!safeMode&&!legacyWindows)
     graphicsHost.listAdapters(updaterPath(),rows=>{adapters=rows;browserConfig();});
   if(selfTest){
-    if(legacyWindows){
+    if(!legacyWindows){
+      // Exercise the packaged preload, Settings and update platform gates
+      // against an in-memory page. This never loads the game or a user profile.
+      const probe=session.fromPartition('ks-offline-smoke');
+      probe.protocol.handle('https',()=>new Response('<!doctype html><main id="app"></main>',
+        {headers:{'Content-Type':'text/html'}}));
+      const test=new BrowserWindow({show:false,webPreferences:{session:probe,sandbox:true,
+        contextIsolation:true,nodeIntegration:false,preload:path.join(__dirname,'preload.cjs')}});
+      try{
+        await test.loadURL(GAME);
+        const fsrTest=process.argv.includes('--ks-fsr-test');
+        const renderTest=fsrTest||process.argv.includes('--ks-render-test');
+        if(renderTest){
+          // Run only against the isolated in-memory origin above.
+          await test.webContents.executeJavaScript(`history.replaceState(null,'','/games/local-check');
+          document.querySelector('#app').innerHTML='<div class="desktop-game-interface"><canvas id="game" width="160" height="96"></canvas></div>';
+          localStorage.setItem('ksclient.settings.alpha',
+            JSON.stringify({language:'en',qualityProfile:'Custom',qualityRevision:1,smoothGameEdges:true,
+              msaaSamples:4,fsrMode:${fsrTest?1.5:0},casEnabled:true,casStrength:35,temporalAA:true,textureFiltering:16,mipmapLODBias:0.25}))`);
+          await test.webContents.executeJavaScript(earlyGameJS);
+        }
+        await test.webContents.executeJavaScript(overlayJS);
+        if(renderTest){
+          await test.webContents.executeJavaScript(workshopJS);
+          const result=await test.webContents.executeJavaScript(`(async()=>{
+            const model=document.querySelector('#game');
+            const gl=model.getContext('webgl2',{alpha:false,antialias:false});
+            if(!gl)throw Error('WebGL 2 unavailable');
+            const program=gl.createProgram();
+            for(const [kind,source] of [[gl.VERTEX_SHADER,'uniform mat4 projection;uniform mat4 tile;void main(){gl_Position=projection*tile*vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,-1.,1.);}'],
+              [gl.FRAGMENT_SHADER,'precision highp float;out vec4 c;void main(){c=vec4(.25,.5,.75,1.);}']]){
+              const shader=gl.createShader(kind);
+              gl.shaderSource(shader,'#version 300 es\\n'+source);
+              gl.compileShader(shader);gl.attachShader(program,shader);
+            }
+            gl.linkProgram(program);
+            if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+            gl.useProgram(program);gl.bindVertexArray(gl.createVertexArray());gl.enable(gl.DEPTH_TEST);
+            gl.uniformMatrix4fv(gl.getUniformLocation(program,'projection'),false,
+              new Float32Array([1,0,0,0,0,1,0,0,0,0,-1.001,-1,0,0,-.05,0]));
+            const tile=gl.getUniformLocation(program,'tile');
+            for(let i=0;i<5;i++){
+              gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+              gl.uniformMatrix4fv(tile,false,new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]));
+              gl.drawArrays(gl.TRIANGLES,0,3);
+              gl.clear(gl.DEPTH_BUFFER_BIT);
+              await Promise.resolve();
+            }
+            const pixel=new Uint8Array(4);gl.readPixels(80,48,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+            const stats=__KS_RENDER_OBSERVER__.getStats();
+            const okPost=${fsrTest}?stats.spatialAA.fsr&&stats.spatialAA.inputWidth===107&&
+              stats.spatialAA.postWidth===160&&!stats.spatialAA.cas:stats.spatialAA.cas;
+            if(gl.getError()||!stats?.temporalAA.active||!okPost||!stats.spatialAA.samples||
+              !pixel.every((v,i)=>Math.abs(v-[64,128,191,255][i])<=2))
+              throw Error('Rendering mismatch '+pixel+' '+JSON.stringify(stats));
+            __KS_CLIENT__.open();
+            const root=document.querySelector('#ks-client-root').shadowRoot;
+            const click=key=>root.querySelector(key).click();
+            click('[data-group="Quick Settings"]');
+            click('[data-favorite="setting:fsrMode"]');
+            click('.ks-subtab[data-tab="Favorites"]');
+            click('[data-fav-go="setting:fsrMode"]');
+            if(!root.querySelector('[data-setting="fsrMode"]'))throw Error('FSR link');
+            click('[data-group="Graphics"]');
+            if(!root.querySelector('[data-smart="test"]'))throw Error('Optimizer');
+            if(!root.querySelector('[data-setting="mipmapLODBias"]')||root.querySelector('[data-setting="smaaEnabled"]'))
+              throw Error('Graphics controls');
+            click('[data-group="Workshop"]');click('[data-tab="Weapon Studio"]');
+            if(!root.querySelector('#ks-wk-target'))throw Error('Weapon Studio');
+            click('[data-group="Effects"]');click('[data-tab="Player colors"]');
+            if(!root.querySelector('[data-player-model]'))throw Error('Player preview');
+            click('[data-tab="Bullet Trail"]');
+            if(!root.querySelector('#ks-material-preview'))throw Error('Effect preview');
+            return {samples:stats.spatialAA.samples,fsr:stats.spatialAA.fsr,cas:stats.spatialAA.cas,taa:true,pixel:[...pixel]};
+          })()`);
+          log('Desktop renderer PASS '+JSON.stringify(result));
+        }
+        const info=await test.webContents.executeJavaScript(`(async()=>{
+          if(typeof require!=='undefined'||!window.__KS_CLIENT__)throw Error('Settings sandbox');
+          window.__KS_CLIENT__.open();
+          const root=document.querySelector('#ks-client-root').shadowRoot;
+          if(!root.querySelector('[data-group="Quick Settings"]'))throw Error('Missing quick settings');
+          root.querySelector('[data-group="Updates"]').click();
+          const native=!!root.querySelector('[data-action="update-check"]');
+          if(!root.querySelector('[data-action="update-open-release"]'))throw Error('Release link missing');
+          root.querySelector('[data-tab="Version History"]').click();
+          return [window.__KS_RUNTIME__?.clientVersion,window.__KS_RUNTIME__?.platform,native,
+            root.querySelector('.ks-release summary')?.textContent];
+        })()`);
+        if(info[0]!==APP_VERSION||info[1]!==process.platform||info[2]!==windowsHost||
+           info[3]!=='KS Client '+APP_VERSION)throw Error('Platform/version mismatch: '+JSON.stringify(info));
+        const docs=await require('./license-viewer.cjs').loadDocuments();
+        if(docs.some(x=>x.length<100))throw Error('Missing license files');
+        log('Packaged desktop smoke PASS '+JSON.stringify(info)+' '+process.arch);
+      }finally{test.destroy();probe.protocol.unhandle('https');}
+    }else{
       if(!process.versions.electron.startsWith('22.'))throw Error('Legacy setup requires Electron 22');
       SWAPPER.install(log);
       const fixtureSession=session.fromPartition('ks-win7-startup-test');
@@ -1171,4 +1342,4 @@ app.on('will-quit',event=>{
     void cleanup.then(()=>app.quit());
   }
 });
-app.on('window-all-closed',()=>app.quit());
+app.on('window-all-closed',()=>{if(!readingTerms&&!selfTest)app.quit();});

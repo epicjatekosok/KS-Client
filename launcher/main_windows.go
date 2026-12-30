@@ -1,6 +1,6 @@
 //go:build windows
 
-// KS Client Beta 1.0.81: engine-neutral Windows launcher.
+// KS Client 1.1.14: engine-neutral Windows launcher.
 // A switch is committed only after the newly started native host acknowledges
 // its own readiness. A transient game page/network failure is not engine failure.
 package main
@@ -19,8 +19,8 @@ import (
  "time"
 )
 
-const version = "1.0.81"
-const releaseTrack = "beta" // Release lifecycle: alpha -> beta -> stable.
+const version = "1.1.14"
+const releaseTrack = "stable" // Release lifecycle: alpha -> beta -> stable.
 const switchTimeout = 45 * time.Second
 
 func message(title, body string, _ uintptr) { ksui.Alert(title, body) }
@@ -108,6 +108,10 @@ func awaitEngineSwitch(cmd *exec.Cmd,engine,token string)error{
  }
 }
 func main(){
+ if len(os.Args)==4 && os.Args[1]=="--ks-pin-taskbar" {
+  pinTaskbar(os.Args[2]=="hu",os.Args[3]=="start")
+  return
+ }
  if len(os.Args)==2 && os.Args[1]=="--ks-list-gpus" {
   printGraphicsAdapters()
   return
@@ -123,6 +127,7 @@ func main(){
  accepted,err:=terms.EnsureAccepted(dataDir())
  if err!=nil{message("KS Client License",err.Error(),0);return}
  if !accepted{return}
+ cleanupInstalledUpdates()
  engine:=chosenEngine()
  token:=""
  explicitEngine:=false
@@ -188,7 +193,7 @@ func main(){
    appendLog("Switch failure: "+err.Error())
    reportSwitchFailure(token,err.Error())
    if explicitEngine && !probe {
-    message("KS Client - Engine Launch Error",err.Error()+"\nCheck %LOCALAPPDATA%\\KSClient\\launcher-1.0.81.log",0)
+    message("KS Client - Engine Launch Error",err.Error()+"\nCheck %LOCALAPPDATA%\\KSClient\\launcher-1.1.14.log",0)
    }
   }
   return

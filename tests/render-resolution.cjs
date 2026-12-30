@@ -40,10 +40,10 @@ app.whenReady().then(async()=>{
   await wc.executeJavaScript('resize()');
   await sleep(350);
   assert.equal(await wc.executeJavaScript('extraResizes'),0,'cleared an already restored native buffer');
-  for(const [preset,density] of [['1080',1],['1440',0.75],['2160',1],['900',1],['540',1],['720',1],['native',1]]){
+  for(const [preset,density] of [['1080',1],['1440',0.75],['2160',1],['900',1],['540',1],['720',1],['ss125',1],['ss150',0.75],['ss175',1],['ss200',0.75],['native',1]]){
     await wc.executeJavaScript('density='+density+';resize()');
     display.select(preset);
-    const height=preset==='native'?540:Number(preset);
+    const height=({native:540,ss125:675,ss150:810,ss175:945,ss200:1080})[preset]??Number(preset);
     const samples=[];
     let dimensions;
     for(let i=0;i<90;i++){
@@ -67,6 +67,16 @@ app.whenReady().then(async()=>{
       await display.bufferReady();
     }
     sizes.push(preset+' '+dimensions.join('x'));
+  }
+  for(const [base,percent,h] of [['720',125,900],['1080',150,1620],['1080',200,2160],['native',175,945],['native',100,540]]){
+    display.select(base,percent);
+    for(let i=0;i<50;i++){
+      if(await wc.executeJavaScript('gl.drawingBufferHeight')===h)break;
+      await sleep(100);
+    }
+    assert.deepEqual(await wc.executeJavaScript('[gl.drawingBufferWidth,gl.drawingBufferHeight]'),[Math.round(h*16/9),h]);
+    assert.equal(await wc.executeJavaScript('document.documentElement.hasAttribute("data-ks-supersampling")'),percent>100);
+    sizes.push(base+' @ '+percent+'% → '+h);
   }
   // Measure the panels in actual window coordinates through device emulation.
   await wc.executeJavaScript(`window.__KS_NATIVE__={post(){}};

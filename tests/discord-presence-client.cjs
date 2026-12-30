@@ -113,7 +113,8 @@ async function run() {
   await waitFor('Default-on presence did not publish', () => activities.length === 1);
   assert.deepEqual(activities[0], {
     type: 0, name: 'KS Client', timestamps: { start: Math.floor(performance.timeOrigin) },
-    assets: { large_image: config.largeImage }
+    assets: { large_image: config.largeImage },
+    buttons: config.buttons
   });
 
   await Promise.all([new Promise(resolve => contents.once('did-finish-load', resolve)), contents.reload()]);

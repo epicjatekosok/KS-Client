@@ -17,6 +17,7 @@
     body:'Karakterkinézet',weapon:'Fegyverkinézet',description:'Leírás',Inventory:'Felszerelés',
     rarity:'Ritkaság',type:'Típus',amount:'Darabszám',average:'Átlagár',inventory:'Nyilvántartott darabszám',
     min:'Korábbi minimum',max:'Korábbi maximum',trend:'Árváltozás (%)',position:'Helyezés',rating:'Értékelés',
+    kdr:'KDR (közzétett)',totalKD:'K/D (összes ölés és halál)',rankedRating:'Rangsorolt értékelés',
     'Win rate (%)':'Győzelmi arány (%)','Estimated inventory value':'Becsült felszerelésérték',
     'Priced entries':'Beárazott tételek','Item value':'Tétel összértéke','Filter inventory':'Leltár szűrése','Equipped skins':'Felszerelt skinek','Loading inventory':'Leltár betöltése','Published rooms':'Nyilvános szobák','Total players':'Összes játékos',
     'Reported subtotal':'Elérhető régiók részösszege',region:'Régió',count:'Játékosok',map:'Pálya',mode:'Játékmód',
@@ -28,6 +29,7 @@
     'Account':'Fiók','Progression':'Előrehaladás','Performance':'Teljesítmény','Other details':'További adatok'
   };
   const english={shortId:'Player ID',createdAt:'Created',membersCount:'Members',monthScores:'Monthly score',allScores:'Lifetime score',
+    kdr:'KDR (published)',totalKD:'K/D (total kills and deaths)',rankedRating:'Ranked rating',
     currentClanWarPosition:'Clan war position',lastSeen:'Last observed activity',totalXp:'Total XP',xpSinceLastLevel:'XP this level',
     xpUntilNextLevel:'XP until next level',body:'Body skin',weapon:'Weapon skin',inventory:'Recorded supply',min:'Historical low',
     max:'Historical high',trend:'Price change (%)',klo1V1:'1v1 KLO',kloRanked:'Ranked KLO',kloPOINT2V2:'2v2 Point KLO',kloSAD:'S&D KLO',klo:'KLO'};
@@ -464,11 +466,14 @@
       const ratio=(a,b,f=1)=>a!=null&&b>0?a/b*f:null;
       const {id,name,shortId,banReported,...details}=d;if(banReported)main.append(el('strong',t('Banned')));
       const values={...details,clan:d.clan?btn(d.clan,()=>go('clan',d.clan)):null,
-        'K/D':ratio(d.kills,d.deaths),'Win rate (%)':ratio(d.wins,d.games,100)};
+        'Win rate (%)':ratio(d.wins,d.games,100)};
+      // Overall kills may include bots. Never present their ratio as Kirka's KDR.
+      if(values.kdr==null){delete values.kdr;values.totalKD=ratio(d.kills,d.deaths);}
+      if(values.rankedRating==null)delete values.rankedRating;
       const groups={
         Account:['clan','createdAt','bio','coins','diamonds'],
-        Performance:['games','wins','kills','deaths','headshots','scores','K/D','Win rate (%)'],
-        Progression:['level','totalXp','xpSinceLastLevel','xpUntilNextLevel','rank','klo','klo1V1','kloRanked','kloPOINT2V2','kloSAD'],
+        Performance:['games','wins','kills','deaths','headshots','scores','kdr','totalKD','Win rate (%)'],
+        Progression:['level','totalXp','xpSinceLastLevel','xpUntilNextLevel','rank','rankedRating','klo','klo1V1','kloRanked','kloPOINT2V2','kloSAD'],
         'Equipped skins':['body','weapon']
       };
       for(const [label,keys] of Object.entries(groups)){
@@ -618,6 +623,10 @@
   }
   for(const ev of ['click','keydown'])document.addEventListener(ev,selectRank);
   const skinKey=value=>String(value??'').trim().normalize('NFKC').toLowerCase();
+  const auctionRoute=()=>/^\/(?:hub\/)?auctions(?:\/|$)/i.test(location.pathname);
+  const auctionCards='.auctions .lots > .lot,.auctions > .detail > .d-stage';
+  const auctionNames='.auctions .lot > .lot-name,.auctions > .detail > .d-name';
+  const auctionImages='.auctions .lot > .lot-img,.auctions .d-stage > .d-img';
   const skinCards=[
     ':is(.inventory,.trade-window,.trade) :is(.item-card,.inv-item,.inventory-item,.offer-item,.skin-card,.spray-card,.spray-item,[data-spray-name],.subject,.item)',
     ':is(.store,.shop,.market,.marketplace) :is(.skin-card,.item-card,.product-card,.market-card,.listing,.spray-card,.spray-item,[data-spray-name],[data-skin-name],.subject)',
@@ -631,6 +640,16 @@
   const shortcuts=el('div');shortcuts.id='ks-public-shortcuts';
   const actions=el('div');actions.className='ks-public-actions';
   const shortcutStyle=el('style',`
+    [data-ks-profile-anchor]{anchor-name:--ks-profile-id}
+    #ks-profile-stats{position:absolute;position-anchor:--ks-profile-id;position-visibility:anchors-visible;
+      left:calc(anchor(right) + .25rem);top:anchor(center);transform:translateY(-50%);
+      width:1.55rem;height:1.55rem;display:grid;place-items:center;pointer-events:auto;
+      background:var(--ks-visual-accent,#ffad00)!important;color:var(--ks-visual-accent-contrast,#110d08)!important;
+      border:1px solid var(--ks-visual-accent-top,#ffbd21);box-shadow:0 1px 5px #0006;
+      border-radius:50%;margin:0;padding:0;cursor:pointer;z-index:1}
+    #ks-profile-stats svg{height:1.05rem;width:1.05rem;pointer-events:none}
+    #ks-profile-stats svg path{stroke:var(--ks-visual-accent-contrast,#110d08)!important;fill:none!important}
+    #ks-profile-stats:is(:hover,:focus-visible){outline:2px solid var(--ks-visual-text,#fff)}
     #ks-public-shortcuts{position:fixed;right:12px;bottom:12px;left:12px;z-index:2147483644;
       display:flex;justify-content:flex-end;align-items:flex-end;gap:8px;pointer-events:none}
     #ks-public-shortcuts[hidden],#ks-public-card-actions[hidden],#ks-public-card-actions button[hidden]{display:none}
@@ -640,28 +659,54 @@
       border-radius:var(--ks-visual-radius,11px);box-shadow:0 4px 14px #0007;padding:8px 13px;cursor:pointer}
     :is(#ks-public-shortcuts,#ks-public-card-actions) button:is(:hover,:focus-visible){
       border-color:var(--ks-visual-accent,#ffa951);outline:1px solid var(--ks-visual-accent,#ffa951)}
+    #ks-public-shortcuts button[data-ks-public-action=profile]{
+      color:var(--ks-visual-accent-contrast,#110d08);background:var(--ks-visual-accent,#ff9600);padding:10px 16px}
     #ks-public-card-actions{position:fixed;inset:0;pointer-events:none;z-index:2147483643}
     #ks-public-card-actions button{position:fixed;position-visibility:anchors-visible;
       left:calc(anchor(left) + 5px);bottom:calc(anchor(bottom) + 5px);padding:3px 7px;
       color:var(--ks-visual-accent-contrast,#110d08);background:var(--ks-visual-accent,#ff9600);border-color:var(--ks-visual-accent,#ffbc26)}
     #ks-public-card-actions [data-ks-public-action=profile]{
       bottom:auto;top:calc(anchor(top) + 6px);left:calc(anchor(left) + 6px)}
+    #ks-public-card-actions button[data-trade-card]{
+      top:calc(anchor(top) + 4px);bottom:auto;left:auto;right:calc(anchor(right) + 4px);
+      padding:3px 5px}
     #ks-public-card-actions button svg{display:block;width:17px;height:17px}
+    /* Lots and the preview are positioned containers. Keep each button in
+       its own card so ticking prices don't relayout fixed anchors. */
+    .auctions button[data-auction-card]{
+      position:absolute;right:3px;top:50%;transform:translateY(-50%);z-index:2;
+      box-sizing:border-box;width:min(28px,12%);height:auto;aspect-ratio:1;cursor:pointer;
+      color:var(--ks-visual-accent-contrast,#110d08)!important;background:var(--ks-visual-accent,#ff9600)!important;
+      border:1px solid var(--ks-visual-accent,#ffbc26);box-shadow:0 2px 6px #0006;
+      padding:0;display:grid;place-items:center;border-radius:50%}
+    .auctions button[data-auction-card] svg{width:70%;height:auto;pointer-events:none}
+    .auctions button[data-auction-card]:is(:focus-visible,:hover){outline:2px solid var(--ks-visual-text,#fff)}
+    .auctions button[data-auction-card][hidden]{display:none}
   `);
   document.head.append(shortcutStyle);
   // Only watch modal visibility while there are floating buttons to hide.
   // A permanent html:has(...) rule invalidated unrelated server and store
   // buttons on every Vue mount, even when no card actions were present.
   const modalStyle=el('style',`
+    /* A private trade is itself a modal. Limit the exception to its
+       own cards and hide them as soon as another dialog opens. */
     html:has(:is(.vm--container,.modals-container):not([hidden],[style*="display: none"],[style*="display:none"])
-      :is(.vm--overlay,.vm--modal):not([hidden],[style*="display: none"],[style*="display:none"]),
-      dialog[open],[role="dialog"][aria-modal="true"]:not([hidden],[aria-hidden="true"],[style*="display: none"],[style*="display:none"]))
-      #ks-public-card-actions{display:none}
+      :is(.vm--overlay,.vm--modal):not([hidden],[aria-hidden="true"],[style*="display: none"],[style*="display:none"]),
+      .trade-overlay .trade-window,dialog[open],[role="dialog"][aria-modal="true"]:not([hidden],[aria-hidden="true"],[style*="display: none"],[style*="display:none"]))
+      :is(#ks-public-card-actions button:not([data-trade-card]),.auctions button[data-auction-card]) { display:none }
+    html:has(.vm--container:not([hidden],[style*="display: none"],[style*="display:none"]) .vm--modal:not([data-ks-trade-owner],[hidden],[aria-hidden="true"],[style*="display: none"],[style*="display:none"]),
+      dialog[open]:not([data-ks-trade-owner]),[role="dialog"][aria-modal="true"]:not([data-ks-trade-owner],[hidden],[aria-hidden="true"],[style*="display: none"],[style*="display:none"]))
+      #ks-public-card-actions button[data-trade-card] { display:none }
+    html:has(.trade-window :is(.confirm-overlay,.confirm-dialog,.trade-confirmation,.confirm-modal),
+      #view :is(.input .selected.open,.input .items.open,.input .items[style*="display: flex"],.multi-select.open,.multiselect.open,[aria-expanded="true"][role="combobox"],[role="listbox"]:not([hidden]))) #ks-public-card-actions {display:none}
   `);
-  new MutationObserver(()=>{
-    if(cardActions.childElementCount && !modalStyle.isConnected)document.head.append(modalStyle);
-    else if(!cardActions.childElementCount)modalStyle.remove();
-  }).observe(cardActions,{childList:true});
+  const auctionButtons=new Set();
+  function syncModalStyle(){
+    const needed=cardActions.childElementCount||auctionButtons.size;
+    if(needed && !modalStyle.isConnected)document.head.append(modalStyle);
+    else if(!needed)modalStyle.remove();
+  }
+  new MutationObserver(syncModalStyle).observe(cardActions,{childList:true});
   let pickedDetail=null,actionSignature='',anchorSerial=0;
   const attached=new Map();
   const itemVisibilityThreshold=0.99;
@@ -684,7 +729,9 @@
   });
   shortcuts.append(actions);document.body.append(shortcuts,cardActions);
   const lowMode=()=>document.documentElement.hasAttribute('data-ks-ultra-low');
-  const controlsVisible=()=>!document.hidden&&!lowMode()&&!inMatch()&&!document.documentElement.matches('[data-ks-settings-open],[data-ks-native-menu-open]');
+  // The Performance preset skips lobby-wide discovery. A mounted profile
+  // needs only its two player actions, even with custom cosmetics disabled.
+  const controlsVisible=()=>!document.hidden&&(!lowMode()||auctionRoute()||window.__KS_GAME_RUNTIME__?.scene==='profile')&&!inMatch()&&!document.documentElement.matches('[data-ks-settings-open],[data-ks-native-menu-open]');
   function visibleNode(node){
     return !!node?.getClientRects().length&&getComputedStyle(node).visibility==='visible';
   }
@@ -692,8 +739,17 @@
     return !!document.pointerLockElement||/^\/games(?:\/|$)/.test(location.pathname)||
       window.__KS_GAME_RUNTIME__?.scene==='match';
   }
+  let inlineProfile=null;
+  function clearInlineProfile(){
+    if(!inlineProfile)return;
+    inlineProfile.anchor.removeAttribute('data-ks-profile-anchor');
+    inlineProfile.button.remove();
+    inlineProfile=null;
+  }
   function setActionsVisibility(){
     shortcuts.hidden=cardActions.hidden=!host.hidden||!controlsVisible();
+    for(const button of auctionButtons)button.hidden=cardActions.hidden;
+    if(shortcuts.hidden)clearInlineProfile();
   }
   window.addEventListener('ks-stats-visibility',syncDiscovery);
   window.addEventListener('ks-settings-visibility',syncDiscovery);
@@ -731,6 +787,7 @@
   }
   let lobbyCheck=0;
   window.__KS_GAME_RUNTIME__?.on?.('refresh',()=>{if(Date.now()>lobbyCheck){lobbyCheck=Date.now()+3000;void lobbyLatency();}});
+  const modalProfile='#profile-modal-modal,.profile-modal-cont,.vm--modal .profile-cont,.vm--modal .profile-page';
   const profilePanels='.profile-cont,.profile-page,.card-profile,.player-profile,.profile-modal,.profile-holder';
   const clanPanels='.my-clan,.clan-profile,.clan-details';
   const profileIds='.friends .friend-id,.friends [data-friend-id],.member-shortid';
@@ -741,12 +798,14 @@
   function profileId(panel){
     const onPanel=readPublicId(panel.dataset.playerId||panel.dataset.shortId);
     if(onPanel)return onPanel;
-    for(const node of panel.querySelectorAll('.short-id,.shortid,.profile-id,.player-id,.profile-code,[data-player-id]')){
+    for(const node of panel.querySelectorAll('.card-profile .copy-cont .value,.short-id,.shortid,.profile-id,.player-id,.profile-code,[data-player-id],[data-short-id]')){
       if(!visibleNode(node))continue;
-      const direct=readPublicId(node.dataset.playerId||node.textContent);
+      const direct=readPublicId(node.dataset.playerId||node.dataset.shortId||node.textContent);
       const marked=readPublicId(node.textContent.match(/#[a-z\d]{6}(?![a-z\d])/i)?.[0]);
       if(direct||marked)return direct||marked;
     }
+    // Never use a background route or unrelated card while the modal loads.
+    if(panel.closest(modalProfile))return '';
     const visibleId=readPublicId(panel.textContent.match(/#[a-z\d]{6}(?![a-z\d])/i)?.[0]);
     const path=location.pathname.match(/^\/(?:profile|player)\/([a-z\d]{6})\/?$/i);
     return visibleId||readPublicId(path?.[1]);
@@ -759,6 +818,23 @@
       card.dataset.weaponType||card.dataset.skinType||card.querySelector('.weapon-type,.skin-type,.item-type')?.textContent||'';
     return {name:name?.trim(),type:type.trim()};
   }
+  // The selected item's name is a sibling of the stage. Anchor to the
+  // image area so a tall bid history cannot push the button off screen.
+  function auctionItem(card){
+    const lot=card.matches('.lot');
+    const container=lot?card:card.parentElement;
+    const name=container?.querySelector(lot?':scope > .lot-name':':scope > .d-name')?.textContent.trim();
+    const img=card.querySelector(lot?':scope > .lot-img':':scope > .d-img');
+    if(!name||!img)return null;
+    const type=Array.from(img.classList).find(s=>/^(?:AR-9|Bayonet|LAR|M60|MAC-10|Revolver|SCAR|Shark|Tomahawk|VITA|Weatie)$/i.test(s));
+    return {name,arg:JSON.stringify([name,type||(img.classList.length===1?'Character':'')])};
+  }
+  function updateAuctions(used){
+    for(const card of document.querySelectorAll(auctionCards)){
+      const item=auctionItem(card);
+      if(item)attachCardButton(card,'item',['skin',item.arg],t('Skin details')+' · '+item.name,used,true);
+    }
+  }
   function labelCardButton(record){
     if(record.button&&record.button.title!==record.label){
       record.button.title=record.label;
@@ -767,23 +843,64 @@
   }
   function showCardButton(card,record){
     if(record.button||!card.isConnected)return;
+    const button=btn('',event=>{
+      if(record.auction){
+        event.stopPropagation();
+        // A live lot can change before the batched observer runs.
+        if(!auctionRoute()||!controlsVisible()||!host.hidden||!visibleNode(card)||
+           record.button!==button||auctionItem(card)?.arg!==record.args[1]){schedule();return;}
+      }
+      open(...record.args);
+    });
+    if(record.auction){
+      button.dataset.auctionCard='';
+      // Auction cards live inside Kirka's theme cascade, unlike the market
+      // portal. Resolve the current palette even when Kirka restyles buttons.
+      button.style.setProperty('background','var(--ks-visual-accent,#ff9600)','important');
+      button.style.setProperty('color','var(--ks-visual-accent-contrast,#110d08)','important');
+      button.style.setProperty('border-color','var(--ks-visual-accent,#ff9600)','important');
+    }
+    button.dataset.ksPublicAction=record.action;
+    if(card.closest('.trade-window')&&card.matches('.inv-item,.offer-item')&&card.closest('.trade-overlay,.vm--modal,dialog,[role="dialog"]')){
+      button.dataset.tradeCard='';
+      // Teleported anchors must precede the fixed action layer.
+      if(cardActions.compareDocumentPosition(card)&Node.DOCUMENT_POSITION_FOLLOWING)document.body.append(cardActions);
+    }
+    if(record.action==='item')button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h16M6 17v-5m6 5V8m6 9V4"/></svg>';
+    else button.textContent='Kirka Stats';
+    record.button=button;
+    labelCardButton(record);
+    if(record.auction){
+      for(const path of button.querySelectorAll('svg,svg path')){
+        path.style.setProperty('stroke','var(--ks-visual-accent-contrast,#110d08)','important');
+        path.style.setProperty('fill','none','important');
+      }
+      button.hidden=cardActions.hidden;
+      button.onkeydown=event=>{
+        if(event.key==='Enter'||event.key===' ')event.stopPropagation();
+      };
+      auctionButtons.add(button);
+      syncModalStyle();
+      card.append(button);
+      return;
+    }
     const anchor='--ks-stat-'+(++anchorSerial);
     record.previous=card.style.getPropertyValue('anchor-name');
     record.priority=card.style.getPropertyPriority('anchor-name');
-    const button=btn('',()=>open(...record.args));
-    button.dataset.ksPublicAction=record.action;
-    if(record.action==='item')button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h16M6 17v-5m6 5V8m6 9V4"/></svg>';
-    else button.textContent='Kirka Stats';
     button.style.setProperty('position-anchor',anchor);
     record.anchorValue=record.previous&&record.previous!=='none'?record.previous+', '+anchor:anchor;
     card.style.setProperty('anchor-name',record.anchorValue,record.priority);
-    record.button=button;
-    labelCardButton(record);
     cardActions.append(button);
   }
   function hideCardButton(card,record){
     if(!record.button)return;
     record.button.remove();
+    if(record.auction){
+      auctionButtons.delete(record.button);
+      record.button=null;
+      syncModalStyle();
+      return;
+    }
     record.button=null;
     if(card.style.getPropertyValue('anchor-name')!==record.anchorValue)return;
     if(record.previous)card.style.setProperty('anchor-name',record.previous,record.priority);
@@ -794,22 +911,41 @@
     hideCardButton(card,record);
     attached.delete(card);
   }
-  function attachCardButton(card,action,args,label,used){
+  function attachCardButton(card,action,args,label,used,auction=false){
     used.add(card);
     let record=attached.get(card);
     if(!record){
       const observer=action==='item'?cardVisibility:profileVisibility;
-      record={action,observer};attached.set(card,record);
+      record={action,observer,auction};attached.set(card,record);
       observer.observe(card);
+    }
+    if(auction&&record.button&&!card.contains(record.button)){
+      hideCardButton(card,record);
+      record.observer.unobserve(card);
+      record.observer.observe(card);
     }
     record.args=args;
     record.label=label;
     labelCardButton(record);
   }
   function updateCardActions(route){
+    const trade=document.querySelector('.trade-window');
+    const owner=trade?.closest('.vm--modal,dialog,[role="dialog"]');
+    for(const node of document.querySelectorAll('[data-ks-trade-owner]')){
+      if(node!==owner)node.removeAttribute('data-ks-trade-owner');
+    }
+    if(owner)owner.toggleAttribute('data-ks-trade-owner',true);
     const used=new Set();
+    if(auctionRoute()){
+      updateAuctions(used);
+      if(!trade){
+        for(const [card,record] of attached)if(!used.has(card))removeCard(card,record);
+        return;
+      }
+    }
     const profiles=[...document.querySelectorAll(profilePanels)].filter(visibleNode);
     for(const panel of profiles){
+      if(panel.closest(modalProfile))continue;
       if(profiles.some(child=>child!==panel&&panel.contains(child)))continue;
       const id=profileId(panel),name=panel.querySelector('.nickname,.username,.player-name')?.textContent.trim()||'';
       attachCardButton(panel,'profile',id?['player',id]:['search','',name],
@@ -822,35 +958,84 @@
     }
     for(const [card,record] of attached)if(!used.has(card))removeCard(card,record);
   }
+  let actionProfile;
+  // Keep the native copy target, its text and its hit area intact. An
+  // anchored sibling follows the profile when the dialog moves or zooms.
+  function syncInlineProfile(profile,id){
+    const value=id && [...profile.querySelectorAll('.card-profile .copy-cont .value,.short-id,.shortid,.profile-id,.player-id,.profile-code')]
+      .find(node=>visibleNode(node)&&readPublicId(node.textContent)===id);
+    const anchor=value && (value.closest('.copy-cont,button,a')||value);
+    if(anchor && inlineProfile?.anchor===anchor && inlineProfile.id===id &&
+       inlineProfile.button.isConnected)return;
+    clearInlineProfile();
+    if(!anchor || !profile.contains(anchor))return;
+    const button=btn('',event=>{
+      event.stopPropagation();
+      if(inlineProfile?.button!==button||!controlsVisible()||!host.hidden||
+        !visibleNode(anchor)||profileId(profile)!==id){schedule();return;}
+      // Use the same top-modal check and player route as the corner action.
+      actions.querySelector('[data-ks-public-action="profile"]')?.click();
+    });
+    button.id='ks-profile-stats';
+    button.title='Kirka Stats · #'+id;
+    button.setAttribute('aria-label',button.title);
+    button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M3 20h18M6 16v-6m6 6V4m6 12V8"/></svg>';
+    anchor.setAttribute('data-ks-profile-anchor','');
+    inlineProfile={anchor,button,id};
+    anchor.after(button);
+  }
   function nativeLinks(){
     setActionsVisibility();
     if(!host.hidden||!controlsVisible())return;
     const available=new Map();
     const add=(key,kind,label,arg='',filter='')=>available.set(key,{kind,label,arg,filter});
-    const route=location.pathname.toLowerCase();
-    for(const [selector,kind,label] of surfaces){
-      const onPage=[...document.querySelectorAll(selector)].some(visibleNode);
-      if(onPage||({clans:/\/clans(?:\/|$)/,market:skinSurfaces,
-        search:/^\/(?:profile|friends|player)(?:\/|$)/,servers:/^\/servers(?:\/|$)/,
-        leaderboard:/\/(?:ranked|leaderboard)(?:\/|$)/})[kind]?.test(route))add(kind,kind,'Kirka Stats · '+t(label));
+    // Vue teleports the current profile into a modal. The usual anchored
+    // card buttons are deliberately hidden there to protect confirmations.
+    // Both profile entry points must follow only the active modal.
+    const profile=[...document.querySelectorAll(modalProfile)].filter(visibleNode).at(-1);
+    if(!profile&&lowMode()&&auctionRoute())updateCardActions(location.pathname);
+    if(!profile&&!lowMode()){
+      const route=location.pathname.toLowerCase();
+      for(const [selector,kind,label] of surfaces){
+        const onPage=[...document.querySelectorAll(selector)].some(visibleNode);
+        if(onPage||({clans:/\/clans(?:\/|$)/,market:skinSurfaces,
+          search:/^\/(?:profile|friends|player)(?:\/|$)/,servers:/^\/servers(?:\/|$)/,
+          leaderboard:/\/(?:ranked|leaderboard)(?:\/|$)/})[kind]?.test(route))add(kind,kind,'Kirka Stats · '+t(label));
+      }
+      updateCardActions(route);
+      const clan=[...document.querySelectorAll(clanPanels)].find(visibleNode);
+      if(clan){
+        const name=clan.querySelector('.clan-name,.clan-title,.name')?.textContent.trim();
+        add('clan',name?'clan':'clans',t('Clan details'),name||'');
+      }
+      if(pickedDetail&&!visibleNode(pickedDetail.node))pickedDetail=null;
+      if(pickedDetail&&!available.has(pickedDetail.key)){
+        add(pickedDetail.key,pickedDetail.kind,pickedDetail.label,pickedDetail.arg);
+      }
     }
-    updateCardActions(route);
-    const clan=[...document.querySelectorAll(clanPanels)].find(visibleNode);
-    if(clan){
-      const name=clan.querySelector('.clan-name,.clan-title,.name')?.textContent.trim();
-      add('clan',name?'clan':'clans',t('Clan details'),name||'');
-    }
-    if(pickedDetail&&!visibleNode(pickedDetail.node))pickedDetail=null;
-    if(pickedDetail&&!available.has(pickedDetail.key)){
-      add(pickedDetail.key,pickedDetail.kind,pickedDetail.label,pickedDetail.arg);
+    if(profile){
+      const id=profileId(profile);
+      const owner=profile.closest('.vm--modal,dialog,[role="dialog"]');
+      const top=[...document.querySelectorAll('.vm--modal,dialog[open],[role="dialog"][aria-modal="true"]')].filter(visibleNode).at(-1);
+      if(id&&(!top||top===owner))add('profile','player','Kirka Stats · #'+id,id);
     }
     const signature=JSON.stringify([...available]);
-    if(signature!==actionSignature){
+    if(signature!==actionSignature||actionProfile!==profile){
+      actionProfile=profile;
       actionSignature=signature;
       actions.replaceChildren(...[...available].map(([key,{kind,label,arg,filter}])=>{
-        const shortcut=btn(label,()=>open(kind,arg,filter));shortcut.dataset.ksPublicAction=key;return shortcut;
+        const shortcut=btn(label,()=>{
+          if(key==='profile'){
+            if(!visibleNode(profile)||profileId(profile)!==arg){schedule();return;}
+            const top=[...document.querySelectorAll('.vm--modal,dialog[open],[role="dialog"][aria-modal="true"]')].filter(visibleNode).at(-1);
+            if(top&&!top.contains(profile))return;
+          }
+          open(kind,arg,filter);
+        });shortcut.dataset.ksPublicAction=key;return shortcut;
       }));
     }
+    syncInlineProfile(profile,available.get('profile')?.arg);
+    if(profile||lowMode())return;
     for(const row of document.querySelectorAll(nativeRank)){
       const name=clanAtRank(row);if(!name||name==='~')continue;
       const label=t('Clan details')+' · '+name;
@@ -880,15 +1065,45 @@
     scheduled=true;setTimeout(()=>{scheduled=false;nativeLinks();},100);
   }
   const discoverySurfaces=surfaces.map(([selector])=>selector).concat(profilePanels,clanPanels).join(',');
-  const changedRoots=['#view',discoverySurfaces,routeCards].join(',');
+  const changedRoots=['#view',discoverySurfaces,routeCards,modalProfile,'.vm--modal,dialog,[role="dialog"]'].join(',');
+  const auctionRoots=['.auctions','.lots','.lot','.d-stage','.trade-window',modalProfile].join(',');
+  const auctionChanges=[auctionRoots,'.detail',auctionNames,auctionImages].join(',');
   const watch=new MutationObserver(changes=>{
     if(scheduled)return;
+    // Auction clocks and bids tick in batches. Ignore them even when the
+    // browser delivers more than twelve changes at once.
+    if(auctionRoute()){
+      if(changes.some(({type,target,addedNodes,removedNodes,attributeName})=>{
+        if(target===cardActions||target===actions)return false;
+        if(type==='childList'&&addedNodes.length+removedNodes.length===1){
+          const el=addedNodes[0]||removedNodes[0];
+          // Ignore our own scroll-in/out. Rediscover a button removed by Vue.
+          if(el.matches?.('[data-auction-card]')&&(!removedNodes.length||!auctionButtons.has(el)))return false;
+        }
+        const node=target.nodeType===1?target:target.parentElement;
+        if(!node||node.matches('[data-auction-card]'))return false;
+        if(node.closest(modalProfile))return true;
+        if(type==='characterData')return !!node.closest(auctionNames+',.trade-window .ii-name,.trade-window .oi-name');
+        if(node.closest('.trade-window'))return true;
+        if(type==='attributes')return node.matches(auctionImages+','+modalProfile)||attributeName==='hidden';
+        return node.matches(auctionNames+',.lots,.d-stage,.lot,.detail')||
+          [...addedNodes,...removedNodes].some(el=>el.nodeType===1&&(
+            el.matches(auctionChanges)||(el.childElementCount&&el.querySelector(auctionRoots))));
+      }))schedule();
+      return;
+    }
     // A page or dialog mount can produce hundreds of nested mutations.
     // Coalesce before running descendant selectors, not after scanning them.
-    if(changes.length>12){schedule();return;}
+    if(changes.length>12){
+      // IntersectionObserver adds and removes a batch of our own anchors
+      // on scroll. Only a game-side mutation can require card discovery.
+      if(changes.some(({target})=>target!==cardActions&&target!==actions))schedule();
+      return;
+    }
     if(changes.some(({type,target,addedNodes,removedNodes,attributeName})=>{
       const element=target.nodeType===1?target:target.parentElement;
       if(!element||element.closest('#right-interface,#lobby-group,#ks-public-card-actions,#ks-public-shortcuts,#settings-modal,.settings-holder,#mode-selection-modal'))return false;
+      if(element.closest(modalProfile))return true;
       if(type==='characterData')return !!element.closest(skinNames+','+nativeRank+','+profilePanels+','+clanNames);
       if(type==='attributes')return element.matches(changedRoots)||
         (attributeName.startsWith('data-')&&!!element.closest(discoverySurfaces));
@@ -914,7 +1129,7 @@
         else document.removeEventListener(event,offerContext);
       }
     }
-    if(!needed && (lowMode()||inMatch())){
+    if((lowMode()&&!auctionRoute())||inMatch()){
       for(const [card,record] of attached)removeCard(card,record);
       lobbyButton?.remove();lobbyButton=null;
     }

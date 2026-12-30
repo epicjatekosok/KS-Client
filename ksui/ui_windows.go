@@ -26,8 +26,8 @@ type Window struct {
 	Buttons                                       []Button
 	ShowProgress, ShowLog                         bool
 	OnButton                                      func(string)
+	OnTick                                        func() // optional foreground UI-thread callback
 	closed                                        bool
-	closeBlocked bool
 	buttonRects                                   []rect
 	chosen                                        string
 	tick                                          int
@@ -180,11 +180,6 @@ func (w *Window) SetButtons(btns ...Button) {
 	w.mu.Unlock()
 	w.refresh()
 }
-func (w *Window) SetCloseBlocked(blocked bool) {
-	w.mu.Lock()
-	w.closeBlocked = blocked
-	w.mu.Unlock()
-}
 func (w *Window) Close() {
 	w.mu.Lock()
 	h := w.Hwnd
@@ -306,6 +301,7 @@ func wndProc(hwnd, message, wp, lp uintptr) uintptr {
 		invalidate.Call(hwnd, 0, 0)
 		return 0
 	case wmTimer:
+		if w.OnTick != nil { w.OnTick() }
 		w.mu.Lock()
 		// Coalesce many log/progress messages into one repaint (at most 17 Hz).
 		animate := w.ShowProgress && w.Progress < 0
@@ -337,10 +333,6 @@ func wndProc(hwnd, message, wp, lp uintptr) uintptr {
 		return 0
 	case wmClose:
 		w.mu.Lock()
-		if w.closeBlocked {
-			w.mu.Unlock()
-			return 0
-		}
 		w.closed = true
 		w.mu.Unlock()
 		killTimer.Call(hwnd, 1)

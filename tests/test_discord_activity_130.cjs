@@ -103,7 +103,11 @@ function checkActivity(peer, pid) {
       type: 0,
       name: 'KS Client',
       timestamps: { start: startedAt },
-      assets: { large_image: config.largeImage }
+      assets: { large_image: config.largeImage },
+      buttons: [
+        { label: 'Discord', url: 'https://discord.gg/cxP386yGjk' },
+        { label: 'Download', url: 'https://github.com/epicjatekosok/KS-Client-Updates/releases/latest' }
+      ]
     }
   });
   assert.equal(new URL(config.largeImage).protocol, 'https:');

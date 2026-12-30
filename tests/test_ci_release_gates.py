@@ -13,7 +13,7 @@ def add(path,content=b'test'):
  path.write_bytes(content)
 def mark(folder,engine,filename):
  blob=(folder/filename).read_bytes()
- value={'version':'1.0.81','engine':engine,'exeName':filename,
+ value={'version':'1.0.80','engine':engine,'exeName':filename,
         'exeSha256':sha256(blob).hexdigest(),'runner':'windows','result':'PASS'}
  add(folder/'ks-smoke-pass.json',json.dumps(value).encode('utf8'))
 with TemporaryDirectory() as temp:
@@ -27,10 +27,13 @@ with TemporaryDirectory() as temp:
              'runtime/Electron/resources/app/overlay/lobby_controls.js',
              'runtime/Electron/resources/app/overlay/lobby_theme.css',
              'runtime/Electron/resources/app/overlay/kirka_menu_scope.js',
-             'runtime/Electron/resources/app/assets/lobby-plaza.webp','runtime/Electron/resources/app/assets/ks-lobby-logo.webp','runtime/Electron/resources/app/assets/no-texture.webp','runtime/Electron/resources/app/overlay/no_texture.js','runtime/Electron/resources/app/overlay/lobby_brand.css',
+             'runtime/Electron/resources/app/assets/lobby-plaza.webp','runtime/Electron/resources/app/assets/ks-lobby-logo.webp','runtime/Electron/resources/app/assets/no-texture.webp','runtime/Electron/resources/app/assets/kirkacolor.png','runtime/Electron/resources/app/overlay/no_texture.js','runtime/Electron/resources/app/overlay/lobby_brand.css',
              'runtime/Electron/resources/app/overlay/native_login_gate.js',
              'runtime/Electron/resources/app/overlay/workshop.js',
              'runtime/Electron/resources/app/overlay/damage_art.js',
+             'runtime/Electron/resources/app/overlay/temporal_aa.js',
+             'runtime/Electron/resources/app/overlay/spatial_aa.js',
+             'runtime/Electron/resources/app/overlay/smaa_1x.js',
              'runtime/Electron/resources/app/assets/damage-digits.json',
              'runtime/Electron/resources/app/assets/damage-digits-licenses.md',
              'runtime/Electron/resources/app/effects-locales.json',
@@ -42,7 +45,8 @@ with TemporaryDirectory() as temp:
              'runtime/Electron/resources/app/overlay/advanced_integration.js',
              'runtime/Electron/resources/app/overlay/freeze_guard.js',
              'runtime/Electron/resources/app/swapper.cjs', 'runtime/Electron/resources/app/overlay/game_extras.js',
-             'runtime/Electron/resources/app/overlay/frame_pacer.js','runtime/Electron/resources/app/overlay/overlay.js'):
+             'runtime/Electron/resources/app/overlay/frame_pacer.js','runtime/Electron/resources/app/overlay/overlay.js',
+             'runtime/Electron/resources/app/assets/effect-swatches.json'):
   add(root/rel)
  (root/'installer').mkdir()
  for name in ('ci/check_licensing.py','LICENSE','LICENSE.MIT','electron-app/LICENSE','electron-app/licensing.json','electron-app/package.json'):
@@ -59,7 +63,7 @@ with TemporaryDirectory() as temp:
  mark(root/'runtime/Electron','Electron','KSClientGame.exe')
  ok=run()
  assert ok.returncode==0,(ok.stdout,ok.stderr)
- assert (root/'KS-Client-beta-1.0.81-Portable.zip').is_file()
+ assert (root/'KS-Client-beta-1.0.80-Portable.zip').is_file()
  (root/'LICENSE.MIT').unlink()
  assert run().returncode!=0,'missing historical MIT notice must block packaging'
  print('PASS: release requires a matching Electron Windows smoke marker')

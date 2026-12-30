@@ -36,6 +36,7 @@ with sync_playwright() as pw:
     page.keyboard.press('F1')
     expect(page.locator('#ks-close')).to_be_visible()
     page.locator('#ks-nav [data-group="Effects"]').click()
+    page.locator('#ks-body [data-tab="Bullet Trail"]').click()
     notice=page.locator('#ks-body .ks-effects-restart')
     expect(notice).to_contain_text('Restart KS Client to apply all effect changes.')
     expect(notice.get_by_role('button',name='Restart KS Client now')).to_be_visible()
@@ -127,13 +128,15 @@ with sync_playwright() as pw:
     for section, label in [('Bullet','Effects → Bullets'),('Bullet Trail','Effects → Bullets'),('Bullet Holes','Effects → Holes')]:
         page.locator('#ks-body [data-tab="'+section+'"]').click()
         expect(page.locator('#ks-body [role=status]').first).to_contain_text(label)
-    for tab,total,choice in [('Bullet',7,'Laser'),('Bullet Trail',15,'Gradient Trail'),('Bullet Holes',12,'Cracked')]:
+    for tab,total,choice in [('Bullet',19,'Laser'),('Bullet Trail',27,'Gradient Trail'),('Bullet Holes',24,'Cracked')]:
         page.locator('#ks-body [data-tab="'+tab+'"]').click()
         assert page.locator('#ks-body [data-effect-choice]').count()==total
         expect(page.locator('[data-material-style][data-painted]')).to_have_count(total)
         assert page.locator('[data-material-style]').evaluate_all("""tiles=>new Set(tiles.map(c=>c.toDataURL())).size""") > total/2
         if tab=='Bullet':
             assert page.locator('[data-effect-key="shotStyle"]').evaluate_all("els=>els.map(el=>el.dataset.effectChoice)")==[
+                'Fire VFX','Plasma VFX','Toxic VFX','Lightning VFX','Cryo VFX','Void VFX','Explosive VFX','Laser VFX',
+                'Christmas VFX','Santa VFX','Easter VFX','Halloween VFX',
                 'Game','Pixel','Rainbow','Energy','Neon','Laser','Fire']
         if tab!='Bullet Holes':
             assert page.locator('[data-material-style]').first.bounding_box()['width']>58
@@ -202,10 +205,10 @@ with sync_playwright() as pw:
     assert page.locator('#ks-damage-preview').evaluate("c=>c.dataset.motion==='Pulse' && c.getAnimations().length===1")
     assert page.locator('#ks-damage-preview').evaluate("""c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3 && v>0)""")
     page.locator('#ks-apply').click()
-    restart=page.get_by_role('alertdialog',name='Restart KS Client to activate the changed effects. Restart now?')
+    restart=page.get_by_role('alertdialog',name='Restart KS Client to apply the changes. Restarting will leave your current match.')
     expect(restart).to_be_visible()
-    expect(restart.get_by_role('button',name='No',exact=True)).to_be_focused()
-    restart.get_by_role('button',name='No',exact=True).click()
+    expect(restart.get_by_role('button',name='Save for later',exact=True)).to_be_focused()
+    restart.get_by_role('button',name='Save for later',exact=True).click()
     expect(restart).to_be_hidden()
     assert not page.evaluate('__KS_CLIENT__.isSettingsOpen()')
     assert page.evaluate('restartMessages.length')==0
@@ -218,7 +221,7 @@ with sync_playwright() as pw:
     page.locator('[data-effect-choice="Pixel"]').click()
     page.locator('#ks-apply').click()
     expect(restart).to_be_visible()
-    restart.get_by_role('button',name='Yes',exact=True).click()
+    restart.get_by_role('button',name='Restart KS Client now',exact=True).click()
     assert page.evaluate(read_pref,'damageStyle')=='Pixel'
     assert page.evaluate('restartMessages.length')==1
     assert not page.evaluate('__KS_CLIENT__.isSettingsOpen()')

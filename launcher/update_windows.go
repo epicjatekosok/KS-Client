@@ -83,27 +83,36 @@ func compareVersion(a,b versionParts)int{
  }
  return 0
 }
+// Existing installations may still pass the old release channel.
+// A stable launcher follows stable releases even before the first UI save.
 func updateChannel(channel string)string {
+ if releaseTrack=="stable"{return "stable"}
  switch channel{
  case "alpha","beta","stable":return channel
- default:return "beta"
+ default:return releaseTrack
  }
+}
+func updateAssetNameMatches(name string,parsed versionParts)bool{
+ full:=fmt.Sprintf("%d.%d.%d",parsed.major,parsed.minor,parsed.patch)
+ // Older updaters require the channel prefix. 1.0.82 also shipped without it.
+ return name=="KS-Client-"+full+"-Setup.exe" || (parsed.track!="stable" && name=="KS-Client-"+parsed.track+"-"+full+"-Setup.exe")
 }
 func validUpdateAsset(asset updateAsset, tag string)bool{
  parsed,ok:=parseVersion(tag)
  if !ok{return false}
- full:=fmt.Sprintf("%d.%d.%d",parsed.major,parsed.minor,parsed.patch)
- expected:="KS-Client-"+full+"-Setup.exe"
- if parsed.track!="stable"{expected="KS-Client-"+parsed.track+"-"+full+"-Setup.exe"}
- if asset.Name!=expected||asset.State!="uploaded"||asset.Size<1000000||asset.Size>updateMaxBytes{return false}
+ if !updateAssetNameMatches(asset.Name,parsed)||asset.State!="uploaded"||asset.Size<1000000||asset.Size>updateMaxBytes{return false}
  if !digestPattern.MatchString(strings.ToLower(asset.Digest)){return false}
- expectedURL:="https://github.com/"+updateRepo+"/releases/download/"+tag+"/"+expected
+ expectedURL:="https://github.com/"+updateRepo+"/releases/download/"+tag+"/"+asset.Name
  return asset.URL==expectedURL
 }
 func chooseUpdate(releases []updateRelease,channel string)(updateChoice,bool){
+ return chooseForVersion(releases,updateChannel(channel),version,releaseTrack)
+}
+func chooseForVersion(releases []updateRelease,channel,version,releaseTrack string)(updateChoice,bool){
  tag:="v"+version
  if releaseTrack!="stable"{tag+="-"+releaseTrack}
- current,_:=parseVersion(tag)
+ current,valid:=parseVersion(tag)
+ if !valid{return updateChoice{},false}
  var best updateChoice
  var bestVer versionParts
  found:=false
@@ -185,7 +194,7 @@ func getUpdates(ctx context.Context)(updateChoice,bool,error){
  return choice,found,nil
 }
 // updateMode is set from the launcher argument, never directly from web content.
-var updateMode="beta"
+var updateMode=releaseTrack
 func updateCachePath(choice updateChoice)string{
  dir:=filepath.Join(dataDir(),"Updates","cache",choice.release.Tag)
  return filepath.Join(dir,choice.asset.Name)
@@ -238,8 +247,12 @@ func startVerifiedSetup(setup, target string, asset updateAsset, automatic bool,
 	if err = verifyCachedFile(file, asset); err != nil {
 		return nil, err
 	}
-	args := []string{"--ks-update-target="+target}
-	if automatic { args = append(args, "--ks-auto-update") }
+	// Only automatic upgrades use the Inno progress UI. The registry,
+	// never a command-line /DIR override, determines the destination.
+	var args []string
+	if automatic {
+		args = append(args, "/SILENT", "/SP-", "/NORESTART", "/KSUPDATE=1", "/KSTARGET="+target)
+	}
 	if waitPID>0 {args=append(args,"--ks-update-wait-pid="+strconv.Itoa(waitPID))}
 	cmd := exec.Command(setup, args...)
 	cmd.Dir = filepath.Dir(setup)
@@ -364,7 +377,7 @@ func automaticUpdateEnabled(channel string) bool{
  if err=json.Unmarshal(raw,&preferences);err!=nil{return false}
  enabled:=func(value *bool)bool{return value==nil||*value}
  return enabled(preferences.Automatic)&&enabled(preferences.AutoDownload)&&enabled(preferences.AutoInstall)&&
-  (preferences.Channel==""||preferences.Channel==channel)
+  (preferences.Channel==""||updateChannel(preferences.Channel)==updateChannel(channel))
 }
 
 // The open handle is inherited by verified Setup. This keeps other launches
@@ -381,6 +394,7 @@ func lockStartupUpdate(target string)(syscall.Handle,error){
 }
 
 func startupUpdateCLI(){
+ cleanupInstalledUpdates()
  if !automaticUpdateEnabled(updateMode){statusJSON(map[string]interface{}{"state":"disabled"});return}
  _,target,err:=updaterLocation()
  if err!=nil{statusJSON(map[string]interface{}{"state":"unavailable","message":err.Error()});return}
@@ -468,7 +482,7 @@ func updateWorkerCLI(mode,target string,waitPID int){
   return
  }
  w:=ksui.New("KS Client - Update "+choice.release.Tag,"Downloading KS Client update","Verified GitHub release · saved settings kept")
- w.Version="Beta "+version
+ w.Version=version
  w.SetButtons(ksui.Button{Label:"Close",ID:"close",Enabled:false})
  w.OnButton=func(id string){if id=="close"{w.Close()}}
  go func(){
@@ -499,7 +513,7 @@ func updateWorkerCLI(mode,target string,waitPID int){
 func showUpdateError(e error){
  appendLog("Update service error: "+e.Error())
  w:=ksui.New("KS Client - Update error","Could not update KS Client","The current installation has not been changed.")
- w.Version="Beta "+version
+ w.Version=version
  w.AddLog(e.Error())
  w.Update("NO CHANGE",e.Error(),0)
  w.SetButtons(ksui.Button{Label:"Close",ID:"close",Enabled:true})
@@ -509,7 +523,7 @@ func showUpdateError(e error){
 // handleUpdateCLI intercepts update commands before the normal engine launcher.
 // There is no token embedded in the client and no URL accepted from game JS.
 func handleUpdateCLI(args []string)bool{
- mode:="";channel:="beta";waitPID:=0;worker:=false
+ mode:="";channel:=releaseTrack;waitPID:=0;worker:=false
  for _,arg:=range args{
   switch{
   case arg=="--ks-update-check":mode="check"

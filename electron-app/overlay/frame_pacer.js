@@ -11,7 +11,7 @@
   // The Electron preload runs before Vue mounts the lobby and before the
   // Settings overlay can take over. Do not start that first scene uncapped.
   let startupLobby = window.__KS_RUNTIME__?.engine === 'Electron' &&
-    !/^\/(games|hub\/ranked)(?:\/|$)/.test(location.pathname) && !document.pointerLockElement;
+    !/^\/games(?:\/|$)/.test(location.pathname) && !document.pointerLockElement;
   let activityLimit = startupLobby ? 30 : 0, menuCap = 30, menuLimited = false;
   try {
     const prefs = JSON.parse(localStorage.getItem('ksclient.settings.alpha') || '{}') || {};
@@ -38,7 +38,8 @@
   const hasRequests = () => firstCallback !== null || queue.size > 0;
   // An unlocked compositor can accept work much faster than a slow GPU
   // can finish it. Sample completion without a blocking read or gl.finish().
-  // Only software renderers are registered by the game integration.
+  // Software renderers and macOS hardware use different queue budgets.
+  const mac=window.__KS_RUNTIME__?.platform==='darwin';
   let gameGL=null,probe=null,probeAt=0,probeFrame=0,nextProbe=0,gpuYields=0;
   let lockedGame=false,tightUntil=0;
   let burstStart=null,burstFrames=0,guardUntil=0;
@@ -68,11 +69,54 @@
     largeBuffer=false;
     burstFrames=guardUntil=tightUntil=quickFrames=backlogUntil=0;
   }
-  function trackGameContext(gl){
+  let hardwareGame=false,previousMacTick=null;
+  function trackGameContext(gl, hardware=false){
+    hardwareGame=hardware;
+    clearPaintRecovery();
+    syncUnlockedPaint();
     resetQueueGuard();
     gameGL=gl?.canvas?.id==='game' && typeof gl.fenceSync==='function' &&
       typeof gl.clientWaitSync==='function' ? new WeakRef(gl) : null;
     lockedGame=!!gameGL && document.pointerLockElement?.id==='game';
+  }
+  // Native macOS drivers normally pipeline a few frames. Probe one older
+  // submission only during fast bursts. Don't block the JS thread, force
+  // a flush or impose a fixed FPS limit on a GPU that keeps up.
+  function macQueueBusy(now){
+    const fast=previousMacTick!==null && now-previousMacTick<5;
+    previousMacTick=now;
+    if(!probe && now<nextProbe)return false;
+    const gl=gameGL?.deref();
+    if(!gl || !gl.canvas.isConnected || gl.canvas!==document.pointerLockElement){
+      discardProbe();
+      return false;
+    }
+    try{
+      if(probe){
+        const age=now-probeAt;
+        if(age<2 || completedFrames-probeFrame<3)return false;
+        const status=gl.clientWaitSync(probe,0,0);
+        if(status===gl.TIMEOUT_EXPIRED && age<8){
+          tightUntil=now+120;
+          return true;
+        }
+        discardProbe();
+        // Back off after an error or persistent timeout. Always make
+        // progress even with a driver that never signals the marker.
+        if(status===gl.WAIT_FAILED || status===gl.TIMEOUT_EXPIRED){
+          nextProbe=now+(status===gl.WAIT_FAILED?1000:8);
+          return false;
+        }
+        nextProbe=now+(now<tightUntil?0:3);
+      }
+      if(!probe && now>=nextProbe && fast){
+        probe=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+        if(!probe)nextProbe=now+1000;
+        probeAt=now;
+        probeFrame=completedFrames;
+      }
+    }catch(_){discardProbe();nextProbe=now+1000;}
+    return false;
   }
   function gpuBehind(ts){
     // At game resolutions software rendering can queue seconds of work
@@ -195,7 +239,7 @@
   // itself again. Unrelated Vue callbacks keep their normal frame slots.
   const previews = new WeakMap();
   let budgetPreviews = false, lobbyCovered = false, panelCovered = false;
-  let running = null, clearedPreview = null, runningTime = 0;
+  let running = null, clearedPreview = null, requeued = false;
   function previewDue(fn, ts) {
     const record = previews.get(fn);
     if (!record || !record.canvas.isConnected || record.canvas.id === 'game') return true;
@@ -206,8 +250,18 @@
     return !covered || ts - record.last >= 500;
   }
   function invoke(fn, ts) {
-    if (budgetPreviews) { running = fn; runningTime = ts; clearedPreview = null; }
+    if (budgetPreviews) { running = fn; requeued = false; clearedPreview = null; }
     try { fn.call(window, ts); } catch (error) { setTimeout(() => { throw error; }, 0); }
+    // Some preview renderers request the next frame before clearing.
+    // Identify a loop only after both events occur in the same callback.
+    if (running && requeued && clearedPreview) {
+      let record = previews.get(fn);
+      if (!record || record.canvas !== clearedPreview) {
+        record = {canvas:clearedPreview, lobby:clearedPreview.id === 'players-lobby'};
+        previews.set(fn,record);
+      }
+      record.last = ts;
+    }
     if (running) { running = null; clearedPreview = null; }
   }
   let effectiveCap=activityLimit ? Math.min(target||Infinity,activityLimit) : target;
@@ -283,7 +337,62 @@
     clearTimeout(noticeFallback);
     noticeFallback = notices.size ? setTimeout(releaseNotices,150) : null;
   }
+  // On an unlocked hardware canvas Chromium occasionally falls back to
+  // a desktop-length interval between two fast callbacks (~17 ms). Keep
+  // compositor work pending only during visible, pointer-locked play.
+  // This empty element never draws game pixels or requests a JS frame.
+  let unlockedLayer=null, unlockedMotion=null;
+  // A fixed-rate game should sleep between frames. If two native requests
+  // stall close together, keep the compositor active for a short window.
+  // A single slow draw or a late worker reply is not a compositor stall.
+  let lastLatePaint=-Infinity, recoveryTimer=null;
+  function clearPaintRecovery(){
+    lastLatePaint=-Infinity;
+    if(recoveryTimer!==null)clearTimeout(recoveryTimer);
+    recoveryTimer=null;
+  }
+  function latePaint(now){
+    if(!hardwareGame || recoveryTimer!==null || effectiveCap<60 || effectiveCap>=1000)return;
+    if(now-lastLatePaint>250){lastLatePaint=now;return;}
+    lastLatePaint=-Infinity;
+    recoveryTimer=setTimeout(()=>{
+      recoveryTimer=null;
+      syncUnlockedPaint();
+    },500);
+    syncUnlockedPaint();
+  }
+  // At a 1 ms frame budget the compositor can also drop into the desktop
+  // cadence between worker wakes. Keep this limited to active hardware play.
+  // Lower caps must retain their idle time and input-driven commits.
+  function highRateMatch(){
+    return hardwareGame && !synced && !activityLimit && !menuLimited &&
+      effectiveCap === 1000;
+  }
+  function syncUnlockedPaint(){
+    const needed=hardwareGame && !synced && (!effectiveCap || highRateMatch() || recoveryTimer!==null) && !menuLimited &&
+      document.pointerLockElement?.id==='game' && !document.hidden &&
+      document.hasFocus?.() && document.body;
+    if(needed && unlockedLayer?.isConnected)return;
+    unlockedMotion?.cancel();
+    unlockedMotion=null;
+    unlockedLayer?.remove();
+    unlockedLayer=null;
+    if(!needed)return;
+    const layer=document.createElement('div');
+    if(typeof layer.animate!=='function')return;
+    layer.setAttribute('aria-hidden','true');
+    layer.setAttribute('data-ks-unlocked-paint','');
+    layer.style.cssText='position:fixed;left:-32px;top:-2px;width:1px;height:1px;will-change:transform;pointer-events:none!important';
+    document.body.appendChild(layer);
+    try{
+      unlockedMotion=layer.animate([{transform:'translateX(0px)'},{transform:'translateX(22px)'}],
+        {duration:533,iterations:Infinity,direction:'alternate'});
+      unlockedLayer=layer;
+    }catch{layer.remove();}
+  }
   function syncCompositorTicks() {
+    clearPaintRecovery();
+    syncUnlockedPaint();
     // Software WebGL still uses Chromium's compositor. Without input damage
     // a capped match can fall back to ~19 ms per paint on WARP. The software
     // queue guard above is independent and only runs on uncapped draws.
@@ -313,9 +422,14 @@
     }
   }
   function cancel() {
+    if(recoveryTimer!==null || lastLatePaint!==-Infinity){
+      clearPaintRecovery();
+      syncUnlockedPaint();
+    }
     if (paint !== null) nativeCancel(paint);
     if (timer !== null) clearTimeout(timer);
     if(pendingGPU.length)clearPendingGPU();
+    if(probe)discardProbe();
     paint = timer = null;
     taskPending = false;
     wakeGeneration++;
@@ -358,6 +472,21 @@
     }
     const limitedUI = activityLimit || menuLimited;
     const period = 1000 / cap;
+    // At 1000 FPS a timer (including a worker round trip) can consume the
+    // entire frame. Use native repaint opportunities even without the bridge.
+    if (highRateMatch() && document.pointerLockElement?.id === 'game' && !document.hidden) {
+      requestPaint();
+      return;
+    }
+    // At 100/120 FPS on a 144 Hz screen there is often only one
+    // eligible repaint. A timer that wakes just after it costs a full
+    // refresh. Stay on the native clock when the next few ticks matter.
+    // The deadline below still decides whether to deliver game callbacks.
+    if (synced && hardwareGame && !limitedUI && cap >= 60 && refresh && cap * 3 >= refresh &&
+        document.pointerLockElement?.id === 'game' && !document.hidden) {
+      requestPaint();
+      return;
+    }
     const now = performance.now();
     const clock = window.__KS_FRAME_CLOCK__;
     const match = !synced && !limitedUI && document.pointerLockElement && !document.hidden;
@@ -372,6 +501,9 @@
     const precise = worker && remaining <= 32;
     let delay = remaining;
     if (!precise) delay = synced || cap >= 1000 ? Math.floor(remaining) : Math.ceil(remaining);
+    // A round trip through main and the worker costs much of a 1 ms
+    // budget. Let Chromium wake us early instead. onPaint still checks the
+    // real deadline, and longer waits continue to use the async clock.
     const minSleep = precise ? 0.2 : synced ? 2 : 1;
     if (delay < minSleep || (!precise && !synced && remaining <= 0.35)) {
       requestPaint();
@@ -415,7 +547,15 @@
     if (!hasRequests()) return;
     if (last !== null && ts - last > 1500) { clearSamples(); deadline = null; }
     const cap = effectiveCap;
-    if(!cap && lockedGame && !synced && !document.hidden &&
+    if(!cap && lockedGame && !synced && !document.hidden && hardwareGame && mac){
+      if(macQueueBusy(performance.now())){
+        // Keep the original callback pending. The next native paint
+        // supplies a fresh timestamp, including after cancellation.
+        gpuYields++;
+        requestPaint();
+        return;
+      }
+    }else if(!cap && lockedGame && !synced && !document.hidden && !hardwareGame &&
        gpuBehind(ts)){
       // Always use this grant. Delay only the request for the next one.
       // An empty paint can send the compositor back to desktop cadence.
@@ -429,22 +569,38 @@
       const period = 1000 / cap;
       const tolerance = synced && refresh ? Math.min(period * 0.45, 450 / refresh) : 0.15;
       if (!synced) {
-        if (tickLayer && cap > 60 && clock - requestedAt > 8) requestCommit();
+        if (tickLayer && clock - requestedAt > 8) {
+          if (cap > 60) requestCommit();
+          if (clock - requestedAt < 32) latePaint(clock);
+        }
         const latency = Math.max(0, Math.min(2 * period, clock - requestedAt));
         nativeLatency += (latency - nativeLatency) * 0.25;
       }
       const canSkip = synced || activityLimit || menuLimited ||
+        (highRateMatch() && document.pointerLockElement?.id==='game') ||
         (document.pointerLockElement && typeof window.__KS_FRAME_CLOCK__?.wake === 'function');
       if (canSkip && deadline !== null && clock + tolerance < deadline) {
         inputTick();
         schedule();
         return;
       }
-      // After a missed deadline a short catch-up interval can follow a long
-      // hitch. Rebase after a complete miss, retaining fractional phase normally.
-      if (!synced && deadline !== null && clock - deadline >= period) deadline = clock;
-      deadline ??= clock;
-      deadline += Math.max(1, Math.floor((clock + tolerance - deadline) / period) + 1) * period;
+      // Tolerance admits an early paint. It must not also count a FUTURE
+      // deadline as missed. A late paint can still be followed by an
+      // on-time repaint. Never carry a queue of missed frames after a stall.
+      if (hardwareGame && !activityLimit && !menuLimited && document.pointerLockElement?.id==='game') {
+        // A short AA resolve may consume two repaint opportunities. Keep
+        // one frame of phase, but discard debt after a real stall.
+        const late = clock - deadline;
+        if (deadline === null || late >= period) {
+          deadline = !synced && cap >= 500 && deadline !== null && late < 2*period ?
+            clock - period : clock;
+        }
+        deadline += period;
+      } else {
+        if (!synced && deadline !== null && clock - deadline >= period) deadline = clock;
+        deadline ??= clock;
+        deadline += Math.max(1, Math.floor((clock + tolerance - deadline) / period) + 1) * period;
+      }
     }
     if (last !== null) {
       frameMs = ts - last;
@@ -491,21 +647,14 @@
     if (!hasRequests()) {
       deadline = null;
       if(probe || pendingGPU.length)resetQueueGuard();
-      if (paint !== null || timer !== null || taskPending) cancel();
+      if (paint !== null || timer !== null || taskPending || recoveryTimer!==null || lastLatePaint!==-Infinity) cancel();
     } else {
       schedule();
     }
   }
   window.requestAnimationFrame = function(callback) {
     if (typeof callback !== 'function') throw new TypeError('Expected an animation callback');
-    if (running === callback && clearedPreview) {
-      let record = previews.get(callback);
-      if (!record || record.canvas !== clearedPreview) {
-        record = {canvas:clearedPreview, lobby:clearedPreview.id === 'players-lobby'};
-        previews.set(callback,record);
-      }
-      record.last = runningTime;
-    }
+    if (running === callback) requeued = true;
     const id = nextId++;
     if (!hasRequests()) { firstId = id; firstCallback = callback; }
     else queue.set(id, callback);

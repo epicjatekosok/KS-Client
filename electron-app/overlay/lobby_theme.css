@@ -4,7 +4,12 @@ html[data-ks-menu-budget] #view :is(.label-animate,.bg-light,.store .bg),
 html[data-ks-menu-budget] #left-interface .daily-rewards-btn,
 html[data-ks-menu-budget] #left-interface .daily-rewards-btn::before,
 html[data-ks-menu-budget] #left-interface .daily-rewards-btn::after,
-html[data-ks-menu-budget] #play-btn.shiny::before {
+/* The shared shine now also appears on account, event and store buttons.
+   Chromium animates it independently of the 60 FPS lobby callback cap. */
+html[data-ks-menu-budget] #play-btn.shiny::before,
+html[data-ks-menu-budget] .shiny,
+html[data-ks-menu-budget] .shiny::before,
+html[data-ks-menu-budget] .shiny::after {
   animation: none !important;
 }
 
@@ -101,7 +106,7 @@ html[data-ks-game-theme] {
 }
 
 /* Use Kirka's existing menu controls, layout and player canvas. */
-@scope (html[data-ks-lobby-ready]:not([data-ks-ultra-low],[data-ks-visuals-off]) #app > .interface) {
+@scope (html[data-ks-lobby-ready]:not([data-ks-ultra-low],[data-ks-visuals-off],[data-ks-native-base]) #app > .interface) {
   :scope {
     --ks-lobby-feet: 84%;
     --ks-lobby-player-offset: 110px;
@@ -388,7 +393,7 @@ html[data-ks-lobby-mounted]:not([data-ks-ultra-low],[data-ks-visuals-off]) body 
 }
 
 /* Repaint the native backdrop elements as well as exposed body and app areas. */
-html[data-ks-kirka-menu]:not([data-ks-ultra-low],[data-ks-visuals-off],[data-ks-match-mounted]) {
+html[data-ks-kirka-menu]:not([data-ks-ultra-low],[data-ks-visuals-off],[data-ks-native-base],[data-ks-match-mounted]) {
   --ks-menu-backdrop: var(--ks-game-pattern,none) 0 0 / var(--ks-game-pattern-size,auto),
     radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--ks-game-accent,#8d4a20) 18%,transparent),transparent 55%),
     repeating-linear-gradient(137deg,#ffffff06 0 1px,transparent 1px 5px),
@@ -410,135 +415,139 @@ html[data-ks-kirka-menu]:not([data-ks-ultra-low],[data-ks-visuals-off],[data-ks-
 }
 
 /* Keep all three native loadout cards on the same row at any inventory width. */
-#app > #view .inventory > .left:has(> .bottom > .gun) {
+:where(html:not([data-ks-native-base])) #app > #view .inventory > .left:has(> .bottom > .gun) {
   position:relative;
   min-inline-size:0;
   overflow:hidden;
 }
-#app > #view .inventory > .left > .bottom:has(> .gun) {
+:where(html:not([data-ks-native-base])) #app > #view .inventory > .left > .bottom:has(> .gun) {
   inset-inline:0;
   inline-size:100%;
   display:grid;
   grid-template-columns:minmax(0,8fr) minmax(0,7fr) minmax(0,5fr);
   box-sizing:border-box;
 }
-#app > #view .inventory > .left > .bottom > .gun {
+:where(html:not([data-ks-native-base])) #app > #view .inventory > .left > .bottom > .gun {
   inline-size:auto;
   min-inline-size:0;
   margin-inline:0;
   overflow:hidden;
 }
-#app > #view .inventory > .left > .bottom > .gun > .gun-img {
+:where(html:not([data-ks-native-base])) #app > #view .inventory > .left > .bottom > .gun > .gun-img {
   max-inline-size:90%;
   object-fit:contain;
 }
-#app > #view .inventory > .left > .bottom > .gun > .name-gun {
+:where(html:not([data-ks-native-base])) #app > #view .inventory > .left > .bottom > .gun > .name-gun {
   overflow:hidden;
   text-overflow:ellipsis;
   white-space:nowrap;
 }
 
+/* The two large menu groups used @scope with :scope on every rule.
+   In deep item grids this repeatedly matched scope roots. These roots
+   are always below html, so :where(...):not(:root) keeps the same class
+   specificity as :scope and lets Chromium match by descendant first. */
 /* Route panels keep the lobby mounted behind a separate blue .container. */
-@scope (html[data-ks-game-theme] #app > #view) {
-  :scope { background:var(--ks-native-dim) !important; color:var(--ks-game-text); }
-  :scope > .background {
+:where(html[data-ks-game-theme] #app > #view):not(:root) {
+  & { background:var(--ks-native-dim) !important; color:var(--ks-game-text); }
+  & > .background {
     background:var(--ks-native-frame) !important;
     border-color:var(--ks-game-border) !important;
     border-radius:var(--ks-game-radius);
   }
-  :scope > .background > .container,
-  :scope > .container {
+  & > .background > .container,
+  & > .container {
     background:var(--ks-native-content) !important;
     color:var(--ks-game-text);
     scrollbar-color:var(--ks-game-border) var(--ks-game-input);
   }
-  :scope :is(.hub-container > .tabs,.inventory .tab-bar,.clans > .pages-nav,.ranked > .pages-nav,
+  & :is(.hub-container > .tabs,.inventory .tab-bar,.clans > .pages-nav,.ranked > .pages-nav,
     .quests-container > .tabs,.inventory .filters,.servers .filters,.quests .filters,.friends .tabs) {
     background:var(--ks-native-toolbar) !important;
     border-color:var(--ks-game-border);
     color:var(--ks-game-text);
   }
-  :scope .inventory > .left:has(> .bottom > .gun) {
+  & .inventory > .left:has(> .bottom > .gun) {
     background:var(--ks-native-content) !important;
   }
-  :scope .inventory > .left > .avatar { background:transparent !important; }
-  :scope .inventory > .left > .bottom { background:var(--ks-game-bar) !important; }
-  :scope .inventory > .left > .bottom > .gun {
+  & .inventory > .left > .avatar { background:transparent !important; }
+  & .inventory > .left > .bottom { background:var(--ks-game-bar) !important; }
+  & .inventory > .left > .bottom > .gun {
     background:var(--ks-native-toolbar) !important;
     border-color:var(--ks-game-border) !important;
     color:var(--ks-game-text);
   }
-  :scope .inventory > .left > .bottom > .gun:hover { background:var(--ks-game-hover) !important; }
-  :scope .inventory > .left > .bottom .name-gun { color:var(--ks-game-text); }
-  :scope :is(.inventory .subjects,.clans .champions-list,
+  & .inventory > .left > .bottom > .gun:hover { background:var(--ks-game-hover) !important; }
+  & .inventory > .left > .bottom .name-gun { color:var(--ks-game-text); }
+  & :is(.inventory .subjects,.clans .champions-list,
     .leaderboard-cont .info-awards,.leaderboard-cont .list-players,.leaderboard-cont .top-items,
     .clans .awards-cont .card,.servers .list,.quests .subjects,.friends .allo,.news .stream-list) {
     background-color:var(--ks-game-panel) !important;
     border-color:var(--ks-game-border);
   }
-  :scope :is(.inventory .subjects > .subject,.clans .champions-list .item,
+  & :is(.inventory .subjects > .subject,.clans .champions-list .item,
     .leaderboard-cont .list-players .item,.servers .list .server,.quests .subjects > .subject,
     .friends .friend,.news .card .info,.news .stream-list .list > *) {
     background-color:var(--ks-game-card) !important;
     border-color:var(--ks-game-border);
   }
-  :scope :is(.inventory .subjects > .subject,.clans .champions-list .item,
+  & :is(.inventory .subjects > .subject,.clans .champions-list .item,
     .leaderboard-cont .list-players .item,.servers .list .server,.friends .friend):hover {
     background-color:var(--ks-game-hover) !important;
   }
-  :scope :is(.inventory .bottom-subj .count,.inventory .bottom-subj .price,.clans .champions-list .right-cont,
+  & :is(.inventory .bottom-subj .count,.inventory .bottom-subj .price,.clans .champions-list .right-cont,
     .servers .available-rooms,.news .stream-list > .head,.friends .limit) {
     background-color:var(--ks-game-input) !important;
     border-color:var(--ks-game-border);
   }
-  :scope .inventory .subject .selected { color:var(--ks-game-link); }
-  :scope .clans .pages-nav > .nav.active,
-  :scope :is(.clans .list-labels,.leaderboard-cont .head-list) .label {
+  & .inventory .subject .selected { color:var(--ks-game-link); }
+  & .clans .pages-nav > .nav.active,
+  & :is(.clans .list-labels,.leaderboard-cont .head-list) .label {
     color:var(--ks-game-link);
   }
-  :scope .champions-container > .background {
+  & .champions-container > .background {
     background-color:var(--ks-game-panel) !important;
   }
-  :scope .champions-container > .background .img-grad {
+  & .champions-container > .background .img-grad {
     /* Tint the decorative ribbon independently of the loot and character art. */
     opacity:.2;
   }
-  :scope :is(.store .long-card,.store .mini-card,.store .slider-loading,.ranked .no-season) {
+  & :is(.store .long-card,.store .mini-card,.store .slider-loading,.ranked .no-season) {
     background-color:var(--ks-game-card) !important;
     border-color:var(--ks-game-border);
   }
-  :scope :is(.store .long-card,.store .mini-card) > :is(.title,.bottom) {
+  & :is(.store .long-card,.store .mini-card) > :is(.title,.bottom) {
     background-color:var(--ks-game-panel) !important;
     border-color:var(--ks-game-border);
   }
-  :scope :is(.inventory .subjects,.clans .champions-list,.leaderboard-cont .list-players,.servers .list,.news .card-list) {
+  & :is(.inventory .subjects,.clans .champions-list,.leaderboard-cont .list-players,.servers .list,.news .card-list) {
     scrollbar-color:var(--ks-game-border) var(--ks-game-input);
   }
-  :scope .top-bar,
-  :scope :is(.servers,.friends,.clans,.inventory,.hub) :is(.tabs,.chat-head,.head-text) {
+  & .top-bar,
+  & :is(.servers,.friends,.clans,.inventory,.hub) :is(.tabs,.chat-head,.head-text) {
     background:var(--ks-native-toolbar) !important;
     border-color:var(--ks-game-border);
     color:var(--ks-game-text);
   }
-  :scope .top-bar :is(.home,.name-page,.close) {
+  & .top-bar :is(.home,.name-page,.close) {
     background:var(--ks-game-control) !important;
     color:var(--ks-game-text);
   }
-  :scope .top-bar :is(.home,.close):hover { background:var(--ks-game-hover) !important; }
-  :scope :is(.chat,.list-cont,.add-friends,.inventory-panel,.friends-list,.clan-list,.market-list) {
+  & .top-bar :is(.home,.close):hover { background:var(--ks-game-hover) !important; }
+  & :is(.chat,.list-cont,.add-friends,.inventory-panel,.friends-list,.clan-list,.market-list) {
     background:var(--ks-native-frame) !important;
     border-color:var(--ks-game-border);
   }
-  :scope :is(.chat .messages,.chat .no-auth,.wrapper-input .input,.server-item,.friend-row) {
+  & :is(.chat .messages,.chat .no-auth,.wrapper-input .input,.server-item,.friend-row) {
     background-color:var(--ks-game-card) !important;
     border-color:var(--ks-game-border);
   }
-  :scope .container-games .preview { background-color:var(--ks-game-panel) !important; }
-  :scope :is(.spectate-btn,.btn-invite,.friend-invite-btn) {
+  & .container-games .preview { background-color:var(--ks-game-panel) !important; }
+  & :is(.spectate-btn,.btn-invite,.friend-invite-btn) {
     background:var(--ks-native-toolbar) !important;
     color:var(--ks-game-text);
   }
-  :scope :is(.spectate-btn,.btn-invite,.friend-invite-btn):hover {
+  & :is(.spectate-btn,.btn-invite,.friend-invite-btn):hover {
     background:var(--ks-game-hover) !important;
   }
 }
@@ -816,13 +825,13 @@ html[data-ks-menu-budget] #view .store .skin-wrapper > :is(.rarity-circle,.skin-
   filter:none !important;
 }
 
-@scope (:is(html[data-ks-kirka-menu]:not([data-ks-ultra-low],[data-ks-visuals-off],[data-ks-match-mounted]) #app,
-  html[data-ks-lobby-mounted]:not([data-ks-ultra-low],[data-ks-visuals-off]) #app > .interface > :is(#lobby-group,#play),
+:where(:is(html[data-ks-kirka-menu]:not([data-ks-ultra-low],[data-ks-visuals-off],[data-ks-native-base],[data-ks-match-mounted]) #app,
+  html[data-ks-lobby-mounted]:not([data-ks-ultra-low],[data-ks-visuals-off],[data-ks-native-base]) #app > .interface > :is(#lobby-group,#play),
   html[data-ks-game-theme] :is(#app > #view,.vm--modal,.game-interface :is(.pause-menu,.esc-menu,.game-menu,.weapon-select,.weapon-selection,.select-weapon,.select-weapons,.choose-weapon,.loadout-selection,.weapons-container)),
-  html:not([data-ks-ultra-low],[data-ks-visuals-off]) :is(.settings-holder,#join-modal-modal,.create-modal,.create-room,.create-game,
+  html:not([data-ks-ultra-low],[data-ks-visuals-off],[data-ks-native-base]) :is(.settings-holder,#join-modal-modal,.create-modal,.create-room,.create-game,
     .invite-modal,.party-modal,.play-settings-modal,.user-experiments-modal,.custom-modes-modal,
-    [data-ks-lobby-mounted] #app > .interface :is(.modal,dialog,[role="dialog"])))) {
-  :scope {
+    [data-ks-lobby-mounted] #app > .interface :is(.modal,dialog,[role="dialog"])))):not(:root) {
+  & {
     color-scheme: dark;
     color: var(--ks-game-text,#f3f4f8);
     accent-color: var(--ks-game-accent,#f7951a);
@@ -855,20 +864,20 @@ html[data-ks-menu-budget] #view .store .skin-wrapper > :is(.rarity-circle,.skin-
     scrollbar-color: var(--ks-game-border,#746456) var(--ks-game-input,#181920);
   }
 
-  :scope.settings-holder,
-  :scope :is(.card-cont,.container-card,.panel,.menu-panel,.sidebar,.tab-header,.tab-content,.tabs-holder,
+  &.settings-holder,
+  & :is(.card-cont,.container-card,.panel,.menu-panel,.sidebar,.tab-header,.tab-content,.tabs-holder,
     .server-list,.friends-list,.quest-list,.clan-list,.market-list,.inventory-panel,.shop-panel,.table-wrap) {
     background-color: var(--ks-game-panel,#1d2027);
     border-color: var(--ks-menu-rim);
     color: var(--ks-game-text,#f3f4f8);
   }
 
-  :is(:scope, :scope *) :is(.modal-mask,.modal-backdrop,.vm--overlay,.dialog-backdrop) {
+  & :is(.modal-mask,.modal-backdrop,.vm--overlay,.dialog-backdrop) {
     background: color-mix(in srgb,var(--ks-game-bg,#07080b) 85%,transparent) !important;
     backdrop-filter: none !important;
   }
 
-  :is(:scope, :scope *) :is(.settings-holder,#join-modal-modal,.create-modal,.create-room,.create-game,
+  & :is(.settings-holder,#join-modal-modal,.create-modal,.create-room,.create-game,
     .invite-modal,.party-modal,.play-settings-modal,.user-experiments-modal,.custom-modes-modal,
     .modal-content,.modal-body,.modal-container,.vm--modal,.dialog-panel,dialog,[role="dialog"],
     .select-mods-cont,.experiment-panel,.party-list) {
@@ -878,7 +887,7 @@ html[data-ks-menu-budget] #view .store .skin-wrapper > :is(.rarity-circle,.skin-
     backdrop-filter: none !important;
   }
 
-  :is(:scope, :scope *) :is([class*="-enter-active"],[class*="-leave-active"]) {
+  & :is([class*="-enter-active"],[class*="-leave-active"]) {
     /* Avoid repainting blur and interpolating layout during Vue transitions. */
     backdrop-filter: none !important;
     transition-property: opacity, transform !important;
@@ -887,24 +896,24 @@ html[data-ks-menu-budget] #view .store .skin-wrapper > :is(.rarity-circle,.skin-
   }
 
   @media (prefers-reduced-motion: reduce) {
-    :is(:scope, :scope *) :is([class*="-enter-active"],[class*="-leave-active"]) {
+    & :is([class*="-enter-active"],[class*="-leave-active"]) {
       transition-duration: 0s !important;
     }
   }
 
-  :scope.settings-holder,
-  :scope :is(.card-cont,.container-card,.menu-panel,.tab-header,.tabs-holder) {
+  &.settings-holder,
+  & :is(.card-cont,.container-card,.menu-panel,.tab-header,.tabs-holder) {
     background-image: var(--ks-menu-panel);
     box-shadow: inset 0 1px 0 #ffffff17,inset 0 -1px 0 color-mix(in srgb,var(--ks-game-accent,#ed8c24) 17%,transparent);
   }
 
-  :scope :is(.button,.btn,.tab,[role="tab"],.menu-item,.nav-item,.settings-entry)
+  & :is(.button,.btn,.tab,[role="tab"],.menu-item,.nav-item,.settings-entry)
     :where(.label,.title,.text) {
     color: inherit;
   }
 
-  :scope :is(button,.button,.btn,.tab,[role="tab"],.menu-item,.nav-item,.settings-entry):not(
-    :is(.red,.green,.danger,.success,.positive,.negative,[class*="rarity"],.ks-lobby-control,
+  & :is(button,.button,.btn,.tab,[role="tab"],.menu-item,.nav-item,.settings-entry):not(
+    :is(.red,.green,.danger,.success,.positive,.negative,[class*="rarity"],.ks-lobby-control,:where(#ks-profile-stats),
       .long-card,.character-card,.bundle-card,.mini-card,.mod-button,.map-button,
       .item-card,.inv-item,.inventory-item,.offer-item,.skin-card,.listing,[data-skin-name])
   ) {
@@ -918,7 +927,7 @@ html[data-ks-menu-budget] #view .store .skin-wrapper > :is(.rarity-circle,.skin-
     box-shadow: inset 0 1px 0 #ffffff17,inset 0 -1px 0 color-mix(in srgb,var(--ks-game-accent,#f7a248) 20%,transparent);
   }
 
-  :scope :is(button,.button,.btn,.tab,[role="tab"],.menu-item,.nav-item,a):is(
+  & :is(button,.button,.btn,.tab,[role="tab"],.menu-item,.nav-item,a):is(
     .active,.active-tab,.is-active,.selected,.router-link-active,.router-link-exact-active,[aria-current="page"],[aria-selected="true"]
   ):not(.map-button,.long-card,.character-card,.bundle-card,.mini-card,[data-skin-name]) {
     --top: var(--ks-game-accent,#f4a747) !important;
@@ -929,57 +938,57 @@ html[data-ks-menu-budget] #view .store .skin-wrapper > :is(.rarity-circle,.skin-
     box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--ks-game-accent,#ffae46) 65%,transparent),inset 0 0 10px color-mix(in srgb,var(--ks-game-accent,#ed8c24) 23%,transparent);
   }
 
-  :scope :is(button,.button,.btn,.tab,[role="tab"],.menu-item,.nav-item):not(
-    .long-card,.character-card,.bundle-card,.mini-card,.map-button,.ks-lobby-control
+  & :is(button,.button,.btn,.tab,[role="tab"],.menu-item,.nav-item):not(
+    .long-card,.character-card,.bundle-card,.mini-card,.map-button,.ks-lobby-control,:where(#ks-profile-stats)
   ):hover:not(:disabled,[aria-disabled="true"]) {
     border-color: var(--ks-game-accent,#edac59);
     background: var(--ks-game-hover,var(--ks-menu-control)) !important;
   }
 
-  :scope :is(.button,.btn):disabled,
-  :scope :is(.button,.btn)[aria-disabled="true"] {
+  & :is(.button,.btn):disabled,
+  & :is(.button,.btn)[aria-disabled="true"] {
     color: var(--ks-menu-muted);
   }
 
-  :scope :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="color"]),select,textarea) {
+  & :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="color"]),select,textarea) {
     background-color: var(--ks-game-input,#1a1b22);
     color: var(--ks-game-text,#f3f4f8);
     border-color: var(--ks-game-border,#686975);
     accent-color: var(--ks-menu-highlight);
   }
 
-  :scope :is(input,textarea)::placeholder {
+  & :is(input,textarea)::placeholder {
     color: var(--ks-menu-muted);
   }
 
-  :scope :is(th,.table-header,.list-header,.section-header) {
+  & :is(th,.table-header,.list-header,.section-header) {
     background-color: var(--ks-game-bar,#262831);
     border-color: var(--ks-menu-rim);
     color: var(--ks-game-link,#ffce86);
   }
 
-  :scope :is(td,.server-row,.friend-row,.quest-row,.clan-row) {
+  & :is(td,.server-row,.friend-row,.quest-row,.clan-row) {
     background-color: var(--ks-game-card,#181a21);
     border-color: color-mix(in srgb,var(--ks-game-border,#ffffff) 10%,transparent);
   }
 
-  :scope :is(th,td) {
+  & :is(th,td) {
     padding-block: var(--ks-game-row-padding,revert-layer);
   }
 
-  :scope :is(.progress-line,.progress-bar) > .progress {
+  & :is(.progress-line,.progress-bar) > .progress {
     background: var(--ks-game-progress,var(--ks-menu-highlight)) !important;
   }
 
-  :scope :is(tr:hover > td,.server-row:hover,.friend-row:hover,.quest-row:hover,.clan-row:hover) {
+  & :is(tr:hover > td,.server-row:hover,.friend-row:hover,.quest-row:hover,.clan-row:hover) {
     background-color: var(--ks-game-hover,#2f2927);
   }
 
-  :scope :is(article,.news-card,.terms-content) a[href]:not(.button,.btn) {
+  & :is(article,.news-card,.terms-content) a[href]:not(.button,.btn) {
     color: var(--ks-game-link,#ffca7b) !important;
   }
 
-  :scope :focus-visible {
+  & :focus-visible {
     outline-color: var(--ks-menu-highlight);
   }
 }
@@ -1044,3 +1053,75 @@ html[data-ks-game-theme][data-ks-lobby-tint] #app > .interface > .background {
   font: calc(11px * var(--ks-visual-scale,1))/1.3 var(--ks-visual-font,"Segoe UI",sans-serif);
 }
 [data-ks-deep-inventory][hidden] { display: none; }
+
+/* Kirka 0.44.6. Preserve rarity bands, offer readiness and quest fill. */
+html[data-ks-game-theme]:not([data-ks-ultra-low],[data-ks-visuals-off]) {
+  & .trade-window {
+    background:var(--ks-native-frame) !important;
+    border-color:var(--ks-game-border) !important;
+    color:var(--ks-game-text);
+  }
+  & .trade-window :is(.trade-chat,.trade-inv,.offer-panel) {
+    background:var(--ks-native-content) !important;
+    box-shadow:inset 0 0 0 1px var(--ks-game-border);
+  }
+  & .trade-window :is(.inv-item,.offer-item,.ready:not(.on)) {
+    background:var(--ks-game-control) !important;
+  }
+  & .trade-window :is(.inv-item,.offer-item):hover { background:var(--ks-game-hover) !important; }
+  & :is(#view,.vm--modal,.settings-holder,#settings-modal,.in-game-settings,.game-settings-holder) {
+    & :is(.input .items,.input .selected,.multi-select .dropdown,.multiselect .options,.crosshair-preview-container) {
+      background:var(--ks-game-input) !important;
+      border-color:var(--ks-game-border) !important;
+      color:var(--ks-game-text);
+    }
+    & .input .items > div:hover { background:var(--ks-game-hover) !important; }
+    & .info-icon { background:var(--ks-game-control) !important;border-color:var(--ks-game-border) !important; }
+    & :is(.settings,.settings-holder,.settings-container) :is(.top-bar,.tabs,.header,.presets,.profiles,.settings-header,.settings-presets),
+    & :is(.news,.terms,.terms-of-use,.news-container) :is(.head,.title-container,.header,.top-bar,.card-header) {
+      background:var(--ks-native-toolbar) !important;
+    }
+    & :is(.lots-box,.hub-container .detail,.clans .list-container,.clans,.ranked,
+      .leaderboard-cont,.inventory > .left,.changelog-item,.special-message-box,.hub-container .textarea) {
+      background:var(--ks-native-content) !important;
+      border-color:var(--ks-game-border) !important;
+      color:var(--ks-game-text);
+    }
+    & :is(.quest,.clans .list-container .item-content,.lot:not(.selected)) {
+      background-color:var(--ks-game-card) !important;
+    }
+    & :is(.quest .rewards,.time-left,.changelog-date,.special-message-date,.top-bar .home) {
+      border-color:var(--ks-game-border) !important;
+    }
+    & :is(.clans .list-container .item-content,.lot:not(.selected)):hover {
+      background-color:var(--ks-game-hover) !important;
+    }
+    & :is(.quest .rewards,.rewards .reward) { background-color:var(--ks-game-control) !important; }
+    & .chat .messages .message.trade { background-color:var(--ks-game-selected) !important; }
+  }
+  & :is(.pool:has(.pool-row),.feed:has(.feed-row,.feed-top-row)) {
+    background:var(--ks-native-content) !important;
+    border-color:var(--ks-game-border) !important;
+    color:var(--ks-game-text);
+    scrollbar-color:var(--ks-game-border) var(--ks-game-input);
+  }
+  & :is(.pool-row,.feed-row,.feed-top-row) { background-color:var(--ks-game-control) !important; }
+  & :is(.pool-row,.feed-row):hover { background-color:var(--ks-game-hover) !important; }
+}
+
+/* Fixed blue gradients in the native settings shell and clan subpages
+   bypass the game's palette. Scope these overrides to their containers. */
+html[data-ks-game-theme]:not([data-ks-ultra-low],[data-ks-visuals-off]) {
+  & :is(.settings-holder,#settings-modal,.game-settings-holder,.in-game-settings) :is(.container,.settings,.settings-cont,.box) {
+    background:var(--ks-native-content) !important;
+    border-color:var(--ks-game-border) !important;
+  }
+  & :is(.settings-holder,#settings-modal,.game-settings-holder,.in-game-settings) :is(.home,.name-page,.top-bar,.input,.tab-header) {
+    background:var(--ks-native-toolbar) !important;
+    border-color:var(--ks-game-border) !important;
+  }
+  & #view .clans :is(.pages-nav,.card-cont,.list-container,.role-select-popup) {
+    background:var(--ks-native-toolbar) !important;
+    border-color:var(--ks-game-border) !important;
+  }
+}

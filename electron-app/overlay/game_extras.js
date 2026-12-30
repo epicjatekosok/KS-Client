@@ -9,7 +9,7 @@
   if(window.__KS_GAME_EXTRAS__)return;
   if(location.protocol!=='https:' || !['kirka.io','www.kirka.io'].includes(location.hostname))return;
   const KEY='ksclient.settings.alpha';
-  const match=()=>window.__KS_GAME_RUNTIME__ ? window.__KS_GAME_RUNTIME__.scene==='match' : /^\/(games\/|hub\/ranked)/.test(location.pathname);
+  const match=()=>window.__KS_GAME_RUNTIME__ ? window.__KS_GAME_RUNTIME__.scene==='match' : /^\/games(?:\/|$)/.test(location.pathname);
   let cachedText, cachedSettings = {};
   function settings(){
     try {

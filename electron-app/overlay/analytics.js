@@ -75,6 +75,7 @@
   const duration = ms => Math.floor(ms/3600000)+'h '+Math.floor(ms/60000)%60+'m '+Math.floor(ms/1000)%60+'s';
   function render(acc) {
     tick();flush();
+    const label=text=>'<span>'+acc(window.__KS_CLIENT__?.translate?.(text)||text)+'</span>';
     const days=Object.entries(data.days),regions=new Map(),periods={};
     let match=0,menu=0;
     for(const [date,b] of days){
@@ -89,8 +90,8 @@
       const rows=[...map].sort().slice(-12), max=Math.max(1,...rows.map(r=>r[1]));
       return '<details><summary>'+name+' · active play</summary>'+rows.map(([label,ms])=>'<p>'+acc(label)+' <meter min="0" max="'+max+'" value="'+ms+'"></meter> '+duration(ms)+'</p>').join('')+'</details>';
     }).join('');
-    return '<h2 class="ks-title">KS Analytics</h2><div class="ks-card"><p>Active play: '+duration(match)+' · Menus: '+duration(menu)+' · Today: '+duration(data.days[dayKey(new Date())]?.match||0)+'</p><p>Observed match results: '+data.completed+' · Average observed play: '+duration(data.completed?data.completedMs/data.completed:0)+' · Estimated / interrupted visits: '+data.interrupted+'</p>'+charts+
-      '<p>'+[...regions].map(([r,t])=>acc(r)+' '+duration(t)).join(' · ')+'</p><details><summary>Recent foreground sessions</summary>'+data.sessions.slice(-30).reverse().map(s=>'<p>'+acc(new Date(s.start).toLocaleString())+' · '+duration(s.match)+' play / '+duration(s.menu)+' menu</p>').join('')+'</details><p>'+acc(warning)+'</p></div>';
+    return '<h2 class="ks-title">KS Analytics</h2><div class="ks-card"><p>'+label('Active play')+' '+duration(match)+' · '+label('Menus')+' '+duration(menu)+' · '+label('Today')+' '+duration(data.days[dayKey(new Date())]?.match||0)+'</p><p>'+label('Observed match results')+' '+data.completed+' · '+label('Average observed play')+' '+duration(data.completed?data.completedMs/data.completed:0)+' · '+label('Estimated / interrupted visits')+' '+data.interrupted+'</p>'+charts+
+      '<p>'+[...regions].map(([r,t])=>acc(r)+' '+duration(t)).join(' · ')+'</p><details><summary>Recent foreground sessions</summary>'+data.sessions.slice(-30).reverse().map(s=>'<p>'+acc(new Date(s.start).toLocaleString())+' · '+label('Active play')+' '+duration(s.match)+' / '+label('Menus')+' '+duration(s.menu)+'</p>').join('')+'</details><p>'+acc(warning)+'</p></div>';
   }
-  window.__KS_ANALYTICS__=Object.freeze({render,exportData(){tick();flush();return structuredClone(data);},reset(){data=empty();current=session();last=Date.now();matchMs=0;flush();}});
+  window.__KS_ANALYTICS__=Object.freeze({render,exportData(){tick();flush();return structuredClone(data);},reset(){data=empty();current=session();last=Date.now();matchMs=0;warning='';flush();}});
 })();

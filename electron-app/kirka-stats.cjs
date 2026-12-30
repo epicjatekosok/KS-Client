@@ -61,9 +61,18 @@ function fields(obj, keys) {
   return Object.fromEntries(keys.split(' ').map(k=>[k,typeof obj?.[k]==='string'?text(obj[k]):num(obj?.[k])]));
 }
 const norm = v=>text(v).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+// The public site can serialize ratios and ratings as decimal strings.
+function metric(...candidates) {
+  for (const raw of candidates) {
+    const v=typeof raw==='string' && /^\d+(?:\.\d+)?$/.test(raw)?Number(raw):raw;
+    if(num(v)!==null)return v;
+  }
+  return null;
+}
 function profile(p) {
   required(p?.shortId && p?.name);
   return {...fields(p,'name shortId id bio level clan clanId rank role createdAt coins diamonds klo klo1V1 kloPOINT2V2 kloRanked kloSAD totalXp xpSinceLastLevel xpUntilNextLevel'),
+    kdr:metric(p.kdr,p.stats?.kdr),rankedRating:metric(p.rankedRating,p.stats?.rankedRating),
     banReported:p.banned===true||p.isBanned===true||p.ban===true||/^BANNED$/i.test(p.role),
     ...fields(p.stats,'games wins kills deaths headshots scores'),body:text(p.activeBodySkin?.name),weapon:text(p.activeWeapon1Skin?.name)};
 }
@@ -140,10 +149,15 @@ async function inventoryEndpoint(html,read){
 function rooms(rows) {
   return list(rows).filter(r=>r.name!=='LobbyRoom').map(r=>{
     // Published Kirka room-list schema. Unknown layouts fail closed at region level.
-    const count=num(r.clients??r.WNMWnwm),meta=r.metadata??r.WnWwwMm;
-    required(Number.isSafeInteger(count) && meta && typeof r.name==='string');
-    return {mode:text(r.name),map:text(meta.mapName||meta.wWnMNwWm||meta.wWwWmMnN),count,
-      id:text(r.roomId||r.WWMNmww)};
+    const current=r.clients==null && r.WNMWnwm==null;
+    const count=num(current?r.mnNWWwM:r.clients??r.WNMWnwm);
+    const meta=current?r.mMwNWW:r.metadata??r.WnWwwMm;
+    required(Number.isSafeInteger(count) && meta && typeof meta==='object' && typeof r.name==='string');
+    // 0.44.6 publishes both a process identifier and a room identifier.
+    // Only the latter is unique per room. Never infer fields by key order.
+    if(current)required(text(r.MwmWnwWN) && typeof meta.wWwWMnmN==='string');
+    return {mode:text(r.name),map:text(current?meta.wWwWMnmN:meta.mapName||meta.wWnMNwWm||meta.wWwWmMnN),count,
+      id:text(current?r.MwmWnwWN:r.roomId||r.WWMNmww)};
   });
 }
 async function download(url, body, extraHeaders={}, matchSignal) {
@@ -195,7 +209,10 @@ function createService(read=download,now=Date.now,withInventoryReader=async (use
   let inventoryRoute=null;
   async function loadInventory(q){
     const signal=lobby.signal;
-    const player=q.length===6?await get('player',q):null;
+    // A cold inventory lookup also needs the public short ID to locate the
+    // site manifest, even when the caller supplied a leaderboard UUID.
+    const needsProfile=q.length===6 || !inventoryRoute || inventoryRoute.until<=now();
+    const player=needsProfile?await get('player',q):null;
     const id=player?.data?.id||q;
     required(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id));
     if(signal.aborted)throw Error('Public statistics paused');
@@ -252,10 +269,22 @@ function createService(read=download,now=Date.now,withInventoryReader=async (use
         sampledAt:latest?Date.parse(latest.timestamp):null},'Kirka.io · KirkaTrades');
     }
     if(kind==='inventory')return loadInventory(q);
-    if(kind==='player' && q.length!==6)return wrap(profile(await api('/user/getProfile',{id:q,isShortId:false})),'KirkaHub');
+    if(kind==='player' && q.length!==6){
+      // Leaderboards and clan rosters supply UUIDs instead of short IDs.
+      // Use the same public profile page as the search box and check identity.
+      try{
+        const {data,stamp}=await route('/player/'+encodeURIComponent(q));
+        required(data?.id===q);
+        return wrap(profile(data),'KirkaStats',stamp);
+      }catch{
+        const data=await api('/user/getProfile',{id:q,isShortId:false});
+        required(data?.id===q);
+        return wrap(profile(data),'KirkaHub');
+      }
+    }
     if(ranked.has(kind)){
       const r=await api('/leaderboard/'+kind);
-      return wrap(list(r.results).map((p,i)=>({position:i+1,...fields(p,'name shortId userId scores klo'),...fields(p.user||p,'name shortId'),rating:num(p.klo??p.score??p.scores)})),'KirkaHub');
+      return wrap(list(r.results).map((p,i)=>({position:i+1,...fields(p,'name shortId userId scores klo'),...fields(p.user||p,'name shortId'),rating:metric(p.rankedRating,p.rating,p.klo,p.score,p.scores)})),'KirkaHub');
     }
     const path=kind==='clan'?'/clans/'+encodeURIComponent(q):kind==='player'?'/player/'+encodeURIComponent(q):kind==='clans'?'/clans':'/leaderboard';
     const {data,stamp}=await route(path);required(data);

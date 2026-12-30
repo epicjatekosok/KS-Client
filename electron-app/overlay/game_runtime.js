@@ -48,7 +48,7 @@
       const section=location.pathname.split('/')[1];
       if(section==='inventory')return 'inventory';
       if(section==='market'||/^\/hub\/market(?:\/|$)/.test(location.pathname))return 'market';
-      if(['store','hub','ranked','leaderboard','clans','quests','crafting','shop','news','terms','experiments','daily-streak','settings','trade','trades','kirkatv','kirka-tv','live','my-clan','clan-war','clan-wars','today'].includes(section))return 'menu';
+      if(['store','hub','ranked','leaderboard','clans','quests','crafting','shop','auctions','news','terms','experiments','daily-streak','settings','trade','trades','kirkatv','kirka-tv','live','my-clan','clan-war','clan-wars','today'].includes(section))return 'menu';
       if(['servers','friends','profile'].includes(section))return section;
       if(section==='player')return 'profile';
     }

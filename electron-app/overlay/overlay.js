@@ -1,11 +1,12 @@
-/* KS Client Beta 1.0.81 – Electron unified game overlay. */
+/* KS Client 1.1.14 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.0.81';
-  const CLIENT_LABEL='Beta '+CLIENT_VERSION;
+  const CLIENT_VERSION='1.1.14';
+  const CLIENT_LABEL=CLIENT_VERSION;
+  const previewOS=['darwin','linux'].includes(window.__KS_RUNTIME__?.platform);
 
   const allowedHosts = new Set([
     'kirka.io',
@@ -44,7 +45,14 @@
     'accent-contrast':'#100d08',link:'#ffb33c',progress:'#ff9b0a',
     badge:'#19181a','lobby-glow':'#ffb438'
   });
+  const projectiles=window.__KS_PROJECTILE_STYLES__;
+  const vfx=projectiles?.presets||{};
+  const vfxDefaults=projectiles?.vfxDefaults||{};
+  const vfxFields=group=>Object.values(vfx[group]||{}).flat();
+  const isVfx=(group,style)=>!!vfx[group]&&Object.hasOwn(vfx[group],style);
+  const vfxKeys=(group,style)=>isVfx(group,style)?vfx[group][style]:[group+'Color',group+'SecondColor'];
   const defaults = Object.freeze({
+    ...vfxDefaults,markerVfxSize:64,killVfxSize:88,
     crosshairEnabled: false,
     shape: 'cross',
     color: '#f4a61c',
@@ -76,13 +84,14 @@
     reduceMotion: false,
     uiAnimations: true,
     customCSSEnabled: false,
+    customCSSNativeBase: true,
     customCSS: '',
     menuResolution: 'native',
-    smoothGameEdges: false,
-    gameResolution: 'native',
+    smoothGameEdges: false, temporalAA:false, taaSharpness:25,
+    gameResolution: 'native',supersampling:100,fsrMode:0,fsrSharpness:75,msaaSamples:4,casEnabled:false,casStrength:35,
     fpsLimit: 0, fpsMode:'fixed', lobbyCap:30, settingsCap:20, backgroundCap:30,
     gpuPreference:'default', qualityProfile:'Custom', qualityRevision:1, customGraphics:{},
-    textureFiltering:8, collectMatchTiming:false,
+    textureFiltering:8, mipmapLODBias:0, collectMatchTiming:false,
     smoothPreset: 'Native',
     showGraph: true, frametimeHUD:false,
     limitSettingsFPS: true,
@@ -94,17 +103,20 @@
     breakReminderMinutes: 0,
     lowLatency: false, prioritizeMatchInput: true,
     customVisualsEnabled:true, themePreset:'Amber',
+    playerColorsEnabled:false,playerHeadSeparate:false,playerBodyColor:'#2fd1af',playerHeadColor:'#ffb32e',
     ...Object.fromEntries(Object.entries(baseColors).map(([key,[role]])=>[key,amberPalette[role]])),
     ...extraColorDefaults, gameThemeEnabled: true,
     themeSurface:'Solid',themeGlow:0,themeRadius:12,themePattern:'None',themeDensity:'Comfortable',
     fontFamily: 'Segoe UI', fontSize: 110, gameFontEnabled: true,
     menuImageEnabled: true, menuSelector: '', uiImageSelector: '', menuSoundEnabled: false,
+    hitSoundEnabled:false,killSoundEnabled:false,menuSoundVolume:28,hitSoundVolume:40,killSoundVolume:45,
+    effectKits:[],
     minimalHUD: false, minimalSelectors: '', customCrosshairPresets: [],
     language: 'en', shortcuts: {}, communityThemes: [],
     gameKeystrokes: false, gameListFilters: true, gameScreenshotKey: false,
     gameAutoMouseCapture: true, gameQuickJoin: true, lookInputMode:'game',
     gameKeysPosition:'bottom-left', gameKeysScale:100,
-    autoCheckUpdates: true, autoDownloadUpdates: true, autoInstallUpdates: true, updateChannel: 'beta'
+    autoCheckUpdates: true, autoDownloadUpdates: true, autoInstallUpdates: true, updateChannel: 'stable'
   });
 
   function stored() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) { return {}; } }
@@ -120,8 +132,8 @@
         collectMatchTiming:false,frametimeHUD:false,showFPS:false},
     },
     Balanced:{
-      description:'Native resolution and a monitor refresh rate cap, with edge smoothing and up to 4× texture filtering. Keeps the KS theme and simple combat effects. Lobby, Settings and background: 45, 30 and 30 FPS.',
-      settings:{gameResolution:'native',fpsMode:'monitor',fpsLimit:0,smoothGameEdges:true,textureFiltering:4,
+      description:'Native resolution, monitor refresh rate cap, edge smoothing off and 2× texture filtering. Keeps the KS theme and simple combat effects.',
+      settings:{gameResolution:'native',fpsMode:'monitor',fpsLimit:0,smoothGameEdges:false,textureFiltering:2,
         customVisualsEnabled:true,gameThemeEnabled:true,gameFontEnabled:true,lowLatency:true,uiAnimations:false,
         lobbyCap:45,settingsCap:30,backgroundCap:30,killStyle:'Ripple',markerStyle:'Classic',shotStyle:'Game',
         trailStyle:'Game',damageStyle:'Game',indicatorStyle:'Game',holeStyle:'Game'},
@@ -132,14 +144,37 @@
         customVisualsEnabled:true,gameThemeEnabled:true,gameFontEnabled:true,crosshairEnabled:true,menuImageEnabled:true,
         reduceMotion:false,lowLatency:false,uiAnimations:true,lobbyCap:60,settingsCap:60,backgroundCap:30},
     },
+    'Ultra High':{
+      description:'Up to 200% supersampling, 16× filtering, Smooth edges and TAA with 35% sharpening. Reduces distant shimmer. Requires a powerful GPU.',
+      settings:{gameResolution:'native',supersampling:200,smoothGameEdges:true,temporalAA:true,taaSharpness:35,textureFiltering:16,mipmapLODBias:0.25},
+    },
     Custom:{description:'Restore your manual graphics settings and adjust each option independently.',settings:{}},
   };
-  const qualityPacing={smoothPreset:'Native',prioritizeMatchInput:true,
+  const qualityPacing={smoothPreset:'Native',prioritizeMatchInput:true,temporalAA:false,mipmapLODBias:0,
+    supersampling:100,fsrMode:0,fsrSharpness:75,msaaSamples:4,casEnabled:false,casStrength:35,
     limitSettingsFPS:true,limitLobbyFPS:true,protectUnlockedMenus:true,limitUnfocusedFPS:true};
   // Help users keep hand-picked settings when trying a preset.
   const qualityKeys=new Set([...Object.keys(qualityPacing),
     ...Object.values(graphicsProfiles).flatMap(profile=>Object.keys(profile.settings))]);
+  const fsrLevels=[0,1.3,1.5,1.7,2];
+  const ssLevels=[100,125,150,175,200],sampleLevels=[2,4,8];
+  function splitResolution(prefs){
+    if(!prefs||typeof prefs!=='object')return false;
+    if(!/^ss(?:125|150|175|200)$/.test(prefs.gameResolution))return false;
+    prefs.supersampling=Number(prefs.gameResolution.slice(2));
+    prefs.gameResolution='native';
+    return true;
+  }
   const previousSettings=stored();
+  // Discard the retired setting before loading either the active or saved Custom profile.
+  const retiredSMAA=Object.hasOwn(previousSettings,'smaaEnabled')||
+    Object.hasOwn(previousSettings.customGraphics??{},'smaaEnabled');
+  if(retiredSMAA){
+    delete previousSettings.smaaEnabled;
+    delete previousSettings.customGraphics?.smaaEnabled;
+  }
+  const splitMain=splitResolution(previousSettings);
+  const splitCustom=splitResolution(previousSettings.customGraphics);
   // Check before migrations write defaults. Existing installs never get a new preset.
   const offerKey='ksclient.first-graphics';
   let canOfferProfile=false,profileRequested=false;
@@ -147,7 +182,7 @@
     const seen=localStorage.getItem(offerKey);
     canOfferProfile=isGamePage && (seen==='pending' || (seen===null && localStorage.getItem(KEY)===null));
   } catch {}
-  let state={...defaults,...previousSettings};
+  let state={...defaults,...previousSettings,updateChannel:'stable'};
   // Keep the unaccelerated preference from 1.0.73 without its timing override.
   if(state.lookInputMode==='raw4k'){
     state.lookInputMode='raw';
@@ -158,7 +193,6 @@
     state[key]=menuCaps.includes(value)?value:defaults[key];
   }
   delete state.performancePreset;
-  const projectiles=window.__KS_PROJECTILE_STYLES__;
   projectiles?.migrateBullet(state,previousSettings);
   try {
     if(localStorage.getItem('ksclient.menu-pacing-1046')!=='1'){
@@ -204,20 +238,24 @@
     state.qualityProfile='Custom';
     try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}
   }
-  // Beta 1.0.63 stored a fixed resolution for Balanced. Manual resolutions
-  // are saved under Custom and are preserved.
   function normalizeGraphicsProfile(prefs){
-    if(prefs.qualityProfile!=='Balanced'||prefs.gameResolution==='native')return false;
-    prefs.gameResolution='native';return true;
+    if(!fsrLevels.includes(prefs.fsrMode)||prefs.supersampling>100)prefs.fsrMode=0;
+    if(prefs.qualityProfile!=='Balanced')return false;
+    const {gameResolution,smoothGameEdges,textureFiltering}=graphicsProfiles.Balanced.settings;
+    const changed=prefs.gameResolution!==gameResolution||prefs.smoothGameEdges!==smoothGameEdges||prefs.textureFiltering!==textureFiltering;
+    Object.assign(prefs,{gameResolution,smoothGameEdges,textureFiltering});
+    return changed;
   }
-  if(normalizeGraphicsProfile(state)||(previousSettings.shotStyle!==undefined&&state.shotStyle!==previousSettings.shotStyle)){
+  // The early WebGL hooks have already read the stored settings.
+  const storedTextureQuality={smoothGameEdges:state.smoothGameEdges,textureFiltering:state.textureFiltering};
+  const migratedBalanced=normalizeGraphicsProfile(state);
+  if(retiredSMAA||splitMain||splitCustom||migratedBalanced||(previousSettings.shotStyle!==undefined&&state.shotStyle!==previousSettings.shotStyle)){
     try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}
   }
   const ultraLow=()=>state.qualityProfile==='Performance';
-  const qualityAtPageLoad=[state.qualityProfile,state.smoothGameEdges,state.textureFiltering].join(':');
   let advancedQualityBrowser;
   function graphicsReloadNeeded(){
-    return qualityAtPageLoad!==[state.qualityProfile,state.smoothGameEdges,state.textureFiltering].join(':')||visualsAtPageLoad!==visualsEnabled();
+    return performanceMode(state)!==performanceMode(atGameLoad)||bootOptions.some(k=>state[k]!==atGameLoad[k]);
   }
 
   let lookResult='';
@@ -254,10 +292,10 @@
   }
   delete state.gameStats; // Retired match HUD preference from older profiles.
   const visualsEnabled=()=>state.customVisualsEnabled!==false;
-  const visualsAtPageLoad=visualsEnabled();
   const gameVisualsEnabled=()=>visualsEnabled()&&!ultraLow();
-  let selectedTab = 'Display';
+  let selectedTab = 'Quick Settings';
   let open = false;
+  let pendingEffectInput=null,effectInputTimer=0;
 
   let activeEngine = window.__KS_RUNTIME__?.engine ||
     'Detecting native engine…';
@@ -273,7 +311,35 @@
   let displayedFrameMs = 0;
   let measuredLabel = 'Waiting for page animation callbacks';
   // Named presets are complete visual palettes; they never touch gameplay settings.
+  const effectThemes=Object.freeze({
+    // accent, light, backdrop, panel, emblem
+    'Fire VFX':['#ff8242','#ffd16a','#180909','#41201c','M16 2C21 11 12 11 15 18Q20 16 22 9C33 21 24 30 16 30C4 30 2 17 10 11Q10 17 12 16Q10 9 16 2Z'],
+    'Plasma VFX':['#37daff','#adfbff','#030e21','#0b304a','M3 16Q16 3 29 16Q16 29 3 16ZM10 27Q4 14 22 5Q28 18 10 27Z'],
+    'Toxic VFX':['#abed36','#deff82','#0b1206','#233819','M16 17C7 17 4 5 13 3Q9 11 16 11Q23 11 19 3C28 5 25 17 16 17ZM14 17C8 13 0 20 5 27Q8 19 15 23ZM18 17C24 13 32 20 27 27Q24 19 17 23ZM16 23V30'],
+    'Lightning VFX':['#9b93ff','#b8e3ff','#080920','#252053','M19 2L5 19H15L12 30L27 12H17Z'],
+    'Cryo VFX':['#87ddff','#ecfeff','#091b2b','#214563','M16 2V30M4 9L28 23M4 23L28 9M12 5L16 9L20 5M12 27L16 23L20 27M5 14L10 13L9 8M23 24L22 19L27 18M5 18L10 19L9 24M23 8L22 13L27 14'],
+    'Void VFX':['#bc85ff','#f2a4ff','#0c041a','#2e1141','M29 12C18 -4 0 10 8 21S28 22 22 12Q18 7 12 13M3 21C9 35 27 32 29 17'],
+    'Explosive VFX':['#ffb448','#ffe2a4','#160f0c','#393030','M16 2L20 11L29 6L24 16L30 21L21 22L20 30L14 24L4 28L9 19L2 14L11 12L9 4Z'],
+    'Laser VFX':['#ff5366','#ffb8a7','#170309','#410f21','M3 25L29 7M7 17L21 7M11 25L25 15M21 7H29V15'],
+    'Standard VFX':['#ffddbd','#fff6eb','#151416','#312a29','M4 4L12 12M20 20L28 28M4 28L12 20M20 12L28 4M8 11Q4 16 8 21M24 11Q28 16 24 21'],
+    'Critical VFX':['#ff6756','#ffbc75','#1d0709','#491c20','M4 4L16 11L28 4L21 16L28 28L16 21L4 28L11 16ZM16 13L19 16L16 19L13 16Z'],
+    'Headshot VFX':['#ffd656','#fff6ba','#151106','#3f3014','M16 5A11 11 0 1 1 15.99 5M16 1V11M16 21V31M1 16H11M21 16H31M15 16H17'],
+    'Armor Break VFX':['#56e4df','#ffab60','#07181f','#143743','M14 4L4 8L7 21L15 29L11 17L16 13L11 8ZM18 3L28 8L25 20L18 27L21 16L17 12L21 8Z'],
+    'Multi-kill VFX':['#4ce9ff','#ffd570','#0f0b22','#322853','M16 2L19 9L27 10L21 15L22 22L16 18L10 22L11 15L5 10L13 9ZM3 20L16 29L29 20']
+  });
+  const seasonalThemes=Object.freeze({
+    'Christmas VFX':['#ffd582','#fff1be','#071713','#14342b','M16 2L8 13H12L5 21H11L6 26H26L21 21H27L20 13H24ZM16 26V31'],
+    'Santa VFX':['#ff6572','#c0eeff','#081626','#1e3348','M4 20Q16 19 24 22L22 26Q12 23 3 25ZM6 19Q9 1 21 7L28 16L20 13L22 21M28 15A3 3 0 1 0 28.1 15'],
+    'Easter VFX':['#ffb6d5','#ffdf94','#101a21','#253f43','M6 20Q7 7 16 3Q25 7 26 20C26 32 6 32 6 20ZM7 17L11 14L16 18L21 14L25 17M7 22Q16 26 25 22'],
+    'Halloween VFX':['#ff8735','#bdf24e','#100a16','#302034','M16 9C-2 2 0 29 16 26C32 29 34 2 16 9ZM16 9L13 3H17ZM8 14L12 16M24 14L20 16M10 20L13 22L16 20L19 22L22 20']
+  });
+  const featuredThemes=Object.freeze({...seasonalThemes,...effectThemes});
+  const featuredPalettes=Object.fromEntries(Object.entries(featuredThemes).map(([name,[accent,light,bg,panel]])=>[
+    name,{accent,bg,panel,text:blendColors('#ffffff',light,.13),muted:blendColors('#b9becc',accent,.18),
+      border:blendColors(panel,accent,.37),'lobby-glow':light,progress:light,link:light}
+  ]));
   const themePalettes = Object.freeze({
+    ...featuredPalettes,
     Amber:amberPalette,
     Ember:{accent:'#ef7958',bg:'#151012',panel:'#251a20',text:'#fff0e9',muted:'#bea5a1'},
     Ice:{accent:'#74cce8',bg:'#0b1620',panel:'#172a37',text:'#e9f8ff',muted:'#9cb9c7'},
@@ -312,7 +378,18 @@
     'Toxic Waste':{accent:'#b8f450',bg:'#121906',panel:'#29310f',text:'#f4ffd8',muted:'#b7c894'},
     Blackout:{accent:'#ffffff',bg:'#050607',panel:'#111317',text:'#f5f6f8',muted:'#a7aab0'}
   });
+  // Keep the old preview selection as a regular preset on upgrade. Never
+  // activate a matching set of combat effects without the user's consent.
+  if(Object.hasOwn(effectThemes,state.lobbyEffectTheme)){
+    state.themePreset=state.lobbyEffectTheme;
+    Object.assign(state,extraColorDefaults);
+  }
+  delete state.lobbyEffectTheme;
   const themeFamilies = [
+    {label:'Seasonal themes',names:Object.keys(seasonalThemes),featured:true,
+      effects:{themeSurface:'Neon',themePattern:'Dots',themeGlow:23,themeRadius:15}},
+    {label:'Combat effect themes',names:Object.keys(effectThemes),featured:true,
+      effects:{themeSurface:'Neon',themePattern:'None',themeGlow:27,themeRadius:10}},
     {label:'Classic themes',names:['Amber','Ember','Ice','Forest','Violet','Midnight','Ocean','Crimson','Cyber','Rose','Sand','Monochrome','Copper']},
     {label:'Minimal themes',names:['Obsidian','Graphite','Silver Mist','Moss','Ink','Parchment'],
       effects:{themeSurface:'Solid',themePattern:'None',themeGlow:0,themeRadius:8}},
@@ -347,7 +424,34 @@
     dark:['Monochrome','Obsidian','Graphite','Ink','Blackout'],
     alloy:['Silver Mist']
   };
+  // Some themes originate in only one of the effect catalogs. Choose a
+  // compatible silhouette for the other slots, using the theme's colors.
+  const companionStyles={
+    Plasma:['Lightning','Armor Break'],Void:['Lightning','Lightning'],
+    Explosive:['Critical','Armor Break'],Laser:['Critical','Critical','Critical'],
+    Standard:['Standard','Standard','Explosive','Explosive'],
+    Critical:['Critical','Critical','Critical','Laser'],
+    Headshot:['Headshot','Headshot','Explosive','Fire'],
+    'Armor Break':['Lightning','Armor Break','Plasma','Plasma'],
+    'Multi-kill':['Multi-kill','Armor Break','Plasma','Plasma']
+  };
   function themeCombatSettings(name,palette){
+    if(Object.hasOwn(featuredThemes,name)){
+      const kind=name.slice(0,-4),[kill,marker,damage,projectile]=companionStyles[kind]||[];
+      const selected={kill,marker,damage,shot:projectile,trail:projectile,hole:projectile};
+      const patch={indicatorColor:palette.accent,indicatorStyle:'Neon',damageOutlineColor:palette.bg};
+      for(const [group,alternative] of Object.entries(selected)){
+        const style=alternative?alternative+' VFX':name;
+        patch[group+'Style']=style;
+        const keys=vfx[group]?.[style];
+        if(keys){
+          const [first,second]=keys;
+          patch[first]=alternative?palette.accent:vfxDefaults[first];
+          patch[second]=alternative?palette['lobby-glow']:vfxDefaults[second];
+        }
+      }
+      return patch;
+    }
     const group=Object.keys(combatThemeGroups).find(key=>combatThemeGroups[key].includes(name));
     const [killStyle,markerStyle,shotStyle,trailStyle,damageStyle,indicatorStyle,holeStyle]=themeCombatLooks[group||'amber'];
     const accent=palette.accent;
@@ -358,7 +462,7 @@
       damageOutlineColor:palette.bg,indicatorColor:accent,holeColor:deep};
   }
   const themeColors = Object.freeze({...Object.fromEntries(Object.entries(themePalettes).map(([k,v])=>[k,v.accent])),Custom:null});
-  const assetKeys = ['menuBackground', 'uiImage', 'menuSound', 'localFont'];
+  const assetKeys = ['menuBackground', 'uiImage', 'menuSound', 'localFont', 'hitSound', 'killSound'];
   const assets = Object.create(null);
   const assetURLs = Object.create(null);
   let resourceStatus = 'Assets are stored locally in this browser profile.';
@@ -406,23 +510,150 @@
 
 
   const effectFields = {
-    'Kill Animation':['killStyle','killColor','killSize','killDuration'],
-    Hitmarker:['markerStyle','markerColor','markerSize','markerWidth','markerGap','markerOpacity','markerRotation','markerOutline','markerOutlineColor','markerOutlineWidth','markerMotion','markerDuration'],
-    Bullet:['shotStyle','shotColor','shotSecondColor','shotBrightness','shotGlow','shotSize','shotOpacity','shotAnimation'],
-    'Bullet Trail':['trailStyle','trailColor','trailSecondColor','trailGradient','trailWidth','trailLength','trailOpacity','trailGlow','trailFade','trailAnimation'],
-    'Damage numbers':['damageStyle','damageFont','damageSize','damageColor','damageWeight','damageOutlineColor','damageOutlineWidth','damageShadow','damageGlow','damageOpacity','damageSecondColor','damageMotion'],
+    'Player colors':['playerColorsEnabled','playerBodyColor','playerHeadSeparate','playerHeadColor'],
+    'Kill Animation':['killStyle','killColor','killSize','killDuration','killVfxSize',...vfxFields('kill')],
+    Hitmarker:['markerStyle','markerColor','markerSize','markerWidth','markerGap','markerOpacity','markerRotation','markerOutline','markerOutlineColor','markerOutlineWidth','markerMotion','markerDuration','markerVfxSize',...vfxFields('marker')],
+    Bullet:['shotStyle','shotColor','shotSecondColor','shotBrightness','shotGlow','shotSize','shotOpacity','shotAnimation',...vfxFields('shot')],
+    'Bullet Trail':['trailStyle','trailColor','trailSecondColor','trailGradient','trailWidth','trailLength','trailOpacity','trailGlow','trailFade','trailAnimation',...vfxFields('trail')],
+    'Damage numbers':['damageStyle','damageFont','damageSize','damageColor','damageWeight','damageOutlineColor','damageOutlineWidth','damageShadow','damageGlow','damageOpacity','damageSecondColor','damageMotion',...vfxFields('damage')],
     'Damage Indicator':['indicatorStyle','indicatorColor','indicatorSize','indicatorWidth','indicatorOpacity','indicatorOutline','indicatorGlow','indicatorMotion','indicatorDuration'],
-    'Bullet Holes':['holeStyle','holeColor','holeSize','holeOpacity','holeTexture','holeOutline','holeGlow']
+    'Bullet Holes':['holeStyle','holeColor','holeSize','holeOpacity','holeTexture','holeOutline','holeGlow',...vfxFields('hole')]
   };
+  // Compare with the running WebGL context, Chromium process and game hooks,
+  // not just the snapshot from opening Settings. "Later" may span many visits.
+  const atGameLoad={...state,...(migratedBalanced?storedTextureQuality:{})};
+  const initialTexture=window.__KS_NO_TEXTURE__?.enabled();
+  const bootEffects=['Bullet','Bullet Trail','Bullet Holes','Damage numbers'];
+  const bootOptions=['fsrMode','smoothGameEdges','msaaSamples','casEnabled','temporalAA','textureFiltering','gpuPreference','customVisualsEnabled'];
+  const bootBrowser=['gpu','angle','adapter','fullscreenOnStartup'];
+  const performanceMode=s=>s.qualityProfile==='Performance';
+  let driverPending=false;
+  function workshopActivation(){
+    try{
+      const gl=JSON.parse(localStorage.getItem(graphicsKey)||'{}')||{};
+      // Saving a preset or toggling discovery doesn't replace a loaded texture.
+      return {
+        freeze:JSON.parse(localStorage.getItem(advancedKey)||'{}')?.freezeGuard===true,
+        swap:JSON.parse(localStorage.getItem(workshopKey)||'{}')?.swapEnabled===true,
+        cosmetics:JSON.stringify([gl.enabled?[gl.assetURL,gl.skinURL,gl.hue,gl.saturation,gl.brightness]:null,
+          gl.slots||[],(gl.weaponPoses||[]).filter(p=>p?.auto)])
+      };
+    }catch{return {}}
+  }
+  function pendingActivation(){
+    const keys=new Set(bootOptions.filter(k=>state[k]!==atGameLoad[k]));
+    if(!state.smoothGameEdges&&!atGameLoad.smoothGameEdges)keys.delete('msaaSamples');
+    if(performanceMode(state)!==performanceMode(atGameLoad))keys.add('qualityProfile');
+    if(atGameLoad.playerColorsEnabled||state.playerColorsEnabled){
+      for(const field of effectFields['Player colors']){
+        if(field==='playerHeadColor'&&!state.playerHeadSeparate&&!atGameLoad.playerHeadSeparate)continue;
+        if(state[field]!==atGameLoad[field])keys.add(field);
+      }
+    }
+    for(const group of bootEffects){
+      const fields=effectFields[group],style=fields[0];
+      if(state[style]==='Game'&&atGameLoad[style]==='Game')continue;
+      const activeColors=vfxKeys(style.slice(0,-5),state[style]);
+      for(const k of fields){
+        if(Object.hasOwn(vfxDefaults,k)&&!activeColors.includes(k))continue;
+        if(state[k]!==atGameLoad[k])keys.add(k);
+      }
+    }
+    if(browserPrefsLoaded){
+      for(const k of bootBrowser)if(browserActive[k]!==undefined&&browserActive[k]!==browserPrefs[k])keys.add(k);
+      const fixed=state.fpsMode==='monitor'||gameTarget()>0;
+      const unlock=browserPrefs.gpu!=='disabled'&&(fixed?!!currentHz()&&gameTarget()>currentHz()+0.5:browserPrefs.uncapFps);
+      if(!!browserActive.uncapFps!==unlock)keys.add('fpsLimit');
+    }
+    if(initialTexture!==window.__KS_NO_TEXTURE__?.enabled())keys.add('noTexture');
+    if(driverPending)keys.add('driver');
+    for(const k of Object.keys(workshopLoaded))if(workshopLoaded[k]!==workshopCurrent[k])keys.add(k);
+    return keys;
+  }
+  function newlyPending(){
+    if(!settingsSnapshot)return pendingActivation().size>0;
+    for(const k of pendingActivation()){
+      if(k==='fpsLimit'&&(state.fpsMode!==settingsSnapshot.state.fpsMode||
+          browserPrefs.uncapFps!==settingsSnapshot.browser.uncapFps))return true;
+      if(bootBrowser.includes(k)){
+        if(browserPrefs[k]!==settingsSnapshot.browser[k])return true;
+      }else if(Object.hasOwn(workshopCurrent,k)){
+        if(workshopCurrent[k]!==settingsSnapshot.workshop[k])return true;
+      }else if(k==='driver'){
+        if(!settingsSnapshot.driver)return true;
+      }else if(state[k]!==settingsSnapshot.state[k])return true;
+    }
+    return false;
+  }
+  let activationView='';
+  function syncActivation(redraw=false){
+    if(!open)return;
+    const pending=pendingActivation();
+    const label=state.language==='hu'?'Újraindítás szükséges':L('Restart required');
+    const footer=$('ks-autosave-status');
+    const text=pending.size?label:L('Changes preview instantly');
+    if(footer.textContent!==text)footer.textContent=text;
+    footer.toggleAttribute('data-pending',!!pending.size);
+    // Don't disturb focus or rebuild notices on every slider or colour input.
+    const fingerprint=[state.language,...pending].join(':');
+    if(!redraw&&fingerprint===activationView)return;
+    activationView=fingerprint;
+    const body=$('ks-body');
+    for(const hint of body.querySelectorAll('[data-activation]'))hint.remove();
+    if(!pending.size)return;
+    const anchors=new Map();
+    function add(el,key){
+      if(el&&!anchors.has(el))anchors.set(el,key);
+    }
+    for(const k of pending){
+      const control=body.querySelector('[data-setting="'+k+'"],[data-browser="'+k+'"]');
+      const tile=body.querySelector('[data-effect-key="'+k+'"]');
+      if(effectFields['Player colors'].includes(k))add(control?.closest('.ks-card'),k);
+      else add(control?.closest('.ks-row')||tile?.parentElement,k);
+    }
+    if(pending.has('fpsLimit')){
+      if(state.fpsMode==='custom')add(body.querySelector('[data-custom-cap]'),'fpsLimit');
+      if(!gameTarget())add(body.querySelector('[data-browser="uncapFps"]')?.closest('.ks-row'),'fpsLimit');
+    }
+    if(state.qualityProfile!==atGameLoad.qualityProfile&&[...pending].some(k=>qualityKeys.has(k)||k==='qualityProfile'))
+      add(body.querySelector('.ks-graphic-presets'),'qualityProfile');
+    for(const [key,selector] of Object.entries({noTexture:'[data-map-no-texture]',driver:'[data-action="driver-limit"]',freeze:'#ks-wk-freeze-on',
+        swap:'#ks-wk-swap-on',cosmetics:'[data-action="wk-gl-apply"],[data-action="wk-gl-auto-bind"]'})){
+      if(!pending.has(key))continue;
+      const el=body.querySelector(selector);
+      add(el?.closest('.ks-row')||el,key);
+    }
+    if(pending.has('cosmetics')){
+      add(body.querySelector('[data-action="wk-pose-auto"]'),'cosmetics');
+      add(body.querySelector('#ks-creative [data-id="info"]'),'cosmetics');
+    }
+    for(const [anchor,key] of anchors){
+      const hint=document.createElement('div');
+      hint.dataset.activation=key;
+      hint.setAttribute('role','note');
+      hint.textContent=label;
+      const button=document.createElement('button');
+      button.type='button';button.className='ks-btn';button.dataset.action='browser-restart';
+      button.textContent=L('Restart KS Client now');
+      hint.append(button);
+      anchor.after(hint);
+    }
+  }
+
+
   let themeEffectsOffer=null,effectsApplyPending=false;
   function updateThemeEffectsOffer(){
     if(themeEffectsOffer?.preset!==state.themePreset)themeEffectsOffer=null;
     const prompt=$('ks-theme-restart');
     if(open&&(themeEffectsOffer||effectsApplyPending)){
       if(!prompt.open){
-        $('ks-theme-restart-text').textContent=L(effectsApplyPending
-          ? 'Restart KS Client to activate the changed effects. Restart now?'
-          : 'Apply the selected theme’s effects and restart KS Client?');
+        const hungarian=state.language==='hu';
+        $('ks-theme-restart-text').textContent=effectsApplyPending
+          ? (hungarian?'A módosítások érvényesítéséhez indítsd újra a KS Clientet. Az újraindítással kilépsz az aktuális meccsből.':
+            L('Restart KS Client to apply the changes. Restarting will leave your current match.'))
+          : L('Apply the selected theme’s effects and restart KS Client?');
+        $('ks-theme-restart-now').textContent=effectsApplyPending?L('Restart KS Client now'):L('Yes');
+        $('ks-theme-restart-later').textContent=effectsApplyPending?(hungarian?'Mentés későbbre':L('Save for later')):L('No');
         $('ks-theme-restart-error').hidden=true;
         prompt.showModal();
       }
@@ -431,16 +662,16 @@
   const resetSections = Object.freeze({
     ...effectFields, General: [],
     'Frame Stability': ['showGraph','collectMatchTiming'],
-    Display: ['smoothGameEdges','menuResolution','gameResolution','uiScale','showFPS','fpsSource','fpsPosition','frametimeHUD','fpsLimit','fpsMode'],
-    Performance: ['textureFiltering','customGraphics','customVisualsEnabled','lobbyCap','settingsCap','backgroundCap','qualityProfile','smoothPreset','limitSettingsFPS','limitLobbyFPS','protectUnlockedMenus','limitUnfocusedFPS','lowLatency','prioritizeMatchInput','uiAnimations'],
+    Display: ['fsrMode','fsrSharpness','smoothGameEdges','msaaSamples','casEnabled','casStrength','supersampling','temporalAA','taaSharpness','menuResolution','gameResolution','uiScale','showFPS','fpsSource','fpsPosition','frametimeHUD','fpsLimit','fpsMode'],
+    Performance: ['textureFiltering','mipmapLODBias','customGraphics','customVisualsEnabled','lobbyCap','settingsCap','backgroundCap','qualityProfile','smoothPreset','limitSettingsFPS','limitLobbyFPS','protectUnlockedMenus','limitUnfocusedFPS','lowLatency','prioritizeMatchInput','uiAnimations'],
     Controls:['lookInputMode','gameKeystrokes','gameKeysPosition','gameKeysScale','gameAutoMouseCapture','shortcuts'],
     Lobby:['gameQuickJoin','gameListFilters','gameScreenshotKey'],
     'Eye Comfort': ['eyeEnabled','eyePreset','eyeBrightness','eyeContrast','eyeSaturation','eyeWarmth','eyeSoftness','comfortStillMenus','comfortReading','breakReminderMinutes'],
     Crosshair: [...crosshairFields,'previewBackground','customCrosshairPresets'],
     Appearance: ['themePreset',...Object.keys(colorSettings),'themeSurface','themeGlow','themeRadius','themePattern','themeDensity','fontFamily','fontSize','uiAnimations','gameThemeEnabled','gameFontEnabled'],
     Interface: ['showHUD','showBadge','reduceMotion','minimalHUD'],
-    Resources: ['menuImageEnabled','menuSelector','uiImageSelector','menuSoundEnabled'],
-    'CSS Editor': ['menuSelector','uiImageSelector','minimalSelectors','customCSSEnabled','customCSS'],
+    Resources: ['menuImageEnabled','menuSelector','uiImageSelector','menuSoundEnabled','hitSoundEnabled','killSoundEnabled','menuSoundVolume','hitSoundVolume','killSoundVolume'],
+    'CSS Editor': ['menuSelector','uiImageSelector','minimalSelectors','customCSSEnabled','customCSSNativeBase','customCSS'],
     Diagnostics: []
   });
   function resetCurrentSection() {
@@ -449,7 +680,7 @@
     if (!confirm(L('Reset only the settings in this section? Other sections will stay unchanged.'))) return;
     for (const key of keys) state[key] = Array.isArray(defaults[key]) ? [] : defaults[key];
     if (keys.includes('fpsLimit')) applyGameTarget();
-    if (keys.includes('gameResolution')) applySelectedResolution();
+    if (keys.includes('gameResolution')||keys.includes('supersampling')) applySelectedResolution();
     if (keys.includes('menuResolution')) {
       notify('menu-resolution',{preset:state.menuResolution});
       if(browserPrefsLoaded){
@@ -469,12 +700,14 @@
     let persisted=false;
     try { localStorage.setItem(KEY, JSON.stringify(state));persisted=true; } catch (_) {}
     syncUpdatePreferences();
+    if(open)syncActivation();
     return persisted;
   }
   function syncUpdatePreferences() {
+    if(previewOS)return;
     const prefs={automatic:state.autoCheckUpdates===true,autoDownload:state.autoDownloadUpdates===true,autoInstall:state.autoInstallUpdates!==false,
       prioritizeMatchInput:state.prioritizeMatchInput!==false,
-      channel:['alpha','beta','stable'].includes(state.updateChannel)?state.updateChannel:'beta'};
+      channel:'stable'};
     const fingerprint=JSON.stringify(prefs);
     if(fingerprint!==lastSentUpdatePreferences && notify('update-config',prefs)) lastSentUpdatePreferences=fingerprint;
   }
@@ -577,7 +810,11 @@
       position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
       display: none; line-height: 0; pointer-events: none;
     }
+    /* The crosshair container is positioned in render-buffer coordinates. */
     #ks-crosshair svg {display:block;}
+    #ks-crosshair svg,.ks-kill-popup,#ks-fps,#ks-frame-hud,#ks-quick,#ks-badge,#ks-break-reminder,#ks-community-status {
+      zoom:calc(1 / var(--ks-game-view-scale,1));
+    }
     #ks-quick {
       position: absolute; top: 16px; left: 18px; display: flex; gap: 10px; pointer-events: auto;
     }
@@ -621,10 +858,33 @@
       outline:2px solid var(--ks-accent);outline-offset:1px;background:#282c37;}
     #ks-first-graphics [data-first-profile] {display:flex;flex-direction:column;align-items:flex-start;text-align:left;
       gap:6px;padding:18px;line-height:1.45;overflow-wrap:anywhere;}
+    #ks-first-options [data-first-profile="Custom"] {grid-column:1/-1;}
     #ks-first-options strong {font-size:19px;line-height:1.2;}
     #ks-first-options b {color:var(--ks-accent);font-size:14px;}
     #ks-first-options span {color:#ced1db;font-size:14px;}
-    @container(max-width:580px){#ks-first-options {grid-template-columns:1fr;}}
+    #ks-first-graphics [hidden]{display:none!important}
+    #ks-first-graphics :is(select,input){font:inherit;accent-color:var(--ks-accent);cursor:pointer}
+    #ks-first-graphics :is(select,input[type=number]){min-width:0;max-width:54%;padding:7px 8px;
+      color:inherit;background:#101118;border:1px solid #444854;border-radius:8px;font-size:14px}
+    #ks-first-graphics input[type=checkbox]{width:19px;height:19px;flex-shrink:0;margin:0}
+    #ks-first-graphics label{display:flex;align-items:center;justify-content:space-between;gap:12px;
+      min-height:40px;padding:4px 0;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+    #ks-first-language-row{margin-top:14px;border-bottom:1px solid #343744}
+    #ks-first-language{width:205px}
+    #ks-first-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
+    #ks-first-form section{padding:16px;background:#1c1e27;border:1px solid #343744;border-radius:14px}
+    #ks-first-form .ks-first-gpu{grid-column:1/-1}
+    .ks-first-note{color:#ced1db;font-size:13px;margin:0 0 8px}
+    #ks-first-form h3{margin:0 0 8px;font-size:16px;color:var(--ks-accent)}
+    #ks-first-form label+label{border-top:1px solid #30323e}
+    #ks-first-form label:has(:disabled){color:#a7abba}
+    #ks-first-graphics .ks-first-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;grid-column:1/-1}
+    #ks-first-graphics .ks-first-primary{background:var(--ks-accent);color:var(--ks-accent-contrast,#111);font-weight:750;min-width:146px}
+    #ks-first-graphics #ks-first-unlock{width:100%;margin-top:6px;border-color:var(--ks-accent);font-size:14px}
+    #ks-first-unlock[aria-pressed=true]::before{content:'✓ '}
+    #ks-first-restart p{margin:20px 0;color:#d9dce6}
+    #ks-first-error:not(:empty){margin-top:10px;color:#ffae9f}
+    @container(max-width:580px){#ks-first-options,#ks-first-form {grid-template-columns:1fr;}}
     #ks-panel #ks-adapter-row .ks-row {display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:8px;}
     #ks-panel #ks-adapter-row .ks-select-shell {width:100%;min-width:0;max-width:100%;}
     #ks-adapter-row .ks-hint {overflow-wrap:anywhere;}
@@ -787,6 +1047,27 @@
     #ks-body {min-height:0;max-height:none;padding:22px 25px 20px; scrollbar-width:thin; scrollbar-color:var(--ks-accent,#f0aa35) var(--ks-bg,#0d1015);}
     #ks-body .ks-title {font-size:19px;letter-spacing:.1px;}
     #ks-body .ks-sub {margin-bottom:14px;}
+    #ks-body .ks-quick-star:not(:has(.ks-pin))::after {content:"★";font-size:.8em;margin-inline-start:.45em;color:var(--ks-accent);}
+    #ks-body .ks-pin {display:inline-grid;place-items:center;vertical-align:middle;line-height:1;width:22px;height:22px;margin:-3px 0 -3px 4px;padding:0;border:none;border-radius:6px;cursor:pointer;background:transparent;color:var(--ks-muted);font:17px/1 "Segoe UI Symbol",sans-serif}
+    #ks-body .ks-pin::before {content:"☆"}
+    #ks-body .ks-pin[aria-pressed=true]::before {content:"★";color:var(--ks-accent)}
+    #ks-body .ks-pin:hover,#ks-body .ks-pin:focus-visible {color:var(--ks-accent);background:color-mix(in srgb,var(--ks-accent) 15%,transparent)}
+    #ks-body .ks-fav-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
+    #ks-body .ks-fav-item,#ks-body .ks-smart {display:flex;align-items:center;gap:12px;background:var(--ks-panel);border:1px solid color-mix(in srgb,var(--ks-muted) 24%,transparent);border-radius:12px;padding:12px}
+    #ks-body .ks-fav-item [data-fav-go] {flex:1;display:grid;grid-template-columns:1fr auto;gap:3px;background:none;border:0;text-align:left;cursor:pointer;font-size:13px;color:var(--ks-text);overflow-wrap:anywhere}
+    #ks-body .ks-fav-item small {grid-column:1;color:var(--ks-muted);font-size:11px}
+    #ks-body .ks-fav-item [data-fav-go]::after {content:"›";grid-area:1/2/3/3;align-self:center;color:var(--ks-accent);font-size:22px}
+    #ks-body .ks-fav-focus,#ks-body .ks-fav-item:hover {outline:1px solid var(--ks-accent);outline-offset:3px}
+    #ks-body .ks-smart {flex-wrap:wrap;margin:0 0 14px;padding:14px 16px;justify-content:space-between;font-size:13px}
+    #ks-body .ks-smart>div:first-child {flex:1 1 270px}
+    #ks-body .ks-smart em {color:var(--ks-accent);font-style:normal;font-size:12px}
+    #ks-body .ks-smart p {font-size:12px;color:var(--ks-muted);line-height:1.45;margin:4px 0 0}
+    #ks-body .ks-smart-actions {display:flex;flex-wrap:wrap;gap:8px}
+    #ks-smart-status {flex:1 0 100%;font-size:12px;line-height:1.65;white-space:pre-line}
+    #ks-smart-status:empty {display:none}
+    #ks-body .ks-comparison {white-space:pre-line;width:100%;font-size:12px;line-height:1.75;color:var(--ks-muted)}
+    #ks-body .ks-comparison summary {cursor:pointer;color:var(--ks-accent)}
+    #ks-quick-themes,#ks-quick-crosshair {margin-top:24px;scroll-margin-block-start:12px;}
     .ks-subtabs {display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-bottom:17px;margin-bottom:17px;border-bottom:1px solid rgba(255,255,255,.065);}
     .ks-subtab {background:transparent;color:var(--ks-muted,#9ba6b4);border:1px solid rgba(255,255,255,.08);border-radius:7px;padding:7px 12px;cursor:pointer;font-size:11px;font-weight:800;min-height:33px;}
     .ks-subtab:hover {background:rgba(255,255,255,.055);color:var(--ks-text,#edf0f6);}
@@ -811,6 +1092,11 @@
     .ks-select-chevron {flex:0 0 auto;color:var(--ks-accent,#f0aa35);font-size:11px;}
     .ks-select-popup {position:fixed;z-index:2147483647;background:#151a21;color:#f4f4f5;border:1px solid rgba(247,169,42,.45);border-radius:9px;padding:5px;box-shadow:0 20px 54px rgba(0,0,0,.85);max-height:min(275px,55cqh);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--ks-accent,#f0aa35) #151a21;pointer-events:auto;}
     .ks-select-popup button {display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;min-height:34px;border:0;border-radius:5px;background:transparent;color:#dfdfdf;padding:7px 10px;white-space:nowrap;text-align:left;font-size:11px;cursor:pointer;}
+    .ks-select-popup.ks-with-hints button {white-space:normal;line-height:1.35;font-size:12px;font-weight:700}
+    .ks-select-popup small {display:block;color:#bbc1cc;font-size:11px;font-weight:450;margin-top:3px}
+    #ks-body .ks-gpu-cost {display:block;font-size:10px;font-weight:700;color:var(--ks-accent);margin-top:4px}
+    #ks-body .ks-image-range .ks-stack {min-width:132px}
+    #ks-body .ks-image-range input {width:clamp(78px,11cqw,136px);min-width:0}
     .ks-select-popup button:hover,.ks-select-popup button:focus-visible {outline:0;background:#2e3137;color:white;}
     .ks-select-popup button[aria-selected="true"] {background:rgba(242,162,37,.12);color:var(--ks-accent,#f0aa35);}
     .ks-select-popup button[aria-selected="true"]::after {content:'✓';font-weight:900;}
@@ -1172,7 +1458,8 @@
       gap:15px;padding:11px 2px;min-height:55px;
       border-bottom:1px solid rgba(199,206,223,.075);flex-wrap:wrap;
     }
-    #ks-body .ks-row>div:first-child {min-width:0;flex:1 1 180px;}
+    #ks-body .ks-row>:is(div,span):first-child {min-width:0;flex:1 1 180px;}
+    #ks-body label.ks-row > span > :is(.ks-label,.ks-desc) {display:block;}
     #ks-body .ks-label {font-size:12px;font-weight:760;color:#fff;line-height:1.45;letter-spacing:-.08px;}
     #ks-body .ks-desc {font-size:11px;line-height:1.5;color:#adafbc;max-width:72ch;}
     #ks-body .ks-code {color:var(--ks-accent);font-size:11px;}
@@ -1195,6 +1482,45 @@
     #ks-body input[type="checkbox"]:checked::before {transform:translateX(20px);}
     #ks-body input[type="checkbox"]:focus-visible {outline:2px solid var(--ks-accent);outline-offset:3px;}
     #ks-body input[type="range"] {accent-color:var(--ks-visual-progress,var(--ks-accent));cursor:pointer;}
+    #ks-body .ks-image-layout .ks-card {container-type:inline-size}
+    #ks-body .ks-image-layout .ks-section-heading {
+      display:flex;align-items:center;gap:10px;margin:9px 0 0;padding-bottom:12px;
+      border-bottom:1px solid color-mix(in srgb,var(--ks-accent) 24%,transparent);
+    }
+    #ks-body .ks-image-layout .ks-section-heading::before {content:none}
+    #ks-body .ks-image-layout svg {width:19px;height:19px;flex:none;stroke:var(--ks-accent);fill:none;
+      stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+    #ks-body .ks-image-layout .ks-row {
+      display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+      padding:11px 0;gap:5px 12px;min-width:0;min-height:0;
+    }
+    #ks-body .ks-image-layout .ks-row>div:first-child {display:contents}
+    #ks-body .ks-image-layout .ks-label {grid-area:1/1;min-width:0;overflow-wrap:anywhere}
+    #ks-body .ks-image-layout .ks-desc {grid-row:2;grid-column:1/-1;max-width:none;line-height:1.45}
+    #ks-body .ks-image-layout .ks-row>:is(input,.ks-select-shell,.ks-stack) {grid-area:1/2;justify-self:end}
+    #ks-body .ks-image-layout .ks-select-shell {width:clamp(125px,45cqw,208px);min-width:0}
+    #ks-body .ks-image-layout .ks-select-shell>select {min-width:0;min-height:0;padding:0;inset:0 auto auto 0}
+    #ks-body .ks-image-layout .ks-select-value {white-space:normal;overflow-wrap:anywhere}
+    #ks-body .ks-image-layout .ks-select-trigger {min-height:32px;line-height:1.25;padding:6px 10px}
+    #ks-body .ks-image-layout .ks-stack input {width:clamp(84px,26cqw,150px)}
+    #ks-body .ks-image-layout .ks-row:has([data-setting="msaaSamples"],[data-setting="casStrength"]) {
+      border-inline-start:2px solid color-mix(in srgb,var(--ks-accent) 55%,transparent);
+      padding-inline-start:12px;background:color-mix(in srgb,var(--ks-accent) 4%,transparent);
+    }
+    #ks-body .ks-image-layout .ks-row:last-child {padding-bottom:4px;border-bottom:none}
+    #ks-body .ks-image-layout .ks-gpu-cost:not([role]) {
+      display:flex;align-items:center;gap:6px;color:inherit;font-weight:600;letter-spacing:.08px;
+    }
+    #ks-body .ks-image-layout .ks-gpu-cost:not([role])::before {
+      content:"";width:28px;height:7px;flex:none;
+      background:linear-gradient(to right,var(--ks-accent) var(--ks-load),color-mix(in srgb,currentColor 34%,transparent) var(--ks-load));
+      mask:repeating-linear-gradient(to right,#000 0 4px,transparent 4px 6px);
+    }
+    @container (max-width:320px) {
+      #ks-body .ks-image-layout .ks-row:has(.ks-select-shell,.ks-stack) {grid-template-columns:minmax(0,1fr)}
+      #ks-body .ks-image-layout .ks-row>:is(.ks-select-shell,.ks-stack) {grid-area:2/1;width:100%}
+      #ks-body .ks-image-layout .ks-row:has(.ks-select-shell,.ks-stack) .ks-desc {grid-area:3/1}
+    }
     #ks-body .ks-select-trigger {
       min-height:35px;border-radius:11px;color:#f7f7f9;
       border:1px solid rgba(175,181,194,.24);
@@ -1255,6 +1581,12 @@
     #ks-body .ks-graphic-preset:nth-child(1) .ks-preset-landscape {filter:brightness(.52) saturate(.55);}
     #ks-body .ks-graphic-preset:nth-child(2) .ks-preset-landscape {filter:brightness(.75) saturate(.8);}
     #ks-body .ks-graphic-preset:nth-child(3) .ks-preset-landscape {filter:brightness(1.25) saturate(1.2);}
+    #ks-body .ks-graphic-preset[data-preset="Ultra High"] .ks-preset-landscape {
+      filter:brightness(1.25) saturate(1.45);box-shadow:inset 0 -18px 35px color-mix(in srgb,var(--ks-accent) 24%,transparent);
+    }
+    #ks-body .ks-graphic-preset[data-preset="Custom"] {grid-column:1/-1;min-height:0;}
+    #ks-body .ks-graphic-preset[data-preset="Custom"] .ks-preset-landscape {display:none;}
+    #ks-body .ks-graphic-preset[data-preset="Custom"] .ks-preset-detail {text-align:center;align-self:center;}
     #ks-body .ks-preset-name {
       display:flex;align-items:center;justify-content:center;gap:9px;
       width:100%;min-height:43px;padding:9px;
@@ -1282,6 +1614,20 @@
       border-top:1px solid rgba(255,255,255,.085);
     }
     #ks-foot-actions {display:flex;align-items:center;gap:14px;margin-inline-start:auto;}
+    #ks-body [data-activation] {
+      display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+      padding:9px 12px;margin:6px 0 12px;border-inline-start:4px solid #ffac19;
+      color:#ffcd75;background:#251c10;border-radius:6px;font-size:13px;font-weight:700;
+    }
+    #ks-body [data-activation] button.ks-btn {white-space:normal;min-height:32px;padding:5px 10px;}
+    #ks-body .ks-image-layout [data-activation] {
+      padding:5px 9px;margin:4px 0 6px;font-size:11px;border-inline-start-width:2px;
+    }
+    #ks-body .ks-image-layout [data-activation] button.ks-btn {min-height:28px;font-size:11px}
+    #ks-body .ks-image-layout #ks-display-buffer:not(:empty) {
+      display:block;margin-top:8px;color:var(--ks-accent);font-variant-numeric:tabular-nums;
+    }
+    #ks-panel #ks-autosave-status[data-pending] {color:#ffb732!important;font-weight:800;}
     #ks-autosave-status {font-size:11px;color:#a0a2ae;margin-right:6px;}
     #ks-panel :is(#ks-bug-report,#ks-reset-main) {width:100%;margin-top:7px;min-height:36px;white-space:normal;}
     #ks-panel #ks-cancel {min-width:150px;min-height:48px;font-size:14px;}
@@ -1366,7 +1712,7 @@
       #ks-menu-search-wrap {padding:0 0 6px;}
       #ks-menu-search {min-height:32px;}
       #ks-body {padding:10px 11px 18px;}
-      #ks-body .ks-graphic-preset-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+      #ks-body .ks-graphic-preset-grid {gap:6px;}
       #ks-body .ks-graphic-preset {min-height:87px;}
       #ks-body .ks-preset-landscape {height:45px;}
       #ks-body .ks-preset-name {font-size:10px;min-height:35px;padding:4px;}
@@ -1492,6 +1838,128 @@
       color:#ffb83b;font:780 8px/1 'Segoe UI',sans-serif;letter-spacing:.5px;
     }
     #ks-panel .ks-tab.active .ks-experimental-badge {border-color:rgba(255,255,255,.65);background:rgba(0,0,0,.2);color:#fff;}
+    #ks-fps-advice{
+      position:fixed;inset:12px auto auto 50%;translate:-50% 0;z-index:2147483647;
+      width:min(385px,84vw);padding:16px 42px 14px 18px;font:500 15px/1.4 'Segoe UI',sans-serif;
+      color:#f8f8fc;background:#17191ff5;border:1px solid #ffffff26;
+      border-left:4px solid var(--ks-accent,#ffa719);border-radius:14px;box-shadow:0 12px 35px #0006;
+      box-sizing:border-box;pointer-events:none;text-align:left;
+    }
+    #ks-fps-advice strong{font-size:17px;color:var(--ks-accent,#ffb238)}
+    #ks-fps-advice p{margin:5px 0 0;color:#e3e5ec}
+    #ks-fps-advice button{position:absolute;right:5px;top:6px;pointer-events:auto;
+      background:transparent;color:inherit;font:23px/32px system-ui;width:34px;padding:0;border:0;cursor:pointer}
+    #ks-body.ks-effect-page{--ks-sample-height:clamp(128px,29cqh,264px)}
+    #ks-body .ks-effect-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(248px,.9fr);gap:16px;align-items:start}
+    #ks-body .ks-effect-controls{min-width:0}
+    #ks-body .ks-effect-tools{position:sticky;top:3px;min-width:0;align-self:start;z-index:3}
+    #ks-body .ks-effect-tools .ks-card{padding:10px 14px 14px;margin:0}
+    #ks-body .ks-effect-tools .ks-section-heading{margin:2px 0 11px}
+    #ks-body .ks-effect-tools .ks-preview{
+      display:grid;place-items:center;min-height:0!important;height:var(--ks-sample-height)!important;
+      background:radial-gradient(ellipse at center,#252631,#101117 76%);isolation:isolate;
+      border:1px solid #ffffff14;overflow:hidden;grid-template-rows:minmax(0,1fr);margin:0;
+    }
+    #ks-body .ks-effect-tools .ks-preview > :is(canvas,svg,span){max-width:100%;max-height:100%;object-fit:contain;min-height:0}
+    #ks-body .ks-effect-tools .ks-player-stage{grid-template-columns:minmax(0,1fr);padding:0}
+    #ks-body #ks-player-sample{display:block;width:100%;height:100%;min-width:0;pointer-events:none}
+    #ks-body .ks-effect-tools .ks-preview > #ks-material-preview:not([data-group=hole]){height:100%!important}
+    #ks-body .ks-effect-name{text-align:center;font-size:14px;font-weight:750;margin:11px 0;color:var(--ks-accent)}
+    #ks-body .ks-effect-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+    #ks-body .ks-effect-actions .ks-btn{flex:1 1 auto;padding:8px;white-space:normal;line-height:1.25}
+    #ks-body .ks-effect-actions [role=group]{display:flex;gap:4px}
+    #ks-body .ks-effect-controls>.ks-note{margin:0 0 12px}
+    #ks-body .ks-effect-controls>.ks-card{padding:14px}
+    #ks-body .ks-effect-controls .ks-section-reset{flex-wrap:wrap;gap:8px}
+    #ks-body .ks-effect-controls .ks-row{gap:9px}
+    #ks-body .ks-effect-controls .ks-row>:first-child{flex-basis:110px}
+    #ks-body .ks-effect-controls .ks-card:has(>[data-effect-choice]){justify-content:space-evenly}
+    #ks-body .ks-effect-controls [aria-pressed=true]:is([data-effect-choice],[data-marker-choice]){
+      border-color:var(--ks-accent)!important;box-shadow:inset 0 0 0 1px var(--ks-accent)}
+    @container ks-settings (max-height:620px){
+      #ks-body.ks-effect-page{--ks-sample-height:clamp(88px,25cqh,138px)}
+    }
+    @container ks-settings (max-width:760px){
+      #ks-body .ks-effect-layout{grid-template-columns:minmax(0,1fr);gap:10px}
+      #ks-body .ks-effect-tools{grid-row:1;top:0;background:var(--ks-panel);border-radius:14px}
+      #ks-body .ks-effect-tools .ks-card{display:grid;grid-template-columns:1.2fr 1fr;gap:6px;padding:8px}
+      #ks-body .ks-effect-tools .ks-preview{grid-row:1/3;height:clamp(84px,21cqh,138px)!important}
+      #ks-body .ks-effect-tools .ks-effect-name{margin:0;align-self:end}
+      #ks-body .ks-effect-tools .ks-section-heading{display:none}
+      #ks-body .ks-effect-tools .ks-effect-actions{align-content:start}
+    }
+    #ks-body .ks-trail-picks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+    #ks-panel .ks-trail-picks .ks-btn{display:grid;justify-items:center;align-content:center;gap:4px;
+      background:#101118;color:#f6f7ff;min-width:0;padding:6px 6px 9px;white-space:normal;
+      font-size:14px;line-height:1.2;overflow-wrap:anywhere;box-shadow:none}
+    #ks-panel .ks-trail-picks .ks-btn:is(:hover,:focus-visible){border-color:var(--ks-accent);background:#191a22}
+    #ks-screen #ks-panel .ks-trail-picks .ks-btn[aria-pressed=true]{border-color:var(--ks-accent)!important;box-shadow:inset 0 0 0 1px var(--ks-accent)}
+    #ks-body.ks-effect-page :is(#ks-kill-preview,#ks-marker-preview) img{
+      display:block;object-fit:contain;max-height:calc(var(--ks-sample-height) - 12px);width:auto;margin:auto;
+    }
+    #ks-panel .ks-trail-picks img{width:100%;height:68px;object-fit:contain}
+    #ks-panel .ks-trail-picks canvas{width:100%;height:auto;max-height:68px;object-fit:contain}
+    @container ks-settings (max-width:980px){#ks-body .ks-trail-picks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    #ks-panel #ks-wk-status{position:sticky;top:0;z-index:5;overflow-wrap:anywhere;max-height:6em;overflow:auto;
+      background:var(--ks-panel);border:1px solid #ffffff25;border-left:4px solid var(--ks-accent);
+      padding:10px 15px;border-radius:10px;font-size:14px;color:var(--ks-text);box-shadow:0 6px 12px #0002}
+    #ks-panel #ks-wk-status[data-error]{border-color:#f77670}
+    #ks-panel .ks-wk-card{scroll-margin:74px;overflow-wrap:anywhere}
+    #ks-panel .ks-wk-card .ks-row{flex-wrap:wrap;gap:8px;align-items:center}
+    #ks-panel .ks-wk-card .ks-row>div:first-child{min-width:100px;flex:1}
+    #ks-panel .ks-wk-card .ks-row:has(input[type=range]){display:grid;grid-template-columns:minmax(105px,1fr) minmax(60px,1.3fr) minmax(78px,96px)}
+    #ks-panel .ks-wk-card input[type=range],#ks-panel .ks-wk-card input[type=number]{min-width:0;width:100%;accent-color:var(--ks-accent)}
+    #ks-panel .ks-wk-card input[type=checkbox]{width:21px;height:21px;cursor:pointer;accent-color:var(--ks-accent)}
+    #ks-panel .ks-wk-card .ks-btn{margin:4px 4px 4px 0;white-space:normal;height:auto;max-width:100%;padding:9px 14px}
+    #ks-panel .ks-wk-card input[type=file]{max-width:100%;margin-block:10px;color:var(--ks-text)}
+    #ks-panel .ks-wk-card input[type=file]::file-selector-button,#ks-panel .ks-wk-jump button,#ks-panel .ks-wk-card select{
+      background:var(--ks-soft);border:1px solid #ffffff30;color:var(--ks-text);border-radius:8px;padding:8px 12px;font:600 13px 'Segoe UI';cursor:pointer}
+    #ks-panel .ks-wk-card textarea{min-height:145px;width:100%;font:14px/1.45 Consolas,monospace}
+    #ks-panel .ks-wk-card pre{max-height:220px;overflow:auto}
+    #ks-panel .ks-wk-card summary{cursor:pointer;color:var(--ks-accent);margin:10px 0}
+    #ks-panel .ks-wk-jump,.ks-wk-disabled{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-block:12px}
+    #ks-panel .ks-wk-jump button:is(:hover,:focus-visible){border-color:var(--ks-accent);color:var(--ks-accent)}
+    #ks-studio{container-type:inline-size;display:block;padding-bottom:8px}
+    #ks-studio [hidden],#ks-panel #ks-wk-status:empty{display:none!important}
+    #ks-studio .ks-studio-head{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px;
+      padding:14px 18px;background:var(--ks-soft);border-radius:14px;border:1px solid var(--ks-visual-border)}
+    #ks-panel #ks-studio > .ks-hint{margin:8px 0 0;padding:0 4px;background:none;border:0;font-size:13px}
+    #ks-studio .ks-studio-head label{font-size:15px;font-weight:700;color:var(--ks-text)}
+    #ks-panel #ks-studio #ks-wk-target{color:var(--ks-text);font-size:16px;background:var(--ks-panel);color-scheme:dark;
+      padding:10px 14px;min-width:0;width:100%;border:1px solid var(--ks-accent);outline-offset:3px}
+    #ks-studio .ks-studio-nav{margin:14px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
+      padding:4px;background:var(--ks-soft);border-radius:12px}
+    #ks-panel #ks-studio [data-studio-tab]{border:0;border-radius:9px;padding:10px 4px;cursor:pointer;background:transparent;
+      font:650 14px/1.3 'Segoe UI',sans-serif;color:var(--ks-muted);overflow-wrap:anywhere}
+    #ks-panel #ks-studio [data-studio-tab]:hover{color:var(--ks-text);background:var(--ks-visual-hover)}
+    #ks-panel #ks-studio [data-studio-tab][aria-pressed=true]{color:var(--ks-accent-contrast);background:var(--ks-accent)}
+    #ks-studio .ks-studio-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+    #ks-panel #ks-studio .ks-studio-actions .ks-btn{margin:0;font-size:14px;min-height:40px;padding:10px 16px}
+    #ks-studio .ks-studio-live{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:14px}
+    #ks-studio .ks-studio-live>.ks-card{margin-top:0;min-width:0}
+    #ks-studio #ks-studio-3d{background:var(--ks-soft);border-radius:14px;padding:14px;border:1px solid var(--ks-visual-border)}
+    #ks-studio .ks-skin-upload input{max-width:100%}
+    @container(min-width:710px){
+      #ks-studio .ks-studio-live:has(#ks-studio-3d:not([hidden])){grid-template-columns:minmax(0,1.12fr) minmax(340px,1fr)}
+      #ks-studio #ks-studio-3d{position:sticky;top:8px}
+    }
+    #ks-studio .ks-pos-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+    #ks-studio h4{font-size:15px;color:var(--ks-muted);margin:14px 0 2px}
+    #ks-panel #ks-studio .ks-pos-grid .ks-row{grid-template-columns:42px minmax(42px,1fr) 76px}
+    #ks-panel #ks-studio input[type=number]{padding:7px 8px;min-height:32px}
+    #ks-panel #ks-studio .ks-label{font-size:14px}
+    #ks-studio .ks-skin-upload{display:grid;font-size:14px;font-weight:600;gap:4px}
+    #ks-studio details{border-top:1px solid var(--ks-visual-border);margin-top:16px;padding-top:6px}
+    #ks-studio summary{font-weight:600;font-size:14px}
+    @container (max-width:1130px){
+      #ks-studio .ks-pos-grid{grid-template-columns:1fr;gap:8px}
+      #ks-panel #ks-studio .ks-row:has(input[type=range]){grid-template-columns:minmax(0,1fr) 78px}
+      #ks-panel #ks-studio .ks-row:has(input[type=range]) .ks-label{grid-column:span 2}
+    }
+    @container(max-width:670px){
+      #ks-studio .ks-studio-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+      #ks-studio .ks-studio-head{grid-template-columns:minmax(0,1fr);gap:8px}
+    }
     #ks-panel .ks-workshop-experimental {
       display:flex;align-items:center;gap:12px;flex-wrap:wrap;
       padding:12px 15px;margin-bottom:17px;background:rgba(255,144,0,.08);
@@ -1505,17 +1973,32 @@
     @container ks-settings (max-width:900px) {#ks-panel .ks-tab[data-group="Workshop"] {gap:6px;}}
     @container ks-settings (max-width:650px) {#ks-panel #ks-close {width:35px!important;min-width:35px;height:35px!important;min-height:35px;}}
     @media(prefers-reduced-motion:reduce){#ks-panel #ks-close,#ks-break-dismiss {transition:none!important;}}
-    #ks-panel .ks-palette-family {margin-block:14px 18px;}
-    #ks-panel .ks-palette-family h4 {margin:0 0 6px;font-size:12px;color:var(--ks-text);}
-    #ks-panel .ks-palette-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));gap:9px;margin:12px 0 16px;}
-    #ks-panel .ks-palette-tile{display:flex;flex-direction:column;gap:5px;align-items:stretch;cursor:pointer;
-      padding:7px;border:1px solid rgba(180,193,210,.19);background:rgba(0,0,0,.15);color:var(--ks-text);
-      font:600 11px 'Segoe UI',sans-serif;}
-    #ks-panel .ks-palette-tile:hover{border-color:var(--ks-accent);}
-    #ks-panel .ks-palette-tile:focus-visible{outline:2px solid var(--ks-accent);outline-offset:2px;}
-    #ks-panel .ks-palette-preview{height:29px;display:flex;align-items:center;gap:5px;padding:5px;
-      border:1px solid;border-radius:5px;}
-    #ks-panel .ks-palette-preview i{display:block;height:13px;flex:1;border-radius:3px;}
+    #ks-panel .ks-palette-family{margin-block:17px}
+    #ks-panel .ks-palette-family h4{margin:0 0 10px;font-size:13px;color:var(--ks-text)}
+    #ks-panel .ks-theme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:10px}
+    #ks-panel .ks-theme-tile{position:relative;display:grid;min-width:0;cursor:pointer;background:var(--sw-bg);border-radius:11px;overflow:hidden;padding:0;border:1px solid var(--ks-visual-border);text-align:left}
+    #ks-panel .ks-theme-tile:is(:hover,:focus-visible,[aria-pressed=true]){
+      border-color:var(--sw-accent);outline:1px solid var(--sw-accent);outline-offset:1px}
+    #ks-panel .ks-theme-tile[aria-pressed=true] .ks-theme-name::before{content:'✓';color:var(--sw-accent)}
+    #ks-panel .ks-theme-name{display:flex;align-items:center;gap:6px;min-width:0;padding:8px 11px;color:#f8f9ff;font:600 13px/1.3 "Segoe UI",sans-serif;overflow-wrap:anywhere}
+    #ks-panel .ks-theme-name i{height:9px;width:9px;flex:none;border-radius:50%;margin-left:auto}
+    #ks-panel .ks-theme-scene{display:block;width:100%;overflow:hidden}
+    #ks-panel .ks-theme-scene svg{width:100%;height:auto;display:block}
+    #ks-panel .ks-shared-theme{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+    #ks-panel .ks-shared-theme .ks-theme-scene{flex:0 1 136px;border-radius:7px}
+    #ks-panel .ks-shared-theme b{flex:1;overflow-wrap:anywhere}
+    #ks-panel #ks-easy-theme{margin-bottom:14px;container-type:inline-size}
+    #ks-panel .ks-easy-layout{display:grid;grid-template-columns:minmax(0, .87fr) minmax(0,1.3fr);gap:22px;align-items:center}
+    #ks-panel .ks-easy-sample{border:1px solid var(--ks-visual-border);border-radius:12px;overflow:hidden}
+    #ks-panel .ks-easy-controls{display:grid;gap:11px}
+    #ks-panel .ks-easy-row,#ks-panel .ks-easy-colors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    #ks-panel .ks-easy-row :is(input,select){color-scheme:dark;box-sizing:border-box;font:inherit;width:100%;background:var(--ks-visual-input);color:var(--ks-text);border:1px solid var(--ks-visual-border);border-radius:8px;padding:8px}
+    #ks-panel .ks-easy-colors{grid-template-columns:repeat(auto-fit,minmax(min(105px,100%),1fr))}
+    #ks-panel .ks-easy-colors label{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;overflow-wrap:anywhere}
+    #ks-panel .ks-easy-colors input[type=color]{box-sizing:border-box;cursor:pointer;flex:none;width:32px;height:32px;padding:2px;border-radius:7px;border:1px solid var(--ks-visual-border)}
+    #ks-panel #ks-easy-status{margin:0}
+    @container(max-width:650px){#ks-panel .ks-easy-layout{grid-template-columns:1fr;gap:12px}#ks-panel .ks-easy-sample{width:min(310px,100%);margin:auto}}
+    @container(max-width:330px){#ks-panel .ks-easy-row{grid-template-columns:1fr}}
   </style>
   <div id="ks-screen">
     <div id="ks-fps" aria-label="Estimated frame rate"></div><canvas id="ks-frame-hud" aria-label="Frame interval history" hidden style="position:fixed;left:18px;bottom:18px;width:250px;height:100px;background:#14171dee;pointer-events:none;border-radius:6px"></canvas>
@@ -1530,7 +2013,11 @@
     <dialog id="ks-first-graphics" aria-labelledby="ks-first-title">
       <header><div><small>KS CLIENT</small><h2 id="ks-first-title"></h2></div>
         <button type="button" id="ks-first-skip" autofocus></button></header>
-      <div id="ks-first-options"></div><div role="status" id="ks-first-error"></div>
+      <label id="ks-first-language-row"><span></span><select id="ks-first-language"></select></label>
+      <div id="ks-first-options"></div>
+      <form id="ks-first-form" hidden></form>
+      <div id="ks-first-restart" hidden></div>
+      <div role="status" id="ks-first-error"></div>
     </dialog>
     <dialog id="ks-dimmer" aria-label="KS Client Settings"><div id="ks-panel">
       <div id="ks-top">
@@ -1559,6 +2046,7 @@
   // Topic-first navigation: every existing settings tab appears exactly once.
   // Icon paths are local SVG markup and never originate from game content.
   const navIcons=Object.freeze({
+    'Quick Settings':'<path d="M12 2.5 15 9l7 .8-5.2 4.8 1.4 7L12 18l-6.2 3.6 1.4-7L2 9.8 9 9Z"/>',
     Effects:'<path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/>',
     Graphics:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
     Display:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m5 17 5-6 4 4 3-3 3 4"/><circle cx="8" cy="8" r="1"/>',
@@ -1572,12 +2060,13 @@
   });
   const groupIcon=key=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+navIcons[key]+'</svg>';
   const groups = [
+    {key:'Quick Settings', items:['Quick Settings','Favorites']},
     {key:'Display', items:['Display','Eye Comfort']},
     {key:'Graphics', items:['Performance','Browser Graphics']},
     {key:'UI', items:['Crosshair','Appearance','Interface','Resources','CSS Editor']},
     {key:'Controls', items:['Controls']},
     {key:'Effects', items:Object.keys(effectFields)},
-    {key:'Workshop', items:['Weapon Studio','Resource Swapper','Plugins','Inventory & Market','KS Analytics']},
+    {key:'Workshop', items:['Weapon Studio','Creative Studio','Resource Swapper','Plugins','Inventory & Market','KS Analytics']},
     {key:'KS Client Settings', items:['General','Sharing']},
     {key:'Updates', items:['Updates','Version History']},
     {key:'Diagnostics / Info', items:['Frame Stability','Browser GPU Info','Diagnostics']},
@@ -1599,7 +2088,7 @@
   let browserActive = { ...browserPrefs };
   let browserPrefsLoaded = false;
   let browserPendingRestart = false;
-  let updateStatus={state:'idle',message:'Updates have not been checked yet.',current:CLIENT_LABEL,channel:'beta'};
+  let updateStatus={state:'idle',message:'Updates have not been checked yet.',current:CLIENT_LABEL,channel:'stable'};
   let updateRequestId=0;
   let lastUpdateNotice='';
   let updateNoticeTimer=null;
@@ -1630,34 +2119,56 @@
       ' · '+L('Saved setting:')+' '+L(x.requested?'ON':'OFF');
   }
   let browserWebGL = { webgl:'Not tested', webgl2:'Not tested', renderer:'Not checked', compositing:'Not accessible from WebGL' };
-  const browserGroups = new Set(['Browser Graphics','Browser GPU Info','Display']);
+  const browserGroups = new Set(['Browser Graphics','Browser GPU Info','Display','Quick Settings','Performance']);
   function browserSelect(label, description, key, options) {
     return `<div class="ks-row"><div><div class="ks-label">${label}</div><div class="ks-desc">${description}</div></div><select class="ks-input" data-browser="${key}" ${!browserPrefsLoaded?'disabled':''}>${options.map(o=>`<option value="${esc(o.value)}" ${o.disabled?'disabled':''} ${browserPrefs[key]===o.value?'selected':''}>${esc(o.label)}</option>`).join('')}</select></div>`;
   }
-  function adapterSelector(){
-    const choices=[{value:'default',label:L('Automatic – Recommended')}];
+  const gpuHeading='GPU hardware acceleration';
+  const gpuControls=[
+    {key:'adapter',label:'Graphics card',
+      description:'Automatic keeps your current GPU preference. Restart KS Client after switching.',
+      options:adapterOptions},
+    {key:'gpu',label:gpuHeading,
+      description:'Disable GPU acceleration only to troubleshoot rendering defects; Kirka.io 3D can become slow or stop working.',
+      options:t=>[{value:'enabled',label:t('Enabled (recommended)')},{value:'disabled',label:t('Disabled (compatibility test)')}]}
+  ];
+  function adapterOptions(t){
+    const choices=[{value:'default',label:t('Automatic – Recommended')}];
     const current=graphicsAdapters.find(d=>d.id===browserPrefs.adapter);
     for(const device of graphicsAdapters){
       const kind=device.kind==='integrated'?'Integrated':device.kind==='dedicated'?'Dedicated':'';
       const index=graphicsAdapters.filter(d=>d.name===device.name).length>1 ? ' #'+(graphicsAdapters.indexOf(device)+1) : '';
-      choices.push({value:device.id,label:device.name+index+(kind?' · '+L(kind):'')});
+      choices.push({value:device.id,label:device.name+index+(kind?' · '+t(kind):'')});
     }
-    if(!current && browserPrefs.adapter!=='default')choices.push({value:browserPrefs.adapter,label:L('Unavailable')+' · '+L('Automatic'),disabled:true});
+    if(!current && browserPrefs.adapter!=='default')choices.push({value:browserPrefs.adapter,label:t('Unavailable')+' · '+t('Automatic'),disabled:true});
+    return choices;
+  }
+  function gpuSettings(){
     const software=browserPrefs.gpu==='disabled'||browserPrefs.angle==='software';
-    return '<div id="ks-adapter-row">'+browserSelect('Graphics card','Automatic keeps your current GPU preference. Restart KS Client after switching.','adapter',choices)+
-      (software?'<p class="ks-hint">'+esc(L('Hardware acceleration required.'))+'</p>':'')+'</div>';
+    return gpuControls.filter(({key})=>!previewOS||key!=='adapter').map(({key,label,description,options})=>{
+      const row=browserSelect(label,description,key,options(L));
+      if(key!=='adapter')return row;
+      const hint=software?'<p class="ks-hint">'+esc(L('Hardware acceleration required.'))+'</p>':'';
+      return '<div id="ks-adapter-row">'+row+hint+'</div>';
+    }).join('');
   }
   function browserCheckbox(label, description, key) {
     return `<div class="ks-row"><div><div class="ks-label">${label}</div><div class="ks-desc">${description}</div></div><input type="checkbox" data-browser="${key}" ${browserPrefs[key]?'checked':''} ${!browserPrefsLoaded?'disabled':''} aria-label="${label}"></div>`;
   }
   function browserStatusBox() {
-    return `<div class="ks-status" id="ks-browser-status">${esc(L(browserStatus))}</div>` +
-      `${browserPendingRestart ? `<div class="ks-note">${L('GPU or ANGLE changes are pending a restart. The old backend is still active.')}</div>`:''}`;
+    return `<div class="ks-status" id="ks-browser-status">${esc(L(browserStatus))}</div>`;
   }
   function browserResetButton(section) {
     return `<div class="ks-section-reset"><span>${L('Restore only these browser settings to defaults.')}</span><button class="ks-btn danger" data-action="browser-reset" data-browser-section="${esc(section)}">${L('Reset browser settings')}</button></div>`;
   }
   const hu = {
+    'Quick Settings':'Gyorsbeállítások',
+    'Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.':'A mellékelt képet használja a Kirka Mods → Map → Custom Texture beállításnál. Módosításkor a játék újratöltődik.',
+    'Finish setup':'Kezdő beállítások','Back':'Vissza','Later':'Később',
+    'Settings saved':'A beállítások mentve',
+    'Restart to activate all settings.':'Az összes beállítás érvényesítéséhez indítsd újra a klienst.',
+    'Menus and background':'Menük és háttér','Match':'Meccs',
+    'Custom FPS':'Egyéni FPS','Display language':'Megjelenítési nyelv',
     "Effects previews render the same materials used in matches for bullets, bullet trails and bullet holes. The previews respond to the selected style and its settings.":"Az effektek előnézete ugyanazokat az anyagokat rajzolja, mint a meccsben a lövedékek, a lövedéknyomvonalak és a becsapódásnyomok. Az előnézet követi a kiválasztott stílust és a beállításokat.",
     "Kirka Stats card buttons hide while native inventory and market dialogs are open, including Inspect, Sell and Add Market.":"A Kirka Stats kártyagombjai eltűnnek, amíg a leltár vagy a piac felugró ablaka nyitva van, például a Megtekintés, az Eladás vagy a Piacra helyezés ablakában.",
     "Play, Hub and Continue use the theme's accent gradient with white labels and a smooth finish.":"A Play, Hub és Continue gombok a téma színátmenetét használják. A felirat fehér, az árnyalás egyenletes.",
@@ -1893,7 +2404,7 @@
   "Custom": "Egyéni",
   "Custom accent color": "Egyedi kiemelőszín",
   "Font family": "Betűtípus",
-  "Fonts already available in Windows / Electron": "A Windowsban / Electron-ben elérhető betűtípusok",
+  "Fonts already available on this system": "A rendszeren elérhető betűtípusok",
   "Uploaded font (Resources)": "Feltöltött betűkészlet (Erőforrások)",
   "Client font size": "Kliens betűmérete",
   "Menu animations": "Menüanimációk",
@@ -2082,7 +2593,7 @@
     'The Chromium engine chooses automatically.':'A Chromium motor automatikusan választ.',
     'Enable the ANGLE D3D11 graphics path.':'Az ANGLE D3D11 grafikus útvonalának engedélyezése.',
     'Try the ANGLE OpenGL graphics path; it may fail or be slower.':'Az ANGLE OpenGL útvonalának kipróbálása; hibát vagy lassulást okozhat.',
-    'Changes are stored per Windows user. GPU, ANGLE and Unlimited FPS changes can require a restart.':'A beállítások Windows-felhasználónként tárolódnak. Csak a GPU/ANGLE módosításokhoz kell újraindítás.',
+    'Changes are stored per user. GPU, ANGLE and Unlimited FPS changes can require a restart.':'A beállítások felhasználónként tárolódnak. A GPU, az ANGLE és a korlátlan FPS módosítása újraindítást igényelhet.',
   });
 
   Object.assign(hu, {
@@ -2177,12 +2688,19 @@
 
   Object.assign(hu,{
     'Workshop':'Műhely',
-    'Weapon Studio':'Fegyverkészítő fegyver skin kinezet',
-    'Resource Swapper':'Erőforráscsere eroforras csere',
+    'Weapon Studio':'Fegyverstúdió',
+    'Customize the appearance of KS Client and Kirka menus.':'Állítsd be a KS Client és a Kirka menüinek megjelenését.',
+    'Seasonal themes':'Ünnepi témák','Combat effect themes':'Effekttémák','Colors & Theme':'Színek és téma',
+    'Import a look':'Megjelenés importálása','Choose CSS or theme':'CSS vagy téma kiválasztása',
+    'Drop one CSS file or KS theme here to preview it. Apply keeps the change.':'Húzz ide egy CSS-fájlt vagy KS-témát. Az Alkalmaz gombbal megtarthatod.',
+    'Animations':'Animációk','Accent glow':'Kiemelés ragyogása',
+    'Creative Studio':'Alkotóműhely','3D Weapon Viewer':'3D fegyvernézet',
+    'Skin Editor':'Skin szerkesztése','Animated Weapon Skins':'Animált skinek',
+    'Resource Swapper':'Erőforráscsere',
     'Plugins':'Bővítmények',
     'Lobby':'Lobby',
-    'Friends & Profiles':'Barátok és profilok baratok profilok',
-    'Inventory & Market':'Raktár és piac raktar piac keszlet',
+    'Friends & Profiles':'Barátok és profilok',
+    'Inventory & Market':'Leltár és piac',
     'Keystroke position':'Billentyűkijelző helye',
     'Keystroke size':'Billentyűkijelző mérete',
     'Colored killfeed':'Színes találatlista',
@@ -2203,6 +2721,60 @@
   });
   // Embedded fallbacks for settings rendered without the packaged catalogs.
   const extraLocales={"de":{"Settings":"Einstellungen","SETTINGS":"EINSTELLUNGEN","Graphics":"Grafik","Display":"Anzeige","Gameplay":"Spiel","Workshop":"Werkstatt","Controls":"Steuerung","Interface":"Oberfläche","Advanced":"Erweitert","Performance":"Leistung","Frame Stability":"Bildstabilität","Browser Graphics":"Browsergrafik","Browser GPU Info":"Browser-GPU-Info","Eye Comfort":"Augenschonung","Crosshair":"Fadenkreuz","Game Integration":"Spielintegration","Lobby":"Lobby","Friends & Profiles":"Freunde & Profile","Weapon Studio":"Waffenstudio","Resource Swapper":"Ressourcenaustausch","Plugins":"Plugins","Inventory & Market":"Inventar & Markt","Browser Controls":"Browsersteuerung","Appearance":"Darstellung","Resources":"Ressourcen","CSS Editor":"CSS-Editor","General":"Allgemein","Updates":"Updates","Sharing":"Teilen","Diagnostics":"Diagnose","Language":"Sprache","Current version":"Aktuelle Version","Settings Backup & Language":"Sicherung & Sprache","Settings import/export":"Einstellungen importieren/exportieren","Export settings":"Einstellungen exportieren","Import settings":"Einstellungen importieren","Reset to Default":"Zurücksetzen","Cancel":"Abbrechen","Apply":"Übernehmen","Changes preview instantly":"Änderungen sofort sichtbar","Customize your game experience":"Passe dein Spielerlebnis an","Search settings":"Einstellungen suchen","No matching settings. Try another term.":"Keine Treffer. Anderes Wort versuchen.","FPS Limiter":"FPS-Begrenzung","Unlimited / Native":"Unbegrenzt / Nativ","Activate Unlimited FPS":"Unbegrenzte FPS aktivieren","Enable experimental unlock":"Experimentelle Freigabe aktivieren","Experimental Unlimited FPS (Chromium)":"Experimentelle unbegrenzte FPS","Restart KS Client now":"KS Client jetzt neu starten","FPS unlock verification":"FPS-Freigabe prüfen","Observed browser animation rate":"Gemessene Animationsrate","Low":"Niedrig","Medium":"Mittel","High":"Hoch","Balanced":"Ausgeglichen","High Performance":"Hohe Leistung","Low Latency Mode":"Modus mit geringer Latenz","UI Animations":"Oberflächenanimationen","Show FPS":"FPS anzeigen","Custom Crosshair":"Eigenes Fadenkreuz","Enable custom crosshair":"Fadenkreuz aktivieren","Crosshair color":"Fadenkreuzfarbe","Shape":"Form","Size":"Größe","Color":"Farbe","Opacity":"Deckkraft","Brightness":"Helligkeit","Contrast":"Kontrast","Saturation":"Sättigung","Warmth":"Wärme","Optional break reminder":"Pausenerinnerung","Client theme":"Client-Design","Color palette":"Farbpalette","Background color":"Hintergrundfarbe","Text color":"Textfarbe","Font family":"Schriftart","Menu animations":"Menüanimationen","Automatic updates":"Automatische Updates","Check for updates":"Nach Updates suchen","Install update & restart":"Update installieren und neu starten","Automatically check for updates":"Automatisch nach Updates suchen","Download updates automatically":"Updates automatisch herunterladen","Update channel":"Update-Kanal","Borderless fullscreen":"Randloses Vollbild","Toggle fullscreen · F11":"Vollbild umschalten · F11","Open log folder":"Protokollordner öffnen"},"fr":{"Settings":"Paramètres","SETTINGS":"PARAMÈTRES","Graphics":"Graphismes","Display":"Affichage","Gameplay":"Jeu","Workshop":"Atelier","Controls":"Commandes","Interface":"Interface","Advanced":"Avancé","Performance":"Performances","Frame Stability":"Stabilité des images","Browser Graphics":"Graphismes du navigateur","Browser GPU Info":"Infos GPU du navigateur","Eye Comfort":"Confort visuel","Crosshair":"Réticule","Game Integration":"Intégration au jeu","Lobby":"Salon","Friends & Profiles":"Amis et profils","Weapon Studio":"Studio d'armes","Resource Swapper":"Remplacement de ressources","Plugins":"Extensions","Inventory & Market":"Inventaire et marché","Browser Controls":"Contrôles du navigateur","Appearance":"Apparence","Resources":"Ressources","CSS Editor":"Éditeur CSS","General":"Général","Updates":"Mises à jour","Sharing":"Partage","Diagnostics":"Diagnostics","Language":"Langue","Current version":"Version actuelle","Settings Backup & Language":"Sauvegarde et langue","Settings import/export":"Importer/exporter les paramètres","Export settings":"Exporter les paramètres","Import settings":"Importer les paramètres","Reset to Default":"Réinitialiser","Cancel":"Annuler","Apply":"Appliquer","Changes preview instantly":"Aperçu instantané","Customize your game experience":"Personnalisez votre jeu","Search settings":"Rechercher un paramètre","No matching settings. Try another term.":"Aucun résultat. Essayez un autre mot.","FPS Limiter":"Limiteur de FPS","Unlimited / Native":"Illimité / Natif","Activate Unlimited FPS":"Activer les FPS illimités","Enable experimental unlock":"Activer le déverrouillage expérimental","Experimental Unlimited FPS (Chromium)":"FPS illimités expérimentaux","Restart KS Client now":"Redémarrer KS Client","FPS unlock verification":"Vérification du déverrouillage FPS","Observed browser animation rate":"Fréquence d'animation mesurée","Low":"Faible","Medium":"Moyen","High":"Élevé","Balanced":"Équilibré","High Performance":"Performances élevées","Low Latency Mode":"Mode faible latence","UI Animations":"Animations de l'interface","Show FPS":"Afficher les FPS","Custom Crosshair":"Réticule personnalisé","Enable custom crosshair":"Activer le réticule","Crosshair color":"Couleur du réticule","Shape":"Forme","Size":"Taille","Color":"Couleur","Opacity":"Opacité","Brightness":"Luminosité","Contrast":"Contraste","Saturation":"Saturation","Warmth":"Chaleur","Optional break reminder":"Rappel de pause","Client theme":"Thème du client","Color palette":"Palette de couleurs","Background color":"Couleur d'arrière-plan","Text color":"Couleur du texte","Font family":"Police","Menu animations":"Animations du menu","Automatic updates":"Mises à jour automatiques","Check for updates":"Rechercher des mises à jour","Install update & restart":"Installer et redémarrer","Automatically check for updates":"Vérifier les mises à jour automatiquement","Download updates automatically":"Télécharger automatiquement les mises à jour","Update channel":"Canal de mise à jour","Borderless fullscreen":"Plein écran sans bordure","Toggle fullscreen · F11":"Activer le plein écran · F11","Open log folder":"Ouvrir les journaux"},"es":{"Settings":"Configuración","SETTINGS":"CONFIGURACIÓN","Graphics":"Gráficos","Display":"Pantalla","Gameplay":"Juego","Workshop":"Taller","Controls":"Controles","Interface":"Interfaz","Advanced":"Avanzado","Performance":"Rendimiento","Frame Stability":"Estabilidad de fotogramas","Browser Graphics":"Gráficos del navegador","Browser GPU Info":"Información de GPU","Eye Comfort":"Confort visual","Crosshair":"Mira","Game Integration":"Integración del juego","Lobby":"Sala","Friends & Profiles":"Amigos y perfiles","Weapon Studio":"Estudio de armas","Resource Swapper":"Intercambio de recursos","Plugins":"Complementos","Inventory & Market":"Inventario y mercado","Browser Controls":"Controles del navegador","Appearance":"Apariencia","Resources":"Recursos","CSS Editor":"Editor CSS","General":"General","Updates":"Actualizaciones","Sharing":"Compartir","Diagnostics":"Diagnóstico","Language":"Idioma","Current version":"Versión actual","Settings Backup & Language":"Copia de seguridad e idioma","Settings import/export":"Importar/exportar ajustes","Export settings":"Exportar ajustes","Import settings":"Importar ajustes","Reset to Default":"Restablecer","Cancel":"Cancelar","Apply":"Aplicar","Changes preview instantly":"Vista previa inmediata","Customize your game experience":"Personaliza tu juego","Search settings":"Buscar ajustes","No matching settings. Try another term.":"Sin resultados. Prueba otra palabra.","FPS Limiter":"Límite de FPS","Unlimited / Native":"Ilimitado / Nativo","Activate Unlimited FPS":"Activar FPS ilimitados","Enable experimental unlock":"Activar desbloqueo experimental","Experimental Unlimited FPS (Chromium)":"FPS ilimitados experimentales","Restart KS Client now":"Reiniciar KS Client","FPS unlock verification":"Verificar desbloqueo FPS","Observed browser animation rate":"Frecuencia de animación","Low":"Bajo","Medium":"Medio","High":"Alto","Balanced":"Equilibrado","High Performance":"Alto rendimiento","Low Latency Mode":"Modo de baja latencia","UI Animations":"Animaciones de interfaz","Show FPS":"Mostrar FPS","Custom Crosshair":"Mira personalizada","Enable custom crosshair":"Activar mira","Crosshair color":"Color de mira","Shape":"Forma","Size":"Tamaño","Color":"Color","Opacity":"Opacidad","Brightness":"Brillo","Contrast":"Contraste","Saturation":"Saturación","Warmth":"Calidez","Optional break reminder":"Recordatorio de descanso","Client theme":"Tema del cliente","Color palette":"Paleta de colores","Background color":"Color de fondo","Text color":"Color del texto","Font family":"Fuente","Menu animations":"Animaciones de menú","Automatic updates":"Actualizaciones automáticas","Check for updates":"Buscar actualizaciones","Install update & restart":"Instalar y reiniciar","Automatically check for updates":"Buscar actualizaciones automáticamente","Download updates automatically":"Descargar actualizaciones automáticamente","Update channel":"Canal de actualización","Borderless fullscreen":"Pantalla completa sin bordes","Toggle fullscreen · F11":"Alternar pantalla completa · F11","Open log folder":"Abrir carpeta de registros"},"pt":{"Settings":"Configurações","SETTINGS":"CONFIGURAÇÕES","Graphics":"Gráficos","Display":"Ecrã","Gameplay":"Jogo","Workshop":"Oficina","Controls":"Controlos","Interface":"Interface","Advanced":"Avançado","Performance":"Desempenho","Frame Stability":"Estabilidade dos fotogramas","Browser Graphics":"Gráficos do navegador","Browser GPU Info":"Informações da GPU","Eye Comfort":"Conforto visual","Crosshair":"Mira","Game Integration":"Integração do jogo","Lobby":"Lobby","Friends & Profiles":"Amigos e perfis","Weapon Studio":"Estúdio de armas","Resource Swapper":"Troca de recursos","Plugins":"Plugins","Inventory & Market":"Inventário e mercado","Browser Controls":"Controlos do navegador","Appearance":"Aparência","Resources":"Recursos","CSS Editor":"Editor CSS","General":"Geral","Updates":"Atualizações","Sharing":"Partilha","Diagnostics":"Diagnóstico","Language":"Idioma","Current version":"Versão atual","Settings Backup & Language":"Cópia e idioma","Settings import/export":"Importar/exportar definições","Export settings":"Exportar definições","Import settings":"Importar definições","Reset to Default":"Repor padrões","Cancel":"Cancelar","Apply":"Aplicar","Changes preview instantly":"Pré-visualização imediata","Customize your game experience":"Personaliza o teu jogo","Search settings":"Pesquisar definições","No matching settings. Try another term.":"Sem resultados. Tenta outra palavra.","FPS Limiter":"Limite de FPS","Unlimited / Native":"Ilimitado / Nativo","Activate Unlimited FPS":"Ativar FPS ilimitados","Enable experimental unlock":"Ativar desbloqueio experimental","Experimental Unlimited FPS (Chromium)":"FPS ilimitados experimentais","Restart KS Client now":"Reiniciar KS Client","FPS unlock verification":"Verificar desbloqueio FPS","Observed browser animation rate":"Frequência de animação","Low":"Baixo","Medium":"Médio","High":"Alto","Balanced":"Equilibrado","High Performance":"Alto desempenho","Low Latency Mode":"Modo de baixa latência","UI Animations":"Animações da interface","Show FPS":"Mostrar FPS","Custom Crosshair":"Mira personalizada","Enable custom crosshair":"Ativar mira","Crosshair color":"Cor da mira","Shape":"Forma","Size":"Tamanho","Color":"Cor","Opacity":"Opacidade","Brightness":"Brilho","Contrast":"Contraste","Saturation":"Saturação","Warmth":"Calor","Optional break reminder":"Lembrete de pausa","Client theme":"Tema do cliente","Color palette":"Paleta de cores","Background color":"Cor de fundo","Text color":"Cor do texto","Font family":"Tipo de letra","Menu animations":"Animações do menu","Automatic updates":"Atualizações automáticas","Check for updates":"Procurar atualizações","Install update & restart":"Instalar e reiniciar","Automatically check for updates":"Procurar atualizações automaticamente","Download updates automatically":"Transferir atualizações automaticamente","Update channel":"Canal de atualização","Borderless fullscreen":"Ecrã inteiro sem bordas","Toggle fullscreen · F11":"Alternar ecrã inteiro · F11","Open log folder":"Abrir pasta de registos"},"it":{"Settings":"Impostazioni","SETTINGS":"IMPOSTAZIONI","Graphics":"Grafica","Display":"Schermo","Gameplay":"Gioco","Workshop":"Laboratorio","Controls":"Controlli","Interface":"Interfaccia","Advanced":"Avanzate","Performance":"Prestazioni","Frame Stability":"Stabilità fotogrammi","Browser Graphics":"Grafica browser","Browser GPU Info":"Informazioni GPU","Eye Comfort":"Comfort visivo","Crosshair":"Mirino","Game Integration":"Integrazione gioco","Lobby":"Lobby","Friends & Profiles":"Amici e profili","Weapon Studio":"Studio armi","Resource Swapper":"Sostituzione risorse","Plugins":"Plugin","Inventory & Market":"Inventario e mercato","Browser Controls":"Controlli browser","Appearance":"Aspetto","Resources":"Risorse","CSS Editor":"Editor CSS","General":"Generale","Updates":"Aggiornamenti","Sharing":"Condivisione","Diagnostics":"Diagnostica","Language":"Lingua","Current version":"Versione attuale","Settings Backup & Language":"Backup e lingua","Settings import/export":"Importa/esporta impostazioni","Export settings":"Esporta impostazioni","Import settings":"Importa impostazioni","Reset to Default":"Ripristina","Cancel":"Annulla","Apply":"Applica","Changes preview instantly":"Anteprima immediata","Customize your game experience":"Personalizza il gioco","Search settings":"Cerca impostazioni","No matching settings. Try another term.":"Nessun risultato. Prova un altro termine.","FPS Limiter":"Limite FPS","Unlimited / Native":"Illimitato / Nativo","Activate Unlimited FPS":"Attiva FPS illimitati","Enable experimental unlock":"Abilita sblocco sperimentale","Experimental Unlimited FPS (Chromium)":"FPS illimitati sperimentali","Restart KS Client now":"Riavvia KS Client","FPS unlock verification":"Verifica sblocco FPS","Observed browser animation rate":"Frequenza animazione","Low":"Basso","Medium":"Medio","High":"Alto","Balanced":"Bilanciato","High Performance":"Prestazioni elevate","Low Latency Mode":"Modalità bassa latenza","UI Animations":"Animazioni interfaccia","Show FPS":"Mostra FPS","Custom Crosshair":"Mirino personalizzato","Enable custom crosshair":"Attiva mirino","Crosshair color":"Colore mirino","Shape":"Forma","Size":"Dimensione","Color":"Colore","Opacity":"Opacità","Brightness":"Luminosità","Contrast":"Contrasto","Saturation":"Saturazione","Warmth":"Calore","Optional break reminder":"Promemoria pausa","Client theme":"Tema del client","Color palette":"Tavolozza colori","Background color":"Colore sfondo","Text color":"Colore testo","Font family":"Tipo di carattere","Menu animations":"Animazioni menu","Automatic updates":"Aggiornamenti automatici","Check for updates":"Controlla aggiornamenti","Install update & restart":"Installa e riavvia","Automatically check for updates":"Controllo automatico aggiornamenti","Download updates automatically":"Scarica aggiornamenti automaticamente","Update channel":"Canale aggiornamenti","Borderless fullscreen":"Schermo intero senza bordi","Toggle fullscreen · F11":"Attiva schermo intero · F11","Open log folder":"Apri cartella log"},"ru":{"Settings":"Настройки","SETTINGS":"НАСТРОЙКИ","Graphics":"Графика","Display":"Экран","Gameplay":"Игра","Workshop":"Мастерская","Controls":"Управление","Interface":"Интерфейс","Advanced":"Дополнительно","Performance":"Производительность","Frame Stability":"Стабильность кадров","Browser Graphics":"Графика браузера","Browser GPU Info":"Информация о GPU","Eye Comfort":"Комфорт для глаз","Crosshair":"Прицел","Game Integration":"Интеграция с игрой","Lobby":"Лобби","Friends & Profiles":"Друзья и профили","Weapon Studio":"Оружейная студия","Resource Swapper":"Замена ресурсов","Plugins":"Плагины","Inventory & Market":"Инвентарь и рынок","Browser Controls":"Управление браузером","Appearance":"Внешний вид","Resources":"Ресурсы","CSS Editor":"Редактор CSS","General":"Общие","Updates":"Обновления","Sharing":"Обмен","Diagnostics":"Диагностика","Language":"Язык","Current version":"Текущая версия","Settings Backup & Language":"Резервная копия и язык","Settings import/export":"Импорт и экспорт настроек","Export settings":"Экспорт настроек","Import settings":"Импорт настроек","Reset to Default":"Сбросить","Cancel":"Отмена","Apply":"Применить","Changes preview instantly":"Предпросмотр сразу","Customize your game experience":"Настройте свою игру","Search settings":"Поиск настроек","No matching settings. Try another term.":"Ничего не найдено. Попробуйте другое слово.","FPS Limiter":"Ограничение FPS","Unlimited / Native":"Без ограничений / Стандарт","Activate Unlimited FPS":"Включить FPS без ограничений","Enable experimental unlock":"Включить экспериментальный режим","Experimental Unlimited FPS (Chromium)":"Экспериментальный FPS без ограничений","Restart KS Client now":"Перезапустить KS Client","FPS unlock verification":"Проверка снятия лимита FPS","Observed browser animation rate":"Частота анимации браузера","Low":"Низкий","Medium":"Средний","High":"Высокий","Balanced":"Сбалансированный","High Performance":"Высокая производительность","Low Latency Mode":"Режим низкой задержки","UI Animations":"Анимации интерфейса","Show FPS":"Показать FPS","Custom Crosshair":"Настраиваемый прицел","Enable custom crosshair":"Включить прицел","Crosshair color":"Цвет прицела","Shape":"Форма","Size":"Размер","Color":"Цвет","Opacity":"Непрозрачность","Brightness":"Яркость","Contrast":"Контраст","Saturation":"Насыщенность","Warmth":"Теплота","Optional break reminder":"Напоминание о перерыве","Client theme":"Тема клиента","Color palette":"Палитра цветов","Background color":"Цвет фона","Text color":"Цвет текста","Font family":"Шрифт","Menu animations":"Анимации меню","Automatic updates":"Автообновление","Check for updates":"Проверить обновления","Install update & restart":"Установить и перезапустить","Automatically check for updates":"Автоматически проверять обновления","Download updates automatically":"Автоматически загружать обновления","Update channel":"Канал обновлений","Borderless fullscreen":"Полный экран без рамок","Toggle fullscreen · F11":"Полный экран · F11","Open log folder":"Открыть папку журналов"},"zh":{"Settings":"设置","SETTINGS":"设置","Graphics":"图形","Display":"显示","Gameplay":"游戏","Workshop":"工坊","Controls":"控制","Interface":"界面","Advanced":"高级","Performance":"性能","Frame Stability":"帧稳定性","Browser Graphics":"浏览器图形","Browser GPU Info":"浏览器 GPU 信息","Eye Comfort":"护眼","Crosshair":"准星","Game Integration":"游戏集成","Lobby":"大厅","Friends & Profiles":"好友与资料","Weapon Studio":"武器工坊","Resource Swapper":"资源替换","Plugins":"插件","Inventory & Market":"背包与市场","Browser Controls":"浏览器控制","Appearance":"外观","Resources":"资源","CSS Editor":"CSS 编辑器","General":"常规","Updates":"更新","Sharing":"共享","Diagnostics":"诊断","Language":"语言","Current version":"当前版本","Settings Backup & Language":"设置备份与语言","Settings import/export":"导入/导出设置","Export settings":"导出设置","Import settings":"导入设置","Reset to Default":"恢复默认","Cancel":"取消","Apply":"应用","Changes preview instantly":"即时预览更改","Customize your game experience":"自定义游戏体验","Search settings":"搜索设置","No matching settings. Try another term.":"无结果，请换个关键词。","FPS Limiter":"FPS 限制","Unlimited / Native":"无限制 / 原生","Activate Unlimited FPS":"启用无限 FPS","Enable experimental unlock":"启用实验性解锁","Experimental Unlimited FPS (Chromium)":"实验性无限 FPS","Restart KS Client now":"立即重启 KS Client","FPS unlock verification":"FPS 解锁验证","Observed browser animation rate":"浏览器动画速率","Low":"低","Medium":"中","High":"高","Balanced":"平衡","High Performance":"高性能","Low Latency Mode":"低延迟模式","UI Animations":"界面动画","Show FPS":"显示 FPS","Custom Crosshair":"自定义准星","Enable custom crosshair":"启用自定义准星","Crosshair color":"准星颜色","Shape":"形状","Size":"大小","Color":"颜色","Opacity":"不透明度","Brightness":"亮度","Contrast":"对比度","Saturation":"饱和度","Warmth":"色温","Optional break reminder":"休息提醒","Client theme":"客户端主题","Color palette":"调色板","Background color":"背景颜色","Text color":"文本颜色","Font family":"字体","Menu animations":"菜单动画","Automatic updates":"自动更新","Check for updates":"检查更新","Install update & restart":"安装并重启","Automatically check for updates":"自动检查更新","Download updates automatically":"自动下载更新","Update channel":"更新频道","Borderless fullscreen":"无边框全屏","Toggle fullscreen · F11":"切换全屏 · F11","Open log folder":"打开日志文件夹"},"ja":{"Settings":"設定","SETTINGS":"設定","Graphics":"グラフィック","Display":"表示","Gameplay":"ゲーム","Workshop":"ワークショップ","Controls":"操作","Interface":"インターフェース","Advanced":"詳細","Performance":"パフォーマンス","Frame Stability":"フレーム安定性","Browser Graphics":"ブラウザー描画","Browser GPU Info":"ブラウザー GPU 情報","Eye Comfort":"目の快適さ","Crosshair":"クロスヘア","Game Integration":"ゲーム連携","Lobby":"ロビー","Friends & Profiles":"フレンドとプロフィール","Weapon Studio":"武器スタジオ","Resource Swapper":"リソース置換","Plugins":"プラグイン","Inventory & Market":"インベントリと市場","Browser Controls":"ブラウザー操作","Appearance":"外観","Resources":"リソース","CSS Editor":"CSS エディター","General":"一般","Updates":"更新","Sharing":"共有","Diagnostics":"診断","Language":"言語","Current version":"現在のバージョン","Settings Backup & Language":"設定バックアップと言語","Settings import/export":"設定のインポート・エクスポート","Export settings":"設定を書き出す","Import settings":"設定を読み込む","Reset to Default":"初期設定に戻す","Cancel":"キャンセル","Apply":"適用","Changes preview instantly":"変更をすぐにプレビュー","Customize your game experience":"ゲーム体験をカスタマイズ","Search settings":"設定を検索","No matching settings. Try another term.":"見つかりません。別の単語を試してください。","FPS Limiter":"FPS 上限","Unlimited / Native":"無制限 / 標準","Activate Unlimited FPS":"無制限 FPS を有効化","Enable experimental unlock":"実験的解除を有効化","Experimental Unlimited FPS (Chromium)":"実験的な無制限 FPS","Restart KS Client now":"KS Client を再起動","FPS unlock verification":"FPS 制限解除の確認","Observed browser animation rate":"ブラウザー描画頻度","Low":"低","Medium":"中","High":"高","Balanced":"バランス","High Performance":"高パフォーマンス","Low Latency Mode":"低遅延モード","UI Animations":"UI アニメーション","Show FPS":"FPS を表示","Custom Crosshair":"カスタムクロスヘア","Enable custom crosshair":"クロスヘアを有効化","Crosshair color":"クロスヘアの色","Shape":"形","Size":"サイズ","Color":"色","Opacity":"不透明度","Brightness":"明るさ","Contrast":"コントラスト","Saturation":"彩度","Warmth":"暖かさ","Optional break reminder":"休憩リマインダー","Client theme":"クライアントのテーマ","Color palette":"カラーパレット","Background color":"背景色","Text color":"文字色","Font family":"フォント","Menu animations":"メニューアニメーション","Automatic updates":"自動更新","Check for updates":"更新を確認","Install update & restart":"更新をインストールして再起動","Automatically check for updates":"自動更新チェック","Download updates automatically":"更新を自動ダウンロード","Update channel":"更新チャンネル","Borderless fullscreen":"ボーダーレス全画面","Toggle fullscreen · F11":"全画面切り替え · F11","Open log folder":"ログフォルダーを開く"}};
+  Object.assign(extraLocales.de,{
+    "No extra load": "Keine Mehrbelastung",
+    "Low to medium": "Gering bis mittel",
+    "Moderate load": "Mittel",
+    "High load": "Hoch",
+    "Very high": "Sehr hoch",
+    "Estimated GPU load": "Geschätzte GPU-Last",
+    "Base resolution before supersampling. More pixels increase GPU load.": "Grundauflösung vor dem Supersampling. Mehr Pixel erhöhen die GPU-Last.",
+    "Lowers the base when FPS stays low.": "Senkt die Grundauflösung bei anhaltend niedrigen FPS.",
+    "Uses the physical window size.": "Verwendet die tatsächliche Fenstergröße.",
+    "Faster, less fine detail.": "Mehr Leistung, weniger feine Details.",
+    "Balanced detail and speed.": "Gute Balance zwischen Details und Leistung.",
+    "Finer detail than 1080p.": "Feinere Details als bei 1080p.",
+    "Four times the pixels of 1080p.": "Viermal so viele Pixel wie bei 1080p.",
+    "Supersampling": "Supersampling",
+    "Renders the match above the chosen base, then fits it to the screen. 1080p at 200% renders at 4K. Limited to about 16.8 MP.": "Rendert über der gewählten Auflösung und passt das Bild an den Bildschirm an. 1080p bei 200 % ergibt 4K. Obergrenze ca. 16,8 Megapixel.",
+    "Use the base resolution.": "Grundauflösung beibehalten.",
+    "Slightly smoother edges · 1.56× pixels": "Glattere Kanten · 1,56× so viele Pixel",
+    "More detail · 2.25× pixels": "Mehr Details · 2,25× so viele Pixel",
+    "Finer small objects · 3.06× pixels": "Feinere kleine Objekte · 3,06× so viele Pixel",
+    "Maximum detail · 4× pixels": "Maximale Details · 4× so viele Pixel",
+    "Smooth edges": "Kantenglättung",
+    "MSAA samples each pixel at several points while drawing the map, players, hands and weapons. Best for 3D outlines.": "MSAA prüft beim Zeichnen mehrere Punkte pro Pixel. Es glättet 3D-Konturen von Karte, Spielern, Händen und Waffen.",
+    "TAA detail sharpening": "TAA-Detailschärfung",
+    "CAS is selected. Turn it off to adjust TAA sharpening.": "CAS ist ausgewählt. Deaktiviere CAS, um die TAA-Schärfung anzupassen.",
+    "Restart KS Client to activate TAA and its sharpening.": "Starte KS Client neu, um TAA und seine Schärfung zu aktivieren.",
+    "Inactive. Turn off No Texture to use LOD Bias.": "Inaktiv. Deaktiviere „Keine Texturen“, um den LOD-Bias zu nutzen.",
+    "Inactive. Choose 2× or higher texture filtering to use LOD Bias.": "Inaktiv. Wähle mindestens 2× Texturfilterung für den LOD-Bias.",
+    "Restart KS Client to activate filtered map textures.": "Starte KS Client neu, um die Texturfilterung der Karte zu aktivieren.",
+    "Uses the closest supported sample count when needed.": "Falls nötig, wird die nächstmögliche unterstützte Abtastrate verwendet.",
+    "Light smoothing for higher FPS.": "Leichte Glättung für höhere FPS.",
+    "Recommended": "Empfohlen",
+    "Balanced edge quality and speed.": "Gute Balance zwischen Kantenglättung und Leistung.",
+    "Smoother silhouettes, more video memory.": "Glattere Konturen, höherer Grafikspeicherbedarf.",
+    "Reduces shimmer in motion using past frames. Skips the first-person model to avoid trails.": "Verringert Flimmern in Bewegung mithilfe früherer Bilder. Die eigenen Hände und Waffen sind ausgenommen, um Schlieren zu vermeiden.",
+    "Sharpens the map and players after TAA. 0% is off. Start at 25–40%. Strong sharpening can amplify shimmer.": "Schärft die Karte und Spieler nach TAA. 0 % deaktiviert die Schärfung. Starte mit 25–40 %. Starke Schärfung kann Flimmern verstärken.",
+    "Adaptive sharpening (CAS)": "Adaptive Schärfung (CAS)",
+    "Enhances soft detail after smoothing, including on weapons. Replaces TAA sharpening.": "Hebt weiche Details nach der Glättung hervor, auch an Waffen. Ersetzt die TAA-Schärfung.",
+    "CAS strength": "CAS-Stärke",
+    "0% preserves the image. Try 25–40% first. Strong sharpening can create halos.": "Bei 0 % bleibt das Bild unverändert. Starte mit 25–40 %. Übermäßiges Schärfen kann helle Säume erzeugen.",
+    "Preserves detail at oblique angles. Reload Kirka after changing the filter.": "Erhält Details auf schrägen Flächen. Lade Kirka nach Änderungen neu.",
+    "Keep the game’s own filtering.": "Verwendet den Filter des Spiels.",
+    "Light filtering for nearby surfaces.": "Leichte Filterung naher Flächen.",
+    "Clearer floors at an angle.": "Klarere Böden bei schräger Sicht.",
+    "More detail at steep angles.": "Mehr Details bei flachen Blickwinkeln.",
+    "Most detail on distant angled surfaces.": "Maximale Details auf entfernten, schrägen Flächen.",
+    "Reduces shimmer on distant floors and slanted walls. Higher values look softer. Leaves close-up textures and cutouts unchanged.": "Verringert Flimmern auf entfernten Böden und schrägen Wänden. Höhere Werte wirken weicher. Nahe Texturen, Blätter und Gitter bleiben unverändert.",
+    "Original level of detail.": "Ursprünglicher Detailgrad.",
+    "Mild shimmer reduction, sharp detail.": "Weniger Flimmern bei scharfen Details.",
+    "Stronger shimmer reduction.": "Stärkere Flimmerreduktion.",
+    "Steadier, slightly softer distant textures.": "Ruhigere, etwas weichere Texturen in der Ferne.",
+    "Strongest smoothing. Distant detail may blur.": "Stärkste Glättung. Entfernte Details können unscharf wirken.",
+    "Change No Texture from the lobby.": "Ändere die Option „Keine Texturen“ in der Lobby."
+  });
   Object.assign(hu,{
     'Reset to Default':'Alapértékek visszaállítása',
     'Cancel':'Mégse','Apply':'Alkalmaz',
@@ -2627,6 +3199,60 @@
     "Settings Backup": "設定のバックアップ",
     [unlimitedRestartNote]: "無制限 FPS をオフにしたり上限を変更したりした後で再び有効にする場合は、KS Client を再起動してください。ゲームも再起動します。",
   });
+  Object.assign(hu,{
+    "No extra load": "nincs többlet",
+    "Low to medium": "alacsony–közepes",
+    "Moderate load": "közepes",
+    "High load": "magas",
+    "Very high": "nagyon magas",
+    "Estimated GPU load": "Becsült GPU-terhelés",
+    "Base resolution before supersampling. More pixels increase GPU load.": "A túlmintavételezés alapja. Nagyobb felbontásnál több képpontot rajzol a videokártya.",
+    "Lowers the base when FPS stays low.": "Tartósan alacsony FPS-nél csökkenti az alapfelbontást.",
+    "Uses the physical window size.": "A játékablak fizikai méretét használja.",
+    "Faster, less fine detail.": "Gyorsabb, kevesebb apró részlettel.",
+    "Balanced detail and speed.": "Jó egyensúly a részletesség és a sebesség között.",
+    "Finer detail than 1080p.": "Finomabb részletek, mint 1080p-n.",
+    "Four times the pixels of 1080p.": "Az 1080p képpontszámának négyszerese.",
+    "Supersampling": "Túlmintavételezés",
+    "Renders the match above the chosen base, then fits it to the screen. 1080p at 200% renders at 4K. Limited to about 16.8 MP.": "A játék a kiválasztott felbontás többszörösén rajzol, majd a képernyőhöz igazítja a képet. Az 1080p 200%-on 4K-t ad. A felső határ kb. 16,8 megapixel.",
+    "Use the base resolution.": "Az alapfelbontás marad.",
+    "Slightly smoother edges · 1.56× pixels": "Simább élek · 1,56× annyi képpont",
+    "More detail · 2.25× pixels": "Több részlet · 2,25× annyi képpont",
+    "Finer small objects · 3.06× pixels": "Részletesebb apró tárgyak · 3,06× annyi képpont",
+    "Maximum detail · 4× pixels": "Maximális részletesség · 4× annyi képpont",
+    "Smooth edges": "Élsimítás",
+    "MSAA samples each pixel at several points while drawing the map, players, hands and weapons. Best for 3D outlines.": "Az MSAA rajzolás közben képpontonként több pontot vizsgál. A pálya, a játékosok, a kéz és a fegyver körvonalait simítja.",
+    "TAA detail sharpening": "TAA részletélesítés",
+    "CAS is selected. Turn it off to adjust TAA sharpening.": "A CAS van kiválasztva. Kapcsold ki a TAA saját élesítésének beállításához.",
+    "Restart KS Client to activate TAA and its sharpening.": "A TAA és a hozzá tartozó élesítés az újraindítás után működik.",
+    "Inactive. Turn off No Texture to use LOD Bias.": "Inaktív. A LOD Bias használatához kapcsold ki a No Texture módot.",
+    "Inactive. Choose 2× or higher texture filtering to use LOD Bias.": "Inaktív. A LOD Bias használatához válassz legalább 2×-es textúraszűrést.",
+    "Restart KS Client to activate filtered map textures.": "A pálya textúraszűrése újraindítás után lép életbe.",
+    "Uses the closest supported sample count when needed.": "Ha a kért szint nem érhető el, a kliens támogatott mintaszámot használ.",
+    "Light smoothing for higher FPS.": "Enyhe simítás a magasabb FPS érdekében.",
+    "Recommended": "Ajánlott",
+    "Balanced edge quality and speed.": "Jó egyensúly az élsimítás és a sebesség között.",
+    "Smoother silhouettes, more video memory.": "Simább körvonalak, nagyobb videomemória-igény.",
+    "Reduces shimmer in motion using past frames. Skips the first-person model to avoid trails.": "Korábbi képkockákkal csökkenti a vibrálást mozgás közben. A saját kéz és fegyver kimarad, hogy ne hagyjon szellemképet.",
+    "Sharpens the map and players after TAA. 0% is off. Start at 25–40%. Strong sharpening can amplify shimmer.": "A TAA után élesíti a pályát és a játékosokat. 0%-on kikapcsol. Kezdetnek 25–40% ajánlott. Túl magas értéknél erősödhet a vibrálás.",
+    "Adaptive sharpening (CAS)": "Adaptív képélesítés (CAS)",
+    "Enhances soft detail after smoothing, including on weapons. Replaces TAA sharpening.": "Élsimítás után kiemeli az elmosódott részleteket a fegyveren is. Kiváltja a TAA saját élesítését.",
+    "CAS strength": "A CAS erőssége",
+    "0% preserves the image. Try 25–40% first. Strong sharpening can create halos.": "0%-on változatlan a kép. Kezdetnek 25–40% ajánlott. Túl erős élesítésnél fényudvar jelenhet meg.",
+    "Preserves detail at oblique angles. Reload Kirka after changing the filter.": "Ferde szögből nézve is megőrzi a részleteket. Módosítás után töltsd újra a játékot.",
+    "Keep the game’s own filtering.": "A Kirka saját szűrését használja.",
+    "Light filtering for nearby surfaces.": "Enyhe szűrés a közeli felületeken.",
+    "Clearer floors at an angle.": "Ferdén nézve is tisztább padló.",
+    "More detail at steep angles.": "Több részlet lapos látószögnél.",
+    "Most detail on distant angled surfaces.": "A legtöbb részlet távoli, ferdén látszó felületeken.",
+    "Reduces shimmer on distant floors and slanted walls. Higher values look softer. Leaves close-up textures and cutouts unchanged.": "A távoli padló és a ferdén látszó falak vibrálását csökkenti. Nagyobb értéknél lágyabb a kép. A közeli textúrákat, leveleket és rácsokat változatlanul hagyja.",
+    "Original level of detail.": "Eredeti részletesség.",
+    "Mild shimmer reduction, sharp detail.": "Enyhe vibráláscsökkentés, éles részletek.",
+    "Stronger shimmer reduction.": "Erősebb vibráláscsökkentés.",
+    "Steadier, slightly softer distant textures.": "Nyugodtabb, kissé lágyabb távoli textúrák.",
+    "Strongest smoothing. Distant detail may blur.": "Legerősebb simítás. A távoli részletek elmosódhatnak.",
+    "Change No Texture from the lobby.": "A textúrák kikapcsolását a lobbyban állíthatod át."
+  });
   const bundledLocales = window.__KS_LOCALES__ || {};
   delete window.__KS_LOCALES__;
   function formatText(message,...values) {
@@ -2639,11 +3265,12 @@
     'Could not save: ', 'Could not save frame policy: ', 'Could not open swapper folder: ',
     'Cannot save workshop data: ', 'Plugin message: '
   ];
-  function L(input) {
+  function L(input) {return translate(input,state.language);}
+  function translate(input,language) {
     const str=String(input ?? '');
-    if(state.language==='en')return str;
+    if(language==='en')return str;
     const v=str.trim();
-    const bundled=bundledLocales[state.language];
+    const bundled=bundledLocales[language];
     const key=v.replace(/\s+/g,' ');
     if(bundled && Object.hasOwn(bundled,key))return str.replace(v,()=>bundled[key]);
     if(bundled){
@@ -2651,8 +3278,8 @@
       const localizedPrefix=prefix && bundled[prefix.trim()];
       if(localizedPrefix)return str.replace(v,()=>localizedPrefix+' '+v.slice(prefix.length));
     }
-    if(state.language!=='hu') {
-      const dict=extraLocales[state.language];
+    if(language!=='hu') {
+      const dict=extraLocales[language];
       return dict && Object.hasOwn(dict,v) ? str.replace(v,()=>dict[v]) : str;
     }
     if(Object.hasOwn(hu,v))return str.replace(v,()=>hu[v]);
@@ -2684,11 +3311,35 @@
       }
     }
   }
-  function translateTab(tab) {return L(sectionLabels[tab]||tab);}
+  function translateTab(tab) {
+    if(tab==='Version History'&&state.language==='en')return 'Update History';
+    if(tab==='Version History'&&state.language==='hu')return 'Frissítési előzmények';
+    return L(sectionLabels[tab]||tab);
+  }
 
 
   const releaseHistory = [
-    {v:'Beta 1.0.81',en:["Setup keeps file replacement and rollback safe from window closure and simultaneous installs."],hu:[]},
+    {v:'1.1.14',stable:true,en:["Added a rotatable 3D weapon viewer and live previews in Weapon Studio. You can also import your own OBJ, GLB and glTF models.", "Paint directly on weapons in the Skin Editor. Position, rotate and mirror an image across both sides, or erase your edits to reveal the original finish.", "Added KS Apex finishes for 11 weapons with smoother stripes and edges. HD skins keep their 1024 × 1024 resolution in matches.", "Save and switch between static and animated designs in My skins. Restore the factory skin without deleting saved designs.", "Save up to 10 colors, enter HEX codes and replace matching shades. The editor now shows the active tool and supports keyboard shortcuts for undo and redo.", "Added Custom Sound Studio for menu, hit and kill sounds, plus theme previews and an Easy Theme Creator in Appearance & Themes.", "Reduced rendering work for hidden lobby previews and improved FSR 1 sharpness and frame pacing.", "Smart Auto Optimize (Experimental) now tests native rendering up to 1440p with MSAA and no longer recommends FSR."],hu:["A Fegyverstúdióban forgatható 3D fegyvernézet és élő előnézet érhető el. Saját OBJ, GLB és glTF modelleket is megnyithatsz.", "A skinszerkesztőben közvetlenül a fegyverre festhetsz. A képeket elhelyezheted, elforgathatod és tükrözheted a két oldalra. A festést leradírozva újra látható az eredeti felület.", "Tizenegy fegyverre érkezett KS Apex minta simább csíkokkal és élekkel. A HD skinek meccs közben is megtartják az 1024 × 1024 képpontos felbontást.", "A Saját skinek között elmentheted és cserélheted az álló és animált mintákat. A gyári skin visszaállítása megőrzi a mentett változatokat.", "Akár 10 színt is elmenthetsz, HEX-kódot adhatsz meg és lecserélheted a hasonló árnyalatokat. Jobban látszik, hogy forgatsz vagy festesz. A visszavonás és az ismétlés billentyűvel is működik.", "A Hangstúdióban saját menü-, találati és ölési hangokat állíthatsz be. A Megjelenés és témák menüben minden témát előnézetben láthatsz, és saját témát is készíthetsz.", "Csökkent a takart lobbyelőnézetek terhelése. Javult az FSR 1 képélessége és a képkockák ütemezése.", "A Smart Auto Optimize (Experimental) már 1440p-ig vizsgálja a natív felbontásokat MSAA élsimítással is. Az FSR-t már nem ajánlja."]},
+    {v:'1.1.13',stable:true,en:["Added Smart Auto Optimize (Experimental) to Quick Settings and Graphics. Test six rendering modes in the lobby, review the recommendation, then apply or undo it.", "Added AMD FSR 1 upscaling with Ultra Quality, Quality, Balanced and Performance modes for the 3D game view. Menus and HUD keep their original resolution.", "Added Favorites to Quick Settings. Star settings to save shortcuts and jump directly to their controls."],hu:["A Gyorsbeállításokban és a Grafika menüben elérhető a Smart Auto Optimize (Experimental). A lobbyban hat megjelenítési módot mérhetsz össze, majd alkalmazhatod vagy visszavonhatod a javaslatot.", "Az AMD FSR 1 felskálázás négy fokozatban érhető el a 3D-s játéknézethez. A menük és a HUD felbontása változatlan marad.", "A Gyorsbeállítások új Kedvencek fülén a csillaggal megjelölt beállításokat közvetlenül elérheted."]},
+    {v:'1.1.12',stable:true,en:["Added experimental Linux installers for x64 and ARM64, and experimental macOS installers for Apple silicon and Intel.", "Added an X11 launch option on Linux for desktops with Wayland display or mouse issues.", "Improved Unlimited FPS pacing on macOS when the GPU falls behind.", "Fixed a startup failure when the Workshop folder is unavailable. Linux and macOS now save new Workshop settings in the system’s app data folder.", "Brought the latest graphics settings, effects, themes and Weapon Studio updates to Linux and macOS. The Updates screen now opens the matching release."],hu:["Kísérleti Linux-telepítők érkeztek x64 és ARM64 gépekre, valamint macOS-telepítők Apple chipes és Intel processzoros gépekre.", "Linuxon külön X11-indítás választható, ha Waylanden gond van a képpel vagy az egérrel.", "Macen javult a korlátlan FPS ütemezése, amikor a GPU lemarad a rajzolással.", "Javítottuk az indítási hibát, amely elérhetetlen Workshop-mappánál jelentkezhetett. Linuxon és macOS-en az új Workshop-beállítások a rendszer alkalmazásadat-mappájába kerülnek.", "A legújabb grafikai beállítások, effektek, témák és a Fegyverstúdió fejlesztései Linuxon és macOS-en is elérhetők. A Frissítések oldal a megfelelő kiadást nyitja meg."]},
+    {v:'1.1.11',stable:true,en:["Moved Texture Filtering and Mipmap LOD Bias from Display to Graphics, directly above No Texture. Both remain available in Quick Settings.", "Redesigned the Player Colors preview with a centered, proportional character and clearer head and body colors.", "Removed the SMAA switch and disabled SMAA for previously saved profiles."],hu:["A Textúraszűrés és a Mipmap LOD Bias a Kijelző lapról a Grafika lapra került, közvetlenül a No Texture fölé. Mindkettő elérhető maradt a Gyorsbeállításokban.", "A játékosszín előnézetében középre igazított, arányos karakter mutatja a fej és a test színét.", "Az SMAA kapcsolóját eltávolítottuk, és az SMAA a korábban mentett profilokban is kikapcsolt állapotba került."]},
+    {v:'1.1.10',stable:true,en:["Improved frame pacing during high-FPS play with anti-aliasing, including the 1000 FPS limit.","Reduced TAA processing on flat surfaces and during camera rotation. At native resolution the renderer now recovers sooner after a brief GPU slowdown.","Restored Kirka’s in-game menu and weapon selection sizing. The Settings close button stays accessible when scaling the game view.","Weapon Studio now applies selected pose presets with the main Apply button and restores the saved manual calibration for each weapon.","Workshop keeps market and friend searches separate. Saved items can be sorted by price, and empty inventory views clear stale entries.","Unsaved item and player notes are preserved when a required name is missing."],hu:["Javult a képkockák ütemezése élsimítás mellett magas FPS-en, az 1000 FPS-es korlátnál is.","A TAA kevesebb munkát végez az egyszínű felületeken és a kamera elfordításakor. Natív felbontáson a kliens hamarabb visszaáll a normál működésre rövid GPU-lassulás után.","Visszaállt a Kirka meccs közbeni menüinek és fegyverválasztójának méretezése. A Beállítások bezárógombja átméretezett játéknézetben is elérhető.","A Fegyverstúdióban a kiválasztott pozíciósablon a fő Alkalmaz gombbal is érvényesül, és fegyverenként betöltődik a mentett kézi kalibráció.","A piaci és a barátlistás keresés külön működik. A mentett tárgyak ár szerint rendezhetők, és az üres leltárban eltűnnek a korábbi találatok.","Ha hiányzik a tárgy vagy a játékos neve, a beírt jegyzet megmarad."]},
+    {v:'1.1.9',stable:true,en:["The new Ultra High preset combines up to 200% supersampling, 16× texture filtering, Smooth edges and TAA with 35% sharpening. Existing presets remain available.", "Game resolution and supersampling now have separate controls. Choose 100% to keep the base resolution or 125%, 150%, 175% or 200% for additional detail. At 200%, a 1080p game renders at 4K. The internal image is capped at about 16.8 megapixels.", "Texture filtering now reaches 16× on supported graphics cards. It improves detail on angled map surfaces, player models, hands and weapons.", "Mipmap LOD Bias lets you reduce shimmer on distant terrain, including when supersampling is active. Higher values give distant textures a softer appearance.", "Fixed missing terrain, steps, foliage and grates after restarting or switching texture filtering back to Game default.", "Smooth edges now offers 2×, 4× and 8× MSAA where supported. The recommended 4× setting balances edge quality and GPU load.", "SMAA smooths jagged edges in the current frame, including on hands and weapons. It uses less GPU time at high supersampling levels.", "Temporal anti-aliasing (TAA) reduces shimmer during movement. Improved stability during fast turns and strafing, with less ghosting on moving objects. The first-person model stays outside the temporal filter.", "Adjust TAA sharpening for the map and players, or choose contrast-adaptive sharpening (CAS) for the full scene, including your weapon. CAS replaces TAA sharpening and skips processing at 0% strength.", "Improved TAA performance and reduced camera stutter when high frame rates overload the GPU queue, including at native resolution.", "Fixed scaling of KS kill animations, crosshairs, FPS counters and the match HUD when game resolution differs from window size or supersampling is enabled. Custom kill icons now keep their selected size even at 100% supersampling.", "Quick Settings and Display group resolution, textures, anti-aliasing and sharpening together. Each graphics option includes a short explanation and an estimated GPU load.", "Discord Rich Presence now includes Discord and Download buttons.", "Updated the KS Client license and EULA to version 1.1 and revised the third-party notices."],hu:["Az új Ultra High profil akár 200%-os túlmintavételezést, 16×-os textúraszűrést, élsimítást és 35%-os élesítéssel kiegészített TAA-t kínál. A korábbi profilok továbbra is elérhetők.", "A játék felbontása és a túlmintavételezés külön állítható. A 100% megtartja az alapfelbontást, a 125%, 150%, 175% és 200% részletesebb képet ad. A 1080p 200%-on 4K-ban készül. A belső kép felső határa körülbelül 16,8 megapixel.", "A támogatott videokártyákon már 16×-os textúraszűrés is választható. Részletesebbek a ferdén látszó felületek, a játékosok, a kéz és a fegyverek.", "A Mipmap LOD Bias a távoli pályatextúrák vibrálását csökkenti, túlmintavételezés mellett is. A magasabb értékek lágyabbá teszik a távoli részleteket.", "Javítottuk az újraindítás vagy a játék alapértelmezett textúraszűrésének visszaállítása után eltűnő pályát, lépcsőket, leveleket és rácsokat.", "Az élsimítás a hardvertől függően 2×, 4× és 8× MSAA-t kínál. A javasolt 4× beállítás egyensúlyt tart a minőség és a GPU-terhelés között.", "Az SMAA az aktuális képkocka recés éleit simítja, a kézen és a fegyvereken is. Magas túlmintavételezés mellett csökkent a GPU-igénye.", "Az időbeli élsimítás (TAA) csökkenti a vibrálást mozgás közben. Stabilabb lett a kép gyors fordulásnál és oldalazásnál, kevesebb szellemkép marad a mozgó tárgyak után. A saját kéz és fegyver kimarad az időbeli szűrésből.", "Külön állítható a TAA utáni élesítés a pályán és a játékosokon. A kontrasztfüggő adaptív élesítés (CAS) a fegyvert is élesíti. A CAS átveszi a TAA-élesítés helyét, 0%-on pedig kihagyja a feldolgozást.", "Gyorsabb lett a TAA, és csökkent a kamera akadozása, amikor magas FPS mellett túl sok képkocka várt a videokártyára. A javítás a natív felbontásra is kiterjed.", "Javítottuk a KS ölési animációk, célkeresztek, FPS-kijelzők és a játékfelület méretezését eltérő ablak- és játékfelbontás, illetve túlmintavételezés mellett. Az egyedi ölési ikonok 100%-on is megtartják a beállított méretüket.", "A Gyorsbeállítások és a Kijelző lapon áttekinthető csoportokba került a felbontás, a textúraszűrés, az élsimítás és az élesítés. Rövid magyarázat és becsült GPU-terhelés segíti a választást.", "A Discord-játékállapotban megjelent a Discord és a letöltés gombja.", "A KS Client licence és végfelhasználói szerződése az 1.1-es verzióra frissült. Megújult a külső összetevőkre vonatkozó tájékoztató is."]},
+    {v:'1.1.8',stable:true,en:["Effects now shows controls on the left and a live preview on the right. Reset this effect restores the selected style’s defaults and keeps your other custom palettes.", "Reduced stuttering when opening effect galleries, switching styles and adjusting colors.", "Kirka Stats buttons on auction listings and item details now follow the client’s accent color."],hu:["Az Effektek menüben balra kerültek a beállítások, jobbra az élő előnézet. Az Effekt visszaállítása gomb a kiválasztott stílus alapértékeit állítja vissza, a többi egyéni színpalettát megtartja.", "Kevesebb akadozás az effektoldalak megnyitásakor, stílusváltáskor és a színek beállításakor.", "Az aukciós listán és a tárgyak részletes nézetében a Kirka Stats gomb mostantól a kliens kiemelőszínét használja."]},
+    {v:'1.1.7',stable:true,en:["Added eight animated bullet trails with individual color controls and previews. Choose Fire, Plasma, Toxic, Lightning, Cryo, Void, Explosive or Laser in Effects → Bullet Trail.","Added eight styles each for bullets, bullet holes, hitmarkers, damage numbers and kill animations. Each style has a preview and two customizable colors.","Added 13 combat themes that style the client, lobby and menus. You can also apply the matching effects in a match.","Added Christmas, Santa, Easter and Halloween themes with 24 new effects across all six categories.","Reduced in-match stutters when new skins and objects appear with custom bullet holes enabled."],hu:["Nyolc új animált lövedékcsík külön színbeállításokkal és előnézettel. Az Effektek → Lövedékcsík menüben elérhető a Tűz, a Plazma, a Mérgező, a Villám, a Jég, a Sötétség, a Robbanó és a Lézer.","Nyolc-nyolc új stílus érhető el a lövedékekhez, a becsapódási nyomokhoz, a találatjelzőkhöz, a sebzésszámokhoz és az ölési animációkhoz. Minden stílushoz előnézet és két állítható szín tartozik.","13 új harci téma színezi át a klienst, a lobbit és a menüket. A hozzájuk illő meccseffekteket is bekapcsolhatod.","Négy új ünnepi téma érhető el Karácsony, Mikulás, Húsvét és Halloween néven, összesen 24 új effekttel a hat kategóriában.","Csökkent a játék közbeni akadozás, amikor egyéni becsapódási nyomok mellett új skinek vagy tárgyak jelennek meg."]},
+    {v:'1.1.6',stable:true,en:["Improved frame pacing when the FPS limit is below the display refresh rate.", "Reduced repeated frame delays in capped matches with Chromium's frame rate unlocked.", "Added Kirka Stats buttons to auction listings and the selected skin preview."],hu:["Egyenletesebb képkockaütemezés a kijelző képfrissítésénél alacsonyabb FPS-korlátoknál.", "Ritkábban ismétlődnek a képkockakésések FPS-korláttal játszott meccseken, ha a Chromium korlátja fel van oldva.", "Az aukciós tételeknél és a kiválasztott kinézet előnézeténél is elérhető a Kirka Stats gomb."]},
+    {v:'1.1.5',stable:true,en:["Balanced now turns off edge smoothing and uses 2× texture filtering.", "Graphics presets now include controls for the graphics card and GPU hardware acceleration.", "Quick Settings now includes the graphics card and GPU hardware acceleration controls.", "Choose your graphics card and GPU hardware acceleration during first launch.", "The language selector stays available throughout first-launch setup and keeps your choices when you switch languages."],hu:["A Balanced profil kikapcsolja az élsimítást és 2× textúraszűrést használ.", "A grafikai profilok mellől elérhető a videokártya és a GPU-hardvergyorsítás beállítása.", "A Gyorsbeállításokban is választható a videokártya és a GPU-hardvergyorsítás.", "A videokártya és a GPU-hardvergyorsítás már az első indításkor beállítható.", "Az első indítás során végig elérhető a nyelvválasztó, és nyelvváltáskor megmaradnak a megadott beállítások."]},
+    {v:'1.1.4',stable:true,en:["Reduced recurring frame stalls at the 1,000 FPS limit during active play with hardware acceleration and Chromium unlocked.", "The new timing adjustment stops when you leave the match, switch away or open Settings. Lower FPS limits and Unlimited keep their previous scheduling.", "Weapon Studio skips inventory checks while rendering weapons with automatic size and position settings.", "Animated textures take a shorter path through the renderer. Reusing a weapon texture still clears its previous size adjustment.", "Tests covered player colors, VITA skins at 50% size and weapon tinting. We could not reproduce the reported 500 ms ping spikes. Network behavior is unchanged."],hu:["Hardveres gyorsítás és feloldott Chromium mellett ritkábbak lettek az ismétlődő képkockaakadások az 1000 FPS-es korlátnál.", "Az új időzítés kikapcsol, ha kilépsz a meccsből, másik ablakra váltasz vagy megnyitod a beállításokat. Az alacsonyabb korlátok és a korlátlan mód ütemezése változatlan.", "A Fegyverstúdió automatikus méret- és pozícióbeállításoknál kihagyja a felszerelésmenü ellenőrzését rajzolás közben.", "Az animált textúrák frissítése kevesebb munkával jár. Egy fegyver textúrájának újrafelhasználásakor a korábbi méretezés továbbra is törlődik.", "Teszteltük a játékosszíneket, az 50%-os méretű skines VITA-t és a fegyverszínezést. A jelzett 500 ms-os pingkiugrásokat nem sikerült előidézni. A hálózatkezelés változatlan."]},
+    {v:'1.1.3',stable:true,en:["Weapon Studio now applies a weapon’s color, replacement texture, size and position across its recognized skins.", "Open Inventory once for newly acquired skins. The client remembers the weapon locally for future matches.", "Use Inspect to give a skin its own settings. These take priority over the weapon defaults.", "Effects → Player colors lets you choose one solid color for all players or set a separate head color.", "Player colors are off by default. Keep player textures enabled in Kirka Mods and restart after applying changes."],hu:["A Fegyverstúdió a fegyver színét, cseretextúráját, méretét és pozícióját a hozzá tartozó felismert skinekre is alkalmazza.", "Új skineknél nyisd meg egyszer a leltárt. A kliens a következő meccsekre is megjegyzi a hozzájuk tartozó fegyvert.", "Az Inspect gombbal külön beállításokat adhatsz egy skinnek. Ezek elsőbbséget élveznek a fegyver alapértékeivel szemben.", "Az Effektek → Játékosok színei menüben egységes színt adhatsz minden játékosnak, és külön színt választhatsz a fejhez.", "A játékosok színezése alapból ki van kapcsolva. A Kirka Mods menüben hagyd bekapcsolva a játékosok textúráit, és az alkalmazás után indítsd újra a klienst."]},
+    {v:'1.1.2',stable:true,en:["Custom CSS now starts from the original Kirka.io appearance by default. Turn off this option in CSS Editor to layer styles over the KS theme.", "Weapon Studio groups 3D skins, position and size, inventory previews and HUD controls into separate tabs.", "Choose a weapon directly or inspect another skin in the Kirka inventory. The studio lists inspected skins when it recognizes a single texture.", "Save individual weapon sizes, positions and colors with Apply. Color adjustments also work on the original texture without a replacement file.", "The live preview stays at the top as you scroll through each of the seven effect editors."],hu:["Az egyedi CSS alapértelmezés szerint a Kirka.io eredeti felületére kerül. A CSS-szerkesztőben kikapcsolhatod ezt az opciót, ha a KS témát szeretnéd alapnak.", "A Fegyverstúdióban külön lapon találod a 3D kinézetet, a pozíciót és méretet, a leltári képet és a HUD beállításait.", "Válassz fegyvert közvetlenül, vagy nézz meg egy másik fegyverskint a Kirka leltárában az Inspect gombbal. Ha a stúdió egyetlen textúrát azonosít, a skin megjelenik a listában.", "Az Alkalmaz gomb fegyverenként menti a méretet, a pozíciót és a színeket. Az eredeti textúrát külön képfájl nélkül is átszínezheted.", "Mind a hét effekt szerkesztőjében felül marad az élő előnézet görgetés közben."]},
+    {v:'1.1.1',stable:true,en:["The Workshop now keeps unfinished edits and selected files while you switch sections. Use the section shortcuts, sliders and inline feedback to set up your presets.", "Weapon Studio recognizes the current Kirka inventory and supports more WebGL texture uploads. Resetting the weapon preview keeps saved presets.", "Fixed HUD styling, saved item filters, scoped CSS persistence and the resource folder shortcut. Plugins still require an explicit start.", "Choosing Unlimited FPS now shows a tip about small frame rate adjustments. The tip never changes your limit.", "The Windows installer now supports German. Updated German settings, Workshop labels and in-app release notes."],hu:["A Műhely lapváltáskor megőrzi a szerkesztett mezőket és a kiválasztott fájlokat. A gyorshivatkozások, csúszkák és állapotüzenetek segítik a beállítást.", "A Fegyverstúdió felismeri a Kirka jelenlegi leltárát, és több WebGL-textúrafeltöltést támogat. Az előnézet visszaállítása megtartja a mentett profilokat.", "Javult a HUD megjelenése, a mentett tárgyak szűrése, a korlátozott CSS-színezés és az erőforrásmappa megnyitása. A bővítményeket továbbra is kézzel kell elindítani.", "Korlátlan FPS választásakor tanácsot kapsz a kisebb FPS-korlátozásról. Az ajánlás nem változtatja meg a beállításodat.", "A Windows-telepítő németül is használható. Frissült a beállítások, a Műhely és a kiadási megjegyzések német szövege."]},
+    {v:'1.1.0',stable:true,en:["KS Client 1.1.0 is the first stable Windows release. The launcher, loading screen, Settings and exported settings files use the new version name.", "One Inno Setup installer handles both new Windows installations and upgrades. Select the same installation scope to keep your current folder and settings.", "The 1.0.87 updater can find the stable installer. Once installed, 1.1.0 follows stable releases and keeps your automatic check, download and install preferences.", "Windows checks the exact release tag, installer name and SHA-256 digest. Linux and Mac packages are excluded from Windows updates.", "Experimental Linux and macOS installers are available for this release only. These builds store settings in your operating system’s application data folder and use manual installation.", "On Mac and Linux, the first launch offers the license for review. Windows-specific update and graphics controls are hidden."],hu:["A KS Client 1.1.0 az első stabil Windows-kiadás. Az indító, a betöltőképernyő, a beállítások és az exportált beállításfájlok az új verziónevet használják.", "Ugyanaz az Inno Setup telepítő használható új Windows-telepítéshez és frissítéshez. Frissítéskor válaszd a korábbi telepítési módot a mappa és a beállítások megtartásához.", "Az 1.0.87 frissítője felismeri a stabil telepítőt. Az 1.1.0 a stabil kiadásokat követi, és megtartja az automatikus keresésre, letöltésre és telepítésre vonatkozó beállításokat.", "A Windows-frissítő ellenőrzi a kiadás címkéjét, a fájlnevet és az SHA-256-értéket. A Linux- és Mac-csomagokat kihagyja.", "Csak ehhez a verzióhoz készültek kísérleti Linux- és macOS-telepítők. Ezek a rendszer alkalmazásadat-mappájában tárolják a beállításokat, telepítésük kézi.", "Macen és Linuxon az első indításkor elolvasható a licenc. A csak Windows alatt működő frissítési és grafikai vezérlők rejtve maradnak."]},
+    {v:'Beta 1.0.87',en:["Quick Settings opens above Display. Set startup fullscreen, menu and game resolutions, Smooth edges, texture filtering, Custom visuals and No Texture in one place.", "Choose an FPS limit or enable the experimental Chromium unlock. Adjust rendering in Settings, menu protection with Unlimited active, lobby and background limiting, and all three menu and background FPS targets.", "Jump to the full Custom Crosshair editor, including live preview and saved presets, or pick a built-in color palette. The original pages are still available. Stars identify the shared controls and groups.", "The Kirka Stats button next to a player ID uses the KS accent on your own and other players’ profiles. It follows theme changes and stays separate from the ID copy button.", "During matches, KS skips repeated WebGL texture unpack settings when the same values already apply. Changes still reach WebGL, and the cache resets after context loss. The FPS limit, resolution, simulation and hit registration are unchanged.", "Unlimited FPS can still drop below 1,600 in busy scenes. The slowest frames improved in the two tests below, but the average rate was similar."],hu:["A Gyorsbeállítások a Kijelző fölött nyílik meg. Egy helyen állíthatod a teljes képernyős indítást, a menü és a játék felbontását, az élsimítást, a textúraszűrést, az egyedi megjelenést és a Textúra nélkül módot.", "Állíts be FPS-korlátot, vagy engedélyezd a Chromium kísérleti feloldását. Itt szabályozhatod a Beállítások terhelését, a menük védelmét korlátlan módban, a lobby és a háttér korlátozását, valamint mindhárom FPS-célértéket.", "Külön gomb vezet a teljes célkereszt-szerkesztőhöz, az élő előnézethez és a mentett profilokhoz, illetve a gyári színpalettákhoz. Az eredeti menük is megmaradtak. A közös beállításokat és csoportokat csillag jelzi.", "A saját és más játékosok profilján az azonosító melletti Kirka Stats gomb a KS kiemelőszínét használja. Követi a témaváltást, és az azonosító másolása külön kattintható marad.", "A kliens kihagyja a WebGL-textúrafeltöltés már érvényes beállításainak ismétlését. Az értékváltozások továbbra is érvényesülnek, a grafikus környezet elvesztésekor a gyorsítótár kiürül. Az FPS-korlát, a felbontás, a szimuláció és a találatkezelés változatlan.", "Mozgalmas jelenetekben korlátlan módban még előfordulhat 1600 alatti FPS. A két mérésben a leglassabb képkockák átlaga javult, az átlagos FPS hasonló maradt."]},
+    {v:'Beta 1.0.86',en:["Reduced periodic stalls during unlocked, hardware-accelerated matches. The fix is active only while the game has focus and pointer lock. It stops in the lobby and when an FPS limit takes effect.","First launch now starts with language selection and four graphics presets. Balanced shows the correct native-resolution description in each supported language.","Review Custom visuals, No Texture, the FPS limiter and the experimental Unlimited FPS unlock before applying the preset. No Texture waits for Apply so the page stays open during setup.","Choose whether to reduce rendering in Settings, protect menus with Unlimited active, limit lobby rendering and limit unfocused rendering. Set separate FPS limits for the lobby, Settings and the background.","Apply saves your choices together. If a change requires a restart, you can restart KS Client immediately or later. Upgrading keeps existing settings.","Open Kirka Stats directly beside the player ID on your profile or another player’s profile. The bottom-right shortcut remains available and the original copy button still works."],hu:["Csökkentek a rendszeres megakadások korlátlan FPS mellett, hardveres gyorsítású meccsben. A javítás csak az aktív játékablakban, rögzített egérrel működik. A lobbyban és FPS-korlát mellett kikapcsol.","Első indításkor kiválaszthatod a nyelvet és a négy grafikai profil egyikét. A Kiegyensúlyozott profil leírása minden támogatott nyelven a natív felbontást jelzi.","Jóváhagyás előtt beállíthatod az egyedi megjelenést, a No Texture módot, az FPS-korlátot és a kísérleti FPS-feloldást. A No Texture megvárja az Alkalmaz gombot, így a játék közben nem tölti újra az oldalt.","Külön szabályozhatod a beállítások, a lobby és az inaktív ablak terhelését, valamint a menük védelmét korlátlan FPS mellett. A három területhez külön FPS-határt választhatsz.","Az Alkalmaz gomb együtt menti a beállításokat. Szükség esetén azonnal vagy később is újraindíthatod a KS Clientet. Frissítéskor a meglévő beállítások megmaradnak.","A saját és más játékosok profilján az azonosító melletti ikon is megnyitja a Kirka Stats adatlapot. A jobb alsó gomb és az azonosító másolása továbbra is használható."]},
+    {v:'Beta 1.0.85',en:["Windows Setup selects the desktop shortcut by default on new installations and upgrades, even if you skipped it last time. You can still uncheck it.", "At startup, KS Client clears cached installers for installed or older releases. It keeps newer downloads and leaves your Downloads folder, settings and sign-in data alone.", "Obsolete updater helpers and interrupted downloads become eligible for cleanup after 48 hours.", "Open your own profile or another player’s profile in Kirka to see a Kirka Stats button with the active player ID. The button hides when a confirmation covers the profile.", "KS Settings highlights changes that need a restart below the affected controls, including anti-aliasing, texture filtering, graphics hardware and startup effects. Choose Restart now or Save for later. Restarting leaves the current match.", "No Texture now uses the original lossless map texture. Removing the old edge sampling correction fixes the offset lines on walls and floors. Existing KS textures migrate automatically without replacing custom map URLs."],hu:["A telepítő új telepítéskor és frissítéskor is bejelöli az asztali parancsikont, akkor is, ha legutóbb kihagytad. A pipát továbbra is kiveheted.", "A kliens indításkor eltávolítja a már telepített és a régebbi verziók gyorsítótárazott telepítőit. Az újabb letöltéseket, a Letöltések mappát, a beállításokat és a bejelentkezési adatokat megőrzi.", "A régi frissítőprogramokat és a megszakadt letöltések ideiglenes fájljait 48 óra elteltével takarítja ki.", "A saját és más játékosok profilján újra elérhető a Kirka Stats gomb az éppen megnyitott játékos azonosítójával. Megerősítő ablak mögött a gomb eltűnik.", "A KS Settings az érintett kapcsolók alatt jelzi, ha például az élsimítás, a textúraszűrés, a videókártya vagy egy betöltéskor aktiválódó effekt módosítása újraindítást igényel. Azonnal újraindíthatod a klienst, vagy elmentheted a beállításokat későbbre. Az újraindítással kilépsz az aktuális meccsből.", "A No Texture az eredeti veszteségmentes képet használja. A korábbi szélkorrekció eltávolításával megszűntek az elcsúszott vonalak a falakon és a padlón. A régi KS-textúra automatikusan frissül, az egyéni térképtextúrákat megőrizzük."]},
+    {v:'Beta 1.0.84',en:["Restored public room counts, maps, room IDs and regional response times after Kirka 0.44.6 changed its room list. All six regions returned readable lists during testing.", "Fixed player profiles opened from leaderboard and clan links. Inventory lookup now also works when the first request uses a long player ID.", "Kirka Stats distinguishes published KDR from the ratio of total kills to deaths. Ranked tables prefer an explicit rating when the data source supplies one.", "Opening Ranked directly now respects the lobby FPS setting. Entering a match still uses the selected game limit.", "Kirka TV starts the main player first and loads visible previews in sequence to reduce CPU spikes when opening the tab and scrolling.", "Uncapped match tests found occasional 17–18 ms gaps with both original and custom shot effects. These gaps remain under investigation."],hu:["A Kirka 0.44.6 átnevezett szobamezői miatt kiesett a játékosszám, a pályanév, a szobaazonosító és a regionális válaszidő. A javítás után mind a hat régió listája betöltődött.", "Javítottuk a ranglistáról és a klántagok közül megnyitott profilokat. A leltár első lekérése hosszú játékosazonosítóval is működik.", "A Kirka Stats külön jelöli a közölt KDR-t és az összes ölésből, illetve halálból számolt arányt. A rangsorolt táblázat a közzétett értékelést részesíti előnyben.", "A Ranked oldal közvetlen megnyitáskor is a lobby FPS-beállítását követi. A meccsben a játékhoz választott korlát érvényes.", "A Kirka TV először a fő lejátszót indítja el. A látható előnézetek egymás után töltődnek be, így kisebb a CPU-terhelés csúcsa megnyitáskor és görgetéskor.", "Korlátlan FPS mellett az eredeti és a saját lövéseffektekkel is előfordultak 17–18 ms-os szünetek. A kiváltó ok további vizsgálatot igényel."]},
+    {v:'Beta 1.0.83',en:["One Windows x64 installer handles both new installs and beta updates. Desktop shortcuts and taskbar pinning are separate choices. Windows asks you to confirm the pin.", "Bullet, Bullet Trail and Bullet Holes now work with Kirka’s new material pipeline. The projectile head keeps its own color and opacity as the trail fades.", "Texture filtering now covers blended mipmaps used by Kirka 0.44.6. Choose Game default, 2×, 4× or 8× independently of edge smoothing. Reload Kirka after changing the setting.", "Lobby themes now cover private trades, clan lists, auctions, news, terms, quests, chest odds, the live feed and native settings.", "Trade inventory and offer cards have Kirka Stats shortcuts. Market filters and confirmation dialogs take priority over card shortcuts.", "Opening large menus takes less styling work. Scrolling past Kirka Stats buttons no longer rescans the whole item list.", "The newest patch notes open first in KS Settings under Updates → Update History."],hu:["Egyetlen Windows x64 telepítő szolgál az új telepítésre és a béta frissítésére. Az asztali parancsikon és a tálcára rögzítés külön választható. A rögzítést a Windowsban kell jóváhagyni.", "A lövedék, a lövéscsík és a becsapódás a Kirka új rajzolási módjához igazodik. A lövedék fejének színe és átlátszósága független a csík elhalványulásától.", "A 2×, 4× és 8× szűrés a Kirka 0.44.6 több textúráján működik, az élsimítástól függetlenül. A játék alapértéke is választható. Módosítás után töltsd újra a Kirkát.", "A téma a cserére, a klánlistára, az aukciókra, a hírekre, a feltételekre, a küldetésekre, a ládaesélyekre, az élő listára és a Kirka beállításaira is kiterjed.", "A csereablak tárgyain és ajánlatain is elérhető a Kirka Stats. Piaci szűrő vagy megerősítő ablak megnyitásakor a gombok nem takarják el a tartalmat.", "A nagy menük megnyitásakor kevesebb stílust kell kiértékelni. A Kirka Stats gombjainak görgetés közbeni cseréje már nem indítja újra a teljes tárgylista ellenőrzését.", "A frissítési előzményekben a legutóbbi kiadás leírása automatikusan megnyílik."]},
+    {v:'Beta 1.0.82',en:["The Windows x64 installer now uses Inno Setup for installation, upgrades and removal, preserving player data on upgrade."],hu:["A Windows x64 telepítést, frissítést és eltávolítást az Inno Setup végzi. Frissítéskor a játékos adatai megmaradnak."]},
     {v:'Beta 1.0.80',en:["KS Settings and Kirka Stats stay readable at lower game resolutions."],hu:[]},
     {v:'Beta 1.0.79',en:["Choose a GPU by name in Graphics → Browser Settings.", "Pick a graphics preset on first launch.", "Bug report opens KS Discord."],hu:[]},
     {v:'Beta 1.0.78',en:["The FPS limiter leaves the game thread free to process input and network events between frames. Menu previews can no longer pause a shared match callback.","Reduced idle CPU use in the lobby and menus. KS settings reclaim focus over game dialogs and can be closed from the search field."],hu:[]},
@@ -2796,9 +3447,9 @@
     {v:'1.0.0', en:['Introduced the Beta 1.0.0 branded KS Client build with the K logo.'], hu:['Megjelent az Beta 1.0.0 feliratú KS Client kiadás a K-logóval.']}
   ];
   function historyHTML() {
-    return `<section class="ks-history" aria-label="Release history"><div class="ks-history-heading">Version history – click a version</div>`+
-      releaseHistory.map(r=>`<details class="ks-release"><summary>${r.v.startsWith("Beta ")?"KS Client ":"KS Client alpha "}${esc(r.v)}</summary><div class="ks-release-body"><ul>`+
-        r.en.map(item=>`<li>${esc(L(item))}</li>`).join('')+
+    return `<section class="ks-history" aria-label="Release history"><div class="ks-history-heading">${state.language==='hu'?'Frissítési előzmények':esc(L('Update History'))}</div>`+
+      releaseHistory.map((r,index)=>`<details class="ks-release"${index===0?" open":""}><summary>${r.stable||r.v.startsWith("Beta ")?"KS Client ":"KS Client alpha "}${esc(r.v)}</summary><div class="ks-release-body"><ul>`+
+        (state.language==='hu'&&r.hu?.length?r.hu:r.en).map(item=>`<li>${esc(L(item))}</li>`).join('')+
       `</ul></div></details>`).join('')+`</section>`;
   }
 
@@ -2807,8 +3458,7 @@
     $('ks-gear').setAttribute('aria-label',L('Open KS Client settings'));
     $('ks-panel').lang=Object.hasOwn(languageNames,state.language)?state.language:'en';
     $('ks-panel').setAttribute('aria-label',L('KS Client Settings'));
-    $('ks-theme-restart-now').textContent=L('Yes');
-    $('ks-theme-restart-later').textContent=L('No');
+
     $('ks-close').setAttribute('aria-label',L('Close Settings'));
     $('ks-brand-main').textContent=L('Settings');
     $('ks-brand-sub').textContent=L('Customize your game experience');
@@ -2819,31 +3469,136 @@
     $('ks-reset-confirm').textContent=L('Reset all settings');
     $('ks-cancel').textContent=L('Cancel');
     $('ks-apply').textContent='✓  '+L('Apply');
-    $('ks-autosave-status').textContent=L('Changes preview instantly');
+    if(!$('ks-autosave-status').hasAttribute('data-pending'))$('ks-autosave-status').textContent=L('Changes preview instantly');
   }
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const toggleRow = (label, desc, key) => `<div class="ks-row"><div><div class="ks-label">${label}</div><div class="ks-desc">${desc}</div></div><input type="checkbox" data-setting="${key}" ${state[key] ? 'checked' : ''} aria-label="${label}"></div>`;
   const rangeRow = (label, key, min, max, suffix = '%') => `<div class="ks-row"><div class="ks-label">${label}</div><div class="ks-stack"><input aria-label="${label}" data-setting="${key}" type="range" min="${min}" max="${max}" value="${Number(state[key])}"><span class="ks-val" data-for="${key}" data-unit="${suffix}">${state[key]}${suffix}</span></div></div>`;
-  const selectRow = (label, desc, key, options, selected=state[key]) => `<div class="ks-row"><div><div class="ks-label">${label}</div><div class="ks-desc">${desc}</div></div><select class="ks-input" data-setting="${key}">${options.map(o => `<option value="${o.value}" ${String(selected) === String(o.value) ? 'selected' : ''}>${o.label}</option>`).join('')}</select></div>`;
+  const selectRow = (label, desc, key, options, selected=state[key]) => `<div class="ks-row"><div><div class="ks-label">${label}</div><div class="ks-desc">${desc}</div></div><select class="ks-input" data-setting="${key}">${options.map(o => `<option value="${o.value}" ${o.hint?'data-hint="'+esc(o.hint)+'"':''} ${String(selected) === String(o.value) ? 'selected' : ''}>${o.label}</option>`).join('')}</select></div>`;
   const title = (t, s) => `<h2 class="ks-title">${t}</h2><p class="ks-sub">${s}</p>`;
 
+  function themeScene(p,style={},glyph='',large=false){
+    const r=Math.max(2,Math.floor((style.themeRadius??12)/3));
+    const mark=glyph?'<path d="'+glyph+'" fill="none" stroke="'+p.accent+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>':
+      '<path d="M2 1L9 6V25L2 31ZM11 14L31 2L10 27ZM15 20L20 15L31 30H23Z" fill="'+p.accent+'"/>';
+    const pattern=style.themePattern==='Grid'?'linear-gradient('+p.accent+'10 1px,transparent 1px),linear-gradient(90deg,'+p.accent+'10 1px,transparent 1px)':
+      style.themePattern==='Dots'?'radial-gradient('+p.accent+'24 1px,transparent 1px)':style.themePattern==='Stripes'?'linear-gradient(135deg,'+p.accent+'10 25%,transparent 25% 75%,'+p.accent+'10 75%)':'none';
+    const glow=Math.round(100*(style.themeGlow??16)/100).toString(16).padStart(2,'0');
+    const label=(x,y,line,text,color=p.text)=>large?
+      '<text font-size="5.6" font-family="Segoe UI, sans-serif" font-weight="650" x="'+x+'" y="'+(y+2)+'" fill="'+color+'">'+esc(L(text))+'</text>':
+      '<path d="M'+x+' '+y+'h'+line+'" stroke="'+color+'" stroke-width="3.5" stroke-linecap="round"/>';
+    return `<span class="ks-theme-scene" style="background:radial-gradient(ellipse at 75% 85%,${p['lobby-glow']}${glow},transparent 70%),${p.bg}" aria-hidden="true">
+      <svg viewBox="0 0 196 98" fill="none" style="background-image:${pattern};background-size:13px 13px">
+        <rect width="196" height="19" fill="${p.bar}"/>
+        <g transform="translate(7 3) scale(.40)">${mark}</g>
+        ${label(25,9,38,'KS CLIENT')}
+        <circle cx="158" cy="9" r="3" fill="${p.muted}"/><rect x="167" y="5" width="21" height="9" rx="3" fill="${p.accent}"/>
+        <rect x="6" y="24" width="50" height="67" rx="${r}" fill="${p.panel}"/>
+        <rect x="9" y="29" width="44" height="12" rx="3" fill="${p.selected}"/>
+        ${label(14,35,28,'UI',p.accent)}${label(14,49,26,'Graphics',p.muted)}
+        ${label(14,62,31,'Effects',p.muted)}${label(14,75,22,'Workshop',p.muted)}
+        <rect x="62" y="24" width="127" height="44" rx="${r}" fill="${p.card}" stroke="${p.border}" stroke-width=".7"/>
+        ${label(72,35,45,'Animations')}${label(72,48,29,'Accent glow',p.muted)}
+        <rect x="161" y="30" width="20" height="10" rx="5" fill="${p.accent}"/><circle cx="176" cy="35" r="3.6" fill="${p['accent-contrast']}"/>
+        <path d="M72 58H178" stroke="${p.input}" stroke-width="5"/><path d="M72 58H142" stroke="${p.progress}" stroke-width="5"/><circle cx="142" cy="58" r="4" fill="${p.text}"/>
+        <rect x="96" y="74" width="40" height="17" rx="${r}" fill="${p.control}"/>
+        <rect x="141" y="74" width="48" height="17" rx="${r}" fill="${p.accent}"/>
+        ${label(103,82,24,'Cancel')}${label(151,82,26,'Apply',p['accent-contrast'])}
+      </svg></span>`;
+  }
   function paletteTiles() {
-    return themeFamilies.map(({label,names})=>
+    return themeFamilies.map(({label,names,featured,effects})=>
       `<section class="ks-palette-family"><h4>${esc(L(label))}</h4>
-        <div class="ks-palette-grid" role="group" aria-label="${esc(L(label))}">
+        <div class="${featured?'ks-fx-grid':'ks-palette-grid'} ks-theme-grid" role="group" aria-label="${esc(L(label))}">
         ${names.map(name=>{
-          const c=themePalettes[name];
-          return `<button type="button" class="ks-palette-tile ${state.themePreset===name?'selected':''}"
-            data-palette="${esc(name)}" aria-pressed="${state.themePreset===name}">
-            <span class="ks-palette-preview" style="background:${c.bg};border-color:${c.accent}">
-              <i style="background:${c.accent}"></i><i style="background:${c.panel}"></i>
-              <i style="background:${c.text}"></i>
-            </span><span>${esc(name)}</span>
+          const p=resolvedPalette({themePreset:name});
+          const glyph=featured?featuredThemes[name][4]:'';
+          return `<button type="button" class="${featured?'ks-fx-swatch':'ks-palette-tile'} ks-theme-tile"
+            style="--sw-accent:${p.accent};--sw-bg:${p.bg}" data-palette="${esc(name)}" aria-pressed="${state.themePreset===name}">
+            ${themeScene(p,effects,glyph)}<span class="ks-theme-name">${esc(featured?L(name).replace(/ VFX$/,''):name)}<i style="background:${p.accent}"></i></span>
           </button>`;
         }).join('')}
         </div></section>`
     ).join('');
+  }
+  function easyTheme(){
+    const t=(en,hu)=>esc(state.language==='hu'?hu:L(en));
+    const list=(state.communityThemes||[]).map(parseTheme).filter(Boolean);
+    const options=Object.keys(themePalettes).map(name=>'<option value="p'+esc(name)+'">'+esc(L(name))+'</option>').join('');
+    const saved=list.map((d,i)=>'<option value="s'+i+'">'+esc(d.name)+'</option>').join('');
+    const labels={accent:t('Accent','Kiemelés'),bg:t('Background','Háttér'),panel:t('Panels','Panelek'),text:t('Text','Szöveg')};
+    const p=resolvedPalette();
+    return `<section class="ks-card" id="ks-easy-theme" translate="no">
+      <h3 class="ks-section-heading">${t('Easy Theme Creator','Egyszerű témakészítő')}</h3>
+      <div class="ks-easy-layout">
+        <div class="ks-easy-sample">${themeScene(p,state,'',true)}</div>
+        <div class="ks-easy-controls">
+          <div class="ks-easy-row"><select aria-label="${t('Base theme','Kiinduló téma')}" id="ks-easy-base">
+          <option value="">${t('Current colors','Jelenlegi színek')}</option>${saved}${options}</select>
+          <input type="text" maxlength="60" id="ks-easy-name" aria-label="${t('Theme name','Téma neve')}" placeholder="${t('Theme name','Téma neve')}"></div>
+          <div class="ks-easy-colors">${Object.entries(labels).map(([k,label])=>`<label><input data-tone="${k}" type="color" value="${p[k]}">${label}</label>`).join('')}</div>
+          <div class="ks-easy-row"><button type="button" class="ks-btn" data-easy="save">${t('Save theme','Téma mentése')}</button>
+          <button type="button" class="ks-btn primary" data-easy="use">${t('Apply colors','Színek alkalmazása')}</button></div>
+          <div class="ks-hint" id="ks-easy-status" role="status">${t('Other shades update automatically.','A többi árnyalat automatikusan igazodik.')}</div>
+        </div>
+      </div>
+    </section>`;
+  }
+  function bindEasyTheme(){
+    const box=$('ks-easy-theme');if(!box)return;
+    const base=$('ks-easy-base'),name=$('ks-easy-name'),status=$('ks-easy-status');
+    const inputs=[...box.querySelectorAll('[data-tone]')];
+    const t=(en,hu)=>state.language==='hu'?hu:L(en);
+    const saved=()=>(state.communityThemes||[]).map(parseTheme).filter(Boolean);
+    function colors(){
+      const {accent,bg,panel,text}=Object.fromEntries(inputs.map(el=>[el.dataset.tone,el.value]));
+      const p=resolvedPalette({themePreset:'Custom',customAccent:accent,customPanel:panel,customBackground:bg,
+        customText:text,customMuted:blendColors(panel,text,.69)});
+      return Object.fromEntries(Object.entries(colorSettings).map(([key,[role]])=>[key,p[role]]));
+    }
+    function preview(){
+      const p=resolvedPalette(colors());
+      box.querySelector('.ks-easy-sample').innerHTML=themeScene(p,state,'',true);
+      const light=color=>color.slice(1).match(/../g).reduce((sum,code,i)=>{
+        const v=parseInt(code,16)/255;
+        return sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+      },.05);
+      const a=light(p.text),b=light(p.panel),ratio=Math.max(a/b,b/a);
+      status.textContent=t('Text contrast','Szövegkontraszt')+' '+ratio.toFixed(1)+'∶1'+
+        (ratio<4.5?t(' · Choose more distinct text and panel colors.',' · Válassz jobban elkülönülő szöveg- és panelszínt.'):'');
+    }
+    base.onchange=()=>{
+      const key=base.value,item=key.startsWith('s')?saved()[+key.slice(1)]:null;
+      const p=resolvedPalette(item?.colors||(key?{themePreset:key.slice(1)}:state));
+      for(const field of inputs)field.value=p[field.dataset.tone];
+      name.value=item&&!item.author?item.name:'';
+      preview();
+    };
+    for(const input of inputs)input.oninput=preview;
+    box.addEventListener('click',event=>{
+      const action=event.target.closest('[data-easy]')?.dataset.easy;
+      if(!action)return;
+      try{
+        if(action==='use'){
+          Object.assign(state,colors(),{themePreset:'Custom'});
+          themeEffectsOffer=null;updateThemeEffectsOffer();save();apply();renderTab();
+          $('ks-easy-status').textContent=t('Colors applied.','Színek alkalmazva.');
+          return;
+        }
+        const item=parseTheme({format:'ks-theme',api:1,name:name.value,colors:colors()});
+        if(!item){status.textContent=t('Enter a theme name.','Adj nevet a témának.');name.focus();return;}
+        const list=saved(),key=list.findIndex(d=>d.name===item.name&&!d.author);
+        if(key>=0&&base.value!=='s'+key){status.textContent=t('Choose this saved theme first or enter another name.','Előbb válaszd ki ezt a mentett témát, vagy adj másik nevet.');return;}
+        if(key>=0)list[key]=item;
+        else if(list.length<24)list.push(item);
+        else{status.textContent=t('Maximum 24 saved themes.','Legfeljebb 24 téma menthető.');return;}
+        commitStudio({communityThemes:list});renderTab();
+        const select=$('ks-easy-base');
+        select.value='s'+list.indexOf(item);select.dispatchEvent(new Event('change'));
+        $('ks-easy-status').textContent=t('Saved locally.','Helyben mentve.');
+      }catch(err){status.textContent=err.message;}
+    });
   }
   function currentAccent() {
     const candidate = themeColors[state.themePreset] || state.customAccent;
@@ -2880,6 +3635,7 @@
   // These are Kirka's persisted UI preferences. Missing and unfamiliar values
   // are intentionally distinct from an explicit Off.
   const nativeEffects = {
+    'Player colors':['Mods → Players → Texture','PLAYERS___SETTING/RENDER_TEXTURE___SETTING'],
     Hitmarker:['Hitmarker','HITMARKER___SETTING/HITMARKER_ENABLED___SETTING'],
     Bullet:['Effects → Bullets','EFFECTS___SETTING/RENDER_BULLETS___SETTING'],
     'Bullet Trail':['Effects → Bullets','EFFECTS___SETTING/RENDER_BULLETS___SETTING'],
@@ -2913,7 +3669,153 @@
     }
     return `<p class="ks-note" role="status">${esc(L(entry[0]))} · ${esc(L(status))}${esc(detail)}</p>`;
   }
+  // Static vector badges. Cache only the equipped kill badge and let the
+  // compositor move it as one image. No particle timers or game-frame hooks.
+  const svgUrl=svg=>'data:image/svg+xml,'+encodeURIComponent(svg);
+  function badgeArtwork(group,style,prefs){
+    const [a,b]=projectiles.colorsFor(group,style,prefs);
+    const kind=style.slice(0,-4),kill=group==='kill';
+    const dark='#100e1a',metal='url(#metal)',gem='url(#gem)';
+    const path=(d,fill=metal,stroke='none',w=1)=>`<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`;
+    const ring=(r,col=b,w=2)=>`<circle r="${r}" fill="none" stroke="${col}" stroke-width="${w}"/>`;
+    const wrap=(t,body)=>`<g transform="${t}">${body}</g>`;
+    const radial=(n,body,offset=0)=>Array.from({length:n},(_,i)=>wrap('rotate('+(offset+i*360/n)+')',body)).join('');
+    const mirror=body=>body+wrap('scale(-1 1)',body);
+    const flares=radial(4,path('M-3 -38L0 -93L3 -38Z',b)+path('M-6 -57L0 -74L6 -57Z',a));
+    const burst=radial(8,path('M-8 -39L-1 -93L9 -44L6 -19Z',metal,dark,1)+path('M8 -60L23 -77L16 -54Z',a));
+    const target=ring(46,b,4)+ring(55,a,2)+ring(69,b,1)+flares+radial(12,path('M-3 -81L0 -73L3 -81Z',b),15);
+    const ice=radial(8,path('M0 -95L13 -56L0 -25L-13 -56Z',metal,b,1.8)+
+      path('M0 -95L0 -30L-11 -56Z',a)+path('M0 -33L-20 -50L0 -21L20 -50Z',b)+path('M13 -42L26 -68L22 -48Z',metal));
+    const bolts=radial(8,path('M0 -18L-12 -52L1 -47L-5 -72L17 -94L3 -69L12 -37L-2 -41Z',metal,b,1.6)+
+      path('M-6 -46L-20 -58L-17 -71L-30 -80M8 -46L24 -54L25 -64','none',a,2));
+    const flame=path('M-12 -28C-46 -50 -12 -64 -19 -90Q-3 -82 -10 -60C9 -74 -6 -78 8 -97C7 -69 27 -67 17 -47Q28 -50 24 -65Q36 -43 10 -28Z',metal,a,2)+
+      path('M-10 -31Q-18 -47 -3 -59Q-6 -49 1 -47L9 -67Q21 -43 5 -30Z',b)+path('M-24 -60Q-35 -69 -26 -77Z',a);
+    const bio=radial(3,path('M-6 -10C-69 -20 -45 -80 -19 -87C-56 -44 -15 -25 0 -45C15 -25 56 -44 19 -87C45 -80 69 -20 6 -10L4 -16L-4 -16Z',gem,b,2))+
+      ring(42,a,9)+ring(42,b,2)+ring(13,b,4);
+    const wings=mirror(path('M22 -13L87 -60L79 -35L43 -10L82 -27L72 -7L43 7L72 1L58 17L23 24Z',metal,b,2)+
+      path('M26 -9L77 -43L33 -6L70 -17L32 6L63 9L29 14Z',a));
+    const star=path('M0 -12L3 -4L12 -4L5 2L8 10L0 5L-8 10L-5 2L-12 -4L-3 -4Z',metal,b,1);
+    const eyes=kind==='Fire'||kind==='Lightning'?b:dark;
+    const skull=path('M0 -47C-24 -47 -43 -32 -39 -6L-34 6L-37 16L-30 22L-22 22L-18 40L-10 46H10L18 40L22 22L30 22L37 16L34 6L39 -6C43 -32 24 -47 0 -47Z',metal,dark,5)+
+      mirror(path('M-31 -16Q-12 -1 -4 -3Q-3 16 -22 14Q-35 12 -31 -16Z',eyes,dark,3)+
+        path('M-33 14L-19 18L-13 25L-17 19Z',dark)+path('M-18 32L-5 35H0M-12 28L-11 39M-6 28L-5 42','none',dark,2.4))+
+      path('M0 5L-8 23L0 19L8 23Z',dark)+path('M0 29V42M-14 -44L-8 -32L-12 -30L-4 -20','none',dark,2.5);
+    let artwork;
+    if(Object.hasOwn(seasonalThemes,style)&&kill){
+      const disk=(x,y,r,fill,line=dark,w=2)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${line}" stroke-width="${w}"/>`;
+      const shield=(fill,line)=>path('M0 -77Q26 -56 60 -56L54 11Q50 55 0 83Q-50 55 -54 11L-60 -56Q-26 -56 0 -77Z',fill,line,5);
+      const ribbon=(fill,title)=>mirror(path('M43 40L93 28L82 44L91 56L48 68Z',fill,dark,3))+
+        path('M-67 34Q0 55 67 34L68 62Q0 82 -68 62Z',fill,dark,3)+
+        `<text x="0" y="63" text-anchor="middle" fill="#26160f" font-family="Arial,sans-serif" font-weight="900" font-size="17">${title}</text>`;
+      switch(kind){
+        case 'Christmas':{
+          const bell=path('M-24 18Q-19 13 -20 -6Q-21 -31 0 -31Q21 -31 20 -6Q19 13 24 18Z',metal,dark,3)+
+            path('M-13 9Q-21 -9 -7 -23Q-12 -7 -7 8Z',b)+path('M-20 8Q0 2 20 8','none','#865024',3)+
+            path('M-25 19C-25 5 25 5 25 19C25 31 -25 31 -25 19Z','#683316',b,3)+disk(0,22,6,metal);
+          const leaf=path('M0 -46Q10 -64 22 -65L22 -73L49 -88L44 -69L51 -65L33 -60L38 -52Q18 -55 0 -40Z','#33954b',dark,2)+
+            path('M5 -47L42 -78','none','#a0d05c',2);
+          artwork=shield('#792025',a)+mirror(wrap('translate(26 -4) rotate(-23)',bell)+leaf)+
+            disk(0,-53,9,'#fe3538')+mirror(disk(10,-41,8,'#da1824')+disk(8,-44,2,'#fff','none'))+ribbon(metal,'XMAS KILL');
+          break;
+        }
+        case 'Santa':
+          artwork=disk(0,-6,61,a,b,4)+mirror(
+            path('M55 39Q84 7 72 -31M66 21L87 7L78 23L61 29M73 -3L88 -20L83 -2L72 7M67 -16L60 -29L75 -16','none',b,4)+
+            path('M18 -38Q49 -52 50 -86M37 -56Q27 -61 33 -76M45 -65Q66 -61 64 -80','none',b,5))+
+            path('M-38 -19Q-54 15 -14 33L0 41L14 33Q54 15 38 -19Z',b,dark,3)+disk(0,-11,28,'#ffb187')+
+            mirror(disk(12,-12,4,dark)+path('M0 -1Q13 -12 30 1L41 -2Q34 20 0 7Z','#fff','#b9ccdc',2))+
+            disk(0,-4,7,'#ef4a39')+path('M-37 -29Q-17 -88 32 -60L48 -38Q29 -48 32 -28Z',a,dark,3)+
+            path('M-36 -18Q-40 -24 -34 -33Q0 -47 34 -33Q40 -24 36 -18Q0 -29 -36 -18Z',b,dark,2)+
+            disk(45,-38,9,b)+ribbon(b,'HO-HO-HO!');
+          break;
+        case 'Easter':
+          artwork=shield('#31877e',b)+mirror(
+            wrap('translate(65 8) rotate(14)',path('M-16 0C-12 -38 12 -38 16 0C22 34 -22 34 -16 0Z',metal,dark,2)+
+              path('M-16 -7L0 2L16 -7M-15 5L0 14L15 5','none','#65e8c1',5))+
+            path('M4 -25Q25 -94 39 -91Q51 -79 24 -14Z',b,dark,3)+path('M12 -22Q24 -65 37 -81Q39 -55 19 -16Z',a))+
+            disk(0,3,33,b,dark,3)+mirror(disk(14,0,4,dark)+disk(19,11,5,a,'none')+
+              path('M0 10Q5 23 14 14','none',dark,2.4))+path('M-6 7Q0 2 6 7L0 13Z',dark)+ribbon(metal,'EASTER KILL');
+          break;
+        case 'Halloween':
+          artwork=shield('#3b1a13','#ca8462')+mirror(
+            path('M26 -30Q65 -64 95 -13Q68 -23 71 8Q54 -6 46 21L23 10Z','#291923','#c0896c',3)+
+            path('M34 -23Q65 -36 71 8M35 -23Q51 -18 46 20','none','#7a4340',3))+
+            wrap('translate(0 -10) scale(1.05)',skull)+disk(34,26,18,a)+
+            path('M34 10L32 3L38 -1M25 25L31 24L24 19ZM42 25L36 24L43 19ZM24 29L32 32L35 29L44 28Q33 44 24 29Z',dark,dark,2)+ribbon(a,'KILL');
+          break;
+      }
+    }else if(Object.hasOwn(seasonalThemes,style)){
+      const dot=c=>`<circle r="6" fill="${c}" stroke="${dark}" stroke-width="2"/>`;
+      const arcs=c=>radial(8,path('M10 -55Q22 -53 32 -46','none',c,5));
+      switch(kind){
+        case 'Christmas':
+          artwork=arcs(a)+radial(8,path('M0 -93L6 -73L4 -48L0 -30L-4 -48L-6 -73Z',metal,dark,2))+dot('#f13231');
+          break;
+        case 'Santa':
+          artwork=radial(8,path('M0 -18V-85M-13 -50L0 -36L13 -50M-12 -70L0 -56L12 -70','none',a,6)+
+            path('M0 -94L7 -73L0 -67L-7 -73Z',metal,b,2)+path('M0 -82V-21','none',b,2.8))+dot(b);
+          break;
+        case 'Easter':
+          artwork=radial(4,path('M8 -52Q36 -47 49 -20','none',a,5)+path('M-48 -20L-38 -36','none','#89f4d0',5))+
+            radial(4,path('M0 -91V-35','none','#95f3ce',8)+path('M0 -90V-65','none',b,7))+
+            radial(4,path('M0 -87V-55','none',a,7),45);
+          break;
+        case 'Halloween':
+          artwork=arcs(a)+radial(4,path('M0 -93L7 -61L0 -33L-7 -61Z',metal,dark,2))+
+            radial(4,path('M0 -94L-10 -64L-4 -66L-7 -38L11 -66L5 -65Z',b,dark,2),45)+dot(a);
+          break;
+      }
+    }else if(kill){
+      let front='',back='';
+      switch(kind){
+        case 'Standard':
+          back=path('M0 -76L54 -52V25L0 71L-54 25V-52Z',dark,b,4)+wings+
+            mirror(path('M-46 17L47 53C64 51 59 64 54 62Q48 73 42 61L-49 25Q-64 27 -58 15Q-53 6 -46 17Z',b,dark,2));
+          break;
+        case 'Headshot':
+          back=target;
+          front=path('M-26 -45L-35 -75L-14 -62L0 -90L14 -62L35 -75L26 -45Z',metal,b,2)+
+            path('M18 -17L71 -72L26 -11Z',b)+wrap('translate(17 -17) scale(.24)',burst);
+          break;
+        case 'Critical':back=burst+flares;front=path('M5 -46L-4 -27L4 -25L-7 -6L18 -31L7 -32L19 -46Z',dark);break;
+        case 'Toxic':back=bio;front=wrap('translate(0 -25) scale(.16)',bio);break;
+        case 'Fire':back=flame+mirror(wrap('rotate(45) scale(.91)',flame))+wrap('translate(0 76) scale(1.46)',flame);break;
+        case 'Cryo':back=ice+ring(49,b);break;
+        case 'Lightning':back=bolts+ring(44,b,5);break;
+        case 'Multi-kill':
+          back=path('M0 -56L50 -32V38L0 75L-50 38V-32Z',dark,a,4)+wings+
+            path('M-49 29L0 62L49 29L46 49L0 83L-46 49Z',gem,b,2)+
+            wrap('translate(0 -75) scale(1.5)',star)+mirror(wrap('translate(29 -65)',star)+wrap('translate(61 34) scale(.7)',star));
+          front=wrap('translate(0 -24)',star);break;
+      }
+      artwork=back+skull+front;
+    }else{
+      switch(kind){
+        case 'Standard':artwork=ring(53,a,1.6)+radial(4,path('M0 -94L8 -40L0 -23L-8 -40Z')+path('M0 -94L-4 -43L0 -29Z',b)+path('M9 -46L18 -78L13 -45Z',a),45);break;
+        case 'Critical':artwork=ring(53,a,3)+radial(4,path('M0 -98L15 -45L40 -23L9 -32L0 -18L-9 -32L-40 -23L-15 -45Z',metal,b,1.6)+path('M0 -82L5 -47L0 -40L-5 -47Z',a)+path('M18 -54L30 -68L21 -45Z',b),45);break;
+        case 'Headshot':artwork=target+wrap('scale(.62)',skull);break;
+        case 'Toxic':artwork=bio+radial(3,path('M-9 -53Q-24 -78 -10 -85Q-3 -87 -9 -53Z',a),60);break;
+        case 'Fire':artwork=radial(4,wrap('scale(.82)',flame),45)+flares;break;
+        case 'Cryo':artwork=ice;break;
+        case 'Lightning':artwork=bolts;break;
+        case 'Armor Break':artwork=radial(4,path('M-17 -53L-26 -79L-8 -71L-4 -37ZM5 -39L11 -64L28 -70L25 -55ZM26 -46L35 -57L38 -37L24 -25Z',gem,a,3)+path('M0 -96L6 -54L0 -24L-6 -54Z',b)+path('M32 -65L40 -82L43 -71Z',a));break;
+      }
+      artwork+=radial(4,path('M0 -21V-9M0 -72V-45','none',b,2.5));
+    }
+    const opacity=kill?1:bound(prefs.markerOpacity,0,100,100)/100;
+    const turn=kill?0:bound(prefs.markerRotation,-180,180,0);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="-100 -100 200 200">
+      <defs>
+        <linearGradient id="metal" x2="0" y2="1"><stop stop-color="${b}"/><stop offset=".37" stop-color="${kind==='Multi-kill'?a:'#fff'}"/><stop offset=".64" stop-color="${kill&&kind==='Standard'?'#d7c7c7':a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
+        <radialGradient id="gem"><stop stop-color="${dark}"/><stop offset=".7" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>
+        <radialGradient id="aura"><stop stop-color="${a}" stop-opacity="0"/><stop offset=".55" stop-color="${a}" stop-opacity=".38"/><stop offset="1" stop-color="${a}" stop-opacity="0"/></radialGradient>
+      </defs><g opacity="${opacity}" transform="rotate(${turn})"><circle r="99" fill="url(#aura)"/>${artwork}</g></svg>`;
+  }
+  function markerPixels(){
+    return isVfx('marker',state.markerStyle)?bound(state.markerVfxSize,24,96,64):bound(state.markerSize,12,96,28);
+  }
   function markerArtwork(style, prefs) {
+    if(isVfx('marker',style))return badgeArtwork('marker',style,prefs);
     const gap = bound(prefs.markerGap, 1, 14, 4);
     const inner = 16 - gap, outer = 16 + gap;
     const cross = `M2 2L${inner} ${inner}M30 2L${outer} ${inner}M2 30L${inner} ${outer}M30 30L${outer} ${outer}`;
@@ -2953,25 +3855,81 @@
   function effectColor(label,key) {
     return `<label class="ks-row"><span class="ks-label">${L(label)}</span><input aria-label="${esc(L(label))}" type="color" data-setting="${key}" value="${themeColor(state[key],defaults[key])}"></label>`;
   }
+  function playerEditor(){
+    // All parts share a projection and a fixed viewBox. Only the two fills change on input.
+    function block(x,y,w,h,depth){
+      const rise=depth*.55;
+      const front=`M0 0h${w}v${h}H0Z`;
+      const top=`M0 0l${depth} -${rise}h${w}l-${depth} ${rise}Z`;
+      const side=`M${w} 0l${depth} -${rise}v${h}l-${depth} ${rise}Z`;
+      return `<g transform="translate(${x} ${y})">
+        <path d="${front} ${side} ${top}"/>
+        <path d="${side}" fill="#000" opacity=".29"/>
+        <path d="${top}" fill="#fff" opacity=".26"/>
+        <path d="${front}" fill="url(#ks-player-light)"/>
+        <path d="${front} ${side} ${top}" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width=".8"/>
+      </g>`;
+    }
+    const sample=`<div class="ks-preview ks-player-stage">
+      <svg id="ks-player-sample" viewBox="0 0 180 184" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(L('Player colors'))}">
+        <defs>
+          <linearGradient id="ks-player-light" x2="0" y2="1">
+            <stop stop-color="#fff" stop-opacity=".10"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/>
+            <stop offset="1" stop-color="#000" stop-opacity=".10"/>
+          </linearGradient>
+          <radialGradient id="ks-player-shadow">
+            <stop stop-color="#000" stop-opacity=".65"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <ellipse cx="90" cy="164" rx="64" ry="12" fill="url(#ks-player-shadow)"/>
+        <g transform="matrix(1 .09 0 1 0 -7.65)" data-player-model>
+          <g fill="var(--player-body)">
+            ${block(87,111,20,55,10)}${block(63,111,20,55,10)}
+            ${block(110,62,18,53,9)}${block(62,60,46,49,11)}${block(42,62,18,53,9)}
+          </g>
+          <g fill="var(--player-head)">${block(64,20,40,38,14)}</g>
+        </g>
+      </svg></div>`;
+    return sample+(visualsEnabled()?'':'<p class="ks-note">Custom visuals are off. Saved appearance changes are paused.</p>')+
+      '<div class="ks-card">'+
+      toggleRow('Solid player colors','Use the same colors on all players in a match.','playerColorsEnabled')+
+      effectColor('Body color','playerBodyColor')+
+      toggleRow('Separate head color','When off, the head uses the body color.','playerHeadSeparate')+
+      effectColor('Head color','playerHeadColor')+'</div>'+
+      '<p class="ks-hint">Keep player textures enabled in Kirka Mods. Restart to update loaded skins.</p>';
+  }
+  function updatePlayerPreview(){
+    const sample=$('ks-player-sample');if(!sample)return;
+    const body=themeColor(state.playerBodyColor,defaults.playerBodyColor);
+    sample.style.setProperty('--player-body',body);
+    sample.style.setProperty('--player-head',state.playerHeadSeparate?themeColor(state.playerHeadColor,defaults.playerHeadColor):body);
+    const head=$('ks-body').querySelector('[data-setting="playerHeadColor"]');
+    head.disabled=!state.playerHeadSeparate;
+    head.closest('label').style.opacity=state.playerHeadSeparate?'1':'.48';
+  }
   function markerEditor() {
     const tiles = markerStyles.map(style => `<button type="button" class="ks-btn" data-marker-choice="${style}" aria-pressed="${state.markerStyle===style}" title="${esc(L(style))}" aria-label="${esc(L(style))}" style="width:46px;height:46px;padding:8px;${state.markerStyle===style?'border-color:var(--ks-accent,#ffad37)':''}">${style==='Game'?'↺':markerArtwork(style,{...defaults,markerColor:'#ffffff'})}</button>`).join('');
-    return `<div class="ks-card"><div style="display:grid;grid-template-columns:repeat(auto-fill,46px);gap:6px">${tiles}</div>
+    const badge=isVfx('marker',state.markerStyle);
+    return vfxPicker('marker')+`<div class="ks-card"><div style="display:grid;grid-template-columns:repeat(auto-fill,46px);gap:6px">${tiles}</div>
       <div class="ks-preview" style="height:110px;display:grid;place-items:center"><span id="ks-marker-preview"></span></div>
       <button class="ks-btn" data-action="marker-test">${L('Test hit')}</button></div>` +
-      effectColor('Color','markerColor') + rangeRow('Size','markerSize',12,96,'px')+
-      rangeRow('Thickness','markerWidth',1,8,'') + rangeRow('Center gap','markerGap',1,14,'')+
+      (badge?vfxColors('marker')+rangeRow('Size','markerVfxSize',24,96,'px'):
+        effectColor('Color','markerColor') + rangeRow('Size','markerSize',12,96,'px')+
+      rangeRow('Thickness','markerWidth',1,8,'') + rangeRow('Center gap','markerGap',1,14,''))+
       rangeRow('Opacity','markerOpacity',0,100,'%') + rangeRow('Rotation','markerRotation',-180,180,'°')+
-      toggleRow('Outline','','markerOutline')+effectColor('Outline color','markerOutlineColor')+
-      rangeRow('Outline thickness','markerOutlineWidth',1,5,'')+
+      (badge?'':toggleRow('Outline','','markerOutline')+effectColor('Outline color','markerOutlineColor')+
+      rangeRow('Outline thickness','markerOutlineWidth',1,5,''))+
       selectRow('Animation','', 'markerMotion',optionNames(Object.keys(markerMotions)))+
       rangeRow('Duration','markerDuration',40,1000,'ms');
   }
   function updateMarkerPreview(test=false) {
     const node=$('ks-marker-preview');
     if(!node)return;
-    const size=bound(state.markerSize,12,96,28);
-    node.style.cssText=`display:block;width:${size}px;height:${size}px`;
-    node.innerHTML=state.markerStyle==='Game'?markerArtwork('Cross',{...defaults,markerColor:'#ffffff'}):markerArtwork(state.markerStyle,state);
+    const size=markerPixels();
+    node.style.cssText=`display:grid;place-items:center;width:${size}px;height:${size}px`;
+    node.innerHTML=isVfx('marker',state.markerStyle)
+      ? `<img width="${size}" height="${size}" alt="" src="${svgUrl(markerArtwork(state.markerStyle,state))}">`
+      : state.markerStyle==='Game'?markerArtwork('Cross',{...defaults,markerColor:'#ffffff'}):markerArtwork(state.markerStyle,state);
     if(test)node.animate(markerMotions[state.markerMotion] || markerMotions.Instant,{duration:bound(state.markerDuration,40,1000,220)});
   }
   // Coordinates use Kirka's displayed 200 × 200 indicator. The enclosing
@@ -3098,10 +4056,10 @@
   function damageEditor() {
     const tiles=digitStyles.map(style=>effectTile('damageStyle',style,style==='Game'?'↺':
       `<canvas width="76" height="76" style="width:100%;height:100%" data-digit-tile="${style}"></canvas>`)).join('');
-    return tileGrid(tiles)+`<div class="ks-preview" style="height:100px;display:grid;place-items:center"><canvas id="ks-damage-preview" width="510" height="100" style="max-width:100%"></canvas></div>`+
+    return vfxPicker('damage')+tileGrid(tiles)+`<div class="ks-preview" style="height:100px;display:grid;place-items:center"><canvas id="ks-damage-preview" width="510" height="100" style="max-width:100%"></canvas></div>`+
       selectRow('Damage font','','damageFont',optionNames(digitFonts))+rangeRow('Size','damageSize',90,190,'px')+
       selectRow('Font weight','','damageWeight',[{value:'400',label:'400'},{value:'700',label:'700'}])+
-      effectColor('Color','damageColor')+effectColor('Secondary color','damageSecondColor')+
+      vfxColors('damage')+
       effectColor('Outline color','damageOutlineColor')+rangeRow('Outline thickness','damageOutlineWidth',0,12,'px')+
       rangeRow('Shadow','damageShadow',0,12,'px')+rangeRow('Glow','damageGlow',0,18,'px')+
       rangeRow('Opacity','damageOpacity',0,100,'%')+
@@ -3112,9 +4070,9 @@
     if(!canvas)return;
     const art=window.__KS_DAMAGE_ART__;
     if(!art)return;
-    function paint(target,values,style){
+    function paint(target,values,style,source=state){
       const ctx=target.getContext('2d');ctx.clearRect(0,0,target.width,target.height);
-      const prefs={...state,damageStyle:style};
+      const prefs={...source,damageStyle:style};
       const scale=target.height/228,step=target.width/values.length;
       for(let i=0;i<values.length;i++){
         const digits=values[i];
@@ -3128,6 +4086,25 @@
         ctx.restore();
       }
     }
+    const samples=['148','235','42','310','194','407','520','1240','250','325','180','666'];
+    const image=decodeSheet('damage',updateDamagePreview);
+    if(!image||image.complete)for(const tile of $('ks-body').querySelectorAll('[data-vfx-damage]:not([data-painted])')){
+      const rect=swatches?.damage?.boxes[tile.dataset.vfxDamage];
+      if(rect&&image.naturalWidth){
+        tile.getContext('2d').drawImage(image,...rect,0,0,tile.width,tile.height);
+        tile.dataset.painted='';
+        continue;
+      }
+      const id='damage:'+tile.dataset.vfxDamage;
+      if(!materialTiles.has(id)){
+        const sample=document.createElement('canvas');
+        sample.width=tile.width;sample.height=tile.height;
+        paint(sample,[samples[tile.dataset.sample]],tile.dataset.vfxDamage,defaults);
+        materialTiles.set(id,sample);
+      }
+      tile.getContext('2d').drawImage(materialTiles.get(id),0,0);
+      tile.dataset.painted='';
+    }
     paint(canvas,['7','32','105'],state.damageStyle);
     if(canvas.dataset.motion!==state.damageMotion || canvas.dataset.style!==state.damageStyle){
       canvas.dataset.motion=state.damageMotion;canvas.dataset.style=state.damageStyle;
@@ -3137,25 +4114,47 @@
         canvas.animate(frames.map(opacity=>({opacity})),{duration:900});
       }
     }
-    for(const tile of $('ks-body').querySelectorAll('[data-digit-tile]'))paint(tile,['8'],tile.dataset.digitTile);
+    for(const tile of $('ks-body').querySelectorAll('[data-digit-tile]:not([data-painted])')){
+      paint(tile,['8'],tile.dataset.digitTile,defaults);tile.dataset.painted='';
+    }
   }
   const shotLookNames=projectiles?.bulletNames||['Game','Pixel','Rainbow','Energy','Neon','Laser','Fire'];
   const trailLookNames=['Game','Solid','Laser Beam','Fire Trail','Neon Trail','Plasma Trail','Electric Trail','Ice Trail','Energy Trail','Spark Trail','Rainbow Trail','Gradient Trail','Pixel Trail','Cosmic Trail','Pulse Trail'];
+  function vfxColors(group){
+    const [main,second]=vfxKeys(group,state[group+'Style']);
+    return effectColor('Color',main)+effectColor('Secondary color',second);
+  }
+  function vfxPicker(group){
+    if(!vfx[group])return '';
+    const key=group+'Style';
+    const note=['marker','kill','damage'].includes(group)
+      ? `<p class="ks-note">${esc(L('The selected style applies to every event, regardless of hit type.'))}</p>` : '';
+    return note+'<div class="ks-trail-picks">'+Object.keys(vfx[group]).map((style,i)=>{
+      const [width,height]=group==='hole'?[164,164]:group==='shot'?[256,136]:[336,112];
+      const art=group==='kill'||group==='marker'
+        ? `<img src="${svgUrl(badgeArtwork(group,style,defaults))}" alt="">`
+        : group==='damage'
+        ? `<canvas width="336" height="144" data-vfx-damage="${esc(style)}" data-sample="${i}" aria-hidden="true"></canvas>`
+        : `<canvas width="${width}" height="${height}" data-material-style="${esc(style)}" aria-hidden="true"></canvas>`;
+      return `<button type="button" class="ks-btn" data-effect-key="${key}" data-effect-choice="${esc(style)}" aria-pressed="${state[key]===style}">
+        ${art}<span>${esc(L(style))}</span></button>`;
+    }).join('')+'</div>';
+  }
   const holeLookNames=['Game','Classic','Dark','Burn','Neon','Energy','Plasma','Ice','Electric','Cracked','Pixel','Minimal'];
   function materialPreview(group,choices){
     const impact=group==='hole',tileWidth=impact?48:92,tileHeight=impact?48:66;
     const tiles=choices.map(style=>effectTile(group+'Style',style,
       `<canvas width="${(tileWidth-14)*2}" height="${(tileHeight-14)*2}" data-material-style="${style}" aria-hidden="true" style="width:100%;height:100%"></canvas>`,tileWidth,tileHeight)).join('');
-    const width=impact?144:720,height=impact?144:260;
-    return tileGrid(tiles,tileWidth)+`<div class="ks-preview" style="min-height:${impact?100:252}px;display:grid;place-items:center">
-      <canvas id="ks-material-preview" data-group="${group}" width="${width}" height="${height}" style="width:${impact?72:width}px;height:auto;max-width:100%" role="img"></canvas>
+    const width=impact?260:720,height=260;
+    return vfxPicker(group)+tileGrid(tiles,tileWidth)+`<div class="ks-preview" style="min-height:${impact?100:252}px;display:grid;place-items:center">
+      <canvas id="ks-material-preview" data-group="${group}" width="${width}" height="${height}" style="width:${impact?130:width}px;height:auto;max-width:100%" role="img"></canvas>
       <span id="ks-material-unavailable" class="ks-note" hidden>${esc(L('WebGL unavailable'))}</span>
       </div>`+(group==='trail'?`<button type="button" class="ks-btn" data-action="replay-trail">${esc(L('Replay shot'))}</button>`:'');
   }
   function projectileEditor(group){
     const isShot=group==='shot';
     return materialPreview(group,isShot?shotLookNames:trailLookNames)+
-      effectColor('Color',group+'Color')+effectColor('Secondary color',group+'SecondColor')+
+      vfxColors(group)+
       (isShot?rangeRow('Brightness','shotBrightness',20,180,'%')+rangeRow('Size','shotSize',35,100,'%'):
         rangeRow('Gradient','trailGradient',0,100,'%')+rangeRow('Thickness','trailWidth',25,100,'%')+
         rangeRow('Length','trailLength',10,100,'%')+rangeRow('Fade','trailFade',0,100,'%'))+
@@ -3164,31 +4163,147 @@
   }
   function holeEditor(){
     return materialPreview('hole',holeLookNames)+
-      effectColor('Color','holeColor')+selectRow('Texture','','holeTexture',optionNames(['Solid','Grain','Grid','Rings']))+
+      (isVfx('hole',state.holeStyle)?vfxColors('hole'):effectColor('Color','holeColor'))+selectRow('Texture','','holeTexture',optionNames(['Solid','Grain','Grid','Rings']))+
       rangeRow('Size','holeSize',25,100,'%')+rangeRow('Opacity','holeOpacity',0,100,'%')+
       rangeRow('Outline','holeOutline',0,100,'%')+rangeRow('Glow','holeGlow',0,100,'%');
   }
   let materialPreviewTimer;
+  // Only immutable preset thumbnails go into this bounded cache. The large
+  // preview always renders the user's current settings.
+  const materialTiles=new Map();
+  // Static thumbnails use the factory palette and never need a shader.
+  // Decode each sheet lazily, then blit it only once per mounted tile.
+  const swatches=window.__KS_SWATCHES__;
+  delete window.__KS_SWATCHES__;
+  const sheets=new Map();
+  function decodeSheet(group,ready){
+    const sheet=swatches?.[group];
+    let image=sheets.get(group);
+    if(sheet&&!image){
+      image=new Image();sheets.set(group,image);
+      image.onload=image.onerror=ready;
+      image.src=sheet.url;
+    }
+    return image;
+  }
+  function paintMaterialTiles(canvas,group,render){
+    const sheet=swatches?.[group];
+    const image=decodeSheet(group,()=>{
+      const active=$('ks-material-preview');
+      if(active?.dataset.group===group)paintMaterialTiles(active,group,render);
+    });
+    if(image&&!image.complete)return;
+    const key=group+'Style';
+    for(const tile of $('ks-body').querySelectorAll('[data-material-style]:not([data-painted])')){
+      const name=tile.dataset.materialStyle, id=group+':'+name;
+      const rect=sheet?.boxes[name];
+      if(rect&&image.naturalWidth)tile.getContext('2d').drawImage(image,...rect,0,0,tile.width,tile.height);
+      else{
+        // Development builds can also regenerate a sheet from the renderer.
+        if(!materialTiles.has(id)){
+          const sample=document.createElement('canvas');
+          sample.width=tile.width;sample.height=tile.height;
+          if(!render(sample,group,{...defaults,[key]:name},group==='trail'&&isVfx(group,name) ? .107 : .077))continue;
+          materialTiles.set(id,sample);
+        }
+        tile.getContext('2d').drawImage(materialTiles.get(id),0,0);
+      }
+      tile.dataset.painted='';
+    }
+    canvas.dataset.ready='';
+    if(sheet&&image.naturalWidth&&!canvas.dataset.rendered&&!workerFailed){
+      const rect=sheet.boxes[state[key]];
+      if(rect){
+        const ctx=canvas.getContext('2d'),scale=Math.min(canvas.width/rect[2],canvas.height/rect[3]);
+        const w=rect[2]*scale,h=rect[3]*scale;
+        ctx.drawImage(image,...rect,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
+      }
+    }
+  }
+  let previewWorker=null,workerFailed=false,renderingFrame=null,nextFrame=null,previewRevision=0;
+  let previewExpiry=0;
+  function stopPreviewWorker(){
+    clearTimeout(previewExpiry);
+    previewWorker?.terminate();previewWorker=null;
+    nextFrame=renderingFrame=null;
+  }
+  function displayFrame(job,bitmap){
+    const {canvas,group,settings,age,revision}=job;
+    if(!canvas.isConnected||!open||revision!==previewRevision){bitmap?.close();return;}
+    let ok=true;
+    if(bitmap){
+      const ctx=canvas.getContext('2d');
+      ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0);bitmap.close();
+    }else ok=window.__KS_EFFECT_PREVIEW__(canvas,group,settings,age);
+    canvas.hidden=!ok;
+    $('ks-material-unavailable').hidden=ok;
+    if(ok)canvas.dataset.rendered=String(revision);
+  }
+  function fallbackPreview(){
+    const job=nextFrame||renderingFrame;
+    stopPreviewWorker();workerFailed=true;
+    if(job)displayFrame(job,null);
+  }
+  function queueFrame(job){
+    // Do not queue unbounded work during a drag on a slow GPU.
+    if(renderingFrame){nextFrame=job;return;}
+    if(workerFailed){displayFrame(job,null);return;}
+    renderingFrame=job;
+    try{
+      if(!previewWorker){
+        const worker=previewWorker=window.__KS_EFFECT_PREVIEW__.startWorker?.();
+        if(!worker){fallbackPreview();return;}
+        worker.onerror=worker.onmessageerror=()=>{if(previewWorker===worker)fallbackPreview();};
+        worker.onmessage=({data})=>{
+          if(worker!==previewWorker){data?.close();return;}
+          if(!data){fallbackPreview();return;}
+          displayFrame(renderingFrame,data);
+          renderingFrame=null;
+          const queued=nextFrame;nextFrame=null;
+          if(queued&&queued.revision===previewRevision&&queued.canvas.isConnected)queueFrame(queued);
+        };
+      }
+      const {canvas,group,age,settings}=job;
+      previewWorker.postMessage({width:canvas.width,height:canvas.height,group,settings,age});
+    }catch{fallbackPreview();}
+  }
   function updateMaterialPreview(replay=false){
     clearTimeout(materialPreviewTimer);
     const canvas=$('ks-material-preview');
-    if(!canvas)return;
+    const revision=++previewRevision;
+    nextFrame=null;clearTimeout(previewExpiry);
+    if(!canvas){
+      if(previewWorker)previewExpiry=setTimeout(stopPreviewWorker,12000);
+      return;
+    }
     const group=canvas.dataset.group,key=group+'Style',style=state[key];
     const render=window.__KS_EFFECT_PREVIEW__;
     canvas.setAttribute('aria-label',L(style)+' · '+L(selectedTab));
-    const drawn=render?.(canvas,group,state,.087)===true;
+    const speed=isVfx(group,style)?(group==='shot'?8150:1400):1000;
+    const still=group==='trail'&&isVfx(group,style) ? 0.107 : 0.077;
+    const settings={};
+    for(const g of group==='hole'?['hole']:['shot','trail']){
+      const fields=effectFields[g==='hole'?'Bullet Holes':g==='shot'?'Bullet':'Bullet Trail'];
+      for(const field of fields)if(!Object.hasOwn(vfxDefaults,field))settings[field]=state[field];
+      for(const field of vfx[g]?.[state[g+'Style']]||[])settings[field]=state[field];
+    }
+    canvas.dataset.requested=String(revision);
+    const animatedPreview=!!(swatches?.[group]&&render?.startWorker);
+    function draw(age){
+      if(!animatedPreview)return render?.(canvas,group,settings,age)===true;
+      queueFrame({canvas,group,settings,age,revision});return true;
+    }
+    const drawn=draw(still);
     canvas.hidden=!drawn;
     $('ks-material-unavailable').hidden=drawn;
     if(!drawn)return;
-    for(const tile of $('ks-body').querySelectorAll('[data-material-style]:not([data-painted])')){
-      if(render(tile,group,{...defaults,[key]:tile.dataset.materialStyle},.087))tile.dataset.painted='';
-    }
+    if(!canvas.hasAttribute('data-ready'))paintMaterialTiles(canvas,group,render);
     if(group==='hole'||(state.reduceMotion&&!replay))return;
     const start=performance.now();
     function frame(){
       if(!canvas.isConnected||!open||document.hidden)return;
       const elapsed=performance.now()-start;
-      render(canvas,group,state,elapsed<1720?Math.min((elapsed%860)/1000,.65):.087);
+      draw(elapsed<1720?Math.min((elapsed%860)/speed,.65):still);
       if(elapsed<1720)materialPreviewTimer=setTimeout(frame,previewDelay());
     }
     function previewDelay(){
@@ -3199,16 +4314,58 @@
   }
 
   function killEditor() {
-    return tileGrid(Object.entries(killSymbols).map(([style,symbol])=>effectTile('killStyle',style,symbol)).join(''))+
-      `<div class="ks-preview" style="height:100px;display:grid;place-items:center"><span id="ks-kill-preview" style="font-size:34px"></span></div>`+
-      effectColor('Color','killColor')+rangeRow('Size','killSize',16,72,'px')+rangeRow('Duration','killDuration',120,1000,'ms');
+    return vfxPicker('kill')+tileGrid(Object.entries(killSymbols).map(([style,symbol])=>effectTile('killStyle',style,symbol)).join(''))+
+      `<div class="ks-preview" style="height:142px;display:grid;place-items:center"><span id="ks-kill-preview" style="font-size:34px"></span></div>`+
+      (isVfx('kill',state.killStyle)?vfxColors('kill')+rangeRow('Size','killVfxSize',32,140,'px'):
+        effectColor('Color','killColor')+rangeRow('Size','killSize',16,72,'px'))+rangeRow('Duration','killDuration',120,1000,'ms');
+  }
+  let killImage,killImageKey;
+  function equippedBadge(){
+    const style=state.killStyle;
+    if(!isVfx('kill',style))return null;
+    const size=bound(state.killVfxSize,32,140,88);
+    const [main,second]=vfx.kill[style];
+    const key=style+size+state[main]+state[second];
+    if(key!==killImageKey){
+      killImageKey=key;
+      killImage=new Image(size,size);killImage.alt='';killImage.style.display='block';
+      killImage.src=svgUrl(badgeArtwork('kill',style,state));
+      killImage.decode().catch(()=>{});
+    }
+    return killImage;
   }
   function styleKillSymbol(el) {
+    const badge=equippedBadge();
+    if(badge){
+      el.replaceChildren(badge.cloneNode());
+      if(!el.id)el.style.top='61%';
+      return;
+    }
     el.textContent=killSymbols[state.killStyle]||killSymbols.Game;
     el.style.fontSize=bound(state.killSize,16,72,34)+'px';
     el.style.color=themeColor(state.killColor,'#ffb839');
   }
   function animateKillSymbol(el) {
+    if(isVfx('kill',state.killStyle)){
+      const [from,peak,to]={
+        Standard:['scale(.32)','scale(1.13)','translateY(-28%)'],
+        Headshot:['rotate(-30deg) scale(1.6)','scale(.94)','scale(1.2)'],
+        Critical:['scale(.28) rotate(15deg)','scale(1.27) rotate(-6deg)','scale(1.65)'],
+        Toxic:['rotate(-80deg) scale(.5)','rotate(9deg)','rotate(18deg) translateY(12%)'],
+        Fire:['translateY(25%) scale(.6)','scale(1.16)','translateY(-44%) scale(.86)'],
+        Cryo:['scale(.25)','scale(1.14)','scale(1.4) rotate(14deg)'],
+        Lightning:['translateX(-10%)','translateX(6%) scale(1.2)','translateX(-4%) scale(1.2)'],
+        Christmas:['rotate(-28deg) scale(.5)','rotate(12deg) scale(1.13)','rotate(-9deg) translateY(-24%)'],
+        Santa:['translateY(-45%) scale(.6)','translateY(6%) scale(1.1)','translateY(26%) scale(.75)'],
+        Easter:['translateY(46%) scale(.64)','translateY(-16%) scale(1.14)','translateY(-32%)'],
+        Halloween:['scaleX(.25) rotate(8deg)','scaleX(1.23)','scale(1.46)'],
+        'Multi-kill':['scaleX(.22) translateY(36%)','scale(1.14)','translateY(-28%) scale(1.3)']
+      }[state.killStyle.slice(0,-4)];
+      const frames=[{opacity:.55,transform:from},{opacity:1,transform:peak,offset:.21},
+        {opacity:1,transform:'none',offset:.43},{opacity:1,transform:'none',offset:.7},{opacity:0,transform:to}];
+      return el.animate(state.reduceMotion?[{opacity:1},{opacity:1},{opacity:0}]:frames,
+        {duration:bound(state.killDuration,120,1000,480),easing:'ease-out'});
+    }
     return el.animate([{opacity:1,transform:'scale(.6)'},{opacity:0,transform:'translateY(-45%) scale(1.7)'}],
       {duration:bound(state.killDuration,120,1000,480),easing:'ease-out'});
   }
@@ -3322,7 +4479,7 @@
     const themes=Array.isArray(state.communityThemes)?state.communityThemes.map(parseTheme).filter(Boolean):[];
     return '<details><summary>Shared themes</summary><p>Import a local KS theme to preview its palette. Importing the same author and name updates it.</p>'+
       '<input id="ks-theme-file" type="file" accept=".json"><button data-action="theme-import">Import</button><input id="ks-theme-name" placeholder="Theme name"><input id="ks-theme-author" placeholder="Author"><button data-action="theme-export">Export current palette</button>'+
-      themes.map((d,i)=>'<div class="ks-row"><div>'+esc(d.name)+' · '+esc(d.author)+' · '+esc(d.version)+'<div>'+Object.values(d.colors).filter(Boolean).map(c=>'<span style="color:'+c+'">■</span>').join('')+'</div></div><button data-action="theme-use-'+i+'">Apply</button><button data-action="theme-remove-'+i+'">Remove</button></div>').join('')+'<p id="ks-theme-status"></p></details>';
+      themes.map((d,i)=>'<div class="ks-shared-theme">'+themeScene(resolvedPalette(d.colors),state)+'<b>'+esc(d.name)+(d.author?' · '+esc(d.author):'')+'</b><button class="ks-btn" data-action="theme-use-'+i+'">Apply</button><button class="ks-btn" data-action="theme-remove-'+i+'">Remove</button></div>').join('')+'<p id="ks-theme-status"></p></details>';
   }
   async function sharedThemeAction(action){
     const list=(state.communityThemes||[]).map(parseTheme).filter(Boolean);
@@ -3348,36 +4505,400 @@
   }
 
   const settingsCard=(heading,content)=>`<section class="ks-card"><h3 class="ks-section-heading">${heading}</h3>${content}</section>`;
-  function frameRateSettings(){
+  function frameRateSettings(quick=false){
     return selectRow('FPS Limiter','In-game limit. Each delivered callback uses a Chromium animation frame. Changes to the Chromium startup policy require a restart.','fpsLimit',[
             {value:0,label:'Native / normal sync'},{value:'unlimited',label:'Unlimited FPS'},{value:'monitor',label:'Monitor Refresh Rate'},
             ...capOptions,{value:'custom',label:'Custom FPS'}
           ],state.fpsMode!=='fixed'?state.fpsMode:state.fpsLimit===0&&browserPrefs.uncapFps?'unlimited':fpsOptions.includes(state.fpsLimit)||!state.fpsLimit?state.fpsLimit:'custom')+
-          '<div class="ks-row"><div><div class="ks-label">NVIDIA · Max Frame Rate</div><div class="ks-desc">'+(state.language==='hu'?'A fenti értéket a KS videokártya-profiljába is beírja. Korlátlan értékkel visszaállítható. Utána indítsd újra a klienst.':'Apply the selected FPS to the KS driver profile. Apply Unlimited to restore the inherited limit. Restart afterwards.')+'</div></div><button class="ks-btn" data-action="driver-limit">'+(state.language==='hu'?'NVIDIA-profil beállítása':'Set NVIDIA profile')+'</button></div>' +
-          (nativeGameCap(gameTarget())?'<button class="ks-btn" data-action="native-game-cap">Apply to visible game FPS control</button>':'')+
+          (quick||previewOS ? "" :
+            '<div class="ks-row"><div><div class="ks-label">NVIDIA · Max Frame Rate</div><div class="ks-desc">'+(state.language==='hu'?'A fenti értéket a KS videokártya-profiljába is beírja. Korlátlan értékkel visszaállítható. Utána indítsd újra a klienst.':'Apply the selected FPS to the KS driver profile. Apply Unlimited to restore the inherited limit. Restart afterwards.')+'</div></div><button class="ks-btn" data-action="driver-limit">'+(state.language==='hu'?'NVIDIA-profil beállítása':'Set NVIDIA profile')+'</button></div>' +
+            (nativeGameCap(gameTarget())?'<button class="ks-btn" data-action="native-game-cap">Apply to visible game FPS control</button>':'')) +
           `<label class="ks-row">Custom callback limit (1–2000, 0 = Unlimited)<input class="ks-input" type="number" min="0" max="2000" step="1" data-custom-cap value="${Number(state.fpsLimit)||0}"></label>` +
           `<div class="ks-row"><div><div class="ks-label">Activate Unlimited FPS</div><div class="ks-desc">Requests Chromium FPS unlocking and removes the KS JavaScript callback cap.</div><div class="ks-desc" id="ks-unlimited-restart-note">${unlimitedRestartNote}</div></div><button class="ks-btn primary" data-action="enable-unlimited-fps" ${!browserPrefsLoaded?'disabled':''}>Enable experimental unlock</button></div>` +
           `<div class="ks-row"><div><div class="ks-label">Experimental Unlimited FPS (Chromium)</div><div class="ks-desc">Uses Chromium startup settings to unlock FPS.</div></div><input type="checkbox" data-browser="uncapFps" ${browserPrefs.uncapFps?'checked':''} ${!browserPrefsLoaded?'disabled':''}></div>` +
-          `<div class="ks-row"><div><div class="ks-label">FPS unlock verification</div><div class="ks-desc">Reports native startup requests, NOT measured Kirka.io GPU FPS.</div></div><span class="ks-code" id="ks-fps-native-diag">${esc(fpsDiagnosticText())}</span></div>`+
-          `<div class="ks-row"><div class="ks-label">${state.language==='hu'?'Ezen a képernyőn érvényes cél':'Active target on this screen'}</div><span class="ks-code" id="ks-fps-effective">—</span></div>`+
-          `<div class="ks-row"><div><div class="ks-label">Observed browser animation rate</div><div class="ks-desc">JavaScript requestAnimationFrame callbacks; not necessarily the game's render rate.</div></div><span class="ks-code" id="ks-fps-callback-diag">Measuring…</span></div>`+
-          `<p class="ks-hint">For a 144 Hz display and a 180 target, compare the game counter, application presents and displayed frames separately.</p>`+
-          `<div class="ks-row"><div><div class="ks-label">Browser FPS unlock</div><div class="ks-desc">Your selected engine startup request</div></div><span class="ks-code">${browserActive.uncapFps ? L('Requested on startup') : L('Off / normal sync')}</span></div>`+
-          (browserPendingRestart ? `<p class="ks-hint">${L('Restart KS Client now')}</p><button class="ks-btn primary" data-action="browser-restart">${L('Restart KS Client now')}</button>` : '') +
-          `<p class="ks-hint">${state.language==='hu'?'Normál szinkron mellett a limiter a kijelző frissítéséhez igazítja a játék animációit. A képernyő frissítését és a GPU-fogyasztást külön mérd.':'With normal sync, fixed targets align game animation steps with repaints where possible. Display refresh and GPU power are separate measurements.'}</p>`+
-          `<div class="ks-row"><div><div class="ks-label">Measured callback rate</div><div class="ks-desc" id="ks-fps-source">${esc(measuredLabel)}</div></div><b class="ks-code" id="ks-current-gamefps">${displayedGameFPS} FPS</b></div>` +
-          `<div class="ks-row"><div class="ks-label">${state.language==='hu'?'Mért átlag az aktuális korláttal (rAF/s)':'Measured average under current limit (rAF/s)'}</div><b class="ks-code" id="ks-average-callback">—</b></div>` +
-          `<div class="ks-row"><div class="ks-label">Most recent callback interval</div><b class="ks-code" id="ks-current-ms">${displayedFrameMs.toFixed(1)} ms</b></div>` +
-          `<div class="ks-row"><div><div class="ks-label">Kirka HUD FPS value</div><div class="ks-desc">HTML HUD reading if exposed; otherwise use the game's own counter.</div></div><span class="ks-code" id="ks-kirka-fps-value">—</span></div>` +
-          `<p class="ks-hint">The FPS limit is a best-effort JavaScript frame pacing mechanism. The optional Chromium uncap may allow FPS above monitor Hz, but Electron may ignore it or introduce mouse/network stalls. Verify with the game's own FPS HUD.</p>`;
+          (quick ? "" :
+            `<div class="ks-row"><div><div class="ks-label">FPS unlock verification</div><div class="ks-desc">Reports native startup requests, NOT measured Kirka.io GPU FPS.</div></div><span class="ks-code" id="ks-fps-native-diag">${esc(fpsDiagnosticText())}</span></div>`+
+            `<div class="ks-row"><div class="ks-label">${state.language==='hu'?'Ezen a képernyőn érvényes cél':'Active target on this screen'}</div><span class="ks-code" id="ks-fps-effective">—</span></div>`+
+            `<div class="ks-row"><div><div class="ks-label">Observed browser animation rate</div><div class="ks-desc">JavaScript requestAnimationFrame callbacks; not necessarily the game's render rate.</div></div><span class="ks-code" id="ks-fps-callback-diag">Measuring…</span></div>`+
+            `<p class="ks-hint">For a 144 Hz display and a 180 target, compare the game counter, application presents and displayed frames separately.</p>`+
+            `<div class="ks-row"><div><div class="ks-label">Browser FPS unlock</div><div class="ks-desc">Your selected engine startup request</div></div><span class="ks-code">${browserActive.uncapFps ? L('Requested on startup') : L('Off / normal sync')}</span></div>`+
+            `<p class="ks-hint">${state.language==='hu'?'Normál szinkron mellett a limiter a kijelző frissítéséhez igazítja a játék animációit. A képernyő frissítését és a GPU-fogyasztást külön mérd.':'With normal sync, fixed targets align game animation steps with repaints where possible. Display refresh and GPU power are separate measurements.'}</p>`+
+            `<div class="ks-row"><div><div class="ks-label">Measured callback rate</div><div class="ks-desc" id="ks-fps-source">${esc(measuredLabel)}</div></div><b class="ks-code" id="ks-current-gamefps">${displayedGameFPS} FPS</b></div>` +
+            `<div class="ks-row"><div class="ks-label">${state.language==='hu'?'Mért átlag az aktuális korláttal (rAF/s)':'Measured average under current limit (rAF/s)'}</div><b class="ks-code" id="ks-average-callback">—</b></div>` +
+            `<div class="ks-row"><div class="ks-label">Most recent callback interval</div><b class="ks-code" id="ks-current-ms">${displayedFrameMs.toFixed(1)} ms</b></div>` +
+            `<div class="ks-row"><div><div class="ks-label">Kirka HUD FPS value</div><div class="ks-desc">HTML HUD reading if exposed; otherwise use the game's own counter.</div></div><span class="ks-code" id="ks-kirka-fps-value">—</span></div>` +
+            `<p class="ks-hint">The FPS limit is a best-effort JavaScript frame pacing mechanism. The optional Chromium uncap may allow FPS above monitor Hz, but Electron may ignore it or introduce mouse/network stalls. Verify with the game's own FPS HUD.</p>`);
+  }
+
+  // The same descriptions and per-option costs are used in both panels.
+  const costs=['No extra load','Low','Low to medium','Moderate load','High load','Very high'];
+  function loadText(i){return L('Estimated GPU load')+' · '+L(costs[i]);}
+  const choice=(value,label,hint,load)=>({value,label,hint:L(hint)+(load!==undefined?' · '+loadText(load):'')});
+  function qualityHelp(text,load){
+    return esc(L(text))+'<span class="ks-gpu-cost" style="--ks-load:'+load*20+'%">'+esc(loadText(load))+'</span>';
+  }
+  function detailSlider(label,k,desc,load){
+    return rangeRow(label,k,0,100).replace('class="ks-row"','class="ks-row ks-image-range"')
+      .replace('<div class="ks-label">','<div><div class="ks-label">')
+      .replace('</div><div class="ks-stack">','</div><div class="ks-desc">'+qualityHelp(desc,load)+'</div></div><div class="ks-stack">');
+  }
+  function graphicsNotice(message){
+    return message?'<span class="ks-gpu-cost" role="note">'+esc(L(message))+'</span>':'';
+  }
+  function resolutionControls(){
+    return browserCheckbox('Start in fullscreen','Applies on the next launch. Use F11 to change the current window.','fullscreenOnStartup') +
+    selectRow('Menu resolution preset', 'Auto-fit the current monitor work area, or select a fixed window size.', 'menuResolution', [
+      { value: 'native', label: 'Match monitor / automatic' },
+      { value: '720', label: '1280 × 720 (720p)' },
+      { value: '1080', label: '1920 × 1080 (1080p)' },
+      { value: '1440', label: '2560 × 1440 (1440p)' },
+      { value: '2160', label: '3840 × 2160 (4K)' }
+    ]) +
+    selectRow('Game resolution preset',L('Base resolution before supersampling. More pixels increase GPU load.'),'gameResolution',[
+      choice('adaptive','Adaptive · reduce match resolution under sustained load','Lowers the base when FPS stays low.'),
+      choice('native','Match monitor / automatic','Uses the physical window size.'),
+      choice('720','1280 × 720 (720p)','Faster, less fine detail.',1),
+      choice('1080','1920 × 1080 (1080p)','Balanced detail and speed.',3),
+      choice('1440','2560 × 1440 (1440p)','Finer detail than 1080p.',4),
+      choice('2160','3840 × 2160 (4K)','Four times the pixels of 1080p.',5)
+    ])+
+    fsrControl()+
+    selectRow('Supersampling',qualityHelp('Renders the match above the chosen base, then fits it to the screen. 1080p at 200% renders at 4K. Limited to about 16.8 MP.',
+      [0,3,4,5,5][ssLevels.indexOf(state.supersampling)]),'supersampling',
+      ssLevels.map((n,i)=>choice(n,n+'%',[
+        'Use the base resolution.','Slightly smoother edges · 1.56× pixels','More detail · 2.25× pixels',
+        'Finer small objects · 3.06× pixels','Maximum detail · 4× pixels'][i],[0,3,4,5,5][i])));
+  }
+  function edgeControls(){
+    const taaNote=state.temporalAA&&!atGameLoad.temporalAA?'Restart KS Client to activate TAA and its sharpening.':'';
+    const casNote=!state.fsrMode&&state.temporalAA&&state.casEnabled?'CAS is selected. Turn it off to adjust TAA sharpening.':'';
+    return toggleRow(esc(L('Smooth edges'))+' (MSAA)',qualityHelp('MSAA samples each pixel at several points while drawing the map, players, hands and weapons. Best for 3D outlines.',3),'smoothGameEdges')+
+    (state.smoothGameEdges?selectRow('MSAA',qualityHelp('Uses the closest supported sample count when needed.',state.msaaSamples===8?4:state.msaaSamples===2?2:3),'msaaSamples',[
+      choice(2,'2×','Light smoothing for higher FPS.',2),
+      choice(4,'4× · '+L('Recommended'),'Balanced edge quality and speed.',3),
+      choice(8,'8×','Smoother silhouettes, more video memory.',4)
+    ]):'')+
+    toggleRow('Temporal anti-aliasing (TAA)',qualityHelp('Reduces shimmer in motion using past frames. Skips the first-person model to avoid trails.',3)+graphicsNotice(taaNote)+graphicsNotice(casNote),'temporalAA');
+  }
+  function sharpeningControls(){
+    if(state.fsrMode)return detailSlider('FSR sharpening','fsrSharpness','Increase fine detail after upscaling. High values can create halos.',1)+'<div class="ks-desc">'+esc(L('FSR uses its own sharpening (RCAS). Your CAS and TAA sharpening settings are saved.'))+'</div>';
+    return (state.temporalAA&&!state.casEnabled?detailSlider('TAA detail sharpening','taaSharpness','Sharpens the map and players after TAA. 0% is off. Start at 25–40%. Strong sharpening can amplify shimmer.',1):'')+
+    toggleRow('Adaptive sharpening (CAS)',qualityHelp('Enhances soft detail after smoothing, including on weapons. Replaces TAA sharpening.',2),'casEnabled')+
+    (state.casEnabled?detailSlider('CAS strength','casStrength','0% preserves the image. Try 25–40% first. Strong sharpening can create halos.',1):'');
+  }
+
+  function imageSettings(){
+    const card=(title,icon,body)=>settingsCard(
+      '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icon+'"/></svg>'+esc(L(title)),body);
+    return '<div class="ks-settings-columns ks-image-layout"><div class="ks-settings-column">'+
+      card('Window & Resolution','M3 4h18v13H3z M12 17v4 M8 21h8',resolutionControls()+
+        (selectedTab==='Display'?'<span class="ks-hint" id="ks-display-buffer"></span>':''))+
+      (selectedTab==='Quick Settings'?card('Textures','M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',filterControls()):'')+
+      '</div><div class="ks-settings-column">'+
+      card('Anti-aliasing','M3 16h6v-6h6V4h6 M5 21L21 5',edgeControls())+
+      card('Image sharpening','M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z',sharpeningControls())+
+      '</div></div>';
+  }
+
+  function visualControls(){
+    return toggleRow('Custom visuals','Apply KS themes, crosshair, effects and cosmetic resources. Your visual settings are saved when this is off.','customVisualsEnabled')+
+    (selectedTab==='Performance'?filterControls():'')+
+    (window.__KS_NO_TEXTURE__ ? `<label class="ks-row">
+      <span><span class="ks-label">${esc(L('No Texture'))}</span>
+      <span class="ks-desc">${esc(L('Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.'))}</span>
+      </span>
+      <input type="checkbox" data-map-no-texture ${window.__KS_NO_TEXTURE__.enabled()?'checked':''} ${visualsEnabled()&&window.__KS_NO_TEXTURE__.writable()?'':'disabled'}>
+      </label><p class="ks-hint" data-map-texture-status role="status">${!visualsEnabled()?esc(L('Enable custom visuals to change No Texture.')):window.__KS_NO_TEXTURE__.writable()?'':esc(L('Change No Texture from the lobby.'))}</p>` : '');
+  }
+
+  const mapBiasValues=[0,0.25,0.5,0.75,1];
+  function filterControls(){
+    const noTexture=window.__KS_NO_TEXTURE__?.enabled?.();
+    const lodNotice=noTexture?'Inactive. Turn off No Texture to use LOD Bias.':
+      !state.textureFiltering?'Inactive. Choose 2× or higher texture filtering to use LOD Bias.':
+      !atGameLoad.textureFiltering?'Restart KS Client to activate filtered map textures.':'';
+    return selectRow('Texture filtering',qualityHelp('Preserves detail at oblique angles. Reload Kirka after changing the filter.',state.textureFiltering>=8?2:state.textureFiltering?1:0),'textureFiltering',[
+      choice(0,'Game default','Keep the game’s own filtering.',0),
+      choice(2,'2×','Light filtering for nearby surfaces.',1),
+      choice(4,'4×','Clearer floors at an angle.',1),
+      choice(8,'8×','More detail at steep angles.',2),
+      choice(16,'16×','Most detail on distant angled surfaces.',2)])+
+    selectRow('Mipmap LOD Bias',qualityHelp('Reduces shimmer on distant floors and slanted walls. Higher values look softer. Leaves close-up textures and cutouts unchanged.',lodNotice?0:1)+graphicsNotice(lodNotice),'mipmapLODBias',
+      mapBiasValues.map((value,i)=>choice(value,(value?'+':'')+value.toFixed(2).replace('.',state.language==='hu'?',':'.'),[
+        'Original level of detail.','Mild shimmer reduction, sharp detail.','Stronger shimmer reduction.',
+        'Steadier, slightly softer distant textures.','Strongest smoothing. Distant detail may blur.'][i])))+
+    (!browserPendingRestart&&isGamePage&&graphicsReloadNeeded()?
+      '<button type="button" class="ks-btn" data-action="reload-visuals" '+(window.__KS_NO_TEXTURE__?.writable()?'':'disabled')+'>'+esc(L('Reload Kirka'))+'</button>':'');
+  }
+
+  function menuPacingControls(){
+    return toggleRow('Reduce rendering in Settings', 'Use the Settings FPS limit while the panel is open.', 'limitSettingsFPS') +
+    toggleRow('Protect menus with Unlimited active','Use the lobby limit while Chromium is unlocked.','protectUnlockedMenus') +
+    toggleRow('Limit lobby rendering', 'Use the lobby target in lobby, inventory, market and KirkaStats.', 'limitLobbyFPS') +
+    toggleRow('Limit unfocused rendering', 'Use the background target when unfocused or minimized.', 'limitUnfocusedFPS') +
+    selectRow('Lobby FPS limit','Used when lobby limiting or unlocked menu protection is enabled.','lobbyCap',capOptions)+
+    selectRow('Settings FPS limit','Upper bound while Settings is open.','settingsCap',capOptions)+
+    selectRow('Background FPS limit','Chromium may further throttle a hidden window.','backgroundCap',capOptions);
+  }
+
+  function crosshairEditor(){
+    return title('Custom Crosshair', 'Create a fully customized visual overlay. No aim assistance or gameplay automation.') +
+      `<div class="ks-note ks-crosshair-advice">${state.language==='hu'?'A KS-célkereszt automatikusan elrejti a játék pontját, vonalait és körvonalát.':'The KS crosshair automatically hides the game dot, lines and outline.'}</div>` +
+      `<div class="ks-crosshair-editor">` +
+      `<div class="ks-crosshair-controls">` +
+      `<div class="ks-card"><h3 class="ks-section-heading">Crosshair shape</h3>` +
+      toggleRow('Enable custom crosshair','Restore the original reticle by switching this off.','crosshairEnabled') +
+      reticleChoices('shape',crosshairLabels) +
+      `<div class="ks-row"><div class="ks-label">Crosshair color</div><input data-setting="color" type="color" value="${esc(state.color)}"></div>` +
+      rangeRow('Size','size',4,36,'px') + rangeRow('Gap','gap',0,24,'px') + rangeRow('Thickness','thickness',1,9,'px') + rangeRow('Opacity','opacity',20,100,'%') +
+      `</div><div class="ks-card"><h3 class="ks-section-heading">Center dot</h3>` +
+      toggleRow('Center dot','Independent color, size and shape.','centerDot') +
+      `${state.centerDot ? (
+        reticleChoices('centerDotShape',centerShapes) +
+        `<div class="ks-row"><div class="ks-label">Center dot color</div><input data-setting="centerDotColor" type="color" value="${esc(state.centerDotColor)}"></div>` +
+        rangeRow('Center dot size','centerDotSize',1,14,'px') +
+        toggleRow('Center dot outline','Separate dark/light outline for the center','centerDotOutline') +
+        (state.centerDotOutline ? `<div class="ks-row"><div class="ks-label">Center outline color</div><input data-setting="centerDotOutlineColor" type="color" value="${esc(state.centerDotOutlineColor)}"></div>` + rangeRow('Center outline thickness','centerDotOutlineThickness',1,5,'px') : '')
+      ) : ''}` +
+      `</div><div class="ks-card"><h3 class="ks-section-heading">Outline & shadow</h3>` +
+      toggleRow('Crosshair outline','Add a separate outline color around the main shape','outlineEnabled') +
+      `${state.outlineEnabled ? `<div class="ks-row"><div class="ks-label">Outline color</div><input data-setting="outlineColor" type="color" value="${esc(state.outlineColor)}"></div>` + rangeRow('Outline thickness','outlineThickness',1,6,'px') : ''}` +
+      toggleRow('Drop shadow','Add a soft shadow to improve visibility','shadowEnabled') +
+      `${state.shadowEnabled ? `<div class="ks-row"><div class="ks-label">Shadow color</div><input data-setting="shadowColor" type="color" value="${esc(state.shadowColor)}"></div>` + rangeRow('Shadow blur','shadowBlur',0,12,'px') + rangeRow('Shadow X offset','shadowOffsetX',-8,8,'px') + rangeRow('Shadow Y offset','shadowOffsetY',-8,8,'px') : ''}` +
+      `</div>` +
+      `<div class="ks-card"><h3 class="ks-section-heading">Crosshair Presets</h3>` +
+      `<div class="ks-row"><div><div class="ks-label">Saved profiles</div><div class="ks-desc">Save, load or delete up to 12 complete presets, including outlines and shadows.</div></div></div>` +
+      `<div class="ks-row"><select id="ks-preset-select" class="ks-input"><option value="">Select a saved preset</option>${savedPresets().map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}</select></div>` +
+      `<div class="ks-row"><input id="ks-preset-name" class="ks-input" placeholder="New preset name" maxlength="30"><div class="ks-stack"><button class="ks-btn primary" data-action="preset-save">Save</button><button class="ks-btn" data-action="preset-load">Load</button><button class="ks-btn danger" data-action="preset-delete">Delete</button></div></div>` +
+      `</div></div>` +
+      `<aside class="ks-crosshair-preview-column"><div class="ks-card ks-preview-sticky">` +
+      `<h3 class="ks-section-heading">Live preview</h3>` +
+      `<div id="ks-preview-background" class="ks-preview ks-preview-large"><svg id="ks-preview-svg" viewBox="0 0 160 160"></svg></div>` +
+      selectRow('Preview background','Change only the preview background; this does not affect the game.','previewBackground',[
+        {value:'default',label:'Default'},{value:'black',label:'Black'},{value:'white',label:'White'}]) +
+      `<p class="ks-hint">Preview uses the same vector drawing as the in-game overlay. Center dot and outlines are independent.</p>` +
+      `</div></aside></div>`;
+  }
+
+  function paletteControls(quick=false){
+    return paletteTiles() +
+    `<p class="ks-hint">${esc(L('Presets set matching styles and colors for all seven Effects. Restart KS Client to apply all effect changes.'))}</p>`+ (quick ? "" : communityCard()+styleImporter()) +
+    selectRow('Client theme','Apply a complete palette or keep custom colors','themePreset',Object.keys(themePalettes).map(name=>({value:name,label:Object.hasOwn(featuredThemes,name)?esc(L(name)):name})).concat([{value:'Custom',label:'Custom colors'}])) +
+    toggleRow('Apply theme to game HTML menus','Share the palette, textures and corner styling with Kirka menus.','gameThemeEnabled');
+  }
+
+  // Only one tab is mounted. Both paths use the same controls, listeners,
+  // preview, native settings and pending restart state.
+  const probeGraphics=window.__KS_GRAPHICS_PROBE__;
+  delete window.__KS_GRAPHICS_PROBE__;
+  const fsrNames=['Off','Ultra Quality','Quality','Balanced','Performance'];
+  const fsrOptions=()=>fsrLevels.map((n,i)=>({
+    value:n,label:L(fsrNames[i])+(n?' · '+Math.round(100/n)+'%':'')
+  }));
+  function fsrControl(){
+    return selectRow('AMD FSR 1',L('Render 3D at a lower resolution and upscale to the game resolution. Replaces supersampling and separate sharpening. Restart required.'),'fsrMode',fsrOptions());
+  }
+  let suggestion=null,previousGraphics=null,smartMessage='',runNumber=0;
+  const smartTarget=()=>Math.round(gameTarget()||currentHz()||60);
+  const inMatch=()=>window.__KS_GAME_RUNTIME__?.scene==='match';
+  function smartCard(){
+    const btn=(id,name,primary=false)=>`<button class="ks-btn${primary?' primary':''}" data-smart="${id}" type="button">${esc(L(name))}</button>`;
+    const hint=L('Compares 720p, 1080p and 1440p with supported MSAA levels. FSR is never recommended. Match FPS may vary.');
+    const ready=suggestion&&suggestion.goal===smartTarget();
+    return `<section class="ks-smart">
+      <div><strong>Smart Auto Optimize <em>(Experimental)</em></strong>
+      <p>${esc(hint)}</p></div>
+      <div class="ks-smart-actions">${btn('test','Run test',!ready)}${ready?btn('use','Apply recommendation',true):''}${previousGraphics?btn('undo','Undo optimization'):''}</div>
+      <div id="ks-smart-status" role="status">${esc(ready?suggestion.message:L(smartMessage))}</div>
+      ${ready?'<details class="ks-comparison"><summary>'+esc(L('GPU test'))+'</summary>'+esc(suggestion.comparison)+'</details>':''}</section>`;
+  }
+  function recommend(scores,goal){
+    // Use measured sizes, not a pixel-count extrapolation. Keep headroom for
+    // input, simulation and effects, including the slow end of the sample.
+    const options=scores.filter(s=>[720,1080,1440].includes(s.h)&&[0,2,4].includes(s.samples)&&
+      s.ms>0&&Number.isFinite(s.p90)&&s.p90>=s.ms);
+    if(!options.length)throw Error('Missing GPU samples');
+    const budget=1000/goal;
+    const stable=options.filter(s=>s.ms<=budget*.65&&s.p90<=budget*.8);
+    const best=stable.sort((a,b)=>b.h-a.h||b.samples-a.samples)[0]||
+      options.filter(s=>!s.samples).sort((a,b)=>a.p90-b.p90)[0];
+    if(!best)throw Error('No safe recommendation');
+    const changes={gameResolution:String(best.h),supersampling:100,fsrMode:0,smoothGameEdges:!!best.samples,
+      msaaSamples:best.samples||4,temporalAA:false,casEnabled:false,qualityProfile:'Custom'};
+    const mode=s=>s.w+' × '+s.h+' · MSAA '+(s.samples?s.samples+'×':L('Off'));
+    const message=L('Target')+' '+goal+' FPS · '+mode(best)+' · '+best.ms.toFixed(2)+' ms · P90 '+best.p90.toFixed(2)+' ms'+
+      '\nSS 100% · FSR / TAA / CAS '+L('Off')+(stable.length?'':' · '+L('Target above measured capacity.'));
+    const comparison=options.map(s=>mode(s)+' · '+s.ms.toFixed(2)+' ms · P90 '+s.p90.toFixed(2)+' ms').join('\n');
+    return {goal,changes,message,comparison};
+  }
+  $('ks-body').addEventListener('click',async event=>{
+    const button=event.target.closest('[data-smart]');
+    if(!button)return;
+    const id=++runNumber,action=button.dataset.smart;
+    if(action==='test'){
+      const status=$('ks-smart-status');
+      if(inMatch()){status.textContent=L('Return to the lobby to run the test.');return;}
+      if(browserPrefs.gpu==='disabled'||browserPrefs.angle==='software'||!probeGraphics){
+        status.textContent=L('GPU test unavailable. Check hardware acceleration.');return;
+      }
+      button.disabled=true;
+      const goal=smartTarget(),dpr=window.devicePixelRatio||1;
+      const current=()=>id===runNumber&&open&&button.isConnected&&!document.hidden&&!inMatch();
+      suggestion=null;smartMessage='';
+      button.parentElement.querySelector('[data-smart="use"]')?.remove();
+      button.closest('.ks-smart').querySelector('.ks-comparison')?.remove();
+      try{
+        const result=await probeGraphics(innerWidth*dpr,innerHeight*dpr,(index,count)=>{
+          if(!current())return false;
+          status.textContent=L('GPU test')+' · '+(index+1)+' / '+count;
+          return true;
+        },state.textureFiltering);
+        if(result&&current())suggestion=recommend(result,goal);
+      }catch{smartMessage='GPU test unavailable. Check hardware acceleration.';}
+      finally{
+        if(button.isConnected&&id===runNumber){
+          if(!suggestion&&!smartMessage)smartMessage='Test cancelled.';
+          button.disabled=false;renderTab();
+        }
+      }
+      return;
+    }
+    const prefs=action==='undo'?previousGraphics:suggestion?.goal===smartTarget()?suggestion.changes:null;
+    if(!prefs)return;
+    const original=Object.fromEntries(Object.keys(prefs).map(key=>[key,state[key]]));
+    Object.assign(state,prefs);
+    if(!save()){
+      Object.assign(state,original);$('ks-smart-status').textContent=L('Unable to save settings.');return;
+    }
+    previousGraphics=action==='undo'?null:original;
+    suggestion=null;smartMessage=action==='undo'?'':'Recommendation applied.';
+    applySelectedResolution();apply();renderTab();
+  });
+
+  function quickSettings(){
+    return smartCard()+imageSettings() +
+      settingsCard('Graphics quality',visualControls()) +
+      settingsCard(gpuHeading,gpuSettings()) +
+      settingsCard('Frame Rate & Browser',frameRateSettings(true)) +
+      settingsCard('Menus and background',menuPacingControls()) +
+      '<section id="ks-quick-crosshair">'+crosshairEditor()+'</section>' +
+      '<section id="ks-quick-themes">'+settingsCard('Ready-made color palettes',paletteControls(true))+'</section>';
+  }
+
+  const quickFields=new Set(['fsrMode','fsrSharpness','menuResolution','gameResolution','smoothGameEdges','msaaSamples','casEnabled','casStrength','supersampling','temporalAA','taaSharpness','textureFiltering','mipmapLODBias',
+    'customVisualsEnabled','fpsLimit','limitSettingsFPS','protectUnlockedMenus','limitLobbyFPS',
+    'limitUnfocusedFPS','lobbyCap','settingsCap','backgroundCap','themePreset','gameThemeEnabled']);
+  // A Quick Settings copy and its original share the same target. Save
+  // navigation metadata only, never input values or personal content.
+  const favoriteKey='ksclient.favoriteSettings.v1',favorites=new Map();
+  const favoriteSelector='[data-fav-section],[data-setting],[data-browser],[data-map-no-texture],[data-action="enable-unlimited-fps"],[data-bind],input[id^="ks-wk-"],select[id^="ks-wk-"]';
+  try{
+    const list=JSON.parse(localStorage.getItem(favoriteKey)||'[]');
+    if(Array.isArray(list))for(const item of list){
+      if(item&&typeof item.id==='string'&&typeof item.label==='string'&&tabs.includes(item.tab)&&item.tab!=='Favorites')
+        favorites.set(item.id,item);
+    }
+  }catch{}
+  function favoriteId(control){
+    for(const key of ['setting','browser','bind'])if(control.dataset[key])return key+':'+control.dataset[key];
+    if(control.dataset.favSection)return 'section:'+control.dataset.favSection;
+    if(control.hasAttribute('data-map-no-texture'))return 'map:noTexture';
+    return control.id||control.dataset.action;
+  }
+  function star(button){
+    const pinned=favorites.has(button.dataset.favorite);
+    button.setAttribute('aria-pressed',String(pinned));
+    button.title=L(pinned?'Remove from Favorites':'Add to Favorites');
+    button.setAttribute('aria-label',button.title+' · '+L(button.dataset.label));
+  }
+  function decorateFavorites(){
+    const body=$('ks-body');
+    const sections=body.querySelectorAll('.ks-crosshair-editor .ks-section-heading');
+    sections.forEach((heading,index)=>heading.dataset.favSection='crosshair-'+index);
+    const theme=body.querySelector('.ks-palette-family')?.closest('.ks-card')?.querySelector('.ks-section-heading');
+    if(theme)theme.dataset.favSection='themes';
+    for(const input of body.querySelectorAll(favoriteSelector)){
+      const row=input.closest('.ks-row')||input.closest('label');
+      const label=input.dataset.favSection?input:row?.querySelector('.ks-label'),id=favoriteId(input);
+      if(!id||!label||label.querySelector('[data-favorite]')||label.closest('button'))continue;
+      const button=document.createElement('button');
+      button.type='button';button.className='ks-pin';button.dataset.favorite=id;
+      button.dataset.label=input.dataset.setting==='smoothGameEdges'?'Smooth edges':label.textContent.trim().slice(0,120);
+      star(button);label.append(button);
+    }
+  }
+  function favoritePage(){
+    const intro=L('Star a setting to keep it here. Select a favorite to open its controls.');
+    return title(esc(L('Favorites')),esc(intro))+
+      '<div class="ks-fav-list">'+[...favorites.values()].map(({id,label,tab})=>
+        `<div class="ks-fav-item"><button type="button" class="ks-pin" data-favorite="${esc(id)}" data-label="${esc(label)}" aria-pressed="true" aria-label="${esc(L('Remove from Favorites')+' · '+L(label))}" title="${esc(L('Remove from Favorites'))}"></button>`+
+        `<button type="button" data-fav-go="${esc(id)}"><strong>${esc(L(label))}</strong><small>${esc(translateTab(tab))}</small></button></div>`
+      ).join('')+'</div>';
+  }
+  $('ks-body').addEventListener('click',e=>{
+    const button=e.target.closest('[data-favorite],[data-fav-go]');
+    if(!button)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(button.dataset.favGo){
+      const item=favorites.get(button.dataset.favGo);
+      if(!item)return;
+      navigateSettingsTab(item.tab);
+      const control=[...$('ks-body').querySelectorAll(favoriteSelector)].find(x=>favoriteId(x)===item.id);
+      const row=control?.dataset.favSection?control:control?.closest('.ks-row')||control?.closest('label');
+      if(!row){
+        const note=document.createElement('div');
+        note.className='ks-note';note.setAttribute('role','status');
+        note.textContent=L(item.label)+' · '+L('This option is hidden. Enable its parent setting first.');
+        $('ks-body').querySelector('.ks-subtabs')?.after(note);return;
+      }
+      row.scrollIntoView({block:'center'});
+      row.classList.add('ks-fav-focus');
+      row.querySelector('input:not([type="hidden"]),.ks-select-trigger,button:not(.ks-pin)')?.focus({preventScroll:true});
+      setTimeout(()=>row.classList.remove('ks-fav-focus'),2000);
+      return;
+    }
+    const id=button.dataset.favorite,previous=favorites.get(id);
+    if(previous)favorites.delete(id);
+    else favorites.set(id,{id,label:button.dataset.label,tab:selectedTab});
+    try{localStorage.setItem(favoriteKey,JSON.stringify([...favorites.values()]));}
+    catch{
+      if(previous)favorites.set(id,previous);else favorites.delete(id);
+      button.title=L('Unable to save settings.');return;
+    }
+    if(selectedTab==='Favorites')renderTab();
+    else for(const b of $('ks-body').querySelectorAll('[data-favorite]'))if(b.dataset.favorite===id)star(b);
+  },true);
+
+  function markQuickSettings(){
+    if(!['Display','Performance','Crosshair','Appearance','Browser Graphics'].includes(selectedTab))return;
+    const body=$('ks-body');
+    function mark(el){
+      if(!el)return;
+      el.classList.add('ks-quick-star');
+      if(!el.title)el.title=L('Quick Settings');
+    }
+    for(const input of body.querySelectorAll('[data-setting],[data-map-no-texture],[data-browser="fullscreenOnStartup"],[data-browser="uncapFps"],[data-browser="gpu"],[data-browser="adapter"],[data-action="enable-unlimited-fps"]')){
+      if(input.hasAttribute('data-setting')&&!quickFields.has(input.dataset.setting))continue;
+      mark(input.closest('.ks-row')?.querySelector('.ks-label'));
+    }
+    for(const heading of body.querySelectorAll('.ks-crosshair-editor .ks-section-heading'))mark(heading);
+    mark(body.querySelector('.ks-palette-family')?.closest('.ks-card')?.querySelector('.ks-section-heading'));
   }
 
   function tabContent() {
+    if(selectedTab==='Creative Studio')return '<section id="ks-creative" translate="no"></section>';
     if(workshopTabs.has(selectedTab)) {
       return window.__KS_WORKSHOP__?.render(selectedTab) || '<p class="ks-hint">Workshop module is loading. Close and reopen Settings.</p>';
     }
     switch (selectedTab) {
+      case 'Favorites':return favoritePage();
+      case 'Quick Settings':
+        return quickSettings();
       case 'Updates':
+        if(previewOS)return title('KS Client '+CLIENT_LABEL+' · Experimental',state.language==='hu'?
+          'A kísérleti Linux- és macOS-csomagok kézzel telepíthetők a GitHubról. A Windows-frissítő itt nem fut.':
+          'Install experimental Linux and macOS packages manually from GitHub Releases.')+
+          settingsCard('Update download source','<button class="ks-btn primary" data-action="update-open-release">Open GitHub Releases (manual)</button>');
         if(legacyWindows)return title('Software Updates',L('Install updates for Windows 7 x64 manually from GitHub Releases.'))+
           settingsCard('Update download source','<button class="ks-btn primary" data-action="update-open-release">Open GitHub Releases (manual)</button>');
         return title('Software Updates','Update through GitHub Releases without losing your existing KS Client settings.')+
@@ -3386,8 +4907,7 @@
           toggleRow('Automatically check for updates','Look for a newer verified release when KS Client starts.','autoCheckUpdates')+
           toggleRow('Download updates automatically','Download verified packages in the background when a new release is found.','autoDownloadUpdates')+
           toggleRow('Install updates automatically','Install a verified update before opening the game. Requires automatic checking and downloading.','autoInstallUpdates')+
-          selectRow('Update channel','Beta is recommended. Beta includes Beta and Stable releases; Alpha also includes older experimental builds.','updateChannel',[
-            {value:'beta',label:'Beta (recommended)'},{value:'stable',label:'Stable only'},{value:'alpha',label:'Alpha + Beta + Stable'}])+
+          '<div class="ks-row"><div class="ks-label">Update channel</div><span class="ks-pill">Stable only</span></div>'+
           '<div class="ks-row"><div><div class="ks-label">Update status</div><div class="ks-desc" id="ks-update-status">'+esc(updateStateText())+'</div></div></div>'+
           (updateStatus.state==='available'?'<div class="ks-note">'+esc(formatText('Release {0}',String(updateStatus.version||'')))+
             ' · '+esc(updateStatus.cached?L('Downloaded and verified'):formatText('Size: {0} MB',Math.round(Number(updateStatus.bytes||0)/1048576)))+
@@ -3424,28 +4944,12 @@
           `</div><p class="ks-hint">Export leaves out local image/audio/font files. Imported CSS stays disabled until you review and enable it.</p>`;
       case 'Display':
         return title('Display & Resolution', 'Separate presets for the KS Client menu area and the Kirka.io game rendering density.') +
-          settingsCard('Window & Resolution',
-          browserCheckbox('Start in fullscreen','Applies on the next launch. Use F11 to change the current window.','fullscreenOnStartup') +
-          selectRow('Menu resolution preset', 'Auto-fit the current monitor work area, or select a fixed window size.', 'menuResolution', [
-            { value: 'native', label: 'Match monitor / automatic' },
-            { value: '720', label: '1280 × 720 (720p)' },
-            { value: '1080', label: '1920 × 1080 (1080p)' },
-            { value: '1440', label: '2560 × 1440 (1440p)' },
-            { value: '2160', label: '3840 × 2160 (4K)' }
-          ]) +
-          toggleRow(state.language==='hu'?'Élsimítás és textúraszűrés':'Smooth edges and textures',state.language==='hu'?'WebGL-élsimítás és legfeljebb 8×-os anizotrop szűrés a támogatott textúrákon. A következő játékbetöltéskor lép életbe.':'Request WebGL antialiasing and up to 8× anisotropic filtering for eligible textures on the next game load.','smoothGameEdges') +
-          selectRow('Game resolution preset', 'Automatic uses monitor DPI and engine native scaling; fixed modes set a raster target.', 'gameResolution', [
-            { value:'adaptive', label:'Adaptive · reduce match resolution under sustained load' },
-            { value: 'native', label: 'Match monitor / automatic' },
-            { value: '720', label: '1280 × 720 (720p)' },
-            { value: '1080', label: '1920 × 1080 (1080p)' },
-            { value: '1440', label: '2560 × 1440 (1440p)' },
-            { value: '2160', label: '3840 × 2160 (4K)' }
-          ]) +
+          imageSettings() +
+          settingsCard('Display',
           rangeRow('Settings menu scale', 'uiScale', 60, 160, '%') +
           `<p class="ks-hint">Scale updates only when you release the slider to avoid repeated repaints.</p>` +
 `<div class="ks-row"><div class="ks-label">Borderless fullscreen</div><button class="ks-btn" data-action="fullscreen">Toggle fullscreen · F11</button></div>` +
-            `<p class="ks-hint">${state.language==='hu'?'A cél a játék képmagassága. A szélesség az ablak képarányát követi.':'The target sets the game image height. Width follows the window aspect ratio.'} <span id="ks-display-buffer"></span></p>`) +
+            `<p class="ks-hint">${state.language==='hu'?'A cél a játék képmagassága. A szélesség az ablak képarányát követi.':'The target sets the game image height. Width follows the window aspect ratio.'}</p>`) +
           settingsCard('Frame Rate & Browser',frameRateSettings()) +
           settingsCard('FPS Counter & Overlay',
           toggleRow('Show FPS counter', 'Measured page animation callback rate, not presented GPU FPS.', 'showFPS') +
@@ -3460,7 +4964,7 @@
           `<div class="ks-row"><div><div class="ks-label">Pointer lock status</div><div class="ks-desc">The cursor disappears only after the game canvas receives real browser pointer lock.</div></div><span id="ks-pointer-status" class="ks-code">Checking…</span></div>`+
           selectRow('Mouse look input','Takes effect when you next click into the match.','lookInputMode',[
             {value:'game',label:state.language==='hu'?'Automatikus (játék vagy nyers bevitel)':'Automatic (game or raw input)'},{value:'raw',label:'Raw input (unaccelerated)'},
-            {value:'standard',label:'Standard Windows input'}])+
+            {value:'standard',label:previewOS?'Standard input':'Standard Windows input'}])+
           toggleRow('Keystroke overlay','Show held movement keys (WASD, space, shift) while playing.','gameKeystrokes')+
           selectRow('Keystroke position','Where the keys appear on top of the game.','gameKeysPosition',[
             {value:'bottom-left',label:'Bottom left'},{value:'bottom-right',label:'Bottom right'},
@@ -3480,42 +4984,26 @@
             ? '<div class="ks-row"><div><div class="ks-label">Szerzői jog és licencek</div><div class="ks-desc">A teljes angol licenc, a korábbi MIT-jogosultságok és a külső összetevők értesítői.</div></div><button class="ks-btn" data-action="open-license">Licencek megtekintése</button></div>'
             : '<div class="ks-row"><div><div class="ks-label">Copyright and licenses</div><div class="ks-desc">Review the complete license, historical MIT permissions and third-party notices.</div></div><button class="ks-btn" data-action="open-license">View licenses</button></div>'))+
           settingsCard('Kirka.io Game Integration',
-          `<p class="ks-hint">Deep integration: ${esc(JSON.stringify(window.__KS_DEEP__?.getStatus?.()||{}).slice(0,360))}</p>`+
+          `<p class="ks-hint"><span>Deep integration</span> · ${esc(JSON.stringify(window.__KS_DEEP__?.getStatus?.()||{}).slice(0,360))}</p>`+
           `<p class="ks-hint">KS Game Runtime 2.0 (shared scene + events): ${esc(JSON.stringify(window.__KS_GAME_RUNTIME__?.getStatus?.()||{}).slice(0,680))}</p>`+
-          `<p class="ks-hint">Kirka UI compatibility fingerprint (not an official game version): ${esc(window.__KS_GAME_RUNTIME__?.getStatus?.()?.compatibility?.signature||'Not available')}</p>`+
-          `<p class="ks-hint">Read-only WebGL draw telemetry: ${esc(JSON.stringify(window.__KS_RENDER_TELEMETRY__?.getStatus?.()||{}).slice(0,480))}</p>`+
-          `<p class="ks-hint">3D WebGL: ${esc(JSON.stringify(window.__KS_WEBGL_COSMETICS__?.getStatus?.()||{}).slice(0,480))} · Configure in Workshop > Weapon Studio.</p>`+
+          `<p class="ks-hint"><span>Kirka UI compatibility fingerprint (not an official game version)</span> · ${esc(window.__KS_GAME_RUNTIME__?.getStatus?.()?.compatibility?.signature||'Not available')}</p>`+
+          `<p class="ks-hint"><span>Read-only WebGL draw telemetry</span> · ${esc(JSON.stringify(window.__KS_RENDER_TELEMETRY__?.getStatus?.()||{}).slice(0,480))}</p>`+
+          `<p class="ks-hint">3D WebGL: ${esc(JSON.stringify(window.__KS_WEBGL_COSMETICS__?.getStatus?.()||{}).slice(0,480))} · <span>Configure in Workshop > Weapon Studio.</span></p>`+
           `<p class="ks-hint" id="ks-extra-status">Optional features are not game cheats or guaranteed cross-version Kirka.io selectors.</p>`);
       case 'Performance':
-        return settingsCard('Graphics quality',
-          toggleRow('Custom visuals','Apply KS themes, crosshair, effects and cosmetic resources. Your visual settings are saved when this is off.','customVisualsEnabled')+
-          (window.__KS_NO_TEXTURE__ ? `<label class="ks-row">
-            <span><span class="ks-label">${esc(L('No Texture'))}</span>
-            <span class="ks-desc">${esc(L('Uses the bundled image in Kirka Mods → Map → Custom Texture. Changing this reloads the game page.'))}</span>
-            </span>
-            <input type="checkbox" data-map-no-texture ${window.__KS_NO_TEXTURE__.enabled()?'checked':''} ${visualsEnabled()&&window.__KS_NO_TEXTURE__.writable()?'':'disabled'}>
-            </label><p class="ks-hint" data-map-texture-status role="status">${!visualsEnabled()?esc(L('Enable custom visuals to change No Texture.')):window.__KS_NO_TEXTURE__.writable()?'':esc(L('Change No Texture from the lobby.'))}</p>` : '') +
+        return smartCard()+settingsCard('Graphics quality',
+          visualControls() +
           '<div class="ks-graphic-presets"><div class="ks-graphic-preset-grid">'+
           Object.entries(graphicsProfiles).map(([name,{description}])=>`<button type="button" class="ks-graphic-preset ${state.qualityProfile===name?'active':''}" data-action="quality-preset" data-preset="${name}" aria-pressed="${state.qualityProfile===name}"><span class="ks-preset-landscape" aria-hidden="true"></span><span class="ks-preset-name">${esc(L(name))}</span><span class="ks-preset-detail">${esc(L(description))}</span><span class="ks-preset-check" aria-hidden="true">✓</span></button>`).join('')+
-          '</div></div>'+
-          selectRow('Texture filtering','Maximum anisotropic filtering with Smooth edges and textures enabled.','textureFiltering',
-            [0,2,4,8].map(value=>({value,label:value===0?'Game default':`${value}×`}))) +
-          (browserPendingRestart?`<p class="ks-note">${esc(L('Restart KS Client to apply browser frame rate changes.'))}</p><button class="ks-btn" data-action="browser-restart">${esc(L('Restart KS Client now'))}</button>`:
-            isGamePage&&graphicsReloadNeeded()?`<p class="ks-note">${esc(L('Reload Kirka from the lobby to apply texture and WebGL changes.'))}</p>
-            <button type="button" class="ks-btn" data-action="reload-visuals" ${window.__KS_NO_TEXTURE__?.writable()?'':'disabled'}>${esc(L('Reload Kirka'))}</button>`:'')) +
+          '</div></div>') +
+          settingsCard(gpuHeading,gpuSettings()) +
           settingsCard('Smoothness & Visual Effects',
           selectRow('Smoothness profile','Choose a browser callback pacing target. It cannot guarantee the displayed GPU frame rate.','smoothPreset',[
             {value:'Native',label:'Native / no extra cap'},{value:'Steady90',label:'Steady – 90 FPS'},{value:'Comfort',label:'Comfort – 120 FPS'},{value:'Balanced',label:'Balanced – 144 FPS'},{value:'Smooth',label:'High Smoothness – 165 FPS'}]) +
           toggleRow('Prioritize match input and network', 'Reduce input delays and postpone automatic update downloads while playing.', 'prioritizeMatchInput') +
           toggleRow('Low Latency Mode', 'Disables KS Client menu blur and animations. This reduces interface overhead only, not game network latency.', 'lowLatency') +
           toggleRow('UI Animations', 'Allow animations and blur in the KS Client interface.', 'uiAnimations') +
-          toggleRow('Reduce rendering in Settings', 'Use the Settings FPS limit while the panel is open.', 'limitSettingsFPS') +
-          toggleRow('Protect menus with Unlimited active','Use the lobby limit while Chromium is unlocked.','protectUnlockedMenus') +
-          toggleRow('Limit lobby rendering', 'Use the lobby target in lobby, inventory, market and KirkaStats.', 'limitLobbyFPS') +
-          toggleRow('Limit unfocused rendering', 'Use the background target when unfocused or minimized.', 'limitUnfocusedFPS') +
-          selectRow('Lobby FPS limit','Used when lobby limiting or unlocked menu protection is enabled.','lobbyCap',capOptions)+
-          selectRow('Settings FPS limit','Upper bound while Settings is open.','settingsCap',capOptions)+
-          selectRow('Background FPS limit','Chromium may further throttle a hidden window.','backgroundCap',capOptions));
+          menuPacingControls());
       case 'Diagnostics':
         return title('Advanced Diagnostics', 'Live measurements of KS Client and its Chromium/Electron child processes. Refreshes every two seconds.') +
           `<div class="ks-metric-grid">` +
@@ -3565,8 +5053,12 @@
           `<div class="ks-comfort-grid"><div class="ks-card"><h3 class="ks-section-heading">Anti-aliasing / WebGL inspector</h3>`+
           `<div class="ks-row"><div class="ks-label">AA requested</div><span class="ks-code" id="ks-observed-aa-requested">—</span></div>`+
           `<div class="ks-row"><div class="ks-label">AA reported</div><span class="ks-code" id="ks-observed-aa-reported">—</span></div>`+
+          `<div class="ks-row"><div class="ks-label">MSAA</div><span class="ks-code" id="ks-observed-samples">—</span></div>`+
+          `<div class="ks-row"><div class="ks-label">CAS</div><span class="ks-code" id="ks-observed-post">—</span></div>`+
+          `<div class="ks-row"><div class="ks-label">TAA / ${esc(L('TAA detail sharpening'))}</div><span class="ks-code" id="ks-observed-taa">—</span></div>`+
+          `<div class="ks-row"><div class="ks-label">Map texture filtering</div><span class="ks-code" id="ks-observed-map-filter">—</span></div>`+
           `<div class="ks-row"><div class="ks-label">Canvas resolution</div><span class="ks-code" id="ks-observed-canvas-size">—</span></div>`+
-          `<p class="ks-hint">No game engine AA override is applied.</p></div>`+
+          `</div>`+
           `<div class="ks-card"><h3 class="ks-section-heading">Adaptive Sync & Camera Comfort</h3>`+
           `<p class="ks-note">Check G-SYNC Compatible / FreeSync in your monitor and GPU driver settings; the client cannot switch these on itself.</p>`+
           `<p class="ks-note">For more comfortable camera movement, test a lower in-game mouse sensitivity and FOV if Kirka.io offers it. The client does not alter your camera input.</p></div></div>`+
@@ -3592,6 +5084,7 @@
           `<div class="ks-row"><div><div class="ks-label">Native resolution / Pixel Perfect</div><div class="ks-desc">Resets page zoom to 100%; does not change the game engine framebuffer.</div></div><button class="ks-btn primary" data-action="pixel-perfect">Use native monitor scaling</button></div>`+
           `</div></div><p class="ks-hint">Use cautiously: CSS blur can make text less sharp and may add GPU work. Start with softness 0.</p>`+
           `<p class="ks-hint">Pixel-perfect mode uses native display scaling. WebGL anti-aliasing and internal render scale remain controlled by Kirka.io.</p>`;
+      case 'Player colors': return playerEditor();
       case 'Hitmarker': return markerEditor();
       case 'Kill Animation': return killEditor();
       case 'Damage Indicator': return indicatorEditor();
@@ -3600,51 +5093,13 @@
       case 'Bullet Holes': return holeEditor();
       case 'Damage numbers': return damageEditor();
       case 'Crosshair':
-        return title('Custom Crosshair', 'Create a fully customized visual overlay. No aim assistance or gameplay automation.') +
-          `<div class="ks-note ks-crosshair-advice">${state.language==='hu'?'A KS-célkereszt automatikusan elrejti a játék pontját, vonalait és körvonalát.':'The KS crosshair automatically hides the game dot, lines and outline.'}</div>` +
-          `<div class="ks-crosshair-editor">` +
-          `<div class="ks-crosshair-controls">` +
-          `<div class="ks-card"><h3 class="ks-section-heading">Crosshair shape</h3>` +
-          toggleRow('Enable custom crosshair','Restore the original reticle by switching this off.','crosshairEnabled') +
-          reticleChoices('shape',crosshairLabels) +
-          `<div class="ks-row"><div class="ks-label">Crosshair color</div><input data-setting="color" type="color" value="${esc(state.color)}"></div>` +
-          rangeRow('Size','size',4,36,'px') + rangeRow('Gap','gap',0,24,'px') + rangeRow('Thickness','thickness',1,9,'px') + rangeRow('Opacity','opacity',20,100,'%') +
-          `</div><div class="ks-card"><h3 class="ks-section-heading">Center dot</h3>` +
-          toggleRow('Center dot','Independent color, size and shape.','centerDot') +
-          `${state.centerDot ? (
-            reticleChoices('centerDotShape',centerShapes) +
-            `<div class="ks-row"><div class="ks-label">Center dot color</div><input data-setting="centerDotColor" type="color" value="${esc(state.centerDotColor)}"></div>` +
-            rangeRow('Center dot size','centerDotSize',1,14,'px') +
-            toggleRow('Center dot outline','Separate dark/light outline for the center','centerDotOutline') +
-            (state.centerDotOutline ? `<div class="ks-row"><div class="ks-label">Center outline color</div><input data-setting="centerDotOutlineColor" type="color" value="${esc(state.centerDotOutlineColor)}"></div>` + rangeRow('Center outline thickness','centerDotOutlineThickness',1,5,'px') : '')
-          ) : ''}` +
-          `</div><div class="ks-card"><h3 class="ks-section-heading">Outline & shadow</h3>` +
-          toggleRow('Crosshair outline','Add a separate outline color around the main shape','outlineEnabled') +
-          `${state.outlineEnabled ? `<div class="ks-row"><div class="ks-label">Outline color</div><input data-setting="outlineColor" type="color" value="${esc(state.outlineColor)}"></div>` + rangeRow('Outline thickness','outlineThickness',1,6,'px') : ''}` +
-          toggleRow('Drop shadow','Add a soft shadow to improve visibility','shadowEnabled') +
-          `${state.shadowEnabled ? `<div class="ks-row"><div class="ks-label">Shadow color</div><input data-setting="shadowColor" type="color" value="${esc(state.shadowColor)}"></div>` + rangeRow('Shadow blur','shadowBlur',0,12,'px') + rangeRow('Shadow X offset','shadowOffsetX',-8,8,'px') + rangeRow('Shadow Y offset','shadowOffsetY',-8,8,'px') : ''}` +
-          `</div>` +
-          `<div class="ks-card"><h3 class="ks-section-heading">Crosshair Presets</h3>` +
-          `<div class="ks-row"><div><div class="ks-label">Saved profiles</div><div class="ks-desc">Save, load or delete up to 12 complete presets, including outlines and shadows.</div></div></div>` +
-          `<div class="ks-row"><select id="ks-preset-select" class="ks-input"><option value="">Select a saved preset</option>${savedPresets().map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}</select></div>` +
-          `<div class="ks-row"><input id="ks-preset-name" class="ks-input" placeholder="New preset name" maxlength="30"><div class="ks-stack"><button class="ks-btn primary" data-action="preset-save">Save</button><button class="ks-btn" data-action="preset-load">Load</button><button class="ks-btn danger" data-action="preset-delete">Delete</button></div></div>` +
-          `</div></div>` +
-          `<aside class="ks-crosshair-preview-column"><div class="ks-card ks-preview-sticky">` +
-          `<h3 class="ks-section-heading">Live preview</h3>` +
-          `<div id="ks-preview-background" class="ks-preview ks-preview-large"><svg id="ks-preview-svg" viewBox="0 0 160 160"></svg></div>` +
-          selectRow('Preview background','Change only the preview background; this does not affect the game.','previewBackground',[
-            {value:'default',label:'Default'},{value:'black',label:'Black'},{value:'white',label:'White'}]) +
-          `<p class="ks-hint">Preview uses the same vector drawing as the in-game overlay. Center dot and outlines are independent.</p>` +
-          `</div></aside></div>` ;
+        return crosshairEditor();
       case 'Appearance': {
         const palette=resolvedPalette();
-        return title('Appearance & Themes','Customize the appearance of KS Client and Kirka menus.') +
-          `<div class="ks-grid"><div class="ks-card"><h3 class="ks-section-heading">Ready-made color palettes</h3>`+
-          styleImporter() + paletteTiles() +
-          `<p class="ks-hint">${esc(L('Presets set matching styles and colors for all seven Effects. Restart KS Client to apply all effect changes.'))}</p>`+ communityCard() +
-          selectRow('Client theme','Apply a complete palette or keep custom colors','themePreset',Object.keys(themePalettes).map(name=>({value:name,label:name})).concat([{value:'Custom',label:'Custom colors'}])) +
-          toggleRow('Apply theme to game HTML menus','Share the palette, textures and corner styling with Kirka menus.','gameThemeEnabled') +
-          `</div><div class="ks-card"><h3 class="ks-section-heading">Colors & Theme</h3>` + colorRows(baseColors,palette) +
+        return title('Appearance & Themes','Customize the appearance of KS Client and Kirka menus.') + easyTheme() +
+          `<div class="ks-card"><h3 class="ks-section-heading">Ready-made color palettes</h3>`+
+          paletteControls() +
+          `</div><div class="ks-grid"><div class="ks-card"><h3 class="ks-section-heading">Colors & Theme</h3>` + colorRows(baseColors,palette) +
           `</div><div class="ks-card"><h3 class="ks-section-heading">Surfaces & controls</h3>` + colorRows(surfaceColors,palette) +
           `</div><div class="ks-card"><h3 class="ks-section-heading">Highlights</h3>` + colorRows(detailColors,palette) +
           `</div><div class="ks-card"><h3 class="ks-section-heading">Extra visual effects</h3>`+
@@ -3655,7 +5110,7 @@
           rangeRow('Corner rounding','themeRadius',6,24,'px') +
           `<p class="ks-hint">Visual-only effects: no changes to game rendering, mouse control, hit detection, network or performance presets.</p></div>` +
           `<div class="ks-card"><h3 class="ks-section-heading">Typography & motion</h3>`+
-          selectRow('Font family','Fonts already available in Windows / Electron','fontFamily',fonts.map(value=>({value,label:value==='KS Custom Font'?'Uploaded font (Resources)':value}))) +
+          selectRow('Font family','Fonts already available on this system','fontFamily',fonts.map(value=>({value,label:value==='KS Custom Font'?'Uploaded font (Resources)':value}))) +
           rangeRow('Client font size','fontSize',90,150,'%') +
           toggleRow('Apply font to game HTML menus','Use the same font and text scale in Kirka menus.','gameFontEnabled') +
           toggleRow('Menu animations','Enable client transitions and blur effects.','uiAnimations') +
@@ -3682,6 +5137,7 @@
           `<label class="ks-field"><span class="ks-label">UI image target selector (advanced)</span><input class="ks-input" data-setting="uiImageSelector" value="${esc(state.uiImageSelector)}" placeholder="Optional HTML element selector" maxlength="120"></label>` +
           `<label class="ks-field"><span class="ks-label">Optional game HTML elements to hide (CSS selector)</span><input class="ks-input" data-setting="minimalSelectors" value="${esc(state.minimalSelectors)}" maxlength="120" placeholder="e.g. .optional-panel"></label>` +
           `<h3 class="ks-section-heading">Custom stylesheet editor</h3>` +
+          toggleRow('Use original Kirka.io appearance','Apply your CSS to the original game menus. Turn off to keep the KS theme underneath.','customCSSNativeBase') +
           toggleRow('Enable custom CSS','Applies only on pages using the KS Client overlay.','customCSSEnabled') +
           `<label class="ks-field"><span class="ks-label">Custom stylesheet (256 KiB file limit)</span><textarea class="ks-input" data-setting="customCSS" maxlength="${CSS_LIMIT}" style="min-height:250px;font-family:Consolas,monospace" spellcheck="false" placeholder="/* Example: button { border-radius: 6px; } */">${esc(state.customCSS)}</textarea></label>` +
           `<div class="ks-stack"><button class="ks-btn primary" data-action="css-apply">Apply CSS</button><button class="ks-btn danger" data-action="css-clear">Clear CSS</button></div>` +
@@ -3699,19 +5155,17 @@
       case 'Browser Graphics':
         return title('Chromium / Electron Graphics', 'Chrome flags are applied to the embedded Electron process, not your installed Google Chrome.') +
           `<div class="ks-settings-columns ks-related-groups" id="ks-browser-columns"><div class="ks-card"><h3 class="ks-section-heading">GPU hardware acceleration</h3>`+
-          adapterSelector()+
-          browserSelect('GPU hardware acceleration','Disable GPU acceleration only to troubleshoot rendering defects; Kirka.io 3D can become slow or stop working.','gpu',[
-            {value:'enabled',label:'Enabled (recommended)'},{value:'disabled',label:'Disabled (compatibility test)'}])+
+          gpuSettings()+
           `<p class="ks-hint">chrome://settings/system — the equivalent settings for this embedded runtime are here.</p></div>`+
           `<div class="ks-card"><h3 class="ks-section-heading">ANGLE graphics backend</h3>`+
-          browserSelect('ANGLE graphics backend','ANGLE changes and GPU startup flags require restarting KS Client.','angle',[
+          (previewOS?'':browserSelect('ANGLE graphics backend','ANGLE changes and GPU startup flags require restarting KS Client.','angle',[
             {value:'default',label:'Automatic – Recommended'},
             ...[...new Set([...availableBackends,...(browserPrefs.angle!=='default'?[browserPrefs.angle]:[])])].map(value=>({value,disabled:!availableBackends.includes(value),label:({
               d3d11:'Direct3D 11 · Windows hardware renderer',d3d11on12:'Direct3D 11 on 12 · translation layer',opengl:'OpenGL · desktop driver',
               vulkan:'Vulkan · ANGLE Vulkan backend',software:'Software · Microsoft WARP compatibility mode'})[value]+(availableBackends.includes(value)?'':' · saved, pending verification')}))])+
           '<button class="ks-btn" data-action="graphics-probe">Check available backends</button>'+
-          '<p class="ks-hint">Checks draw a test pixel in a separate local Electron process. Restart KS Client after choosing a backend.</p>'+
-          selectRow('Game GPU preference','Hint for the next game WebGL context. Reload the game to apply. Windows and the driver select the adapter.','gpuPreference',[
+          '<p class="ks-hint">Checks draw a test pixel in a separate local Electron process. Restart KS Client after choosing a backend.</p>')+
+          selectRow('Game GPU preference','Hint for the next game WebGL context. Reload the game to apply. The system and driver select the adapter.','gpuPreference',[
             {value:'default',label:'System default'},{value:'low-power',label:'Power saving'},{value:'high-performance',label:'High performance'}])+
           browserCheckbox('Experimental Unlimited FPS (Chromium)',unlimitedRestartNote,'uncapFps')+
           `</div>`+
@@ -3722,7 +5176,7 @@
           `<section class="ks-card">`+browserStatusBox()+
           `<div class="ks-stack" style="flex-wrap:wrap"><button class="ks-btn primary" data-action="browser-restart" ${!browserPrefsLoaded?'disabled':''}>Restart KS Client now</button></div>`+
           browserResetButton('graphics')+`</section></div>`+
-          `<p class="ks-hint">Changes are stored per Windows user. GPU, ANGLE and Unlimited FPS changes can require a restart.</p>`;
+          `<p class="ks-hint">Changes are stored per user. GPU, ANGLE and Unlimited FPS changes can require a restart.</p>`;
       case 'Browser GPU Info':
         return title('Electron GPU Diagnostics','Run WebGL checks on this exact embedded browser process.')+
           `<div class="ks-card"><div class="ks-row"><div><div class="ks-label">Graphics engine</div><div class="ks-desc">WebGL / WebGL2 / renderer</div></div><button class="ks-btn primary" data-action="browser-check-gpu">Run GPU check</button></div>`+
@@ -3925,18 +5379,18 @@
       const tx = db.transaction('assets', mode);
       const store = tx.objectStore('assets');
       const request = mode === 'readonly' ? store.get(key) : value === null ? store.delete(key) : store.put(value, key);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-      tx.oncomplete = () => db.close();
-      tx.onerror = () => { db.close();reject(tx.error); };
+      tx.oncomplete = () => { db.close();resolve(request.result); };
+      tx.onabort = () => { db.close();reject(tx.error||Error('Local storage unavailable')); };
     });
   }
   async function saveAsset(key,file) { return assetOp('readwrite',key,file); }
   async function deleteAsset(key) { return assetOp('readwrite',key,null); }
   function setAssetURL(key,blob) {
+    if(key.endsWith('Sound'))stopClip(key);
     if (assetURLs[key]) URL.revokeObjectURL(assetURLs[key]);
     delete assetURLs[key];
     if (blob instanceof Blob) assetURLs[key]=URL.createObjectURL(blob);
+    if(key==='hitSound')syncHitSound();
   }
   async function loadLocalAssets() {
     for (const key of assetKeys) {
@@ -3959,16 +5413,20 @@
   }
   function buildPageStyles() {
     const css=[];
-    const accent=currentAccent();
-    if(state.customCSSEnabled)css.push(String(state.customCSS).slice(0,CSS_LIMIT));
+    const native=usesNativeCSSBase();
     if(assetURLs.localFont)css.push(`@font-face{font-family:"KS Custom Font";src:url("${assetURLs.localFont}");font-display:swap;}`);
     const menuSelector=safeSelector(state.menuSelector);
-    if(state.menuImageEnabled && assetURLs.menuBackground && menuSelector) css.push(`${menuSelector}{background-image:url("${assetURLs.menuBackground}") !important;background-size:cover !important;background-position:center !important;}`);
+    if(!native && state.menuImageEnabled && assetURLs.menuBackground && menuSelector) css.push(`${menuSelector}{background-image:url("${assetURLs.menuBackground}") !important;background-size:cover !important;background-position:center !important;}`);
     const imageSelector=safeSelector(state.uiImageSelector);
-    if(assetURLs.uiImage && imageSelector) css.push(`${imageSelector}{background-image:url("${assetURLs.uiImage}") !important;background-size:contain !important;background-repeat:no-repeat !important;background-position:center !important;}`);
+    if(!native && assetURLs.uiImage && imageSelector) css.push(`${imageSelector}{background-image:url("${assetURLs.uiImage}") !important;background-size:contain !important;background-repeat:no-repeat !important;background-position:center !important;}`);
     const minimSelector=safeSelector(state.minimalSelectors);
     if(state.minimalHUD && minimSelector)css.push(`${minimSelector}{visibility:hidden !important;}`);
+    if(state.customCSSEnabled)css.push(String(state.customCSS).slice(0,CSS_LIMIT));
     return css.join('\n');
+  }
+  function usesNativeCSSBase(){
+    return state.customCSSNativeBase!==false && state.customCSSEnabled===true &&
+      typeof state.customCSS==='string' && !!state.customCSS.trim();
   }
   function checkGPU() {
     try {
@@ -4052,7 +5510,7 @@
         'Game FPS (Kirka HUD)':readGameHUDValue(),'Browser callback FPS':pacer?.estimatedCallbackFPS||null,
         'Active callback limit':pacer?(pacer.effectiveLimit||'Native / uncapped'):null,
         'Render FPS':null,'Application Present FPS (live)':null,'Displayed FPS (live)':null,'VSync / VRR (observed)':null,
-        ...(d?.sensors?.length?{}:{'GPU usage / power / temperature':null,'VRAM usage':null}),'Last graphics fault':d?.graphicsFault||'None reported'};
+        ...(d?.sensors?.length?{}:{'GPU usage / power / temperature':null,'VRAM usage':null}),'Last graphics fault':d?.graphicsFault||L('None reported')};
       for(const sensor of d?.sensors||[]){
         const unit=(v,suffix)=>Number.isFinite(v)?v+' '+suffix:L('Unavailable');
         rows['NVIDIA adapter '+sensor.uuid]=[
@@ -4122,9 +5580,13 @@
 
   // Find existing settings by section name and common option names; never
   // reconstruct or delete controls while searching.
+  const textureSearchTerms='texture filtering mipmap lod bias textúraszűrés texturafilter anisotropic texturfilterung';
+  const imageSearchTerms='fsr upscaling felskálázás supersampling msaa taa cas sharpening anti-aliasing antialiasing smooth edges élsimítás képélesítés túlmintavételezés';
   const settingsSearchTerms = {
-    Display:'resolution fullscreen scaling zoom monitor screen fps limiter unlimited counter fps overlay felbontas kepernyo kijelzo korlatlan',
-    Performance:'fps unlimited uncap limit low latency high performance renderer frame pacing cpu no texture custom visuals theme textura egyedi megjelenes teljesitmeny sebesseg korlatlan',
+    Favorites:'kedvencek favorites favourites star',
+    'Quick Settings':'smart auto optimize essentials shortcuts gyakori fontos kedvencek gyorsbeállítások '+imageSearchTerms+' '+textureSearchTerms,
+    Display:'resolution fullscreen scaling zoom monitor screen fps limiter unlimited counter fps overlay felbontas kepernyo kijelzo korlatlan '+imageSearchTerms,
+    Performance:'smart auto optimize fps unlimited uncap limit low latency high performance renderer frame pacing cpu no texture custom visuals theme textura egyedi megjelenes teljesitmeny sebesseg korlatlan '+textureSearchTerms,
     'Frame Stability':'stutter frametime jitter webgl antialiasing sync fps graph kepkocka stabilitas akadas',
     Controls:'keystrokes mouse lock raw input shortcuts mouse keyboard billentyu gyorsbillentyu eger',
     'Eye Comfort':'brightness contrast warmth saturation softness blue light break reminders szemkimelo szemkomfort fenyero szinhomerseklet',
@@ -4140,6 +5602,7 @@
     'Browser Graphics':'gpu hardware acceleration angle directx opengl devtools context menu',
     'Browser GPU Info':'gpu webgl diagnostics renderer',
     'Weapon Studio':'weapon skin link cosmetics color presets',
+    'Creative Studio':'3d weapon viewer animation animated skins paint skin editor sound audio fegyver festés hang animált skin',
     'Resource Swapper':'resource swapping assets image audio css',
     Plugins:'javascript sandbox extensions bovitmeny',
     Lobby:'convenience tools quick join room link screenshot search room szoba csatlakozas kepernyokep',
@@ -4183,8 +5646,222 @@
     $('ks-sidebar-shortcuts').textContent=[keys().Settings,L('Right Shift')].filter(Boolean).join(' / ')+' · '+L('Settings')+'   '+(keys().HUD||'—')+' · HUD';
   }
 
+  // Keep the draft in this Settings session only. File inputs cannot be
+  // populated from a file name. Preserve the actual FileList across redraws.
+  const wkDraft=new Map(),weaponDrafts=new Map();
+  let studioPane=0,skinObjectURL='';
+  const studioDetails=new Set();
+  function showStudioPane(index){
+    const studio=$('ks-studio');if(!studio)return;
+    studioPane=index;
+    studio.querySelectorAll('[data-studio-tab]').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===index)));
+    studio.querySelectorAll('.ks-studio-live > .ks-card').forEach((card,i)=>card.hidden=i!==index);
+    studio.updatePreview?.();
+  }
+  function changeStudioTarget(source,render=true){
+    const wk=window.__KS_WORKSHOP__,old=wk.studioTarget();
+    if(old===source)return;
+    // Chromium may fire a final change on the focused number field when
+    // replacing the panel. Finish that edit under the previous target.
+    if(shadow.activeElement?.closest('#ks-studio'))shadow.activeElement.blur();
+    if(old){
+      const rows=new Map();
+      for(const [id,d] of wkDraft)if(/^(gl|weapon|pose|skin)$/.test(wkSection(id))){
+        rows.set(id,d);wkDraft.delete(id);
+      }
+      if(rows.size)weaponDrafts.set(old,rows);
+    }
+    wk.chooseTarget(source);
+    if(weaponDrafts.has(source)){
+      for(const [id,d] of weaponDrafts.get(source))wkDraft.set(id,d);
+      weaponDrafts.delete(source);
+    }
+    if(render)renderTab();
+  }
+  function clearSkinPreview(){
+    if(skinObjectURL)URL.revokeObjectURL(skinObjectURL);
+    skinObjectURL='';
+  }
+  function setupStudio(){
+    const studio=$('ks-studio');
+    if(!studio)return;
+    showStudioPane(studioPane);
+    studio.querySelector('.ks-studio-nav').onclick=e=>{
+      const btn=e.target.closest('[data-studio-tab]');if(btn)showStudioPane(Number(btn.dataset.studioTab));
+    };
+    const field=$('ks-wk-target');
+    field.onchange=()=>{changeStudioTarget(field.value);$('ks-wk-target')?.focus({preventScroll:true});};
+    for(const el of studio.querySelectorAll('[data-studio-detail]')){
+      if(studioDetails.has(el.dataset.studioDetail))el.open=true;
+      el.ontoggle=()=>{if(el.isConnected)studioDetails[el.open?'add':'delete'](el.dataset.studioDetail);};
+    }
+    const host=$('ks-studio-3d'),wk=window.__KS_WORKSHOP__;
+    const target=wk.creativeTargets().find(t=>t.source===field.value);
+    let config={};
+    try{config=JSON.parse(localStorage.getItem(graphicsKey)||'{}')||{};}catch{}
+    const slot=wk.skinSlot(config,field.value);
+    let view=null,linkTimer=0;
+    const sync=()=>{
+      if(!view)return;
+      const prefix=studioPane===2?'weapon-':'gl-';
+      const value=key=>{
+        const el=$('ks-wk-'+prefix+key);
+        return Math.max(+el.min,Math.min(+el.max,Number(el.value)));
+      };
+      view.adjust(studioPane===2?null:wk.readPose(shadow),{hue:value('hue'),saturation:value('saturation'),brightness:value('brightness')});
+    };
+    const pick=()=>{
+      clearTimeout(linkTimer);
+      if(!view||!studio.isConnected)return;
+      clearSkinPreview();
+      const inventory=studioPane===2;
+      const file=!inventory&&$('ks-wk-gl-file').files?.[0];
+      const link=$(inventory?'ks-wk-skin-url':'ks-wk-gl-skin').value.trim();
+      let url='';
+      if(file&&file.size<=1048576&&/^image\/(?:png|jpeg|webp)$/.test(file.type))url=skinObjectURL=URL.createObjectURL(file);
+      if(!file&&link)url=wk.previewURL(link)||'';
+      if(!inventory&&!file&&!link&&slot.skinURL?.startsWith('data:image/webp;'))url=slot.skinURL;
+      const ink=!inventory&&url===slot.skinURL?slot.inkURL:'';
+      view.skin(url,ink,inventory?'off':slot.motion,slot.speed);
+    };
+    studio.updatePreview=()=>{
+      host.hidden=!open||!creative||studioPane===3||field.value==='other';
+      if(!host.hidden&&!target){
+        host.textContent=state.language==='hu'?'Válassz fegyvert a fenti listából a 3D előnézethez.':L('Choose a weapon for the 3D preview.');
+        return;
+      }
+      if(host.hidden){
+        if(view){creative.unmount();view=null;clearSkinPreview();}
+        return;
+      }
+      view??=creative.mountPreview(host,target);
+      sync();pick();
+    };
+    studio.addEventListener('input',e=>{
+      const id=e.target.id;
+      if(id==='ks-wk-gl-file')queueMicrotask(pick);
+      if(id==='ks-wk-gl-skin'||id==='ks-wk-skin-url'){clearTimeout(linkTimer);linkTimer=setTimeout(pick,450);}
+      if(/^ks-wk-(gl|weapon|pose)-/.test(id))sync();
+    });
+    studio.updatePreview();
+  }
+  const wkSection=id=>id.slice(6).split('-')[0];
+  const wkCommits={
+    weapon:'weapon-apply',skin:'weapon-apply',hud:'hud-apply',marker:'hud-apply',
+    killfeed:'hud-apply',swap:'swap-toggle',freeze:'freeze-save',gl:'gl-apply',look:'look-apply'
+  };
+  function rememberWorkshop(el){
+    if(el.id==='ks-wk-target'||!el.id?.startsWith('ks-wk-')||!el.matches('input,textarea,select'))return;
+    const auto=wkCommits[wkSection(el.id)];
+    // Choosing another source explicitly replaces the previous file/link.
+    if(/^ks-wk-(weapon-(hue|brightness|saturation)|skin-url)$/.test(el.id)&&!wkDraft.has('ks-wk-weapon-on')){
+      const enabled=$('ks-wk-weapon-on');
+      if(!enabled.checked){enabled.checked=true;rememberWorkshop(enabled);}
+    }
+    if(el.id==='ks-wk-gl-skin'&&el.value.trim()){
+      $('ks-wk-gl-file').value='';wkDraft.delete('ks-wk-gl-file');
+    }
+    if(el.id==='ks-wk-gl-file'&&el.files?.length){
+      $('ks-wk-gl-skin').value='';wkDraft.delete('ks-wk-gl-skin');
+    }
+    const commit=/^ks-wk-pose-(x|y|z|scale|rx|ry|rz)$/.test(el.id)?'pose-auto':
+      /^ks-wk-((weapon|gl|look)-name|gl-(source|matrix))$/.test(el.id)?null:auto;
+    const key=/^ks-wk-(query|only-fav)$/.test(el.id)?selectedTab+'/'+el.id:el.id;
+    wkDraft.set(key,{id:el.id,tab:selectedTab,value:el.value,checked:el.checked,files:el.files,commit});
+  }
+  $('ks-body').addEventListener('input',e=>rememberWorkshop(e.target));
+  $('ks-body').addEventListener('change',e=>rememberWorkshop(e.target));
+  function forgetWorkshop(action){
+    for(const [key,d] of wkDraft){
+      if(d.tab!==selectedTab)continue;
+      const {id}=d;
+      if(d.commit===action||
+        (/^(pose-auto|pose-bind|pose-unbind|gl-use-probe)$/.test(action)&&id==='ks-wk-gl-matrix')||
+        (/^(pose-bind|pose-unbind)$/.test(action)&&id.startsWith('ks-wk-pose-'))||
+        (action==='filter'&&/-(query|only-fav|price-sort)$/.test(id))||
+        (/^(weapon-reset|weapon-use-)/.test(action)&&d.commit==='weapon-apply')||
+        (/^(gl-bind|gl-auto-bind|gl-select-|gl-remove-|gl-reset)/.test(action)&&d.commit==='gl-apply')||
+        (/^(pose-reset|pose-use-)/.test(action)&&id.startsWith('ks-wk-pose-'))||
+        (/^look-(reset|use-)/.test(action)&&d.commit==='look-apply')||
+        (/^(item|friend|plugin)-save$/.test(action)&&wkSection(id)===action.split('-')[0]))wkDraft.delete(key);
+    }
+  }
+  function prepareWorkshop(){
+    const body=$('ks-body');
+    for(const d of wkDraft.values()){
+      const el=$(d.id);
+      if(!el||d.tab!==selectedTab)continue;
+      if(d.files)el.files=d.files;
+      else if(el.type==='checkbox')el.checked=d.checked;
+      else el.value=d.value;
+    }
+    const studio=$('ks-studio');
+    const cards=[...body.querySelectorAll('.ks-wk-card.ks-card')];
+    const nav=document.createElement('div');nav.className='ks-wk-jump';
+    if(cards.length>1&&!studio)cards[0].before(nav);
+    for(const card of cards){
+      const heading=card.querySelector('h3');
+      const jump=document.createElement('button');
+      jump.type='button';jump.textContent=heading.textContent;
+      jump.onclick=()=>card.scrollIntoView({block:'start'});
+      nav.appendChild(jump);
+      for(const field of card.querySelectorAll('input[type=number][min][max]')){
+        const range=document.createElement('input');
+        range.type='range';range.min=field.min;range.max=field.max;range.step=field.step;range.value=field.value;
+        range.setAttribute('aria-label',field.closest('label').querySelector('.ks-label').textContent);
+        range.oninput=()=>{field.value=range.value;field.dispatchEvent(new Event('input',{bubbles:true,composed:true}));};
+        field.oninput=()=>{if(field.value!=='')range.value=field.value;};
+        field.before(range);
+      }
+      for(const action of card.querySelectorAll('button[data-action$="-apply"],[data-action="wk-gl-auto-bind"],[data-action="wk-pose-auto"],[data-action="wk-plugin-save"],[data-action="wk-swap-toggle"],[data-action="wk-item-save"]'))action.classList.add('primary');
+    }
+    if(studio)setupStudio();
+    if(['Weapon Studio','Resource Swapper','Plugins','Friends & Profiles'].includes(selectedTab)&&(!visualsEnabled()||ultraLow())){
+      const hint=document.createElement('div');hint.className='ks-note ks-wk-disabled';
+      hint.textContent=L('Custom visuals are off. Saved appearance changes are paused.');
+      const enable=document.createElement('button');enable.type='button';enable.className='ks-btn primary';
+      enable.textContent=L('Enable')+' · '+L('Custom visuals');
+      enable.onclick=()=>{markCustomGraphics();setSetting('customVisualsEnabled',true);renderTab();};
+      hint.append(enable);$('ks-wk-status').after(hint);
+    }
+  }
+  function workshopError(error){
+    const value=String(error?.message||error);
+    window.__KS_WORKSHOP__?.setStatus(value);
+    const node=$('ks-wk-status');
+    if(node){node.textContent=L(value);node.dataset.error='true';}
+  }
+  async function commitWorkshop(){
+    const from=selectedTab,wk=window.__KS_WORKSHOP__,target=wk.studioTarget();
+    // Commit each edited weapon with its own form, including its FileList.
+    await commitVisibleDraft();
+    for(const source of [...weaponDrafts.keys()]){
+      if(![...weaponDrafts.get(source).values()].some(row=>row.commit))continue;
+      navigateSettingsTab('Weapon Studio');changeStudioTarget(source);
+      await commitVisibleDraft();
+    }
+    if(wk.studioTarget()!==target)changeStudioTarget(target);
+    if(selectedTab!==from)navigateSettingsTab(from);
+  }
+  async function commitVisibleDraft(){
+    const pending=new Map();
+    for(const {tab,commit} of wkDraft.values())if(commit)pending.set(commit,tab);
+    const from=selectedTab;
+    for(const [action,tab] of pending){
+      if(selectedTab!==tab)navigateSettingsTab(tab);
+      if(tab==='Weapon Studio')showStudioPane(action==='gl-apply'?0:action==='pose-auto'?1:action==='weapon-apply'?2:3);
+      await window.__KS_WORKSHOP__.action('wk-'+action,shadow,workshopNotify);
+      forgetWorkshop(action);
+      workshopCurrent=workshopActivation();
+    }
+    if(selectedTab!==from)navigateSettingsTab(from);
+    syncActivation(true);
+  }
   let sidebarLanguage;
   function renderTab() {
+    creative?.unmount();
+    flushEffectInput();
+    clearSkinPreview();
     window.__KS_WORKSHOP__?.stopPreview?.();
     syncMeasurement();
     closeCustomSelect();
@@ -4210,22 +5887,41 @@
     }
     if($('ks-menu-search').value){$('ks-menu-search').value='';updateSettingsSearch('');}
     updateSidebarLanguage();
+    const quickScroll=selectedTab==='Quick Settings' ? $('ks-body').scrollTop : 0;
     $('ks-body').innerHTML = `<nav class="ks-subtabs" aria-label="Settings section">`+
       group.items.map(t=>`<button class="ks-subtab ${selectedTab===t?'active':''}" data-tab="${esc(t)}" aria-current="${selectedTab===t?'page':'false'}">${translateTab(t)}</button>`).join('')+
-      `</nav>`+(group.key==='Effects'?`<div class="ks-note ks-effects-restart">
+      (group.key==='Quick Settings' ?
+        '<button type="button" class="ks-subtab" data-quick-jump="crosshair">'+esc(L('Custom Crosshair'))+'</button>'+
+        '<button type="button" class="ks-subtab" data-quick-jump="themes">'+esc(L('Ready-made color palettes'))+'</button>' : '')+
+      `</nav>`+(group.key==='Effects'&&selectedTab!=='Player colors'?`<div class="ks-note ks-effects-restart">
         <span>${esc(L('Restart KS Client to apply all effect changes.'))}</span>
         <button type="button" class="ks-btn primary" data-action="browser-restart">${esc(L('Restart KS Client now'))}</button>
       </div>`:'')+nativeEffectStatus(selectedTab)+tabContent()+sectionResetMarkup()+
       (workshopTabs.has(selectedTab)
-        ? `<div class="ks-note" id="ks-wk-status">${esc(window.__KS_WORKSHOP__?.getStatus()||'Ready')}</div>`:'');
-    if(group.key==='Workshop')$('ks-body').querySelector('.ks-subtabs')?.insertAdjacentHTML('afterend',
-      '<div class="ks-workshop-experimental" role="note"><strong>EXPERIMENTAL · BETA</strong><span>Workshop features are still in testing. Back up your profiles before importing resources or running plugins.</span></div>');
+        ? `<div class="ks-note" id="ks-wk-status">${esc(window.__KS_WORKSHOP__?.getStatus()||'')}</div>`:'');
+    const body=$('ks-body');
+    body.classList.toggle('ks-effect-page',group.key==='Effects');
+    if(group.key==='Effects')layoutEffectEditor(body);
+    if(group.key==='Workshop'&&!['Weapon Studio','Creative Studio'].includes(selectedTab))$('ks-body').querySelector('.ks-subtabs')?.insertAdjacentHTML('afterend',
+      '<div class="ks-workshop-experimental" role="note"><strong>EXPERIMENTAL</strong><span>Workshop features are still in testing. Back up your profiles before importing resources or running plugins.</span></div>');
+    if(workshopTabs.has(selectedTab)){
+      const node=$('ks-wk-status');
+      node.setAttribute('role','status');
+      $('ks-body').querySelector('.ks-subtabs').after(node);
+    }
+    decorateFavorites();
     localizePanel($('ks-body'));
+    if(workshopTabs.has(selectedTab))prepareWorkshop();
+    if(open&&selectedTab==='Creative Studio')creative?.mount($('ks-creative'));
+    if(selectedTab==='Appearance')bindEasyTheme();
     window.__KS_WORKSHOP__?.syncWork?.(open?selectedTab:null);
     if(open&&['Inventory & Market','Friends & Profiles'].includes(selectedTab))window.__KS_WORKSHOP__?.refresh?.();
     layoutSettingsCards();
+    markQuickSettings();
     enhanceCustomSelects();
     updateShellLanguage();
+    syncActivation(true);
+    if(selectedTab==='Player colors')updatePlayerPreview();
     const preview = $('ks-preview-svg');
     if (preview) {
       drawCrosshair(preview);
@@ -4241,10 +5937,53 @@
     updateComfortPreview();
     updateMarkerPreview();updateIndicatorPreview();updateKillPreview();updateDamagePreview();updateMaterialPreview();
     paintGraphs();
+    if(quickScroll)$('ks-body').scrollTop=quickScroll;
+  }
+
+  function layoutEffectEditor(body){
+    const sample=body.querySelector('.ks-preview');
+    if(!sample)return;
+    const nav=body.querySelector('.ks-subtabs'),layout=document.createElement('div');
+    layout.className='ks-effect-layout';
+    const key=effectFields[selectedTab][0];
+    const name=key.endsWith('Style')?state[key]:selectedTab;
+    layout.innerHTML=`<div class="ks-effect-controls"></div>
+      <aside class="ks-effect-tools"><div class="ks-card">
+        <h3 class="ks-section-heading">${esc(L('Live preview'))}</h3>
+        <div class="ks-effect-name" aria-live="polite">${esc(L(name))}</div>
+        <div class="ks-effect-actions"><button type="button" class="ks-btn" data-action="reset-effect">${esc(L('Reset this effect'))}</button></div>
+      </div></aside>`;
+    const controls=layout.firstElementChild,actions=layout.querySelector('.ks-effect-actions');
+    layout.querySelector('.ks-effect-name').before(sample);
+    const replay=body.querySelector('[data-action="marker-test"],[data-action="replay-trail"]')||
+      body.querySelector('[data-bearing]')?.parentElement;
+    if(replay)actions.prepend(replay);
+    const notice=body.querySelector('.ks-effects-restart');
+    for(const node of [...body.children])if(node!==nav&&node!==notice)controls.append(node);
+    const rows=[...controls.querySelectorAll(':scope > .ks-row')];
+    if(rows.length){
+      const card=document.createElement('div');card.className='ks-card';
+      rows[0].before(card);card.append(...rows);
+    }
+    if(notice)controls.append(notice);
+    body.append(layout);
+  }
+  $('ks-body').addEventListener('click',()=>flushEffectInput(),true);
+  function resetEffect(){
+    const fields=effectFields[selectedTab];
+    if(!fields)return;
+    // Keep the active style. Other presets have separate palettes.
+    for(const field of $('ks-body').querySelectorAll('.ks-effect-controls [data-setting]')){
+      const k=field.dataset.setting;
+      if(fields.includes(k)&&!k.endsWith('Style'))state[k]=defaults[k];
+    }
+    save();renderTab();
+    if(selectedTab==='Hitmarker')configureMarker();
+    if(selectedTab==='Damage Indicator')configureIndicator();
   }
 
   function layoutSettingsCards() {
-    if(['Display','Performance','Browser Graphics'].includes(selectedTab)){
+    if(['Quick Settings','Display','Performance','Browser Graphics'].includes(selectedTab)){
       const body=$('ks-body');
       let grid=$('ks-browser-columns');
       const cards=[...(grid||body).querySelectorAll(':scope > .ks-card')];
@@ -4324,6 +6063,13 @@
       const b=document.createElement('button');b.type='button';b.setAttribute('role','option');
       b.setAttribute('aria-selected',String(option.selected));
       b.textContent=option.textContent;
+      if(option.dataset.hint){
+        const copy=document.createElement('span'),hint=document.createElement('small');
+        copy.textContent=option.textContent;
+        hint.textContent=option.dataset.hint;
+        copy.append(hint);b.replaceChildren(copy);
+        popup.classList.add('ks-with-hints');
+      }
       b.disabled=option.disabled;
       b.addEventListener('click',()=>{
         select.selectedIndex=i;
@@ -4346,11 +6092,13 @@
     const windowWidth=dialog.clientWidth;
     const windowHeight=dialog.clientHeight;
     const maxWidth=Math.max(165,Math.min(select.dataset.browser==='adapter'?550:310,windowWidth-26));
-    const width=Math.min(maxWidth,Math.max(r.width,215));
-    const height=Math.min(275,popup.scrollHeight+12);
-    const below=windowHeight-r.bottom-14,above=r.top-14;
-    const putAbove=below<Math.min(height,160)&&above>below;
+    const hasHints=popup.classList.contains('ks-with-hints');
+    const width=hasHints?Math.min(windowWidth-26,Math.max(374,r.width)):Math.min(maxWidth,Math.max(r.width,215));
     popup.style.width=width+'px';
+    const below=windowHeight-r.bottom-14,above=r.top-14;
+    if(hasHints)popup.style.maxHeight=Math.max(100,Math.min(390,Math.max(above,below)-4))+'px';
+    const height=popup.offsetHeight;
+    const putAbove=below<height&&above>below;
     popup.style.left=Math.max(12,Math.min(r.left,windowWidth-width-12))+'px';
     popup.style.top=(putAbove?Math.max(10,r.top-height-5):Math.max(10,Math.min(windowHeight-height-10,r.bottom+5)))+'px';
     activeSelect=shell;activePopup=popup;trigger.setAttribute('aria-expanded','true');
@@ -4400,15 +6148,15 @@
     if(!open||selectedTab!=='Frame Stability')return;
     const stabilitySamples=window.__KS_FRAME_PACER__?.getIntervals?.()||[];
     function summary(samples){
-      if(samples.length<2)return 'Unavailable';
+      if(samples.length<2)return L('Unavailable');
       const sorted=[...samples].sort((a,b)=>b-a);
       const mean=values=>values.reduce((a,b)=>a+b,0)/values.length;
-      const low=f=>sorted.length*f>=1?(1000/mean(sorted.slice(0,Math.ceil(sorted.length*f)))).toFixed(1):'Unavailable';
+      const low=f=>sorted.length*f>=1?(1000/mean(sorted.slice(0,Math.ceil(sorted.length*f)))).toFixed(1):L('Unavailable');
       const ms=mean(sorted);
-      return samples.length+' intervals · '+ms.toFixed(2)+' ms avg · '+(1000/ms).toFixed(1)+' FPS avg · 1% low '+low(.01)+' · 0.1% low '+low(.001);
+      return samples.length+' '+L('intervals')+' · '+ms.toFixed(2)+' '+L('ms avg')+' · '+(1000/ms).toFixed(1)+' '+L('FPS avg')+' · 1% low '+low(.01)+' · 0.1% low '+low(.001);
     }
     $('ks-match-sample').textContent=summary(lastMatchIntervals);
-    $('ks-callback-summary').textContent='Current '+(window.__KS_FRAME_PACER__?.getStats?.()?.estimatedCallbackFPS||'—')+' FPS · '+summary(stabilitySamples);
+    $('ks-callback-summary').textContent=L('Current')+' '+(window.__KS_FRAME_PACER__?.getStats?.()?.estimatedCallbackFPS||'—')+' FPS · '+summary(stabilitySamples);
     const m = id=>$(id);
     if(stabilitySamples.length<25){for(const id of ['ks-stability-median','ks-stability-p95','ks-stability-p99','ks-stability-jitter','ks-stability-stutter'])if(m(id))m(id).textContent=L('Not enough samples');}
     else {
@@ -4426,7 +6174,17 @@
     const aa=value=>typeof value==='boolean'?L(value?'Enabled':'Disabled'):L('Unknown (not observed)');
     if(m('ks-observed-aa-requested'))m('ks-observed-aa-requested').textContent=aa(observed?.antialiasRequested);
     if(m('ks-observed-aa-reported'))m('ks-observed-aa-reported').textContent=aa(observed?.antialiasReported);
-    if(m('ks-observed-canvas-size'))m('ks-observed-canvas-size').textContent=observed?.canvasWidth>0?`${observed.canvasWidth} × ${observed.canvasHeight}`:L('No game WebGL context observed yet');
+    const post=observed?.spatialAA;
+    if(m('ks-observed-samples'))m('ks-observed-samples').textContent=post?.samples?post.samples+'×':(post?.requested?'—':aa(false));
+    if(m('ks-observed-post'))m('ks-observed-post').textContent=post?.cas?'CAS':'—';
+    if(m('ks-observed-taa'))m('ks-observed-taa').textContent=aa(observed?.temporalAA?.active)+
+      (observed?.temporalAA?.active?' · '+Math.round((observed.temporalAA.clarity||0)*100)+'%':'');
+    if(m('ks-observed-map-filter'))m('ks-observed-map-filter').textContent=observed?.mapFilter?.level?
+      observed.mapFilter.level+'× · LOD +'+(observed.mapFilter.bias||0).toFixed(2).replace('.',state.language==='hu'?',':'.'):observed?.canvasHeight?L('Game default'):L('Unknown (not observed)');
+    if(observed?.spatialAA?.fsr&&m('ks-observed-canvas-size')){
+      const a=observed.spatialAA;
+      m('ks-observed-canvas-size').textContent='FSR '+a.inputWidth+' × '+a.inputHeight+' → '+a.postWidth+' × '+a.postHeight;
+    }else if(m('ks-observed-canvas-size'))m('ks-observed-canvas-size').textContent=observed?.canvasWidth>0?`${observed.canvasWidth} × ${observed.canvasHeight}`:L('No game WebGL context observed yet');
   }
   let visiblePlayMinutes=0,breakTimer=null;
   function updateBreakReminderState() {
@@ -4450,6 +6208,26 @@
   document.addEventListener('visibilitychange',updateBreakReminderState);
   $('ks-break-dismiss').addEventListener('click',()=>{$('ks-break-reminder').hidden=true;});
 
+  // Fixed game resolutions use Kirka's native HUD layout. Only compensate
+  // the gameplay layer for supersampling. Leave pause, loadout and settings
+  // to Kirka at all scales so their hit targets stay inside the viewport.
+  const hudStyle=document.createElement('style');
+  hudStyle.textContent=`
+    html[data-ks-supersampling][data-ks-scaled-view] .game-interface > :is(.desktop-game-interface,.crosshair-cont) {
+      zoom:calc(1 / var(--ks-game-view-scale))!important;
+      width:calc(100vw * var(--ks-game-view-scale))!important;
+      height:calc(100dvh * var(--ks-game-view-scale))!important;
+    }
+    html[data-ks-supersampling][data-ks-scaled-view] .game-interface > .desktop-game-interface >
+        div[style*="transform: scale("]:has(> .weapons-cont, > .chat-position) {
+      transform:scale(var(--ks-hud-fit))!important;
+    }
+    html[data-ks-supersampling][data-ks-scaled-view] .game-interface > .desktop-game-interface > .script-ui {
+      zoom:var(--ks-widget-zoom,1)!important;
+      width:100%!important;
+      height:100%!important;
+    }`;
+  (document.head || document.documentElement).appendChild(hudStyle);
   const nativeReticleStyle=document.createElement('style');
   nativeReticleStyle.textContent='.crosshair-cont :is(.crosshair-static,.crosshair-svg,.crosshair-dynamic,.crosshair-arm,.crosshair-dot){display:none!important}';
   function replaceNativeReticle(visible){
@@ -4487,7 +6265,7 @@
     markerSheet.remove();
     if(!svg)return;
     const url='data:image/svg+xml,'+encodeURIComponent(svg);
-    const size=bound(state.markerSize,12,96,28);
+    const size=markerPixels();
     const motion=Object.hasOwn(markerMotions,state.markerMotion) ? state.markerMotion : 'Instant';
     const frames=markerMotions[motion].map((frame,i,list)=>{
       const time=100*(frame.offset ?? i/(list.length-1));
@@ -4608,10 +6386,12 @@
     const current=detail.kills, path=location.pathname;
     const earned=path===killRoute && previousKills!==null && Number.isInteger(current) && current>previousKills;
     previousKills=current;killRoute=path;
-    if(!earned || !gameVisualsEnabled() || !matchVisible() || !['Burst','Ripple','Diamond'].includes(state.killStyle))return;
+    if(earned)combatSound('killSound');
+    if(!earned || !gameVisualsEnabled() || !matchVisible() || (!['Burst','Ripple','Diamond'].includes(state.killStyle)&&!isVfx('kill',state.killStyle)))return;
     killAnimation?.remove();
     const el=document.createElement('span');
     el.style.cssText='position:fixed;left:50%;top:48%;translate:-50% -50%;pointer-events:none;font:900 34px system-ui;text-shadow:0 2px 6px #000;';
+    el.className='ks-kill-popup';
     styleKillSymbol(el);
     killAnimation=el;shadow.append(el);
     const motion=animateKillSymbol(el);
@@ -4646,7 +6426,7 @@
   document.addEventListener('visibilitychange',syncMatchFPS);
   let crosshairSignature;
   function updateCommunityButton(){
-    $('ks-discord-quick').style.display=isGamePage && !ultraLow() && !open && !/\/(games\/|hub\/ranked)/.test(location.pathname) && !document.pointerLockElement?'inline-flex':'none';
+    $('ks-discord-quick').style.display=isGamePage && !ultraLow() && !open && !/^\/games(?:\/|$)/.test(location.pathname) && window.__KS_GAME_RUNTIME__?.scene!=='match' && !document.pointerLockElement?'inline-flex':'none';
   }
   let reportedVisuals;
   function apply() {
@@ -4667,7 +6447,8 @@
     const modeChanged=html.hasAttribute('data-ks-ultra-low')!==low;
     html.toggleAttribute('data-ks-ultra-low',low);
     window.__KS_RENDER_OBSERVER__?.setLookMode?.(state.lookInputMode);
-    window.__KS_RENDER_OBSERVER__?.setQuality?.(state.qualityProfile,state.smoothGameEdges,state.textureFiltering);
+    window.__KS_RENDER_OBSERVER__?.setFSRSharpness?.(state.fsrSharpness);
+    window.__KS_RENDER_OBSERVER__?.setQuality?.(state.qualityProfile,state.smoothGameEdges,state.textureFiltering,state.taaSharpness,state.mipmapLODBias,state.casStrength,state.casEnabled);
     syncMeasurement();
     // Avoid a full-screen blur of the running WebGL surface: reduces GPU compositing.
     $('ks-dimmer').style.backdropFilter='none';
@@ -4705,9 +6486,14 @@
       'accent-top':visualPrefs.themePreset==='Amber'?'#ffbb19':blendColors(palette.accent,palette.text,.24),
       'accent-bottom':visualPrefs.themePreset==='Amber'?'#ff8200':blendColors(palette.accent,palette.bg,.26),
       'frame-border':visualPrefs.themePreset==='Amber'?blendColors(palette.border,palette.accent,.42):palette.border};
-    html.toggleAttribute('data-ks-game-font',isGamePage && gameVisuals && state.gameFontEnabled);
-    html.toggleAttribute('data-ks-game-theme',isGamePage && gameVisuals && state.gameThemeEnabled);
-    html.toggleAttribute('data-ks-lobby-tint',gameVisuals&&visualPrefs.themePreset!=='Amber');
+    // Keep the palette available to KS Settings and leave the render budget alone.
+    const nativeBase=isGamePage && gameVisuals && usesNativeCSSBase();
+    const baseChanged=html.hasAttribute('data-ks-native-base')!==nativeBase;
+    html.toggleAttribute('data-ks-native-base',nativeBase);
+    html.toggleAttribute('data-ks-game-font',isGamePage && gameVisuals && !nativeBase && state.gameFontEnabled);
+    html.toggleAttribute('data-ks-game-theme',isGamePage && gameVisuals && !nativeBase && state.gameThemeEnabled);
+    html.toggleAttribute('data-ks-lobby-tint',gameVisuals&&!nativeBase&&visualPrefs.themePreset!=='Amber');
+    if(baseChanged)window.dispatchEvent(new Event('ks-menu-base'));
     if(modeChanged||changedVisuals)window.dispatchEvent(new Event('ks-performance-mode'));
     if(html.hasAttribute('data-ks-settings-open')!==open){
       html.toggleAttribute('data-ks-settings-open',open);
@@ -4867,8 +6653,9 @@
     if (activeLogo && logo.getAttribute('src')!==activeLogo) logo.src = activeLogo;
     $('ks-frame-hud').hidden=low||!isGamePage||open||!state.frametimeHUD||!state.showHUD||state.minimalHUD;
     const fpsNode = $('ks-fps');
-    syncMatchFPS();
+    syncMatchFPS();syncHitSound();
     configureMarker();configureIndicator();
+    if(gameVisuals)equippedBadge();
     if(!gameVisuals||!matchVisible())killAnimation?.remove();
     fpsNode.style.left = state.fpsPosition === 'top-left' ? '18px' : 'auto';
     fpsNode.style.right = state.fpsPosition === 'top-left' ? 'auto' : '18px';
@@ -4895,10 +6682,10 @@
     let eyeStyle=document.getElementById('ks-client-eye-filter');
     if(!eyeStyle) {eyeStyle=document.createElement('style');eyeStyle.id='ks-client-eye-filter';(document.head||document.body).appendChild(eyeStyle);}
     const filters=isGamePage && gameVisuals && state.eyeEnabled ? `canvas#game{filter:${comfortFilterCSS()} !important;}` : '';
-    html.toggleAttribute('data-ks-still-menus',isGamePage && gameVisuals && (state.comfortStillMenus||state.gameThemeEnabled&&!state.uiAnimations));
+    html.toggleAttribute('data-ks-still-menus',isGamePage && gameVisuals && (state.comfortStillMenus||!nativeBase&&state.gameThemeEnabled&&!state.uiAnimations));
     const motion=isGamePage && gameVisuals && state.comfortStillMenus
       ? ':is(.interface,.servers,.friends,.inventory,.market) :is(button,.btn,.button,.item-card){animation:none!important;transition:none!important;scroll-behavior:auto!important}' : '';
-    const smoothing=isGamePage && !low && state.smoothGameEdges ? 'canvas#game{image-rendering:auto!important}' : '';
+    const smoothing=isGamePage && !low && (state.smoothGameEdges||state.temporalAA) ? 'canvas#game{image-rendering:auto!important}' : '';
     const comfortCSS=filters+motion+smoothing;
     if(eyeStyle.textContent!==comfortCSS)eyeStyle.textContent=comfortCSS;
     updateComfortPreview();
@@ -4906,7 +6693,119 @@
     updateResourcesInUI();
   }
 
-  let menuAudio = null;
+  // Media stays in the same local IndexedDB store as Resources and portable profiles.
+  let menuAudio=null,hitRoot=null,hitWatch=null,lastHit=-Infinity;
+  const clips=new Map();
+  function stopClip(key){
+    const sound=key==='menuSound'?menuAudio:clips.get(key);
+    if(sound){sound.pause();sound.removeAttribute('src');sound.load();}
+    if(key==='menuSound')menuAudio=null;
+    clips.delete(key);
+  }
+  function combatSound(key){
+    if(open||document.hidden||gameRuntime?.scene!=='match'||!state[key+'Enabled']||!assetURLs[key])return;
+    if(key==='hitSound'){
+      const now=performance.now();if(now-lastHit<45)return;lastHit=now;
+    }
+    let sound=clips.get(key);
+    if(!sound){sound=new Audio(assetURLs[key]);clips.set(key,sound);}
+    sound.volume=bound(state[key+'Volume'],0,100,40)/100;
+    sound.currentTime=0;
+    sound.play().catch(()=>{});
+  }
+  function syncHitSound(){
+    const next=state.hitSoundEnabled&&assetURLs.hitSound&&gameRuntime?.scene==='match'&&!document.hidden
+      ? document.querySelector('.hitmark-cont') : null;
+    if(hitRoot===next)return;
+    hitWatch?.disconnect();hitRoot=next;
+    if(!next)return;
+    hitWatch??=new MutationObserver(records=>{
+      for(const row of records)for(const el of row.addedNodes){
+        if(el.matches?.('.hitmark')||el.querySelector?.('.hitmark')){combatSound('hitSound');return;}
+      }
+    });
+    hitWatch.observe(next,{childList:true,subtree:true});
+  }
+  gameRuntime?.on('refresh',syncHitSound);
+  gameRuntime?.on('scene',syncHitSound);
+  document.addEventListener('visibilitychange',syncHitSound);
+  const kitGroups={shot:'Bullet',trail:'Bullet Trail',hole:'Bullet Holes',marker:'Hitmarker',kill:'Kill Animation',damage:'Damage numbers'};
+  const kitSizes={shot:['shotSize',35,100],trail:['trailWidth',25,100],hole:['holeSize',25,100],
+    damage:['damageSize',90,190],kill:['killVfxSize',32,140],marker:['markerVfxSize',24,96]};
+  function cleanKits(value){
+    const list=[];
+    for(const entry of Array.isArray(value)?value.slice(0,16):[]){
+      if(!entry||typeof entry.name!=='string'||!entry.name.trim()||!entry.patch)continue;
+      const patch={};
+      for(const g of Object.keys(kitGroups)){
+        const key=g+'Style',style=entry.patch[key];
+        if(style!=='Game'&&!isVfx(g,style))continue;
+        patch[key]=style;
+        const [size,min,max]=kitSizes[g];
+        if(style!=='Game'&&Number.isInteger(entry.patch[size]))patch[size]=bound(entry.patch[size],min,max,defaults[size]);
+        for(const k of vfx[g]?.[style]||[])if(isHexColor(entry.patch[k]))patch[k]=entry.patch[k];
+      }
+      if(Object.keys(patch).length)list.push({name:entry.name.trim().slice(0,40),patch});
+    }
+    return list;
+  }
+  function commitStudio(patch){
+    const old=state;
+    state={...state,...patch};
+    if(!save()){state=old;throw Error(L('Could not save settings. Try again.'));}
+    // Dedicated Save buttons commit just the corresponding item, not unrelated settings edits.
+    if(settingsSnapshot)Object.assign(settingsSnapshot.state,patch);
+    if(Object.hasOwn(patch,'themePreset')){themeEffectsOffer=null;updateThemeEffectsOffer();}
+    apply();
+  }
+  const creative=window.__KS_CREATE_STUDIO__?.({
+    get:()=>state,esc,L,assetURLs,assetMeta,commit:commitStudio,
+    graphics:()=>{try{return JSON.parse(localStorage.getItem(graphicsKey)||'{}')||{};}catch{return {};}},
+    async skinLibrary(source,change){
+      const key='studio-skins:'+(window.__KS_WEBGL_COSMETICS__?.exactKey?.(source)||source);
+      if(!change)return assetOp('readonly',key);
+      const db=await openAssetDB();
+      return new Promise((resolve,reject)=>{
+        const tx=db.transaction('assets','readwrite'),store=tx.objectStore('assets'),request=store.get(key);
+        let rows,reason;
+        tx.oncomplete=()=>{db.close();resolve(rows);};
+        tx.onabort=()=>{db.close();reject(reason||tx.error||Error(L('Local storage unavailable')));};
+        request.onsuccess=()=>{
+          rows=request.result||[];
+          if(change.add){
+            const name=change.add.name.toLowerCase();
+            const error=rows.some(s=>s.name.toLowerCase()===name)?
+              (state.language==='hu'?'Ez a név már foglalt.':'This name is already in use.'):
+              rows.length>=32?(state.language==='hu'?'Fegyverenként 32 skint menthetsz.':'Save up to 32 skins per weapon.'):'';
+            if(error){reason=Error(error);tx.abort();return;}
+            rows.push(change.add);
+          }else rows=rows.filter(s=>s.name!==change.remove);
+          if(rows.length)store.put(rows,key);else store.delete(key);
+        };
+      });
+    },
+    modelAsset:(key,value)=>assetOp(value===undefined?'readonly':'readwrite','studio-model:'+key,value),
+    chooseWeapon:source=>changeStudioTarget(source,false),
+    hasPendingSkin:()=>[...wkDraft.values()].some(d=>d.commit==='gl-apply'),
+    savedWeapon:(source,reset)=>{
+      if(reset&&source===window.__KS_WORKSHOP__.studioTarget()){
+        for(const [key,d] of wkDraft)if(d.commit==='gl-apply')wkDraft.delete(key);
+      }
+      workshopCurrent=workshopActivation();syncActivation(true);
+    },
+    saveSound:async(key,file)=>{
+      if(file)await saveAsset(key,file);else await deleteAsset(key);
+      setAssetURL(key,file);assetMeta[key]=file?.name||'';
+      commitStudio({[key+'Enabled']:!!file});
+    }
+  });
+  delete window.__KS_CREATE_STUDIO__;
+  $('ks-body').addEventListener('click',event=>{
+    const button=event.target.closest('[data-creative-open]');
+    if(!button||!creative)return;
+    creative.select(Number(button.dataset.creativeOpen));
+    navigateSettingsTab('Creative Studio');
+  });
   async function playMenuSound() {
     if (!assetURLs.menuSound) {
       resourceStatus = 'No menu sound uploaded. Choose an audio file first.';
@@ -4916,7 +6815,7 @@
     try {
       if (menuAudio) { menuAudio.pause(); menuAudio.currentTime=0; }
       const sound = new Audio(assetURLs.menuSound);
-      sound.volume = .28;
+      sound.volume = bound(state.menuSoundVolume,0,100,28)/100;
       menuAudio = sound;
       await sound.play();
       resourceStatus = 'Menu sound playback started successfully.';
@@ -4957,6 +6856,7 @@
   }
   function cancelSettings(keepEffects) {
     try {
+      flushEffectInput();
       if(keepEffects)restoreSettingsSnapshot(true);
       else restoreSettingsSnapshot();
     } catch(error) {
@@ -4973,15 +6873,20 @@
   $('ks-dimmer').addEventListener('cancel',e=>{e.preventDefault();cancelSettings(true);});
   function show(toggle) {
     const next=typeof toggle==='boolean'?toggle:!open;
-    if(next && !open)settingsSnapshot={state:JSON.parse(JSON.stringify(state)),browser:{...browserPrefs}};
+    if(next && !open)settingsSnapshot={state:JSON.parse(JSON.stringify(state)),browser:{...browserPrefs},workshop:workshopCurrent,driver:driverPending};
     const opening=next&&!open,closing=!next&&open;
     if(opening){
       window.__KS_KIRKA_STATS__?.close?.();
       priorFocus=document.activeElement;styleMessage='';
     }
+    if(!next){runNumber++;flushEffectInput();}
     open=next;
     const dimmer=$('ks-dimmer');
     if(closing){
+      creative?.reset();
+      stopPreviewWorker();clearTimeout(materialPreviewTimer);
+      wkDraft.clear();weaponDrafts.clear();studioDetails.clear();clearSkinPreview();
+      window.__KS_WORKSHOP__?.chooseTarget?.('');
       recording=null;
       closeCustomSelect();
       effectsApplyPending=false;themeEffectsOffer=null;updateThemeEffectsOffer();$('ks-reset-dialog').close();
@@ -4993,7 +6898,7 @@
     if(open && !dimmer.open)dimmer.showModal();
     if(opening||closing)window.dispatchEvent(new CustomEvent('ks-settings-visible',{detail:next}));
     try {
-      if(!open){window.__KS_WORKSHOP__?.stopPreview?.();window.__KS_WORKSHOP__?.syncWork?.(null);}
+      if(!open){creative?.unmount();window.__KS_WORKSHOP__?.stopPreview?.();window.__KS_WORKSHOP__?.syncWork?.(null);}
       releaseSettingsPointer();
       if(open) {
         try {renderTab();}
@@ -5024,79 +6929,276 @@
     }
   }
 
-  function setQualityBrowser(uncapFps){
+  function setQualityBrowser(uncapFps,gpu=browserPrefs.gpu,adapter=browserPrefs.adapter){
     if(!browserPrefsLoaded){advancedQualityBrowser=uncapFps;return;}
-    if(browserPrefs.uncapFps!==uncapFps){
-      browserPrefs={...browserPrefs,uncapFps};
+    if(browserPrefs.uncapFps!==uncapFps||browserPrefs.gpu!==gpu||browserPrefs.adapter!==adapter){
+      browserPrefs={...browserPrefs,uncapFps,gpu,adapter};
       browserPendingRestart=browserActive.uncapFps!==uncapFps;
       notify('browser-save',{browser:browserPrefs});
     }
   }
+  // Build a draft shared by the first-run wizard and the regular preset
+  // picker. Navigating the wizard must never write settings or send IPC.
+  // Saving and restoring a custom profile must span both classic and VFX
+  // palettes even if the user picks a different theme between those actions.
+  const graphicsFields=new Set([...qualityKeys,...Object.keys(themeCombatSettings('Amber',amberPalette)),...Object.keys(vfxDefaults)]);
+  function graphicsDraft(name){
+    const prefs={...state};
+    let uncap=browserPrefs.uncapFps;
+    if(name!==state.qualityProfile){
+      const effects=themeCombatSettings(state.themePreset,resolvedPalette());
+      const fields=graphicsFields;
+      if(name==='Custom'){
+        for(const field of fields){
+          const value=checkImportValue(field,state.customGraphics?.[field]);
+          if(value!==undefined)prefs[field]=value;
+        }
+        if(typeof state.customGraphics?.uncapFps==='boolean')uncap=state.customGraphics.uncapFps;
+      }else{
+        if(state.qualityProfile==='Custom')prefs.customGraphics={
+          ...Object.fromEntries([...fields].map(field=>[field,state[field]])),uncapFps:uncap
+        };
+        const ultra=name==='Ultra High';
+        Object.assign(prefs,qualityPacing,ultra?graphicsProfiles.High.settings:null,
+          graphicsProfiles[name].settings,ultra||name==='High'?effects:null);
+        uncap=name==='Performance';
+      }
+      prefs.qualityProfile=name;
+    }
+    return {prefs,uncap};
+  }
   function applyGraphicsProfile(name){
     if(!Object.hasOwn(graphicsProfiles,name)||state.qualityProfile===name)return;
-    const themeEffects=themeCombatSettings(state.themePreset,resolvedPalette());
-    const highEffects=name==='High'?themeEffects:null;
-    const fields=new Set([...qualityKeys,...Object.keys(themeEffects)]);
-    if(name==='Custom'){
-      for(const field of fields){
-        const value=checkImportValue(field,state.customGraphics?.[field]);
-        if(value!==undefined)state[field]=value;
-      }
-      if(typeof state.customGraphics?.uncapFps==='boolean')setQualityBrowser(state.customGraphics.uncapFps);
-    }else{
-      if(state.qualityProfile==='Custom')state.customGraphics={
-        ...Object.fromEntries([...fields].map(field=>[field,state[field]])),uncapFps:browserPrefs.uncapFps
-      };
-      Object.assign(state,qualityPacing,graphicsProfiles[name].settings,highEffects);
-      setQualityBrowser(name==='Performance');
-    }
-    state.qualityProfile=name;
+    const draft=graphicsDraft(name);
+    Object.assign(state,draft.prefs);
+    setQualityBrowser(draft.uncap);
     save();applySelectedResolution();applyGameTarget();apply();renderTab();
   }
+  const firstDialog=$('ks-first-graphics'),firstForm=$('ks-first-form');
+  const firstLanguage=$('ks-first-language');
+  let fpsAdviceTimer;
+  function hideFPSAdvice(){
+    clearTimeout(fpsAdviceTimer);
+    $('ks-fps-advice')?.remove();
+  }
+  function showFPSAdvice(){
+    hideFPSAdvice();
+    const first=firstDialog.open, host=first?firstDialog:$('ks-dimmer');
+    if(!host.open)return;
+    const t=first?firstText:L;
+    const box=document.createElement('aside');
+    box.id='ks-fps-advice';
+    box.setAttribute('role','dialog');
+    box.setAttribute('aria-labelledby','ks-advice-title');
+    box.innerHTML=`<div role="status"><strong id="ks-advice-title">${esc(t('Unlimited FPS'))}</strong><p>${esc(t('If your FPS fluctuates a lot, try a limit just below your usual frame rate. A small reduction is often enough.'))}</p></div><button type="button" aria-label="${esc(t('Close'))}">×</button>`;
+    box.querySelector('button').onclick=hideFPSAdvice;
+    host.appendChild(box);
+    fpsAdviceTimer=setTimeout(hideFPSAdvice,14000);
+  }
+  for(const dialog of [firstDialog,$('ks-dimmer')]){
+    dialog.addEventListener('close',()=>{if(dialog.contains($('ks-fps-advice')))hideFPSAdvice();});
+    dialog.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&dialog.contains($('ks-fps-advice'))){
+        e.stopImmediatePropagation();e.preventDefault();hideFPSAdvice();
+      }
+    },true);
+  }
+  const syncNativeLanguage=()=>notify('appearance-language',{language:state.language});
+  window.addEventListener('ks-language-changed',syncNativeLanguage);
+  syncNativeLanguage();
+  const firstText=key=>translate(key,firstLanguage.value);
+  const firstLabel=key=>esc(firstText(key));
+  const firstToggles={
+    customVisualsEnabled:'Custom visuals',limitSettingsFPS:'Reduce rendering in Settings',
+    protectUnlockedMenus:'Protect menus with Unlimited active',limitLobbyFPS:'Limit lobby rendering',
+    limitUnfocusedFPS:'Limit unfocused rendering'
+  };
+  const firstLimits={lobbyCap:'Lobby FPS limit',settingsCap:'Settings FPS limit',backgroundCap:'Background FPS limit'};
+  let firstProfile='';
   function offerGraphicsProfile(){
     if(!canOfferProfile)return;
     if(!profileRequested){
       try { localStorage.setItem(offerKey,'pending'); } catch {return;}
       profileRequested=true;
     }
-    const dialog=$('ks-first-graphics');
-    if(dialog.open || open || !browserPrefsLoaded || document.pointerLockElement ||
+    if(firstDialog.open || open || !browserPrefsLoaded || document.pointerLockElement ||
       /^\/games(?:\/|$)/.test(location.pathname) || window.__KS_GAME_RUNTIME__?.scene==='match')return;
+    firstLanguage.replaceChildren(...Object.entries(languageNames).map(([code,label])=>new Option(label,code)));
+    firstLanguage.value=Object.hasOwn(languageNames,state.language)?state.language:'en';
+    firstPresets();
+    firstDialog.showModal();
+  }
+  function translateFirstHeader(){
+    firstDialog.lang=firstLanguage.value;
+    $('ks-first-language-row').firstElementChild.textContent=firstText('Display language');
+    $('ks-first-skip').textContent=firstText('Skip');
+  }
+  function firstPresets(){
+    translateFirstHeader();
+    $('ks-first-options').hidden=$('ks-first-language-row').hidden=false;
+    firstForm.hidden=true;
+    $('ks-first-error').textContent='';
     const audience={
       Performance:'For older PCs and players who prioritize FPS',
       Balanced:'For everyday play on mid-range PCs',
       High:'For powerful GPUs and detailed visuals',
+      'Ultra High':'For maximum image quality',
       Custom:'For players who prefer manual settings'
     };
     const details={
       Performance:'720p, uncapped match FPS, minimal effects and reduced menu rendering.',
       Custom:'Keep the current settings and adjust each option yourself.'
     };
-    $('ks-first-title').textContent=L('Choose a graphics preset');
-    $('ks-first-skip').textContent=L('Skip');
+    $('ks-first-title').textContent=firstText('Choose a graphics preset');
     $('ks-first-options').innerHTML=Object.entries(graphicsProfiles).map(([name,profile])=>
-      `<button type="button" data-first-profile="${name}"><strong>${esc(L(name))}</strong><b>${esc(L(audience[name]))}</b><span>${esc(L(details[name]||profile.description))}</span></button>`).join('');
-    dialog.showModal();
+      `<button type="button" data-first-profile="${name}"><strong>${firstLabel(name)}</strong><b>${firstLabel(audience[name])}</b><span>${firstLabel(details[name]||profile.description)}</span></button>`).join('');
+    firstDialog.scrollTop=0;
   }
-  function finishGraphicsOffer(name){
-    if(name){
-      applyGraphicsProfile(name);
-      if(!save()){
-        $('ks-first-error').textContent=L('Could not save settings. Try again.');
-        return;
+  function firstOptions(name){
+    if(!Object.hasOwn(graphicsProfiles,name))return;
+    const {prefs,uncap}=graphicsDraft(name);
+    const texture=window.__KS_NO_TEXTURE__;
+    const check=(key,label,value)=>`<label>${firstLabel(label)}<input name="${key}" type="checkbox" ${value?'checked':''}></label>`;
+    const toggle=key=>check(key,firstToggles[key],prefs[key]);
+    const options=capOptions.map(({value,label})=>`<option value="${value}">${label}</option>`).join('');
+    const cap=key=>`<label>${firstLabel(firstLimits[key])}<select name="${key}">${options}</select></label>`;
+    translateFirstHeader();
+    $('ks-first-options').hidden=true;
+    $('ks-first-title').textContent=firstText('Finish setup')+' · '+firstText(name);
+    firstForm.hidden=false;
+    if(firstProfile!==name || firstForm.lang!==firstLanguage.value){
+      // Keep manually chosen GPU settings when trying another preset.
+      const fields=[...firstForm.elements].filter(field=>field.name);
+      const draft=Object.fromEntries(fields.filter(field=>firstProfile===name||gpuControls.some(control=>control.key===field.name))
+        .map(field=>[field.name,field.type==='checkbox'?field.checked:field.value]));
+      firstProfile=name;
+      firstForm.lang=firstLanguage.value;
+      firstForm.innerHTML=`<section><h3>${firstLabel('Match')}</h3>
+        ${toggle('customVisualsEnabled')}
+        ${check('noTexture','No Texture',texture?.enabled())}
+        <small id="ks-first-texture-note">${firstLabel('Enable custom visuals to change No Texture.')}</small>
+        <label>${firstLabel('FPS Limiter')}<select name="fpsLimit">
+          <option value="0">${firstLabel('Native / normal sync')}</option>
+          <option value="monitor">${firstLabel('Monitor Refresh Rate')}</option>
+          <option value="unlimited">${firstLabel('Unlimited FPS')}</option>
+          ${options}<option value="custom">${firstLabel('Custom FPS')}</option>
+        </select></label>
+        <label>${firstLabel('Custom FPS')}<input name="customCap" type="number" min="1" max="2000" step="1" required value="${Number(prefs.fpsLimit)||144}"></label>
+        <button id="ks-first-unlock" type="button">${firstLabel('Activate Unlimited FPS')} · ${firstLabel('Enable experimental unlock')}</button>
+      </section>
+      <section><h3>${firstLabel('Menus and background')}</h3>
+        ${toggle('limitSettingsFPS')}${toggle('protectUnlockedMenus')}${toggle('limitLobbyFPS')}${toggle('limitUnfocusedFPS')}
+        ${cap('lobbyCap')}${cap('settingsCap')}${cap('backgroundCap')}
+      </section>
+      <section class="ks-first-gpu">
+        <h3>${firstLabel(gpuHeading)}</h3>
+        ${gpuControls.filter(({key})=>!previewOS||key!=='adapter').map(({key,label,description,options})=>
+          `<label><span>${firstLabel(label)}</span><select name="${key}" aria-describedby="ks-first-${key}-note">${options(firstText).map(({value,label,disabled})=>
+            `<option value="${esc(value)}"${disabled?' disabled':''}>${esc(label)}</option>`).join('')}</select></label>
+          <p class="ks-first-note" id="ks-first-${key}-note">${firstLabel(description)}</p>`).join('')}
+      </section>
+      <div class="ks-first-actions">
+        <button type="button" id="ks-first-back">${firstLabel('Back')}</button>
+        <button type="submit" class="ks-first-primary" id="ks-first-apply">${firstLabel('Apply')}</button>
+      </div>`;
+      for(const key of Object.keys(firstLimits))firstForm.elements[key].value=prefs[key];
+      firstForm.elements.fpsLimit.value=prefs.fpsMode!=='fixed'?prefs.fpsMode:
+        prefs.fpsLimit===0&&uncap?'unlimited':prefs.fpsLimit;
+      for(const {key} of gpuControls)if(firstForm.elements[key])firstForm.elements[key].value=browserPrefs[key];
+      for(const [key,value] of Object.entries(draft)){
+        const field=firstForm.elements[key];
+        if(!field)continue;
+        if(field.type==='checkbox')field.checked=value;
+        else field.value=value;
       }
+      $('ks-first-unlock').onclick=()=>{
+        firstForm.elements.fpsLimit.value='unlimited';showFPSAdvice();
+        syncFirstOptions();
+      };
+      $('ks-first-back').onclick=()=>{
+        firstPresets();
+        $('ks-first-options').querySelector('[data-first-profile="'+name+'"]').focus({preventScroll:true});
+      };
     }
+    syncFirstOptions();
+    firstForm.elements.customVisualsEnabled.focus({preventScroll:true});
+    firstDialog.scrollTop=0;
+  }
+  function syncFirstOptions(){
+    const fields=firstForm.elements;
+    fields.customCap.disabled=fields.customCap.parentElement.hidden=fields.fpsLimit.value!=='custom';
+    fields.noTexture.disabled=!fields.customVisualsEnabled.checked||!window.__KS_NO_TEXTURE__?.writable();
+    $('ks-first-texture-note').hidden=fields.customVisualsEnabled.checked;
+    $('ks-first-unlock').setAttribute('aria-pressed',String(fields.fpsLimit.value==='unlimited'));
+  }
+  function finishGraphicsOffer(){
     canOfferProfile=profileRequested=false;
     try{localStorage.setItem(offerKey,'done');}catch{}
-    $('ks-first-graphics').close();
-    if(name && name!=='Custom' && (browserPendingRestart || graphicsReloadNeeded()))requestBrowserRestart();
+    firstDialog.close();
   }
+  function commitFirstSettings(event){
+    event.preventDefault();
+    if(firstForm.hidden||!firstProfile||!canOfferProfile)return;
+    const fields=firstForm.elements, rate=fields.fpsLimit.value;
+    const draft=graphicsDraft(firstProfile);
+    const prefs={...draft.prefs,language:firstLanguage.value,
+      fpsMode:['monitor','custom'].includes(rate)?rate:'fixed',
+      fpsLimit:rate==='custom'?fields.customCap.valueAsNumber:Number(rate)||0};
+    const unlock=rate==='unlimited';
+    for(const key of Object.keys(firstToggles))prefs[key]=fields[key].checked;
+    for(const key of Object.keys(firstLimits))prefs[key]=Number(fields[key].value);
+    // Performance has hard menu ceilings. An explicit override must win.
+    if(unlock!==draft.uncap||[...qualityKeys].some(k=>prefs[k]!==draft.prefs[k]))prefs.qualityProfile='Custom';
+    const texture=window.__KS_NO_TEXTURE__,previous=state;
+    let rollback;
+    try{
+      if(texture&&prefs.customVisualsEnabled&&fields.noTexture.checked!==texture.enabled()){
+        rollback=texture.stage(fields.noTexture.checked);
+        if(!rollback)throw Error('texture');
+      }
+      state=prefs;
+      if(!save())throw Error('settings');
+    }catch{
+      state=previous;
+      try{rollback?.();}catch{}
+      $('ks-first-error').textContent=firstText('Could not save settings. Try again.');
+      return;
+    }
+    setQualityBrowser(unlock,fields.gpu?.value||browserPrefs.gpu,fields.adapter?.value||browserPrefs.adapter);
+    applySelectedResolution();applyGameTarget();apply();syncFixedMode();
+    window.dispatchEvent(new Event('ks-language-changed'));
+    if(!pendingActivation().size){finishGraphicsOffer();return;}
+    canOfferProfile=profileRequested=false;
+    try{localStorage.setItem(offerKey,'done');}catch{}
+    hideFPSAdvice();
+    firstForm.hidden=$('ks-first-skip').hidden=$('ks-first-language-row').hidden=true;
+    $('ks-first-error').textContent='';
+    $('ks-first-title').textContent=L('Settings saved');
+    const prompt=$('ks-first-restart');
+    prompt.hidden=false;
+    prompt.innerHTML=`<p>${firstLabel('Restart to activate all settings.')}</p>
+      <div class="ks-first-actions"><button type="button" id="ks-first-later">${firstLabel('Later')}</button>
+        <button type="button" class="ks-first-primary" id="ks-first-now">${firstLabel('Restart KS Client now')}</button></div>`;
+    $('ks-first-later').onclick=finishGraphicsOffer;
+    $('ks-first-now').onclick=()=>{finishGraphicsOffer();notify('browser-restart');};
+    $('ks-first-later').focus();
+  }
+  firstLanguage.addEventListener('change',()=>{
+    if(firstForm.hidden)firstPresets();
+    else firstOptions(firstProfile);
+    firstLanguage.focus({preventScroll:true});
+  });
+  firstForm.addEventListener('change',event=>{
+    syncFirstOptions();
+    if(event.target.name==='fpsLimit')event.target.value==='unlimited'?showFPSAdvice():hideFPSAdvice();
+  });
+  firstForm.addEventListener('submit',commitFirstSettings);
   $('ks-first-options').addEventListener('click',event=>{
     const button=event.target.closest('[data-first-profile]');
-    if(button)finishGraphicsOffer(button.dataset.firstProfile);
+    if(button)firstOptions(button.dataset.firstProfile);
   });
-  $('ks-first-skip').addEventListener('click',()=>finishGraphicsOffer());
-  $('ks-first-graphics').addEventListener('cancel',e=>{e.preventDefault();finishGraphicsOffer();});
+  $('ks-first-skip').addEventListener('click',finishGraphicsOffer);
+  firstDialog.addEventListener('cancel',e=>{e.preventDefault();finishGraphicsOffer();});
   function markCustomGraphics(){
     if(state.qualityProfile==='Custom')return;
     state.qualityProfile='Custom';
@@ -5114,7 +7216,20 @@
     if(k==='qualityProfile'){applyGraphicsProfile(value);return;}
     if(['settingsCap','lobbyCap','backgroundCap'].includes(k)&&!menuCaps.includes(value))return;
     if(k==='gpuPreference'&&!['default','high-performance','low-power'].includes(value))return;
-    if(k==='textureFiltering'&&![0,2,4,8].includes(value))return;
+    if(k==='textureFiltering'&&![0,2,4,8,16].includes(value))return;
+    if(k==='mipmapLODBias'&&!mapBiasValues.includes(value))return;
+    if(k==='msaaSamples'&&!sampleLevels.includes(value))return;
+    if(k==='supersampling'&&!ssLevels.includes(value))return;
+    if(k==='fsrMode'&&!fsrLevels.includes(value))return;
+    if(k==='fsrMode'&&value)state.supersampling=100;
+    if(k==='supersampling'&&value>100)state.fsrMode=0;
+    if(k==='fsrSharpness'||k==='taaSharpness'||k==='casStrength'){
+      if(state[k]!==value)markCustomGraphics();
+      state[k]=Math.round(bound(value,0,100,defaults[k]));
+      window.__KS_RENDER_OBSERVER__?.setFSRSharpness?.(state.fsrSharpness);
+      window.__KS_RENDER_OBSERVER__?.setQuality?.(state.qualityProfile,state.smoothGameEdges,state.textureFiltering,state.taaSharpness,state.mipmapLODBias,state.casStrength,state.casEnabled);
+      save();return;
+    }
     if (k === 'smoothPreset') { applySmoothPreset(String(value));return; }
     if (k === 'eyePreset') { applyEyePreset(String(value));return; }
     if (['menuSelector','uiImageSelector','minimalSelectors'].includes(k)) value = String(value).slice(0,120);
@@ -5172,10 +7287,14 @@
     if(k==='language' && !Object.hasOwn(languageNames,value))return;
     if(state[k]!==value&&qualityKeys.has(k))markCustomGraphics();
     state[k] = value;
+    if(effectFields['Player colors'].includes(k)){save();updatePlayerPreview();return;}
     if(effectFields['Bullet Holes'].includes(k)||effectFields.Bullet.includes(k)||effectFields['Bullet Trail'].includes(k)||effectFields['Damage numbers'].includes(k)){
       save();
       const status=$('ks-body').querySelector('.ks-note[role="status"]');
-      if(status && nativeEffects[selectedTab])status.outerHTML=nativeEffectStatus(selectedTab);
+      if(status && nativeEffects[selectedTab]){
+        const next=nativeEffectStatus(selectedTab);
+        if(next!==status.outerHTML)status.outerHTML=next;
+      }
       if(['Bullet','Bullet Trail','Bullet Holes'].includes(selectedTab))updateMaterialPreview();
       if(selectedTab==='Damage numbers')updateDamagePreview();
       return;
@@ -5196,14 +7315,14 @@
     const preview = $('ks-preview-svg');
     if (preview) drawCrosshair(preview);
     if (k === 'previewBackground') updatePreviewBackground();
-    if (k === 'gameResolution') applySelectedResolution();
+    if (k === 'gameResolution'||k==='supersampling'||k==='fsrMode') applySelectedResolution();
     if (k === 'menuResolution') notify('menu-resolution', { preset: state.menuResolution });
     if (k === 'showGraph') paintGraphs();
     if (k==='collectMatchTiming'&&!value)lastMatchIntervals=[];
     if (k === 'breakReminderMinutes')visiblePlayMinutes=0;
     if (['fpsSource','themePreset','fontFamily','language','centerDot','centerDotOutline','outlineEnabled','shadowEnabled','shape','fpsLimit'].includes(k)) renderTab();
     if(k==='themePreset'||Object.hasOwn(colorSettings,k))updateThemeEffectsOffer();
-    if(['customVisualsEnabled','textureFiltering','smoothGameEdges'].includes(k))renderTab();
+    if(['customVisualsEnabled','textureFiltering','smoothGameEdges','temporalAA','casEnabled','msaaSamples','supersampling','fsrMode','gameResolution','mipmapLODBias'].includes(k))renderTab();
   }
 
 
@@ -5211,11 +7330,14 @@
   const workshopKey='ksclient.workshop.v1';
   const graphicsKey='ksclient.webgl.v114';
   const advancedKey='ksclient.advanced.v114';
+  const workshopLoaded=workshopActivation();
+  let workshopCurrent=workshopLoaded;
   const assetTypes={
     menuBackground:['image/png','image/jpeg','image/webp'],uiImage:['image/png','image/jpeg','image/webp'],
+    hitSound:['audio/mpeg','audio/wav','audio/ogg','audio/mp4'],killSound:['audio/mpeg','audio/wav','audio/ogg','audio/mp4'],
     menuSound:['audio/mpeg','audio/wav','audio/ogg','audio/mp4'],localFont:['font/woff','font/woff2']
   };
-  const assetLimit=k=>k==='menuSound'?3000000:k==='localFont'?1500000:5000000;
+  const assetLimit=k=>k.endsWith('Sound')?3000000:k==='localFont'?1500000:5000000;
   async function exportProfile(){
     const workshop=window.__KS_WORKSHOP__;
     if(!workshop)throw Error('Open the Workshop on Kirka before exporting.');
@@ -5241,7 +7363,7 @@
     document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
   async function importProfile(file){
-    if(!file || file.size>22000000)throw Error('Profile exceeds the 22 MB limit.');
+    if(!file || file.size>38000000)throw Error('Profile exceeds the 38 MB limit.');
     const doc=JSON.parse(await file.text());
     const object=x=>x && typeof x==='object' && !Array.isArray(x);
     if(doc?.format!=='ksclient-profile'||doc.schemaVersion!==1||
@@ -5260,7 +7382,7 @@
     });
     const media={};
     for(const key of assetKeys){
-      if(doc.media[key]===null){media[key]=null;continue;}
+      if(doc.media[key]===null||(['hitSound','killSound'].includes(key)&&doc.media[key]===undefined)){media[key]=null;continue;}
       const item=doc.media[key];
       if(!object(item)||!assetTypes[key].includes(item.type)||typeof item.data!=='string'||
          !item.data.length || item.data.length>4*Math.ceil(assetLimit(key)/3))throw Error('Invalid media: '+key);
@@ -5268,20 +7390,24 @@
       if(!raw.length||raw.length>assetLimit(key))throw Error('Invalid media size: '+key);
       media[key]=new File([Uint8Array.from(raw,c=>c.charCodeAt(0))],String(item.name||key).slice(0,180),{type:item.type});
     }
-    const g=doc.graphics,graphics={enabled:false};
+    const animation=v=>({motion:['pulse','cycle','sweep'].includes(v.motion)?v.motion:'off',speed:bound(v.speed,25,200,100)});
+    const g=doc.graphics,graphics={enabled:false,...animation(doc.graphics)};
     for(const key of ['assetURL','skinURL','matrixSignature'])graphics[key]=String(g[key]||'').slice(0,500);
     for(const key of ['hue','saturation','brightness','scale','offsetX','offsetY','offsetZ']){
       if(Number.isFinite(g[key]))graphics[key]=g[key];
     }
-    const skinValue=v=>typeof v==='string' && ((v.length<=180000&&/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(v))||(/^https:\/\//.test(v)&&v.length<500))?v:'';
-    graphics.skinURL=skinValue(g.skinURL);
-    graphics.slots=Array.isArray(g.slots)?g.slots.slice(0,8).filter(x=>x&&typeof x.assetURL==='string'&&skinValue(x.skinURL)).map(x=>({
-      name:String(x.name||'').slice(0,48),assetURL:x.assetURL.slice(0,450),skinURL:skinValue(x.skinURL),
+    const skinValue=v=>typeof v==='string' && ((v.length<=480000&&/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(v))||(/^https:\/\//.test(v)&&v.length<500))?v:'';
+    graphics.skinURL=skinValue(g.skinURL);graphics.inkURL=skinValue(g.inkURL);graphics.paintOnly=g.paintOnly===true;
+    graphics.original=g.original===true;
+    graphics.lastTarget=String(g.lastTarget||'').slice(0,450);
+    graphics.slots=Array.isArray(g.slots)?g.slots.slice(0,32).filter(x=>x&&typeof x.assetURL==='string'&&(skinValue(x.skinURL)||x.original===true)).map(x=>({
+      ...animation(x),original:x.original===true,icon:String(x.icon||'').slice(0,450),
+      name:String(x.name||'').slice(0,48),assetURL:x.assetURL.slice(0,450),skinURL:skinValue(x.skinURL),inkURL:skinValue(x.inkURL),paintOnly:x.paintOnly===true,
       hue:Number(x.hue)||0,saturation:Number(x.saturation)||100,brightness:Number(x.brightness)||100})):[];
     graphics.discover=false;
     graphics.weaponPoses=(Array.isArray(g.weaponPoses)?g.weaponPoses:[]).slice(0,32)
       .filter(p=>p&&typeof p.name==='string'&&p.name.trim()&&(p.auto===true&&/^https:\/\/(?:www\.)?kirka\.io\/assets\/(?:img|media|textures|skins|ui)\/[^?#]+$/i.test(p.source)||typeof p.signature==='string'&&/^[-\d., ]{1,90}$/.test(p.signature)))
-      .map(p=>({...wk.normalizeWorkshop({poses:[p]}).poses[0],signature:p.auto?'':p.signature,auto:p.auto===true,source:String(p.source||'').slice(0,450)}));
+      .map(p=>({...wk.normalizeWorkshop({poses:[p]}).poses[0],signature:p.auto?'':p.signature,auto:p.auto===true,source:String(p.source||'').slice(0,450),icon:String(p.icon||'').slice(0,450)}));
     const workshop=wk.normalizeWorkshop(doc.workshop);
     workshop.swapEnabled=wk.getConfig().swapEnabled;
     if(!confirm(L('Replace KS settings, Workshop entries and local media with this profile? Imported scripts require manual launch.')))return;
@@ -5303,7 +7429,7 @@
       throw error;
     }finally{db.close();}
     normalizeGraphicsProfile(restored);
-    state=restored;wk.reloadProfile();
+    creative?.reset();state=restored;wk.reloadProfile();workshopCurrent=workshopActivation();
     for(const key of assetKeys){setAssetURL(key,media[key]);assetMeta[key]=media[key]?.name||'';}
     window.dispatchEvent(new Event('ks-webgl-settings'));
     applyGameTarget();
@@ -5317,7 +7443,7 @@
     const doc = {format:backupFormat,schemaVersion:1,client:'KS Client '+CLIENT_LABEL,exportedAt:new Date().toISOString(),settings:safe};
     const blob = new Blob([JSON.stringify(doc,null,2)],{type:'application/json'});
     const objectURL = URL.createObjectURL(blob);
-    const link=document.createElement('a');link.href=objectURL;link.download='KS-Client-Beta-'+CLIENT_VERSION+'-settings.json';
+    const link=document.createElement('a');link.href=objectURL;link.download='KS-Client-'+CLIENT_VERSION+'-settings.json';
     document.body.appendChild(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(objectURL),30000);
     sharingStatus='Settings JSON exported. No account token or local image/audio/font was included.';
@@ -5327,12 +7453,14 @@
     const def=defaults[key];
     if(key==='customGraphics'){
       if(!value||typeof value!=='object'||Array.isArray(value))return undefined;
-      const fields=[...qualityKeys,...Object.keys(themeCombatSettings(state.themePreset,resolvedPalette()))];
+      const fields=[...graphicsFields];
       const safe=Object.fromEntries(fields.map(field=>[field,checkImportValue(field,value[field])]).filter(([,v])=>v!==undefined));
       if(typeof value.uncapFps==='boolean')safe.uncapFps=value.uncapFps;
       return safe;
     }
     if(key==='shortcuts')return value===undefined?undefined:cleanKeys(value);
+    if(key==='effectKits')return value===undefined?undefined:cleanKits(value);
+    if(['menuSoundVolume','hitSoundVolume','killSoundVolume'].includes(key))return Number.isFinite(value)?bound(value,0,100,def):undefined;
     if(key==='communityThemes')return Array.isArray(value)?value.slice(0,24).map(parseTheme).filter(Boolean):undefined;
     if(key==='customCrosshairPresets') {
       if(!Array.isArray(value)||value.length>12)return undefined;
@@ -5340,6 +7468,7 @@
         .map(p=>({name:p.name,settings:Object.fromEntries(crosshairFields.filter(k=>checkImportValue(k,p.settings[k])!==undefined).map(k=>[k,p.settings[k]]))}));
     }
     if(typeof value!==typeof def)return undefined;
+    if(Object.hasOwn(vfxDefaults,key)&&!isHexColor(value))return undefined;
     if(typeof def==='number' && (!Number.isFinite(value)||Math.abs(value)>20000))return undefined;
     if(typeof def==='string' && value.length>(key==='customCSS'?CSS_LIMIT:12000))return undefined;
     if(Object.hasOwn(colorSettings,key) && !isHexColor(value) && !(value===''&&Object.hasOwn(extraColors,key)))return undefined;
@@ -5349,12 +7478,17 @@
     if(key==='uiScale')return Math.round(bound(value,60,160,100));
     if(key==='fpsLimit' && (!Number.isInteger(value)||value<0||value>2000))return undefined;
     if(key==='gameResolution' && !['native','adaptive','720','1080','1440','2160'].includes(value))return undefined;
+    if(key==='mipmapLODBias'&&!mapBiasValues.includes(value))return undefined;
+    if(key==='msaaSamples'&&!sampleLevels.includes(value))return undefined;
+    if(key==='supersampling'&&!ssLevels.includes(value))return undefined;
+    if(key==='fsrMode'&&!fsrLevels.includes(value))return undefined;
+    if((key==='fsrSharpness'||key==='taaSharpness'||key==='casStrength') && (!Number.isInteger(value)||value<0||value>100))return undefined;
     if(key==='menuResolution' && !['native','720','1080','1440','2160'].includes(value))return undefined;
     if(key==='themePreset' && !Object.hasOwn(themeColors,value))return undefined;
     if(key==='lookInputMode'&&value==='raw4k')return 'raw';
     if(key==='lookInputMode'&&!['game','raw','standard'].includes(value))return undefined;
     if(key==='qualityProfile'&&!Object.hasOwn(graphicsProfiles,value))return 'Custom';
-    if(key==='textureFiltering'&&![0,2,4,8].includes(value))return undefined;
+    if(key==='textureFiltering'&&![0,2,4,8,16].includes(value))return undefined;
     if(key==='fpsMode'&&!['fixed','custom','monitor'].includes(value))return undefined;
     if(key==='gpuPreference'&&!['default','low-power','high-performance'].includes(value))return undefined;
     if(['lobbyCap','settingsCap','backgroundCap'].includes(key)&&!menuCaps.includes(value))return undefined;
@@ -5367,6 +7501,8 @@
     const data=JSON.parse(await file.text());
     if(!data||data.format!==backupFormat||data.schemaVersion!==1||!data.settings||typeof data.settings!=='object'||Array.isArray(data.settings))throw Error(L('Unsupported KS Client settings format.'));
     if(!confirm(L('Import this settings backup? Personal CSS will remain disabled for safety. Local assets will not be changed.')))return;
+    splitResolution(data.settings);
+    splitResolution(data.settings.customGraphics);
     const safe={};
     for(const key of Object.keys(defaults)){
       if(!Object.prototype.hasOwnProperty.call(data.settings,key))continue;
@@ -5374,7 +7510,7 @@
       if(checked!==undefined)safe[key]=checked;
     }
     projectiles?.migrateBullet(safe);
-    state={...state,...safe,customCSSEnabled:false};
+    creative?.reset();state={...state,...safe,customCSSEnabled:false};
     normalizeGraphicsProfile(state);
     save(); apply();
     applyGameTarget();
@@ -5409,6 +7545,8 @@
     }
   });
   $('ks-body').addEventListener('click',event=>{
+    const jump=event.target.closest('[data-quick-jump]');
+    if(jump){if(selectedTab!=='Quick Settings')navigateSettingsTab('Quick Settings');$('ks-quick-'+jump.dataset.quickJump)?.scrollIntoView({block:'start'});return;}
     const reticle=event.target.closest('[data-reticle-field]');
     if(reticle){
       const {reticleField:key,reticleValue:value}=reticle.dataset;
@@ -5427,11 +7565,32 @@
     const tile=event.target.closest('[data-effect-choice]');
     if(tile){
       const {effectKey:key,effectChoice:choice}=tile.dataset;
-      if(key==='indicatorStyle' && indicatorStyles.includes(choice)){setSetting(key,choice);renderTab();updateIndicatorPreview(true);}
-      if(key==='damageStyle' && digitStyles.includes(choice)){setSetting(key,choice);renderTab();}
-      if((key==='shotStyle' && shotLookNames.includes(choice)) || (key==='trailStyle' && trailLookNames.includes(choice))){setSetting(key,choice);renderTab();}
-      if(key==='holeStyle' && holeLookNames.includes(choice)){setSetting(key,choice);renderTab();}
-      if(key==='killStyle' && Object.hasOwn(killSymbols,choice)){setSetting(key,choice);renderTab();updateKillPreview(true);}
+      const group=key.slice(0,-5);
+      const valid=key===effectFields[selectedTab]?.[0]&&key.endsWith('Style')&&(
+        isVfx(group,choice)||(key==='indicatorStyle'&&indicatorStyles.includes(choice))||
+        (key==='damageStyle'&&digitStyles.includes(choice))||(key==='shotStyle'&&shotLookNames.includes(choice))||
+        (key==='trailStyle'&&trailLookNames.includes(choice))||(key==='holeStyle'&&holeLookNames.includes(choice))||
+        (key==='killStyle'&&Object.hasOwn(killSymbols,choice)));
+      if(!valid)return;
+      if(isVfx(group,choice)&&isVfx(group,state[key])){
+        // Same layout. Rebind the palette inputs without rebuilding the gallery.
+        const inputs=vfxKeys(group,state[key]).map(k=>$('ks-body').querySelector('[data-setting="'+k+'"]'));
+        if(inputs.every(Boolean)){
+          const keys=vfxKeys(group,choice);
+          inputs.forEach((field,i)=>{field.dataset.setting=keys[i];field.value=state[keys[i]];});
+          tile.parentElement.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+          tile.setAttribute('aria-pressed','true');
+          $('ks-body').querySelector('.ks-effect-name').textContent=L(choice);
+          setSetting(key,choice);
+          if(group==='marker')updateMarkerPreview(true);
+          if(group==='kill')updateKillPreview(true);
+          return;
+        }
+      }
+      state[key]=choice;save();renderTab();
+      if(group==='indicator'){configureIndicator();updateIndicatorPreview(true);}
+      if(group==='marker'){configureMarker();updateMarkerPreview(true);}
+      if(group==='kill')updateKillPreview(true);
     }
     const bearing=event.target.closest('[data-bearing]');
     if(bearing){previewBearing=Number(bearing.dataset.bearing);updateIndicatorPreview(true);}
@@ -5455,7 +7614,10 @@
   },true);
   $('ks-body').addEventListener('scroll',()=>{if(activePopup)closeCustomSelect();},{passive:true});
   function requestBrowserRestart(){
-    if(confirm(L('Restart and apply changes?')))notify('browser-restart');
+    if(open&&pendingActivation().size){
+      effectsApplyPending=true;
+      updateThemeEffectsOffer();
+    }else if(confirm(L('Restart and apply changes?')))notify('browser-restart');
   }
   function finishEffectsApply(restart){
     if(!save()){
@@ -5492,8 +7654,13 @@
   $('ks-theme-restart').addEventListener('cancel',e=>{e.preventDefault();dismissEffectsRestart();});
   $('ks-close').addEventListener('click', () => cancelSettings(true));
   $('ks-cancel').addEventListener('click', () => cancelSettings(false));
-  $('ks-apply').addEventListener('click', () => {
-    if(settingsSnapshot&&Object.values(effectFields).some(fields=>fields.some(key=>state[key]!==settingsSnapshot.state[key]))){
+  $('ks-apply').addEventListener('click', async () => {
+    if(wkDraft.size||weaponDrafts.size){
+      $('ks-apply').disabled=true;
+      try{await commitWorkshop();}catch(error){workshopError(error);return;}
+      finally{$('ks-apply').disabled=false;}
+    }
+    if(newlyPending()){
       effectsApplyPending=true;
       updateThemeEffectsOffer();
       return;
@@ -5508,7 +7675,7 @@
   $('ks-reset-confirm').addEventListener('click',()=>{
     const workshop=window.__KS_WORKSHOP__;
     const texture=window.__KS_NO_TEXTURE__;
-    const next={...defaults,customCrosshairPresets:state.customCrosshairPresets,communityThemes:state.communityThemes};
+    const next={...defaults,customCrosshairPresets:state.customCrosshairPresets,communityThemes:state.communityThemes,effectKits:state.effectKits};
     const changes=[[KEY,next]];
     const previous=[];
     try{
@@ -5534,13 +7701,13 @@
       notify('client-error',{message:String(error.message||error).slice(0,160)});
       return;
     }
-    state=next;
+    creative?.reset();state=next;
     settingsSnapshot=null;
     themeEffectsOffer=null;
     updateThemeEffectsOffer();
     visiblePlayMinutes=0;
     lastMatchIntervals=[];
-    workshop?.reloadProfile();
+    workshop?.reloadProfile();workshopCurrent=workshopActivation();
     window.dispatchEvent(new Event('ks-webgl-settings'));
     save();
     notify('browser-reset',{section:'all'});
@@ -5640,16 +7807,27 @@
     $('ks-language')?.focus({preventScroll:true});
   });
 
+  // Coalesce picker and range bursts, including slow display frame caps.
+  // Change, navigation and close flush the final input synchronously.
+  function flushEffectInput(){
+    clearTimeout(effectInputTimer);effectInputTimer=0;
+    const pending=pendingEffectInput;pendingEffectInput=null;
+    if(pending)setSetting(pending.k,pending.v);
+  }
   $('ks-body').addEventListener('input', e => {
     const k = e.target.dataset.setting;
     if (!k) return;
     const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     if (e.target.type === 'range' || e.target.type === 'color') {
       // Avoid relayout of the entire WebView while dragging menu zoom.
-      if(k!=='uiScale')setSetting(k,v);
+      if(effectFields[selectedTab]?.includes(k)){
+        if(pendingEffectInput&&pendingEffectInput.k!==k)flushEffectInput();
+        pendingEffectInput={k,v};
+        if(!effectInputTimer)effectInputTimer=setTimeout(flushEffectInput,34);
+      }else if(k!=='uiScale')setSetting(k,v);
       const val = $('ks-body').querySelector(`[data-for="${k}"]`);
       const suffix=k==='eyeSoftness'?'/10 px':(k === 'size' || k === 'gap' || k === 'thickness' ? 'px' : '%');
-      if (val) val.textContent = (k==='uiScale'?v:state[k]) + (val.dataset.unit ?? suffix);
+      if (val) val.textContent = (k==='uiScale'||effectFields[selectedTab]?.includes(k)?v:state[k]) + (val.dataset.unit ?? suffix);
     }
   });
 
@@ -5668,6 +7846,8 @@
     if (!key || !browserPrefsLoaded || !Object.hasOwn(browserPrefs,key)) return;
     const value = e.target.type==='checkbox' ? e.target.checked : e.target.value;
     browserPrefs = {...browserPrefs,[key]:value};
+    syncActivation();
+    if(key==='uncapFps')value?showFPSAdvice():hideFPSAdvice();
     if(key==='uncapFps')browserPendingRestart=browserActive.uncapFps!==(value && !state.fpsLimit);
     browserStatus = key==='uncapFps' ? 'Chromium frame-rate launch flags changed. Restart KS Client to apply.' : 'Saving browser settings…';
     notify('browser-save',{browser:browserPrefs});
@@ -5676,8 +7856,12 @@
   $('ks-body').addEventListener('change', e => {
     const k = e.target.dataset.setting;
     if (!k) return;
+    if(pendingEffectInput?.k===k){
+      pendingEffectInput=null;clearTimeout(effectInputTimer);effectInputTimer=0;
+    }
     if(k==='fpsLimit'){
       const value=e.target.value;
+      if(value==='unlimited')showFPSAdvice();else hideFPSAdvice();
       if(value==='monitor'||value==='custom'){
         markCustomGraphics();
         state.fpsMode=value;state.smoothPreset='Native';
@@ -5706,16 +7890,39 @@
     if(a==='reset-shortcuts'){state.shortcuts={};save();renderTab();return;}
     if(a.startsWith('wk-')) {
       try {
+        const tab=selectedTab,scroll=$('ks-body').scrollTop;
+        el.disabled=true;
         const handled=await window.__KS_WORKSHOP__?.action(a,shadow,workshopNotify);
+        if(!open||tab!==selectedTab)return;
         if(handled) {
-          if(!/^wk-plugin-(run|stop|edit|export)-?/.test(a))renderTab();
+          workshopCurrent=workshopActivation();
+          if(a.startsWith('wk-gl-select-')){
+            const next=JSON.parse(localStorage.getItem(graphicsKey)||'{}').lastTarget;
+            if(next)changeStudioTarget(next);
+          }else forgetWorkshop(a.slice(3));
+          if(a==='wk-gl-use-probe')rememberWorkshop($('ks-wk-gl-source'));
+          if(!/^wk-(?:plugin-(?:run|stop|edit|export)|pack-|gallery|scan-friends|gl-(?:use-probe|probe|report)|swap-(?:scan|folder))/.test(a)){
+            renderTab();
+            if(a.startsWith('wk-pose-use-')){
+              // A preset fills the form programmatically, without input events.
+              // Retain every axis across target changes until global Apply.
+              for(const key of ['scale','x','y','z','rx','ry','rz']){
+                rememberWorkshop($('ks-wk-pose-'+key));
+              }
+            }
+            $('ks-body').scrollTop=scroll;
+          }else syncActivation(true);
+          if(a.startsWith('wk-plugin-edit-')){
+            for(const field of $('ks-body').querySelectorAll('[id^="ks-wk-plugin-"]:is(input:not([type=file]),textarea,select)'))rememberWorkshop(field);
+            $('ks-wk-plugin-code').focus();
+          }
+          if(a.startsWith('wk-plugin-run-')&&$('ks-wk-plugin-preview')?.querySelector('iframe'))$('ks-wk-plugin-preview').scrollIntoView({block:'center'});
+          if($('ks-wk-status'))delete $('ks-wk-status').dataset.error;
           const value=window.__KS_WORKSHOP__?.getStatus();
           if(value && $('ks-wk-status'))$('ks-wk-status').textContent=L(value);
         }
-      }catch(error){
-        window.__KS_WORKSHOP__?.setStatus('Workshop action failed: '+String(error?.message||error));
-        const node=$('ks-wk-status');if(node)node.textContent=L(String(error?.message||error));
-      }
+      }catch(error){workshopError(error);}
+      finally{el.disabled=false;}
       return;
     }
     if(a==='native-game-cap'){
@@ -5727,7 +7934,7 @@
     if(a==='graphics-probe'){notify('graphics-probe');return;}
     if (a === 'test-menu-sound') {void playMenuSound();}
     if (a === 'verify-assets') {verifyAssets();}
-    if (a === 'pixel-perfect') {state.menuResolution='native';state.gameResolution='native';save();notify('menu-resolution',{preset:'native'});notify('game-resolution',{preset:'native'});renderTab();apply();}
+    if (a === 'pixel-perfect') {state.menuResolution='native';state.gameResolution='native';state.supersampling=100;state.fsrMode=0;markCustomGraphics();save();notify('menu-resolution',{preset:'native'});notify('game-resolution',{preset:'native'});renderTab();apply();}
     if (a === 'pick-style') $('ks-style-file')?.click();
     if (a === 'css-apply') { const editor=$('ks-body').querySelector('textarea[data-setting="customCSS"]'); if(editor) {state.customCSS=editor.value.slice(0,CSS_LIMIT); state.customCSSEnabled=true;save();apply();renderTab();} }
     if (a === 'css-clear') {state.customCSS='';state.customCSSEnabled=false;save();apply();renderTab();}
@@ -5756,6 +7963,7 @@
     }
     if(a==='enable-unlimited-fps'){
       if(!browserPrefsLoaded){notify('browser-config');return;}
+      showFPSAdvice();
       state.fpsLimit=0;state.fpsMode='fixed';
       state.smoothPreset='Native';
       save();
@@ -5818,7 +8026,7 @@
       const requestId=++updateRequestId;
       updateStatus={state:'checking',message:'Checking GitHub Releases…'};
       renderTab();
-      if(!notify('update-check',{channel:state.updateChannel,automatic:false,autoDownload:false})){
+      if(!notify('update-check',{channel:'stable',automatic:false,autoDownload:false})){
         updateStatus={state:'error',message:'Native updater unavailable. Open GitHub Releases manually.'};
         renderTab();
       } else setTimeout(()=>{
@@ -5830,7 +8038,7 @@
     }
     if (a === 'update-open-release') openTrustedExternal('releases');
     if (a === 'update-install' && updateStatus.state==='available') {
-      notify('update-install',{channel:state.updateChannel,language:state.language});
+      notify('update-install',{channel:'stable',language:state.language});
     }
     if (a === 'browser-restart')requestBrowserRestart();
     if(a==='reload-visuals'&&window.__KS_NO_TEXTURE__?.writable())location.reload();
@@ -5847,6 +8055,7 @@
     if (a === 'clan') { show(false); notify('clan'); }
     if (a === 'game') { show(false); notify('game'); }
     if (a === 'hud') { state.showHUD = !state.showHUD; save(); renderTab(); apply(); }
+    if(a==='reset-effect'){resetEffect();return;}
     if (a === 'reset-section') resetCurrentSection();
   });
 
@@ -5874,6 +8083,14 @@
       Object.entries(keys()).map(([k,v])=>'<div class="ks-row"><span>'+k+(k==='Settings'?' · '+esc(L('Right Shift')):'')+'</span><button class="ks-btn" data-bind="'+k+'">'+esc(v||'Unassigned')+'</button></div>').join('')+
       '<button class="ks-btn" data-action="reset-shortcuts">Restore default shortcuts</button><p role="status" id="ks-bind-status"></p></div>';
   }
+  // Kirka closes Inspect on keyup. Consume only the release of an Escape
+  // handled by the embedded viewer, including after the settings dialog closes.
+  let viewerEscape=false;
+  window.addEventListener('keyup',event=>{
+    if(event.key!=='Escape'||!viewerEscape)return;
+    viewerEscape=false;event.preventDefault();event.stopImmediatePropagation();
+  },true);
+  window.addEventListener('blur',()=>{viewerEscape=false;});
   let recording=null;
   $('ks-body').addEventListener('click',e=>{const b=e.target.closest('[data-bind]');if(b){recording=b; b.textContent='Press keys…';}});
   window.addEventListener('keydown',e=>{
@@ -5909,6 +8126,7 @@
     recording=null;
     if(e.key==='Escape'&&open){
       e.preventDefault();e.stopImmediatePropagation();
+      viewerEscape=Boolean(($('ks-creative')||$('ks-studio-3d'))?.querySelector('[data-id=native]')&&document.querySelector('#inspect-modal'));
       if(activePopup)closeCustomSelect();
       else cancelSettings(true);
       return;
@@ -6059,10 +8277,13 @@
     slowSamples=slowTotal=criticalSamples=0;
     if(trial)trial.total=trial.samples=trial.critical=0;
   }
+  const isSupersampled=()=>state.supersampling>100;
   function applySelectedResolution(){
     adaptiveHeight='native';resetAdaptiveSamples();trial=null;rejectedRate=0;
     nextAdaptiveSample=performance.now()+3000;
-    notify('game-resolution',{preset:state.gameResolution==='adaptive'?'native':state.gameResolution});
+    const outsideMatch=isSupersampled() && gameRuntime && gameRuntime.scene!=='match';
+    notify('game-resolution',{preset:state.gameResolution==='adaptive'||outsideMatch?'native':state.gameResolution,
+      supersampling:outsideMatch?100:state.supersampling});
   }
   function sampleAdaptiveResolution(){
     if(state.gameResolution!=='adaptive')return;
@@ -6100,15 +8321,15 @@
         // Do not repeatedly resize unless the load has changed materially.
         rejectedRate=trial.before;
         nextAdaptiveSample=now+30000;
-        notify('game-resolution',{preset:adaptiveHeight});
+        notify('game-resolution',{preset:adaptiveHeight,supersampling:state.supersampling});
       }else if(adaptiveHeight==='720' && trial.critical===trial.samples &&
-               Math.abs((window.__KS_RENDER_OBSERVER__?.getGameBufferHeight?.()||0)-720)<=1){
+               Math.abs((window.__KS_RENDER_OBSERVER__?.getGameBufferHeight?.()||0)-720*state.supersampling/100)<=1){
         // A successful trial already contains a complete slow window. Reuse
         // those samples only if the GPU actually reached the requested size.
         // The second trial has its own baseline and can roll back to 720p.
         trial={previous:adaptiveHeight,before:trial.total/trial.samples,samples:0,total:0,critical:0,window:3};
         adaptiveHeight='540';
-        notify('game-resolution',{preset:adaptiveHeight});
+        notify('game-resolution',{preset:adaptiveHeight,supersampling:state.supersampling});
         nextAdaptiveSample=now+2500;
         return;
       }
@@ -6127,7 +8348,7 @@
     if(++slowSamples<6 && !critical)return;
     const before=slowTotal/slowSamples;
     resetAdaptiveSamples();
-    const height=window.__KS_RENDER_OBSERVER__?.getGameBufferHeight?.()||0;
+    const height=(window.__KS_RENDER_OBSERVER__?.getGameBufferHeight?.()||0)*100/state.supersampling;
     // Try a smaller step at 1080p. Reserve the lowest raster size for
     // persistent sub-50 FPS on Adaptive, never for a high refresh target alone.
     const sizes=before<50?[1440,1080,900,720,540]:[1440,1080,900,720];
@@ -6139,7 +8360,7 @@
     rejectedRate=0;
     trial={previous:adaptiveHeight,before,samples:0,total:0,critical:0,window:critical?3:5};
     adaptiveHeight=String(next);
-    notify('game-resolution',{preset:adaptiveHeight});
+    notify('game-resolution',{preset:adaptiveHeight,supersampling:state.supersampling});
     nextAdaptiveSample=now+(critical?2500:4000);
   }
   let reportedMatch=null;
@@ -6219,7 +8440,10 @@
   window.addEventListener('focus',syncActivityLimit);
   window.addEventListener('blur',syncActivityLimit);
   document.addEventListener('pointerlockchange',syncActivityLimit);
-  window.__KS_GAME_RUNTIME__?.on('scene',()=>{syncMatchFPS();syncMeasurement();});
+  window.__KS_GAME_RUNTIME__?.on('scene',()=>{
+    syncMatchFPS();syncMeasurement();
+    if(isSupersampled())applySelectedResolution();
+  });
   window.__KS_GAME_RUNTIME__?.on('route',syncActivityLimit);
   window.__KS_GAME_RUNTIME__?.on('refresh',()=>{syncCrosshair();sampleAdaptiveResolution();});
   function showAccountHelpDialog() {
@@ -6345,9 +8569,10 @@
     close: () => show(false),
     toggleHud: () => { state.showHUD = !state.showHUD; save(); apply(); },
     setDisplayInfo: info=>{
-      monitorInfo=info;window.__KS_FRAME_PACER__?.setRefreshRate?.(currentHz());applyGameTarget();syncFixedMode();
+      monitorInfo=info;window.__KS_FRAME_PACER__?.setRefreshRate?.(currentHz());applyGameTarget();syncFixedMode();if(open)syncActivation();
     },
-    setBrowserConfig: (desired,active,needsRestart,status,backends,adapters) => {
+    setBrowserConfig: (desired,active,needsRestart,status,backends,adapters,driverChanged) => {
+      driverPending=!!driverChanged;
       if(Array.isArray(adapters))graphicsAdapters=adapters;
       if(Array.isArray(backends))availableBackends=backends;
       if (desired && ['enabled','disabled'].includes(desired.gpu) && ['default','d3d11','d3d11on12','opengl','vulkan','software'].includes(desired.angle)) {
@@ -6355,6 +8580,7 @@
           contextMenu:!!desired.contextMenu,uncapFps:!!desired.uncapFps,fullscreenOnStartup:desired.fullscreenOnStartup!==false};
         const fullscreenToggle=shadow.querySelector('[data-browser="fullscreenOnStartup"]');
         if(fullscreenToggle){fullscreenToggle.checked=browserPrefs.fullscreenOnStartup;fullscreenToggle.disabled=false;}
+        if(!browserPrefsLoaded&&settingsSnapshot)settingsSnapshot.browser={...browserPrefs};
         browserActive=active||browserPrefs;
         window.__KS_FRAME_PACER__?.setDisplaySync?.(active?.uncapFps===false);
         browserPrefsLoaded=true;
@@ -6365,7 +8591,9 @@
         syncFixedMode();syncActivityLimit();
       }
       browserStatus=status || 'Applied on browser startup';
+      if(profileRequested)offerGraphicsProfile();
       if(open&&browserGroups.has(selectedTab))renderTab();
+      else if(open)syncActivation();
     },
     setResourcePacks: result=>window.__KS_WORKSHOP__?.setPacks?.(result),
     setWorkshopStatus: (response,requestId) => {
@@ -6374,7 +8602,8 @@
         clearTimeout(workshopTimeout);latestWorkshopRequest=null;
       }
       const value=typeof response==='string'?response:(response && typeof response==='object'
-        ? ('Swapper: '+(response.count||0)+' files ('+Math.round((response.bytes||0)/1024)+' KiB). '+(response.enabled?'Enabled':'Disabled')+' · '+(response.served||0)+' local responses, '+(response.unmatched||0)+' unmatched requests'):'No response');
+        ? [L('Resource Swapper'),L(response.enabled?'Enabled':'Disabled'),(response.count||0)+' '+L('files')+' ('+Math.round((response.bytes||0)/1024)+' KiB)',
+          (response.served||0)+' '+L('local responses'),(response.unmatched||0)+' '+L('unmatched requests')].join(' · '):'No response');
       window.__KS_WORKSHOP__?.setStatus(value);
       const node=$('ks-wk-status');
       if(node)node.textContent=L(value);

@@ -16,7 +16,8 @@ async function loadDocuments() {
   const installed = path.resolve(__dirname, '../../../..');
   const source = path.resolve(__dirname, '..');
   const legacy = path.resolve(__dirname, '../..');
-  const root = path.basename(__dirname) === 'electron-app' ? source :
+  const root = process.platform!=='win32' && path.basename(__dirname)==='app' ? path.join(__dirname,'legal') :
+    path.basename(__dirname) === 'electron-app' ? source :
     await fs.access(path.join(legacy, 'LICENSE.MIT')).then(() => legacy, () => installed);
   const names = ['LICENSE', 'LICENSE.MIT', 'THIRD_PARTY_NOTICES.md'];
   return Promise.all(names.map(name => fs.readFile(path.join(root, name), 'utf8')));
@@ -24,7 +25,7 @@ async function loadDocuments() {
 
 async function create(parent) {
   const [license, mit, notices] = await loadDocuments();
-  if (parent.isDestroyed()) return;
+  if (parent?.isDestroyed()) return;
   const title = 'KS Client · Copyright and licenses';
   const notice = metadata.status === 'draft' ? '<p>Draft for local testing</p>' : '';
   const holders = escapeHTML(metadata.rightsHolders.join(', '));
@@ -36,13 +37,13 @@ async function create(parent) {
     section{border-top:1px solid #554331;margin-top:24px}
     </style>
     <h1>About KS Client</h1><p>Copyright © 2026 – ${holders}. All Rights Reserved.</p>
-    ${notice}<p>Unauthorized reuse of protected KS Client components is prohibited. Existing license permissions still apply.</p>
+    ${notice}<p>Reusing KS Client proprietary code requires prior written permission from the rights holder. Earlier licenses and statutory exceptions still apply.</p>
     <nav><a href="#eula">KS Client license</a> · <a href="#mit">Historical MIT permissions</a> · <a href="#third">Third-party notices</a></nav>
     <section id="eula"><h2>KS Client license ${escapeHTML(metadata.version)}</h2><pre>${escapeHTML(license)}</pre></section>
     <section id="mit"><h2>Historical MIT permissions</h2><pre>${escapeHTML(mit)}</pre></section>
     <section id="third"><h2>Third-party notices</h2><pre>${escapeHTML(notices)}</pre></section>`;
   const window = new BrowserWindow({
-    parent, modal: true, show: false, title, width: 900, height: 720,
+    ...(parent?{parent,modal:true}:{}), show: false, title, width: 900, height: 720,
     autoHideMenuBar: true,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
   });
@@ -69,4 +70,8 @@ function open(parent) {
   return opening;
 }
 
-module.exports = { open };
+async function readBeforeLaunch(){
+  await open();
+  if(viewer&&!viewer.isDestroyed())await new Promise(resolve=>viewer.once('closed',resolve));
+}
+module.exports = { open, loadDocuments, readBeforeLaunch };

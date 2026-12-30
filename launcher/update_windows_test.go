@@ -17,6 +17,9 @@ import (
 )
 
 func TestMain(m *testing.M) {
+ // Manual installation intentionally uses no arguments. A copied test
+ // executable must exit here instead of starting the whole suite again.
+ if strings.EqualFold(filepath.Base(os.Args[0]),"Setup.exe"){os.Exit(0)}
  if marker:=os.Getenv("KS_TEST_STARTUP_HANDOFF_PATH");marker!=""{
   if err:=os.WriteFile(marker,[]byte(strings.Join(os.Args[1:],"\n")),0600);err!=nil{os.Exit(2)}
   for deadline:=time.Now().Add(10*time.Second);time.Now().Before(deadline);time.Sleep(20*time.Millisecond){
@@ -60,36 +63,34 @@ func TestPublicAssetPinning(t *testing.T){
  if validUpdateAsset(a,"v1.0.1-beta"){t.Fatal("oversized executable accepted")}
 }
 func TestUpdateChannels(t *testing.T){
- current,ok:=parseVersion("v"+version+"-"+releaseTrack)
- if !ok{t.Fatal("invalid current launcher version")}
- nextBeta:=fmt.Sprintf("v%d.%d.%d-beta",current.major,current.minor,current.patch+1)
+ stable:="v"+version
+ current,ok:=parseVersion(stable)
+ if !ok||releaseTrack!="stable"{t.Fatal("invalid current launcher version")}
+ next:=fmt.Sprintf("v%d.%d.%d",current.major,current.minor,current.patch+1)
  releases:=[]updateRelease{
   {Tag:"v1.1.24-alpha",Prerelease:true,Assets:[]updateAsset{makeAsset("v1.1.24-alpha")}},
-  {Tag:nextBeta,Prerelease:true,Assets:[]updateAsset{makeAsset(nextBeta)}},
-  {Tag:"v1.0.0",Prerelease:false,Assets:[]updateAsset{makeAsset("v1.0.0")}},
+  {Tag:next+"-beta",Prerelease:true,Assets:[]updateAsset{makeAsset(next+"-beta")}},
+  {Tag:stable,Assets:[]updateAsset{makeAsset(stable)}},
  }
- for _,channel:=range []string{"alpha","beta","stable"}{
-  choice,ok:=chooseUpdate(releases,channel)
-  if !ok||choice.release.Tag!="v1.0.0"{t.Fatalf("%s channel must prefer verified stable: %+v",channel,choice)}
- }
- choice,ok:=chooseUpdate(releases[:2],"alpha")
- if !ok||choice.release.Tag!=nextBeta{t.Fatal("alpha channel should include promoted beta")}
- choice,ok=chooseUpdate(releases[:2],"beta")
- if !ok||choice.release.Tag!=nextBeta{t.Fatal("beta channel should prefer beta, excluding old alpha")}
- if _,ok=chooseUpdate(releases[:2],"stable");ok{t.Fatal("stable channel accepted beta/alpha")}
- if _,ok=chooseUpdate(releases[:1],"beta");ok{t.Fatal("beta channel accepted legacy alpha bridge")}
-}
-func TestNoCurrentVersionOffered(t *testing.T){
- currentTag:="v"+version+"-"+releaseTrack
- current:=makeAsset(currentTag)
- if _,ok:=chooseUpdate([]updateRelease{{Tag:currentTag,Prerelease:true,Assets:[]updateAsset{current}}},"beta");ok{
-  t.Fatal("updater must not offer the already installed beta")
+ for _,channel:=range []string{"alpha","beta","stable",""}{
+  if updateChannel(channel)!="stable"{t.Fatal("legacy preference not migrated")}
+  choice,ok:=chooseForVersion(releases,channel,"1.0.87","beta")
+  if !ok||choice.release.Tag!=stable{t.Fatalf("upgrade from 1.0.87 failed for %q",channel)}
+  if _,ok=chooseUpdate(releases,channel);ok{t.Fatal("updater offered current version or prerelease")}
+  files:=[]updateAsset{makeAsset(next),makeAsset(next),makeAsset(next)}
+  files[0].Name="KS-Client-1.1.0-Experimental-linux-x64.deb"
+  files[1].Name="KS-Client-1.1.0-Experimental-macOS-arm64.dmg"
+  choice,ok=chooseUpdate(append(releases,updateRelease{Tag:next,Assets:files}),channel)
+  if !ok||choice.asset.Name!=files[2].Name{t.Fatal("stable upgrade failed")}
  }
 }
 func TestNoUnverifiedDownloads(t *testing.T){
- tag:="v"+version
- a:=makeAsset(tag);a.State="not_uploaded"
- if _,ok:=chooseUpdate([]updateRelease{{Tag:tag,Assets:[]updateAsset{a}}},"beta");ok {t.Fatal("unverified asset offered")}
+ for _,tag:=range []string{"v1.2.0","v2.0.0"}{
+  a:=makeAsset(tag);a.State="not_uploaded"
+  if _,ok:=chooseUpdate([]updateRelease{{Tag:tag,Assets:[]updateAsset{a}}},"stable");ok {t.Fatal("unverified asset offered")}
+  a=makeAsset(tag)
+  if _,ok:=chooseUpdate([]updateRelease{{Tag:tag,Prerelease:true,Assets:[]updateAsset{a}}},"stable");ok {t.Fatal("mislabeled release")}
+ }
 }
 
 func TestUpdateRedirectsUseReleaseHosts(t *testing.T) {
@@ -126,13 +127,13 @@ func TestStartVerifiedUpdateChecksAndOpensExecutable(t *testing.T) {
 	if _, err := startVerifiedUpdate(setup, dir, asset, false); err == nil {
 		t.Fatal("an installer with the wrong digest started")
 	}
-	// This test executable exits when it receives the setup argument.
+	// TestMain recognizes the copied installer by its filename.
 	asset.Digest = fmt.Sprintf("sha256:%x", sha256.Sum256(content))
 	cmd, err := startVerifiedUpdate(setup, dir, asset, false)
 	if err != nil {
 		t.Fatalf("verified installer could not start: %v", err)
 	}
-	_ = cmd.Wait()
+	if err:=cmd.Wait();err!=nil{t.Fatal(err)}
 }
 
 func TestUpdateOriginSurvivesCacheRename(t *testing.T) {
@@ -140,7 +141,7 @@ func TestUpdateOriginSurvivesCacheRename(t *testing.T) {
   staged:=filepath.Join(dir,"download.part")
   cached:=filepath.Join(dir,"Setup.exe")
   if err:=os.WriteFile(staged,[]byte("fixture"),0600);err!=nil { t.Fatal(err) }
-  source:=makeAsset("v1.0.81-beta").URL
+  source:=makeAsset("v1.0.80-beta").URL
   if err:=markUpdateOrigin(staged,source);err!=nil { t.Fatal(err) }
   if err:=os.Rename(staged,cached);err!=nil { t.Fatal(err) }
   data,err:=os.ReadFile(cached+":Zone.Identifier")
@@ -207,10 +208,23 @@ func TestVerifiedStartupSetupInheritsTheUpdateLock(t *testing.T) {
   if args,err=os.ReadFile(marker);err==nil&&len(args)>0{break}
  }
  if !strings.Contains(string(args),fmt.Sprintf("--ks-update-wait-pid=%d",os.Getpid())){t.Fatalf("setup did not receive the verified handoff: %q",args)}
+ for _,expected:=range []string{"/SILENT","/NORESTART","/KSUPDATE=1","/KSTARGET="+target}{
+  if !strings.Contains("\n"+string(args)+"\n","\n"+expected+"\n"){t.Fatalf("missing Inno argument %s",expected)}
+ }
  if other,err:=lockStartupUpdate(target);!errors.Is(err,syscall.Errno(32)){
   if err==nil{syscall.CloseHandle(other)}
   t.Fatalf("another startup could enter while setup held the inherited lock: %v",err)
  }
  if err=os.WriteFile(marker+".done",nil,0600);err!=nil{t.Fatal(err)}
  if err=cmd.Wait();err!=nil{t.Fatal(err)}
+}
+
+func TestInnoAssetPinning(t *testing.T) {
+    tag := "v1.0.82-beta"
+    a := makeAsset(tag)
+    a.Name = "KS-Client-1.0.82-Setup.exe"
+    if validUpdateAsset(a,tag) { t.Fatal("wrong download URL accepted") }
+    a.URL = strings.Replace(a.URL, "KS-Client-beta-", "KS-Client-", 1)
+    if !validUpdateAsset(a,tag) { t.Fatal("canonical Inno name rejected") }
+    if validUpdateAsset(a,"v1.0.83-beta") { t.Fatal("wrong version accepted") }
 }

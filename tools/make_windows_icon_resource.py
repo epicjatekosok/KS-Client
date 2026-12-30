@@ -14,7 +14,7 @@ assert variant in ('launcher','installer','uninstaller','engine-setup')
 release=json.loads((root/'electron-app'/'package.json').read_text())['version']
 major,minor,patch=map(int,release.split('-')[0].split('.'))
 file_version=f'{major}.{minor}.{patch}.0'
-targetName={'launcher':'KS-Client.exe','installer':f'KS-Client-beta-{major}.{minor}.{patch}-Setup.exe','uninstaller':'Uninstall-KS-Client.exe','engine-setup':'KS-Engine-Setup.exe'}[variant]
+targetName={'launcher':'KS-Client.exe','installer':f'KS-Client-{major}.{minor}.{patch}-Setup.exe','uninstaller':'Uninstall-KS-Client.exe','engine-setup':'KS-Engine-Setup.exe'}[variant]
 desc={'launcher':'KS Client Launcher','installer':'KS Client Setup','uninstaller':'KS Client Uninstaller','engine-setup':'KS Client Browser Engine Setup'}[variant]
 image=Image.open(root/'resources'/'ks-logo.png').convert('RGBA')
 icon_buffer = io.BytesIO()

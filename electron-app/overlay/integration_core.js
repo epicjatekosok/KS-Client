@@ -17,7 +17,7 @@
     }catch{settings={};previousSettingsText=undefined;}
     return settings;
   }
-  const isMatch=()=>/^\/(games\/|hub\/ranked)/.test(location.pathname);
+  const isMatch=()=>/^\/games(?:\/|$)/.test(location.pathname);
   const safeRoom=value=>{
     try{const u=new URL(String(value).trim());return u.protocol==='https:'&&
       ['kirka.io','www.kirka.io'].includes(u.hostname)&&!u.username&&!u.password&&!u.port&&

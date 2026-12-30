@@ -91,7 +91,7 @@ with sync_playwright() as pw:
         void main(){float age=0.06;float t=point.x*0.5+0.5;float s=1.0;float trailFade=1.0;float lifeAlpha=1.0;
         gl_Position=vec4(point*4.0,0.,4.0);vAlpha=lifeAlpha * 0.035 * s * trailFade;}"""
     fragment="""precision mediump float;varying float vAlpha;
-        void main(){gl_FragColor = vec4(1.0, 1.0, 1.0, vAlpha);}"""
+        /* void main() {} */ void fxMain(){gl_FragColor = vec4(1.0, 1.0, 1.0, vAlpha);}\nvoid main(){fxMain();}"""
     assert page.evaluate("""([vs,fs])=>{
         const gl=document.querySelector('#game').getContext('webgl',{premultipliedAlpha:false});
         let shaderQueries=0;

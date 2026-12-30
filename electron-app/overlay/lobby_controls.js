@@ -17,7 +17,7 @@
       grid-template-columns:var(--ks-tile) minmax(0,1fr) repeat(2,var(--ks-tile));
     }
     .settings-and-socicons > .ks-lobby-control,
-    html:not([data-ks-ultra-low],[data-ks-visuals-off]) #settings-and-socicons:has(> .ks-settings-control) > :is(.settings,[data-ks-gear]) {
+    html:not([data-ks-ultra-low],[data-ks-visuals-off],[data-ks-native-base]) #settings-and-socicons:has(> .ks-settings-control) > :is(.settings,[data-ks-gear]) {
       display:grid;place-items:center;min-inline-size:0;inline-size:100%;block-size:var(--ks-tile,52px);
       box-sizing:border-box;margin:0;padding:0;cursor:pointer;
       overflow:hidden;
