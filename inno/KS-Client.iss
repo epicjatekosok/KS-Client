@@ -1,6 +1,6 @@
 ﻿; KS Client • Inno Setup 7.1.1 x64. UTF-8 BOM.
 ; Az egyetlen változó kiadási verzió. A prepare.py is innen olvassa.
-#define AppVersion "1.1.14"
+#define AppVersion "1.1.15"
 #define AppExe "KS-Client.exe"
 #define Source "payload"
 ; A prepare.py a tényleges kibontott méretből számol, +32 MiB tartalékkal.
@@ -10,8 +10,8 @@
 ; A tesztkiadás elkülönített regisztrációval és parancsikonokkal fut.
 ; A normál, paraméter nélküli fordítás mindig az éles azonosítót használja.
 #ifdef QA
-  #define Product "KS Client QA 1114"
-  #define Guid "F1E36112-2383-4532-BE13-C44CA6E74AC2"
+  #define Product "KS Client QA 1115"
+  #define Guid "45488D1F-AAB0-47C4-9870-E0A72ABD0C3C"
   #define Legacy "KSTestLegacy82"
   #define Older "KSTestOlder82"
   #define DataName "KSClientTestData82"

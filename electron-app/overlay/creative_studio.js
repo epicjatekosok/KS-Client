@@ -16,6 +16,8 @@ function studioMaterial(canvas,needLayout){
   const tex=gl.createTexture();
   if(!tex)return null;
   const target=gl.TEXTURE_2D,units=new WeakMap(),bindings=new Map(),undo=[];
+  const sweep={},effects=new WeakMap();
+  let sweepRate=0;
   let active=gl.getParameter(gl.ACTIVE_TEXTURE),program=gl.getParameter(gl.CURRENT_PROGRAM);
   let width=0,height=0,disposed=false,layout=null,attempted=!needLayout;
   const activate=gl.activeTexture.bind(gl),bind=gl.bindTexture.bind(gl);
@@ -101,7 +103,7 @@ function studioMaterial(canvas,needLayout){
   }
   function draw(base){
     return function(){
-      if(disposed||(attempted&&!width&&!pose&&(!wantPick||coords))||!program)return Reflect.apply(base,null,arguments);
+      if(disposed||(attempted&&!sweepRate&&!width&&!pose&&(!wantPick||coords))||!program)return Reflect.apply(base,null,arguments);
       let unit=units.get(program);
       if(unit===undefined){
         const loc=gl.getUniformLocation(program,'map');
@@ -114,7 +116,13 @@ function studioMaterial(canvas,needLayout){
         try{layout=wrap.project(gl,program,()=>Reflect.apply(base,null,arguments));}catch{layout=null;}
       }
       const prior=pose?transform():null;
+      let fx=null;
       try{
+        if(sweepRate&&arguments[0]===gl.TRIANGLES){
+          if(!effects.has(program))effects.set(program,gl.getUniformLocation(program,'ksWeaponFx'));
+          fx=effects.get(program);
+          if(fx)window.__KS_WEBGL_COSMETICS__.startSweep(gl,program,sweep,fx,(performance.now()*sweepRate/120000)%1);
+        }
         if(!width&&!wantPick)return Reflect.apply(base,null,arguments);
         if(unit!==active)activate(unit);
         if(!bindings.has(unit))bindings.set(unit,gl.getParameter(gl.TEXTURE_BINDING_2D));
@@ -146,6 +154,7 @@ function studioMaterial(canvas,needLayout){
           if(unit!==active)activate(active);
         }
       }finally{
+        if(fx)gl.uniform4f(fx,0,0,0,0);
         if(prior)setMatrix(prior.loc,false,prior.value);
       }
     };
@@ -153,6 +162,7 @@ function studioMaterial(canvas,needLayout){
   hook('drawElements',draw);hook('drawArrays',draw);
   return {
     get layout(){return layout;},
+    sweep(rate){sweepRate=rate;},
     pose(value){
       pose=value&&window.__KS_WEBGL_COSMETICS__?.posedMatrix&&
         (value.scale!==100||value.x||value.y||value.z||value.rx||value.ry||value.rz)?
@@ -204,8 +214,9 @@ function viewer(canvas){
     gl.attachShader(program,s);gl.deleteShader(s);
   }
   shader(gl.VERTEX_SHADER,[
-    'attribute vec3 p,n,uv;uniform vec4 view;varying vec3 light,coord;',
+    'attribute vec3 p,n,uv;uniform vec4 view,ksWeaponPlane;varying vec3 light,coord;varying highp float ksWeaponAlong;',
     'void main(){float c=cos(view.x),s=sin(view.x),a=cos(view.y),b=sin(view.y);',
+    'ksWeaponAlong=dot(ksWeaponPlane,vec4(p,1.));',
     'mat3 r=mat3(1.,0.,0.,0.,a,b,0.,-b,a)*mat3(c,0.,-s,0.,1.,0.,s,0.,c);',
     'vec3 t=r*p; light=r*n;coord=uv; gl_Position=vec4(t.xy*view.z*vec2(1.,view.w),-t.z*.09,1.-t.z*.041);}'
   ].join('\n'));
@@ -220,7 +231,7 @@ function viewer(canvas){
     'float spec=pow(max(0.,dot(n,normalize(vec3(-.18,.44,.88)))),22.);',
     'gl_FragColor=vec4(c*(.73+.43*l)+vec3(.36,.44,.55)*(spec+.2*pow(1.-abs(n.z),3.)),1.);}'
   ].join('\n');
-  shader(gl.FRAGMENT_SHADER,window.__KS_WEBGL_COSMETICS__?.animatedMaterial?.(fragment)||fragment);
+  shader(gl.FRAGMENT_SHADER,window.__KS_WEBGL_COSMETICS__?.animatedMaterial?.(fragment,true)||fragment);
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
@@ -234,6 +245,7 @@ function viewer(canvas){
     gl.vertexAttribPointer(k,3,gl.FLOAT,false,36,i*12);gl.enableVertexAttribArray(k);
   }
   const picking=gl.getUniformLocation(program,'picking'),fx=gl.getUniformLocation(program,'ksWeaponFx');
+  const plane=gl.getUniformLocation(program,'ksWeaponPlane');
   let last=null,count=0,pixels=null,layout=null,pose='';
   // Render the visible UVs only on the first brush press after a change of view.
   // Single-sample color prevents unrelated UVs from blending along silhouettes.
@@ -267,6 +279,11 @@ function viewer(canvas){
     if(last!==id){
       const data=model.vertices;gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
       last=id;count=data.length/9;
+      if(plane){
+        const [long,side]=[0,1,2].sort((a,b)=>model.extent[b]-model.extent[a]);
+        const size=model.extent[long]+.32*model.extent[side],axis=new Float32Array(4);
+        axis[long]=1/size;axis[side]=-.32/size;axis[3]=.5;gl.uniform4fv(plane,axis);
+      }
       layout=wrap.project(gl,program,()=>gl.drawArrays(gl.TRIANGLES,0,count),true,model.extent[2]>model.extent[0]);
     }
     if(image)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
@@ -511,12 +528,13 @@ window.__KS_CREATE_STUDIO__=api=>{
       return title===skin||title.replace(/^[^:：]+[:：]\s*/,'')===skin;
     };
     let stopped=false,owned=null,widget=null,original=null,timer=0,zoom=1,requested=false;
-    let material=null,image=null,view=null,picking=false,pose=null;
+    let material=null,image=null,view=null,picking=false,pose=null,sweepRate=0;
     // Animate the visible canvas in the compositor. The menu can keep its
     // own low rendering budget without quantizing hue or brightness.
     let effect=null,effectKey='';
     function appearance(filters,mode,speed){
       if(!view)return;
+      sweepRate=mode==='sweep'?speed:0;material?.sweep(sweepRate);
       const base=filterCSS(filters),key=base+'|'+mode+'|'+speed;
       if(key===effectKey)return;
       effect?.cancel();effect=null;effectKey=key;
@@ -539,7 +557,7 @@ window.__KS_CREATE_STUDIO__=api=>{
         if(!view||view!==widget.querySelector('canvas#canvas'))return;
         material??=studioMaterial(view,needLayout);
         if(!material)throw Error();
-        material.pose(pose);material.picking(picking);material.upload(image);
+        material.pose(pose);material.picking(picking);material.sweep(sweepRate);material.upload(image);
       }catch{
         resetMaterial();
         message(tr('Cannot display this skin in Kirka 3D. Reopen the preview.','A skin nem jeleníthető meg. Nyisd meg újra a Kirka 3D nézetet.'));
@@ -695,21 +713,12 @@ window.__KS_CREATE_STUDIO__=api=>{
       '<b>'+esc(target.name)+'</b></div><div class="row"><p>'+tr('Drag to rotate. Scroll to zoom.','Forgatás húzással, nagyítás görgővel.')+
       '</p>'+button('reset',tr('Reset zoom','Nagyítás visszaállítása'))+'</div>'+
       range('zoom',tr('Zoom','Nagyítás'),100,55,220)+'</div>';
-    const stage=q('native'),slider=q('zoom'),moving=window.__KS_WEBGL_COSMETICS__?.paintMotion;
-    let native,pose,layer=null,sample=null,style={},mode='off',speed=100,job=0,last=null;
-    const animate=clock(alive,draw);
-    function draw(now){
-      if(!native?.ready)return;
-      const t=phase(now,speed);
-      native.appearance(style,mode,speed);
-      if(mode!=='sweep'||!moving){native.update(layer);return;}
-      sample??=surface(layer?.width||256,layer?.height||256);
-      moving(sample.getContext('2d'),layer,mode,t);native.update(sample);
-    }
+    const stage=q('native'),slider=q('zoom');
+    let native,pose,layer=null,style={},mode='off',speed=100,job=0,last=null;
     function refresh(){
       if(!native)return;
-      native.pose(pose);draw(performance.now());
-      animate.start(native.ready&&mode==='sweep');
+      native.pose(pose);
+      if(native.ready){native.appearance(style,mode,speed);native.update(layer);}
     }
     function start(){
       native?.stop();native=null;
@@ -723,7 +732,7 @@ window.__KS_CREATE_STUDIO__=api=>{
     stage.parentElement.onwheel=e=>{e.preventDefault();resize(+slider.value+(e.deltaY<0?10:-10));};
     el.querySelector('[data-do=reset]').onclick=()=>resize(100);
     el.querySelector('[data-do=retry]').onclick=()=>{start();resize(slider.value);};
-    stop=()=>{job++;animate.stop();native?.stop();};
+    stop=()=>{job++;native?.stop();};
     start();
     return {
       adjust(value,filters){
@@ -734,7 +743,7 @@ window.__KS_CREATE_STUDIO__=api=>{
         const id=++job;
         mode=animation||'off';speed=clamp(rate,25,200,100);
         if(last&&url===last.url&&ink===last.ink){refresh();return;}
-        last=null;layer=sample=null;refresh();message('');
+        last=null;layer=null;refresh();message('');
         if(!url)return;
         try{
           const load=async src=>{
@@ -744,7 +753,7 @@ window.__KS_CREATE_STUDIO__=api=>{
           const [image,paint]=await Promise.all([load(url),ink?load(ink):null]);
           if(!alive()||id!==job)return;
           const scale=Math.min(1,resolution/Math.max(image.width,image.height));
-          sample=null;layer=surface(Math.max(1,Math.round(image.width*scale)),Math.max(1,Math.round(image.height*scale)));
+          layer=surface(Math.max(1,Math.round(image.width*scale)),Math.max(1,Math.round(image.height*scale)));
           const ctx=layer.getContext('2d');
           ctx.drawImage(image,0,0,layer.width,layer.height);
           if(paint)ctx.drawImage(paint,0,0,layer.width,layer.height);
@@ -849,7 +858,7 @@ window.__KS_CREATE_STUDIO__=api=>{
     const thumbnail=node.querySelector('.preset canvas');
     const previewLogo=()=>{if(alive())thumbnail.getContext('2d').drawImage(wrap.apex(gun,null,true),0,0,120,75);};
     if(!wrap.branded(gun)||wrap.logo.complete)previewLogo();else wrap.logo.addEventListener('load',previewLogo,{once:true});
-    const canvas=q('local'),sample=surface(),tint=surface();
+    const canvas=q('local'),tint=surface();
     let render=null,native=null,local=false,model=null,painting=false,modelJob=0,controller=null;
     let compare=false,loadingBase=false;
     const painted=()=>!!d.base||d.marked;
@@ -906,34 +915,29 @@ window.__KS_CREATE_STUDIO__=api=>{
       if(!local){
         const original=!painted()&&!previewArt;
         native.appearance(compare?{}:d.filters,compare?'off':d.mode,d.speed);
-        if(compare||original&&d.mode!=='sweep'){native.update(null);dirty=false;return;}
+        if(compare||original){native.update(null);dirty=false;return;}
       }
       if(paintDirty){
         const active=previewArt||texture;
-        if(tint.width!==active.width)tint.width=sample.width=active.width;
-        if(tint.height!==active.height)tint.height=sample.height=active.height;
+        if(tint.width!==active.width)tint.width=active.width;
+        if(tint.height!==active.height)tint.height=active.height;
         const c=tint.getContext('2d');
         c.clearRect(0,0,tint.width,tint.height);
         c.filter=local?filterCSS(d.filters):'none';
         c.drawImage(active,0,0);paintDirty=false;
       }
-      const moving=!local&&d.mode==='sweep'&&window.__KS_WEBGL_COSMETICS__?.paintMotion;
-      if(moving&&dirty)moving(sample.getContext('2d'),painted()||previewArt?tint:null,d.mode,phase(now,d.speed));
-      const layer=moving?sample:tint;
-      if(local)render.draw(dirty?layer:null,yaw,pitch,zoom,model,d.mode,phase(now,d.speed));
-      else if(dirty)native.update(layer);
+      if(local)render.draw(dirty?tint:null,yaw,pitch,zoom,model,d.mode,phase(now,d.speed));
+      else if(dirty)native.update(tint);
       dirty=false;
     };
     const request=(image=false)=>{
       dirty||=image;
       if(!frame&&alive()&&(local||native))frame=requestAnimationFrame(draw);
     };
-    const animate=clock(alive,now=>{
-      if(!frame){if(!local)dirty=true;draw(now);}
-    });
+    const animate=clock(alive,now=>{if(!frame)draw(now);});
     const timing=()=>{
       request(true);
-      animate.start(!compare&&(local?render&&d.mode!=='off':native?.ready&&d.mode==='sweep'));
+      animate.start(!compare&&local&&render&&d.mode!=='off');
     };
     function update(refreshControls=true){
       paintDirty=true;

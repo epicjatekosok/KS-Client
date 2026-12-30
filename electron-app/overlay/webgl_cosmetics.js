@@ -1,4 +1,4 @@
-/* KS 1.1.14 – opt-in, render-only WebGL cosmetics.
+/* KS 1.1.15 – opt-in, render-only WebGL cosmetics.
    Exact image URL match or explicitly calibrated matrix signature is required.
    No packet access, hidden-geometry rendering, depth changes or aim assistance. */
 (() => {
@@ -274,6 +274,11 @@ function observeInspection(gl,canvas){
  if(!label||!label.endsWith(item.name))return;
  inspectRequest=null;watched.add(gl);
  const matches=new Set(),hooks=[];
+ // Inspect creates its material before the Studio borrows the canvas.
+ // The added uniforms remain zero when the Studio isn't drawing.
+ const link=gl.linkProgram;
+ function previewLink(p){return linkMotion(gl,link,p);}
+ gl.linkProgram=previewLink;hooks.push(['linkProgram',link,previewLink]);
  let firstId;
  for(const key of ['texImage2D','texSubImage2D']){
    const base=gl[key];if(typeof base!=='function')continue;
@@ -331,22 +336,24 @@ function paintMotion(ctx,source,mode,t){
  if(mode==='pulse')ctx.filter='brightness('+(1+.50*Math.sin(2*Math.PI*t))+')';
  if(source)ctx.drawImage(source,0,0,w,h);
  if(mode==='sweep'){
-   if(source)ctx.globalCompositeOperation='source-atop';
-   const x=(t*1.7-.35)*w;
-   const band=ctx.createLinearGradient(x-w*.25,h*.5,x+w*.25,h*.5-h*.28);
-   band.addColorStop(0,'#93ecff00');band.addColorStop(.52,'#d7faffc0');band.addColorStop(1,'#93ecff00');
-   ctx.fillStyle=band;ctx.fillRect(0,0,w,h);
+   // A texture-only renderer has no object coordinates. Give the entire
+   // surface a single glint rather than sweeping each UV island separately.
+   ctx.globalCompositeOperation='source-atop';
+   ctx.globalAlpha=.72*Math.pow(Math.sin(Math.PI*t),6);
+   ctx.fillStyle='#d7faff';ctx.fillRect(0,0,w,h);
  }
  ctx.restore();
 }
-// Preserve Kirka's sampling statement, including the optional textureGrad
-// replacement. Only the matching foreground draw sets the effect uniform.
-// No per-frame texture upload or mipmap rebuild on the model shader.
-function animatedMaterial(text){
- const tap=/\bvec4\s+texelColor\s*=\s*texture(?:2D)?\(\s*map\s*,\s*(\w+)\s*\)\s*;/;
- const main=/\bvoid\s+main\s*\(/;
- if(!tap.test(text)||!main.test(text)||text.includes('ksWeaponFx'))return text;
- return text.replace(main,'uniform mediump vec4 ksWeaponFx;\n$&').replace(tap,(stmt,uv)=>stmt+`
+// Some world materials sample the map in a helper BEFORE main. Changing
+// that helper used to reference ksWeaponFx before its declaration.
+const mainBlock=/\bvoid\s+main\s*\(\s*(?:void\s*)?\)\s*\{/;
+const tap=/\bvec4\s+texelColor\s*=\s*(?:texture(?:2D)?\(\s*map\s*,\s*\w+\s*\)|textureGrad\(\s*map\s*,\s*ksModelUV\s*,\s*ksModelX\s*,\s*ksModelY\s*\))\s*;/;
+function animatedMaterial(text,spatial=false){
+ const start=text.search(mainBlock),sample=text.search(tap);
+ if(start<0||sample<start||text.includes('ksWeaponFx'))return text;
+ const input=spatial?(/^\s*#version 300 es/.test(text)?'in':'varying')+' highp float ksWeaponAlong;\n':'';
+ const prefix=input+'uniform mediump vec4 ksWeaponFx;\n';
+ return text.replace(mainBlock,prefix+'$&').replace(tap,stmt=>stmt+`
    if(ksWeaponFx.x > 0.5){
      mediump vec3 rgb=texelColor.rgb;
      if(ksWeaponFx.x < 1.5){
@@ -357,14 +364,106 @@ function animatedMaterial(text){
      }else if(ksWeaponFx.x < 2.5){
        rgb*=ksWeaponFx.y;
      }else{
-       mediump float y=ksWeaponFx.w>0.5?1.-${uv}.y:${uv}.y;
-       mediump float x=ksWeaponFx.y*1.7-.35;
-       mediump float f=((${uv}.x-x+.25)*.5-(y-.5)*.28)/.3284;
-       mediump float a=clamp(min(f/.52,(1.-f)/.48),0.,1.);
+       highp float center=ksWeaponFx.y*1.50-.25;
+       highp float distanceToBand=abs(${spatial?'(ksWeaponFx.x<3.5?ksWeaponAlong:0.5)':'0.5'}-center);
+       mediump float a=1.-smoothstep(.0,.24,distanceToBand);
        rgb=mix(rgb,mix(vec3(.576,.925,1.),vec3(.843,.98,1.),a),.753*a);
      }
      texelColor.rgb=clamp(rgb,0.,1.);
    }`);
+}
+// Link a candidate only for a paired, recognized diffuse pass. Keep the
+// original shaders intact so a driver/link failure can use the native pair.
+const positionInit=/\bvec3\s+transformed\s*=\s*vec3\s*\(\s*(\w+)\s*\)\s*;/;
+const sweepPrograms=new WeakMap();
+let nativeFallbacks=0;
+function linkMotion(gl,link,p){
+ sweepPrograms.delete(p);
+ const attached=gl.getAttachedShaders(p)||[];
+ if(attached.length!==2)return link.call(gl,p);
+ const vs=attached.find(s=>gl.getShaderParameter(s,gl.SHADER_TYPE)===gl.VERTEX_SHADER);
+ const fs=attached.find(s=>s!==vs);
+ if(!vs||!fs||attached.some(s=>gl.getShaderParameter(s,gl.DELETE_STATUS)))return link.call(gl,p);
+ const fragment=gl.getShaderSource(fs);
+ if(!fragment||!fragment.includes('texelColor')||!/\buniform\s+(?:(?:lowp|mediump|highp)\s+)?sampler2D\s+map\s*;/.test(fragment))return link.call(gl,p);
+ const vertex=gl.getShaderSource(vs)||'',pos=vertex.match(positionInit);
+ const spatial=!!pos&&vertex.search(mainBlock)>=0&&pos.index>vertex.search(mainBlock);
+ const next=animatedMaterial(fragment,spatial);
+ if(next===fragment)return link.call(gl,p);
+ const stages=[[fs,next]];
+ if(spatial){
+   const out=/^\s*#version 300 es/.test(vertex)?'out':'varying';
+   stages.push([vs,vertex.replace(mainBlock,'uniform highp vec4 ksWeaponPlane;\n'+out+' highp float ksWeaponAlong;\n$&')
+     .replace(positionInit,'$&\nksWeaponAlong=dot(ksWeaponPlane,vec4(transformed,1.));')]);
+ }
+ let ready=false;
+ const swaps=[];
+ try{
+   for(const [old,code] of stages){
+     const sh=gl.createShader(gl.getShaderParameter(old,gl.SHADER_TYPE));
+     if(!sh)break;
+     try{
+       gl.shaderSource(sh,code);gl.compileShader(sh);
+       if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))break;
+       gl.detachShader(p,old);gl.attachShader(p,sh);swaps.push([old,sh]);
+     }finally{gl.deleteShader(sh);}
+   }
+   if(swaps.length===stages.length){
+     link.call(gl,p);
+     ready=gl.getProgramParameter(p,gl.LINK_STATUS);
+   }
+ }catch{/* Fall back to the untouched pair. */}
+ finally{
+   for(const [old,sh] of swaps){gl.detachShader(p,sh);gl.attachShader(p,old);}
+ }
+ if(!ready){nativeFallbacks++;return link.call(gl,p);}
+ if(spatial)sweepPrograms.set(p,pos[1]);
+}
+
+// Derive a plane from the longest local mesh axis, not the skin atlas.
+// Only the first sweep on a material inspects its position range. Retain
+// four coefficients only. No geometry copies or GL queries in the hot path.
+function sweepPlane(gl,program){
+ const name=sweepPrograms.get(program);
+ const loc=name&&gl.getUniformLocation(program,'ksWeaponPlane');
+ if(!loc||!gl.getBufferSubData)return null;
+ const at=gl.getAttribLocation(program,name);
+ if(at<0)return null;
+ const attr=key=>gl.getVertexAttrib(at,key);
+ const buffer=attr(gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING);
+ if(!buffer||attr(gl.VERTEX_ATTRIB_ARRAY_TYPE)!==gl.FLOAT||attr(gl.VERTEX_ATTRIB_ARRAY_SIZE)!==3)return null;
+ const stride=(attr(gl.VERTEX_ATTRIB_ARRAY_STRIDE)||12)/4;
+ const offset=gl.getVertexAttribOffset(at,gl.VERTEX_ATTRIB_ARRAY_POINTER)/4;
+ const prior=gl.getParameter(gl.ARRAY_BUFFER_BINDING);
+ try{
+   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+   const length=gl.getBufferParameter(gl.ARRAY_BUFFER,gl.BUFFER_SIZE);
+   if(!length||length%4||length>2097152||stride<3||offset<0)return null;
+   const data=new Float32Array(length/4);
+   gl.getBufferSubData(gl.ARRAY_BUFFER,0,data);
+   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+   for(let i=offset;i+2<data.length;i+=stride)for(let k=0;k<3;k++){
+     const v=data[i+k];lo[k]=Math.min(lo[k],v);hi[k]=Math.max(hi[k],v);
+   }
+   const axes=[0,1,2].sort((a,b)=>(hi[b]-lo[b])-(hi[a]-lo[a]));
+   const [long,side]=axes,span=hi[long]-lo[long]+.32*(hi[side]-lo[side]);
+   if(!Number.isFinite(span)||span<1e-6)return null;
+   const plane=new Float32Array(4);
+   plane[long]=1/span;plane[side]=-.32/span;plane[3]=(.32*hi[side]-lo[long])/span;
+   return {loc,plane};
+ }catch{return null;}
+ finally{gl.bindBuffer(gl.ARRAY_BUFFER,prior);}
+}
+function startSweep(gl,program,cache,fx,t){
+ if(cache.program!==program){
+   cache.planes??=new WeakMap();
+   if(!cache.planes.has(program))cache.planes.set(program,sweepPlane(gl,program));
+   cache.program=program;cache.axis=cache.planes.get(program);
+ }
+ if(cache.axis){
+   gl.uniform4fv(cache.axis.loc,cache.axis.plane);
+   gl.uniform4f(fx,3,t,0,0);
+ }else gl.uniform4f(fx,4,t,0,0);
 }
 function motionFrames(gl){
  // Raw context methods avoid registering the preview textures as game
@@ -372,6 +471,7 @@ function motionFrames(gl){
  const raw=Object.getPrototypeOf(gl);
  const T=gl.TEXTURE_2D;
  let swapped=false,formats=new WeakMap(),sources=new WeakMap(),active=null,frame=null,dest=null,stamp=-1,uniform=null;
+ let sourceCount=0;
  const unpack=[gl.UNPACK_FLIP_Y_WEBGL,gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,gl.UNPACK_COLORSPACE_CONVERSION_WEBGL];
  const flags=[false,false,gl.BROWSER_DEFAULT_WEBGL];
  function dispose(){
@@ -410,7 +510,9 @@ function motionFrames(gl){
    finally{for(let i=0;i<3;i++)if(flags[i]!==info.flags[i])raw.pixelStorei.call(gl,unpack[i],flags[i]);}
  }
  return {
-   reset(){dispose();sources=new WeakMap();},
+   reset(){dispose();sources=new WeakMap();sourceCount=0;},
+   get needed(){return sourceCount>0;},
+   has(tex){return sources.has(tex);},
    storage(tex,fmt){if(tex)formats.set(tex,fmt);},
    store(k,v){const i=unpack.indexOf(k);if(i>=0)flags[i]=v;},
    forget(tex){
@@ -418,7 +520,7 @@ function motionFrames(gl){
      if(!old)return;
      if(old.hd)raw.deleteTexture.call(gl,old.hd);
      if(active===old)dispose();
-     sources.delete(tex);
+     if(sources.delete(tex))sourceCount--;
    },
    capture(tex,url,image,internal,high){
      const m=motions.get(url);
@@ -446,7 +548,10 @@ function motionFrames(gl){
          info.hd=null;diagnostic='HD upload unavailable. Using the original texture size.';
        }finally{raw.bindTexture.call(gl,T,tex);}
      }
-     if(m||info.hd)sources.set(tex,info);
+     if(m||info.hd){
+       if(!sources.has(tex))sourceCount++;
+       sources.set(tex,info);
+     }
    },
    begin(tex,sampler,unit,program,meta){
      const info=sources.get(tex);
@@ -464,7 +569,7 @@ function motionFrames(gl){
        uniform=meta.fx;
        if(info.mode==='cycle')gl.uniform4f(uniform,1,Math.cos(angle),Math.sin(angle),0);
        else if(info.mode==='pulse')gl.uniform4f(uniform,2,1+.5*Math.sin(angle),0,0);
-       else gl.uniform4f(uniform,3,t,0,info.flags[0]?1:0);
+       else startSweep(gl,program,info,uniform,t);
        motionDraws++;shaderDraws++;
        return true;
      }
@@ -472,7 +577,7 @@ function motionFrames(gl){
      try{
        const frame=prepare(info,now,t);
        if(frame){swapped=true;raw.bindTexture.call(gl,T,frame);motionDraws++;return true;}
-     }catch{sources.delete(tex);diagnostic='Animated preview unavailable. Using the static skin.';}
+     }catch{if(sources.delete(tex))sourceCount--;diagnostic='Animated preview unavailable. Using the static skin.';}
      raw.bindTexture.call(gl,T,tex);
      if(unit!==sampler)raw.activeTexture.call(gl,gl.TEXTURE0+unit);
      return false;
@@ -496,27 +601,43 @@ function playerSettings(){
  const body=color(s.playerBodyColor,'#2fd1af');
  return {body,head:s.playerHeadSeparate?color(s.playerHeadColor,'#ffb32e'):body};
 }
+// Character skins use a 64-unit head/body layout, sometimes at a multiple
+// of that resolution. Item artwork can share the CDN, so size alone is
+// insufficient. Never recolor a known weapon or a generic square sprite.
 function playerAtlas(src){
- if(src.naturalWidth!==64||src.naturalHeight!==64)return null;
+ const n=src.naturalWidth;
+ if(n!==src.naturalHeight||(n!==64&&n!==128&&n!==256))return null;
  const url=src.currentSrc||src.src;
- const fromGame=!!remoteName(url);
- if(!url.startsWith('data:image/')&&!fromGame&&!/^https:\/\/(?:www\.)?kirka\.io\/assets\/img\/texture\.[\da-f]+\.png$/.test(url))return null;
+ const path=url.startsWith('https:')?url.split(/[?#]/,1)[0]:url;
+ const remote=remoteName(path);
+ const packed=/^https:\/\/(?:www\.)?kirka\.io\/assets\/img\/texture\.[\da-f]+\.(?:png|webp)$/i.test(path);
+ if(!remote&&!packed&&!url.startsWith('data:image/')&&!url.startsWith('blob:https://kirka.io/'))return null;
  const cached=painted.get(src);
  if(cached?.url===url)return cached.canvas;
+ if((remote||packed)&&(familySource(path)||stockWeapon(path)))return null;
  let canvas=null;
  try{
-   const c=document.createElement('canvas');c.width=c.height=64;
+   const c=document.createElement('canvas');c.width=c.height=n;
    const ctx=c.getContext('2d',{willReadFrequently:true});
    ctx.drawImage(src,0,0);
-   const pixels=ctx.getImageData(0,0,64,64).data;
-   const opaque=(x,y)=>pixels[(y*64+x)*4+3]>127;
-   // The game also serves fully opaque 64px skins. For inline images
-   // distinguish avatar layouts from unrelated HUD and sprite textures.
-   if(fromGame||!opaque(0,0)&&!opaque(31,0)&&opaque(12,4)&&opaque(12,12)&&opaque(4,12)&&
-      opaque(20,12)&&opaque(26,12)&&opaque(24,25)&&opaque(6,24)&&opaque(46,25)){
+   const pixels=ctx.getImageData(0,0,n,n).data;
+   const s=n/64;
+   // Check groups of face, torso and limb pixels. A transparent eye,
+   // filled hat corner or missing limb must not veto an entire character.
+   const solid=(x,y)=>pixels[4*(y*s*n+x*s)+3]>32;
+   const coverage=(x,y)=>Number(solid(x-2,y-2))+Number(solid(x+1,y-2))+
+     Number(solid(x-2,y+1))+Number(solid(x+1,y+1));
+   const head=coverage(12,4)+coverage(12,12)+coverage(4,12)+coverage(20,12)+coverage(28,12);
+   const torso=coverage(24,25)+coverage(31,25)+coverage(36,25);
+   const limbs=coverage(6,25)+coverage(46,25);
+   const gaps=coverage(4,4)+coverage(28,4)+coverage(12,20)+coverage(36,20)+coverage(60,20);
+   const layout=head>=10&&torso>=5&&limbs>=2&&gaps<=14;
+   // The skin service also sends fully opaque base skins. Packed game
+   // textures and inline images must still pass the layout check.
+   if(layout||(remote&&n===64)){
      ctx.globalCompositeOperation='source-atop';
-     ctx.fillStyle=players.head;ctx.fillRect(0,0,64,16);
-     ctx.fillStyle=players.body;ctx.fillRect(0,16,64,48);
+     ctx.fillStyle=players.head;ctx.fillRect(0,0,n,n/4);
+     ctx.fillStyle=players.body;ctx.fillRect(0,n/4,n,3*n/4);
      c.dataset.ksPlayerAtlas='1';
      canvas=c;
    }
@@ -678,6 +799,9 @@ function foregroundPose(gl,canvas,rawMatrix){
      });
      hook('clear',a=>{
        if(!screen)return;
+       // A static skin that fits the original allocation is already in the
+       // game texture. It needs no foreground pass or per-frame microtask.
+       if(!autoByImage.size&&!motion.needed){phase=0;worldDraw=false;return;}
        if(a[0]&gl.COLOR_BUFFER_BIT){phase=1;worldDraw=false;epoch++;}
        else if(phase===1&&worldDraw&&a[0]===gl.DEPTH_BUFFER_BIT){
          phase=2;const tag=++epoch;queueMicrotask(()=>{if(tag===epoch)phase=0;});
@@ -687,29 +811,27 @@ function foregroundPose(gl,canvas,rawMatrix){
      // Find the model-view input by its role in the vertex program once,
      // since Kirka now changes uniform names between builds.
      const modelNames=new WeakMap();
-     const source=gl.shaderSource;
-     function shade(shader,text){
-       if(active&&motions.size&&this===gl&&typeof text==='string'&&text.includes('texelColor')&&
-          /uniform\s+(?:(?:lowp|mediump|highp)\s+)?sampler2D\s+map\s*;/.test(text)&&
-          gl.getShaderParameter(shader,gl.SHADER_TYPE)===gl.FRAGMENT_SHADER)
-         return source.call(gl,shader,animatedMaterial(text));
-       return Reflect.apply(source,this,arguments);
+     const link=gl.linkProgram;
+     function linkWeapon(p){
+       const result=active&&motions.size&&this===gl?linkMotion(gl,link,p):Reflect.apply(link,this,arguments);
+       if(active&&this===gl)identifyProgram(p);
+       return result;
      }
-     gl.shaderSource=shade;wrappers.push(['shaderSource',source,shade]);
-     hook('linkProgram',a=>{
-       programs.delete(a[0]);modelNames.delete(a[0]);
+     gl.linkProgram=linkWeapon;wrappers.push(['linkProgram',link,linkWeapon]);
+     function identifyProgram(p){
+       programs.delete(p);modelNames.delete(p);
        try{
-         for(const shader of gl.getAttachedShaders(a[0])||[]){
+         for(const shader of gl.getAttachedShaders(p)||[]){
            const source=gl.getShaderSource(shader);
            if(!source?.includes('gl_Position'))continue;
            const matches=[...source.matchAll(/^\s*mvPosition\s*=\s*(\w+)\s*\*\s*mvPosition\s*;/gm)];
            if(matches.length){
              const role=matches.at(-1)[1];
-             if(new RegExp('\\buniform\\s+mat4\\s+'+role+'\\s*;').test(source))modelNames.set(a[0],role);
+             if(new RegExp('\\buniform\\s+mat4\\s+'+role+'\\s*;').test(source))modelNames.set(p,role);
            }
          }
        }catch{/* Literal WebGL names still work. */}
-     });
+     }
      hook('getUniformLocation',(a,loc)=>{
        const semantic=a[1]===modelNames.get(a[0])?'modelViewMatrix':a[1];
        if(!loc||(semantic!=='modelViewMatrix'&&semantic!=='map'))return;
@@ -726,12 +848,15 @@ function foregroundPose(gl,canvas,rawMatrix){
          if(active&&screen&&phase===1)worldDraw=true;
          if(!active||!screen||phase!==2)return Reflect.apply(original,this,arguments);
          const meta=program&&programs.get(program);
-         const texture=meta?.model&&meta.tag===epoch&&units.get(meta.mapUnit);
-         const key=texture&&materials.get(texture),bound=key&&autoByImage.get(key);
-         const lock=(bound||(localSkins||motions.size)&&texture)&&document.pointerLockElement;
-         if(!lock||(!bound&&!localSkins&&!motions.size)||(lock!==canvas&&lock!==document.body)||
+         const texture=meta?.modelLoc&&meta.tag===epoch&&units.get(meta.mapUnit);
+         if(!texture)return Reflect.apply(original,this,arguments);
+         const bound=autoByImage.size&&meta.model&&autoByImage.get(materials.get(texture));
+         const effect=motion.has(texture);
+         if(!bound&&!effect)return Reflect.apply(original,this,arguments);
+         const lock=document.pointerLockElement;
+         if(!lock||(lock!==canvas&&lock!==document.body)||
             (window.__KS_GAME_RUNTIME__?.scene??window.__KS_GAME_RUNTIME__?.getStatus?.().scene)!=='match')return Reflect.apply(original,this,arguments);
-         const animated=(localSkins||motions.size)&&motion.begin(texture,meta.mapUnit,unit,program,meta);
+         const animated=effect&&motion.begin(texture,meta.mapUnit,unit,program,meta);
          try{
            if(bound){rawMatrix.call(gl,meta.modelLoc,false,posedMatrix(meta.model,bound,scratch));autoTransforms++;transforms++;}
            return Reflect.apply(original,this,arguments);
@@ -757,9 +882,13 @@ function foregroundPose(gl,canvas,rawMatrix){
    matrix(loc,transpose,data,offset=0,length=0){
      if(!active||!screen||phase!==2)return;const u=locations.get(loc);
      if(u?.semantic!=='modelViewMatrix'||u.program!==program)return;
-     if(transpose||!data||(length||data.length-offset)!==16){u.meta.model=null;return;}
-     if(!u.meta.model)u.meta.model=new Float32Array(16);
-     for(let i=0;i<16;i++)u.meta.model[i]=data[offset+i];
+     if(transpose||!data||(length||data.length-offset)!==16){u.meta.modelLoc=null;return;}
+     // Skin-only effects need the current draw's identity, not a copy of
+     // the 16 matrix elements. Only a pose override changes the matrix.
+     if(autoByImage.size){
+       if(!u.meta.model)u.meta.model=new Float32Array(16);
+       for(let i=0;i<16;i++)u.meta.model[i]=data[offset+i];
+     }else u.meta.model=null;
      u.meta.modelLoc=loc;u.meta.tag=epoch;
    }};
 }
@@ -818,7 +947,7 @@ function install(gl,canvas){
    const url=isImage&&(cfg.enabled||discovery||previewProbe)?asset(src.currentSrc||src.src):'';
    if(cfg.enabled&&(localSkins||motions.size||hasBoundPoses))pass.image(args,whole?url:'');
    if(isImage){
-     if(players&&whole&&src.naturalWidth===64){
+     if(players&&whole&&src.naturalWidth<=256){
        const paintedAtlas=playerAtlas(src);
        if(paintedAtlas){
          const copy=Array.from(args);copy[index]=paintedAtlas;
@@ -965,7 +1094,7 @@ window.addEventListener('ks-render-observer-ready',connect);
 window.addEventListener('ks-webgl-settings',reload);
 window.addEventListener('ks-performance-mode',reload);
 window.__KS_WEBGL_COSMETICS__=Object.freeze({
- paintMotion,animatedMaterial,posedMatrix,exactKey,familySource,targets,observeInspection,stockWeapon,safePreview,remoteName,
+ paintMotion,animatedMaterial,startSweep,posedMatrix,exactKey,familySource,targets,observeInspection,stockWeapon,safePreview,remoteName,
  selectedWeapon:()=>selectedWeapon()?.name||'',
  verifiedPreview,
  bindingSource:()=>{const observed=verifiedPreview();if(observed)return observed;
@@ -973,7 +1102,7 @@ window.__KS_WEBGL_COSMETICS__=Object.freeze({
    return hash?'https://kirka.io/assets/img/texture.'+hash+'.webp':'';},
  compatibility:()=>{const url=verifiedPreview();return {gameCanvasContexts:contexts,weapon:selectedWeapon()?.name||null,observedTexture:!!url,observedFile:url?new URL(url).pathname.split('/').pop():null,replacementsForTexture:sessionCounts.get(url)||0,automaticForegroundDraws:autoTransforms,allMatrixTransforms:transforms,uploadFallbacks:missed};},
  getStatus:()=>({selectedWeapon:selectedWeapon()?.name||'',observedImages:uploadHistory.size,discovery,enabled:cfg.enabled,contexts,hookup,hdDraws,hdUploads,animatedDraws:motionDraws,animatedShaderDraws:shaderDraws,textureReplacements:textures,playerUploads,matrixTransforms:transforms,
-  fallbacks:missed,ready:images.size>0,readyMappings:images.size,diagnostic,assetURL:cfg.assetURL,signature:cfg.matrixSignature,
+  fallbacks:missed,nativeFallbacks,ready:images.size>0,readyMappings:images.size,diagnostic,assetURL:cfg.assetURL,signature:cfg.matrixSignature,
   sampledSignatures:[...candidates.entries()].map(([signature,count])=>({signature,count})).slice(0,20)}),
  matchVisiblePreview,
  matchedPreview:verifiedPreview,

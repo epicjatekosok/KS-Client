@@ -70,7 +70,7 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
     const plain=await image();ctx.clearRect(0,0,8,8);ctx.clearRect(24,0,40,8);ctx.clearRect(37,8,11,8);
     const player=await image();
     const tex=gl.TEXTURE_2D,format=gl.RGBA,type=gl.UNSIGNED_BYTE;
-    function upload(im,sub=false){
+    function upload(im,sub=false,scale=1){
       gl.bindTexture(tex,gl.createTexture());
       if(sub){
         gl.texImage2D(tex,0,format,im.width,im.height,0,format,type,null);
@@ -79,7 +79,7 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
       gl.bindFramebuffer(gl.FRAMEBUFFER,gl.createFramebuffer());
       gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,tex,gl.getParameter(gl.TEXTURE_BINDING_2D),0);
       const sample=(x,y)=>{const a=new Uint8Array(4);gl.readPixels(x,y,1,1,format,type,a);return [...a].join(',')};
-      return [sample(12,12),sample(24,25),sample(39,9)];
+      return [sample(12*scale,12*scale),sample(24*scale,25*scale),sample(39*scale,9*scale)];
     }
     const a=upload(player),b=upload(plain),c2=upload(player,true);
     set({...options,playerHeadSeparate:false});const d=upload(player);
@@ -246,6 +246,26 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
           if(overlay.getStatus().hdDraws-before.hdDraws!==5||overlay.getStatus().hdUploads-before.hdUploads!==1)
             throw Error('Expected one HD upload across five '+motion+' frames');
         }
+        // A static skin of the same size is installed once. It must not
+        // schedule a foreground reset for every frame after the upload.
+        localStorage['ksclient.webgl.v114']='{}';overlay.refresh();
+        art.width=img.width;art.height=img.height;
+        ink.fillStyle='lime';ink.fillRect(0,0,img.width,img.height);
+        slot.skinURL=art.toDataURL('image/webp',.98);
+        localStorage['ksclient.webgl.v114']=JSON.stringify({enabled:true,slots:[slot]});overlay.refresh();
+        for(let i=0;i<100&&!overlay.getStatus().ready;i++)await new Promise(r=>setTimeout(r,5));
+        gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,original);
+        gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.activeTexture(gl.TEXTURE1);
+        const enqueue=window.queueMicrotask;
+        let scheduled=0;
+        try{
+          window.queueMicrotask=fn=>{scheduled++;enqueue(fn);};
+          for(let i=0;i<5;i++){
+            const [green,unit,restored,error]=frame(i*25);
+            if(green<234||!unit||!restored||error)throw Error('Static skin or GL state changed');
+          }
+          if(scheduled)throw Error('Static skin scheduled extra work each frame');
+        }finally{window.queueMicrotask=enqueue;performance.now=record;}
         gl.deleteTexture(original);
       }
       window.__KS_GAME_RUNTIME__=runtime;delete document.pointerLockElement;
@@ -266,6 +286,108 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
     }
     console.log('PASS foreground pose inheritance and immediate matrix restoration',draws);
   }
+  const high=await page.evaluate(async()=>{
+    const samples=[];
+    const c=document.createElement('canvas'),ctx=c.getContext('2d');
+    localStorage['ksclient.settings.alpha']=JSON.stringify({playerColorsEnabled:true,playerHeadSeparate:true,playerBodyColor:'#00ff00',playerHeadColor:'#ff0000'});
+    window.__KS_WEBGL_COSMETICS__.refresh();
+    for(const n of [64,128,256]){
+      c.width=c.height=n;ctx.scale(n/64,n/64);
+      ctx.fillStyle='blue';ctx.fillRect(0,0,64,64);
+      ctx.clearRect(0,0,8,8);ctx.clearRect(24,0,8,8);
+      ctx.fillRect(0,0,1,1);ctx.clearRect(12,4,1,1);
+      const img=new Image();img.src=c.toDataURL();await img.decode();
+      samples.push(testUpload(img,true,n/64));
+    }
+    return samples;
+  });
+  assert.deepEqual(high,Array.from({length:3},()=>[red,green,red]));
+  console.log('PASS layered corners, transparent probes, scaled 64/128/256 character atlases');
+  // A non-weapon helper can contain the same sampler statement as the
+  // foreground shader. It must compile untouched for every animation mode.
+  const isolation=await page.evaluate(()=>{
+    const gl=document.querySelector('#game').getContext('webgl2');
+    const material=window.__KS_WEBGL_COSMETICS__;
+    function build(vertex,fragment){
+      const p=gl.createProgram();
+      for(const [type,body] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
+        const s=gl.createShader(type);
+        gl.shaderSource(s,'#version 300 es\nprecision highp float;\n'+body);
+        gl.compileShader(s);gl.attachShader(p,s);
+      }
+      gl.linkProgram(p);
+      if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+      return p;
+    }
+    const vertex='in vec3 pos;void main(){vec3 transformed = vec3(pos);gl_Position=vec4(transformed,1.);}';
+    const prefix='uniform sampler2D map;out vec4 color;\n';
+    const tap='vec2 uv=vec2(.5);vec4 texelColor=texture(map,uv);';
+    const helper=prefix+'vec4 character(){'+tap+'return texelColor;}void main(){color=character();}';
+    const checked=[];
+    for(const motion of ['sweep','cycle','pulse']){
+      localStorage['ksclient.webgl.v114']=JSON.stringify({enabled:true,slots:[{motion,original:true,
+        assetURL:'https://kirka.io/assets/img/texture.d97db214.webp'}]});
+      material.refresh();
+      const p=build(vertex,helper);
+      checked.push(gl.getUniformLocation(p,'ksWeaponFx')===null);
+      gl.deleteProgram(p);
+    }
+    const main=prefix+'void main(){'+tap+'color=texelColor;}';
+    const before=material.getStatus().nativeFallbacks;
+    const conflict=build('uniform float ksWeaponPlane;'+vertex,main);
+    if(material.getStatus().nativeFallbacks!==before+1||gl.getUniformLocation(conflict,'ksWeaponFx'))
+      throw Error('A failed candidate did not recover the original material');
+    gl.deleteProgram(conflict);
+    const program=build(vertex,main);
+    gl.useProgram(program);
+    const fx=gl.getUniformLocation(program,'ksWeaponFx');
+    const attr=gl.getAttribLocation(program,'pos'),target=gl.ARRAY_BUFFER;
+    const positions=gl.createBuffer();gl.bindBuffer(target,positions);
+    gl.bufferData(target,new Float32Array([-1,-1,0,1,-1,0,-1,1,0,1,1,0]),gl.STATIC_DRAW);
+    gl.vertexAttribPointer(attr,3,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(attr);
+    gl.bindBuffer(target,null);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]));
+    const cache={};
+    const values=[];
+    for(const t of [.5-.25/(1.32*1.5),.5+.25/(1.32*1.5)]){
+      material.startSweep(gl,program,cache,fx,t);
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+      for(const x of [.25,.75]){
+        const v=new Uint8Array(4);
+        gl.readPixels(x*gl.drawingBufferWidth,gl.drawingBufferHeight/2,1,1,gl.RGBA,gl.UNSIGNED_BYTE,v);
+        values.push(v[1]>120);
+      }
+    }
+    return {checked,values,restored:gl.getParameter(gl.ARRAY_BUFFER_BINDING)===null,error:gl.getError()};
+  });
+  assert.deepEqual(isolation,{checked:[true,true,true],values:[true,false,false,true],restored:true,error:0});
+  console.log('PASS native helper shaders and model-space shine with constant UVs');
+  const inspection=await page.evaluate(()=>{
+    const button=document.createElement('button');
+    button.className='inspect-btn';
+    document.querySelector('.inventory .subject.weapon-skin').append(button);
+    const card=document.createElement('div');
+    card.className='container-card';
+    card.innerHTML='<span class="name">Test LAR</span><div id="cont"><canvas id="canvas"></canvas></div>';
+    document.body.append(card);
+    const canvas=card.querySelector('canvas'),gl=canvas.getContext('webgl2');
+    const keys=['linkProgram','texImage2D','texSubImage2D'];
+    const originals=keys.map(k=>gl[k]);
+    button.click();
+    const timer=window.setTimeout;
+    let finish;
+    try{
+      window.setTimeout=(fn,ms,...a)=>ms===8000?(finish=fn,0):timer(fn,ms,...a);
+      __KS_WEBGL_COSMETICS__.observeInspection(gl,canvas);
+      const active=keys.every((k,i)=>gl[k]!==originals[i]);
+      finish();
+      return {active,restored:keys.every((k,i)=>gl[k]===originals[i])};
+    }finally{window.setTimeout=timer;card.remove();button.remove();}
+  });
+  assert.deepEqual(inspection,{active:true,restored:true});
+  console.log('PASS inventory preview shader and texture hooks are installed and released together');
   assert.deepEqual(errors,[]);
   console.log('PASS family inheritance, inventory discovery, remote revisions, overrides and exclusions',colors);
  }finally{await browser.close()}
