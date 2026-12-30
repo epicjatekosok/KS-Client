@@ -48,7 +48,7 @@ async function fixture(t) {
   return { pipePath, rpc };
 }
 
-async function discord(pipePath) {
+async function discord(pipePath, response) {
   const sockets = new Set();
   const handshakes = [];
   const activities = [];
@@ -74,7 +74,7 @@ async function discord(pipePath) {
         } else if (opcode === 1) {
           const message = JSON.parse(data);
           activities.push(message);
-          socket.write(packet(1, { cmd: message.cmd, nonce: message.nonce }));
+          socket.write(packet(1, { cmd: message.cmd, nonce: message.nonce, data:response }));
         } else if (opcode === 4) {
           pongs.push(data);
         }
@@ -102,6 +102,7 @@ function checkActivity(peer, pid) {
     pid, activity: {
       type: 0,
       name: 'KS Client',
+      details: 'Playing Kirka.io',
       timestamps: { start: startedAt },
       assets: { large_image: config.largeImage },
       buttons: [
@@ -112,6 +113,20 @@ function checkActivity(peer, pid) {
   });
   assert.equal(new URL(config.largeImage).protocol, 'https:');
   assert.match(new URL(config.largeImage).pathname, /\/electron-app\/assets\/ks-logo\.png$/);
+}
+
+for(const expected of ['confirmed','partial']){
+  test('Discord link acknowledgement is '+expected,async t=>{
+    const {pipePath,rpc}=await fixture(t);
+    const urls=config.buttons.map(b=>b.url);
+    if(expected==='partial')urls.pop();
+    const peer=await discord(pipePath(0),{buttons:config.buttons.map(b=>b.label),metadata:{button_urls:urls}});
+    t.after(()=>peer.close());
+    const client=rpc(40);
+    client.start();
+    await until('missing '+expected+' status',()=>client.getStatus()===expected);
+    checkActivity(peer,40);
+  });
 }
 
 test('launch after Discord, share once, clear with Off, and reuse the start time on On', async t => {

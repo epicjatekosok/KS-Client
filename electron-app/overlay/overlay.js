@@ -1,10 +1,10 @@
-/* KS Client 1.1.15 – Electron unified game overlay. */
+/* KS Client 1.1.16 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.1.15';
+  const CLIENT_VERSION='1.1.16';
   const CLIENT_LABEL=CLIENT_VERSION;
   const previewOS=['darwin','linux'].includes(window.__KS_RUNTIME__?.platform);
 
@@ -51,7 +51,12 @@
   const vfxFields=group=>Object.values(vfx[group]||{}).flat();
   const isVfx=(group,style)=>!!vfx[group]&&Object.hasOwn(vfx[group],style);
   const vfxKeys=(group,style)=>isVfx(group,style)?vfx[group][style]:[group+'Color',group+'SecondColor'];
+  const soundKeys=['menuSound','closeSound','tabSound','startSound','endSound','weaponSound','hitSound','killSound','streakSound','deathSound'];
+  const soundBank=window.__KS_SOUND_BANK__||{};
+  delete window.__KS_SOUND_BANK__;
+  const soundDefaults=Object.fromEntries(soundKeys.flatMap(k=>[[k+'Enabled',false],[k+'Volume',k==='tabSound'?18:35],[k+'Cue','']]));
   const defaults = Object.freeze({
+    ...soundDefaults,
     ...vfxDefaults,markerVfxSize:64,killVfxSize:88,
     crosshairEnabled: false,
     shape: 'cross',
@@ -88,7 +93,7 @@
     customCSS: '',
     menuResolution: 'native',
     smoothGameEdges: false, temporalAA:false, taaSharpness:25,
-    gameResolution: 'native',supersampling:100,fsrMode:0,fsrSharpness:75,msaaSamples:4,casEnabled:false,casStrength:35,
+    gameResolution: 'native',stretchMode:'native',stretchCustom:'1440x1080',supersampling:100,fsrMode:0,fsrSharpness:75,msaaSamples:4,casEnabled:false,casStrength:35,
     fpsLimit: 0, fpsMode:'fixed', lobbyCap:30, settingsCap:20, backgroundCap:30,
     gpuPreference:'default', qualityProfile:'Custom', qualityRevision:1, customGraphics:{},
     textureFiltering:8, mipmapLODBias:0, collectMatchTiming:false,
@@ -462,7 +467,7 @@
       damageOutlineColor:palette.bg,indicatorColor:accent,holeColor:deep};
   }
   const themeColors = Object.freeze({...Object.fromEntries(Object.entries(themePalettes).map(([k,v])=>[k,v.accent])),Custom:null});
-  const assetKeys = ['menuBackground', 'uiImage', 'menuSound', 'localFont', 'hitSound', 'killSound'];
+  const assetKeys = ['menuBackground','uiImage','localFont',...soundKeys];
   const assets = Object.create(null);
   const assetURLs = Object.create(null);
   let resourceStatus = 'Assets are stored locally in this browser profile.';
@@ -662,7 +667,7 @@
   const resetSections = Object.freeze({
     ...effectFields, General: [],
     'Frame Stability': ['showGraph','collectMatchTiming'],
-    Display: ['fsrMode','fsrSharpness','smoothGameEdges','msaaSamples','casEnabled','casStrength','supersampling','temporalAA','taaSharpness','menuResolution','gameResolution','uiScale','showFPS','fpsSource','fpsPosition','frametimeHUD','fpsLimit','fpsMode'],
+    Display: ['fsrMode','fsrSharpness','smoothGameEdges','msaaSamples','casEnabled','casStrength','supersampling','temporalAA','taaSharpness','menuResolution','gameResolution','stretchMode','stretchCustom','uiScale','showFPS','fpsSource','fpsPosition','frametimeHUD','fpsLimit','fpsMode'],
     Performance: ['textureFiltering','mipmapLODBias','customGraphics','customVisualsEnabled','lobbyCap','settingsCap','backgroundCap','qualityProfile','smoothPreset','limitSettingsFPS','limitLobbyFPS','protectUnlockedMenus','limitUnfocusedFPS','lowLatency','prioritizeMatchInput','uiAnimations'],
     Controls:['lookInputMode','gameKeystrokes','gameKeysPosition','gameKeysScale','gameAutoMouseCapture','shortcuts'],
     Lobby:['gameQuickJoin','gameListFilters','gameScreenshotKey'],
@@ -670,7 +675,7 @@
     Crosshair: [...crosshairFields,'previewBackground','customCrosshairPresets'],
     Appearance: ['themePreset',...Object.keys(colorSettings),'themeSurface','themeGlow','themeRadius','themePattern','themeDensity','fontFamily','fontSize','uiAnimations','gameThemeEnabled','gameFontEnabled'],
     Interface: ['showHUD','showBadge','reduceMotion','minimalHUD'],
-    Resources: ['menuImageEnabled','menuSelector','uiImageSelector','menuSoundEnabled','hitSoundEnabled','killSoundEnabled','menuSoundVolume','hitSoundVolume','killSoundVolume'],
+    Resources: ['menuImageEnabled','menuSelector','uiImageSelector',...Object.keys(soundDefaults)],
     'CSS Editor': ['menuSelector','uiImageSelector','minimalSelectors','customCSSEnabled','customCSSNativeBase','customCSS'],
     Diagnostics: []
   });
@@ -787,8 +792,8 @@
     button, input, select, textarea { font: inherit; }
     #ks-screen {
       position: fixed; inset: 0; pointer-events: none;
-      --ks-window-width:calc(100vw * var(--ks-game-view-scale,1));
-      --ks-window-height:calc(100dvh * var(--ks-game-view-scale,1));
+      --ks-window-width:var(--ks-stretch-w,calc(100vw * var(--ks-game-view-scale,1)));
+      --ks-window-height:var(--ks-stretch-h,calc(100dvh * var(--ks-game-view-scale,1)));
       color: var(--ks-text,#f5f1e7); font: 13px/1.5 'Segoe UI', Arial, sans-serif;
       --ks-bg:#0d1015; --ks-panel:#171c23; --ks-text:#edf0f6; --ks-muted:#97a3b2; --ks-soft:#0f1318;
       text-rendering: geometricPrecision; -webkit-font-smoothing: antialiased;
@@ -2695,7 +2700,7 @@
     'Drop one CSS file or KS theme here to preview it. Apply keeps the change.':'Húzz ide egy CSS-fájlt vagy KS-témát. Az Alkalmaz gombbal megtarthatod.',
     'Animations':'Animációk','Accent glow':'Kiemelés ragyogása',
     'Creative Studio':'Alkotóműhely','3D Weapon Viewer':'3D fegyvernézet',
-    'Skin Editor':'Skin szerkesztése','Animated Weapon Skins':'Animált skinek',
+    'Skin Editor':'Skin szerkesztése','Animated Weapon Skins':'Animált skinek','Custom Sound Studio':'Hangstúdió',
     'Resource Swapper':'Erőforráscsere',
     'Plugins':'Bővítmények',
     'Lobby':'Lobby',
@@ -3319,6 +3324,7 @@
 
 
   const releaseHistory = [
+    {v:'1.1.16',stable:true,en:["Added Native, 4:3, 5:4 and custom stretched resolutions. Your chosen ratio or size stays in place when you resize the match window.","The Discord activity panel now shows whether Discord confirmed the Discord and Download buttons and lets you open both links.","Custom Sound Studio now supports closing Settings, switching tabs, match start, results, weapon changes, quick successive kills and deaths.","Added ten original KS sound effects. Enable the full pack or choose a sound and volume for each event."],hu:["Natív, 4:3, 5:4 és egyéni nyújtott felbontás választható. A megadott képarány vagy méret az ablak átméretezésekor is megmarad a meccsben.","A Discord-aktivitás paneljén látható, hogy a Discord visszaigazolta-e a Discord és a Download gombot. Mindkét hivatkozás megnyitható innen is.","A Hangstúdióban már a beállítások bezárásához, a fülváltáshoz, a meccskezdéshez, az eredményjelzőhöz, a fegyverváltáshoz, a gyors egymást követő ölésekhez és a halálhoz is választhatsz hangot.","Tíz új KS-hangeffekt került a kliensbe. Az egész csomag egyszerre bekapcsolható, a hang és a hangerő eseményenként is beállítható."]},
     {v:'1.1.15',stable:true,en:["Fixed an issue that could hide players and gift boxes when weapon animations were enabled.","Player colors now work on higher-resolution skins and more skins with transparent details. Separate head and body colors are preserved.","Light Sweep now follows the 3D weapon continuously across texture seams in matches, the Skin Editor and Weapon Studio.","Reduced per-frame processing for custom weapon skins and animations."],hu:["Javítottuk a hibát, amely bekapcsolt fegyveranimációknál eltüntethette a játékosokat és az ajándékcsomagokat.","A játékosszín már nagyobb felbontású és többféle átlátszó részletet tartalmazó skinen is működik. A fej és a test továbbra is külön színezhető.","A fénycsík a fegyver 3D-s formáját követi, így a textúra határainál is egyben marad. A skinszerkesztőben és a Fegyverstúdióban is ezt látod.","Az egyedi fegyverskinek és animációk megjelenítése kevesebb képkockánkénti számítást igényel."]},
     {v:'1.1.14',stable:true,en:["Added a rotatable 3D weapon viewer and live previews in Weapon Studio. You can also import your own OBJ, GLB and glTF models.", "Paint directly on weapons in the Skin Editor. Position, rotate and mirror an image across both sides, or erase your edits to reveal the original finish.", "Added KS Apex finishes for 11 weapons with smoother stripes and edges. HD skins keep their 1024 × 1024 resolution in matches.", "Save and switch between static and animated designs in My skins. Restore the factory skin without deleting saved designs.", "Save up to 10 colors, enter HEX codes and replace matching shades. The editor now shows the active tool and supports keyboard shortcuts for undo and redo.", "Added Custom Sound Studio for menu, hit and kill sounds, plus theme previews and an Easy Theme Creator in Appearance & Themes.", "Reduced rendering work for hidden lobby previews and improved FSR 1 sharpness and frame pacing.", "Smart Auto Optimize (Experimental) now tests native rendering up to 1440p with MSAA and no longer recommends FSR."],hu:["A Fegyverstúdióban forgatható 3D fegyvernézet és élő előnézet érhető el. Saját OBJ, GLB és glTF modelleket is megnyithatsz.", "A skinszerkesztőben közvetlenül a fegyverre festhetsz. A képeket elhelyezheted, elforgathatod és tükrözheted a két oldalra. A festést leradírozva újra látható az eredeti felület.", "Tizenegy fegyverre érkezett KS Apex minta simább csíkokkal és élekkel. A HD skinek meccs közben is megtartják az 1024 × 1024 képpontos felbontást.", "A Saját skinek között elmentheted és cserélheted az álló és animált mintákat. A gyári skin visszaállítása megőrzi a mentett változatokat.", "Akár 10 színt is elmenthetsz, HEX-kódot adhatsz meg és lecserélheted a hasonló árnyalatokat. Jobban látszik, hogy forgatsz vagy festesz. A visszavonás és az ismétlés billentyűvel is működik.", "A Hangstúdióban saját menü-, találati és ölési hangokat állíthatsz be. A Megjelenés és témák menüben minden témát előnézetben láthatsz, és saját témát is készíthetsz.", "Csökkent a takart lobbyelőnézetek terhelése. Javult az FSR 1 képélessége és a képkockák ütemezése.", "A Smart Auto Optimize (Experimental) már 1440p-ig vizsgálja a natív felbontásokat MSAA élsimítással is. Az FSR-t már nem ajánlja."]},
     {v:'1.1.13',stable:true,en:["Added Smart Auto Optimize (Experimental) to Quick Settings and Graphics. Test six rendering modes in the lobby, review the recommendation, then apply or undo it.", "Added AMD FSR 1 upscaling with Ultra Quality, Quality, Balanced and Performance modes for the 3D game view. Menus and HUD keep their original resolution.", "Added Favorites to Quick Settings. Star settings to save shortcuts and jump directly to their controls."],hu:["A Gyorsbeállításokban és a Grafika menüben elérhető a Smart Auto Optimize (Experimental). A lobbyban hat megjelenítési módot mérhetsz össze, majd alkalmazhatod vagy visszavonhatod a javaslatot.", "Az AMD FSR 1 felskálázás négy fokozatban érhető el a 3D-s játéknézethez. A menük és a HUD felbontása változatlan marad.", "A Gyorsbeállítások új Kedvencek fülén a csillaggal megjelölt beállításokat közvetlenül elérheted."]},
@@ -4399,14 +4405,22 @@
   const CSS_LIMIT=262144;
   let styleMessage='',discordActivity={status:'waiting',enabled:true};
   const discordLabels={active:'Discord confirmed the activity.',waiting:'Waiting for Discord desktop.',off:'Activity sharing is off.',
+    confirmed:'Discord confirmed both buttons.',partial:'Discord did not confirm both links. Reconnect Discord and check activity sharing.',
     rejected:'Discord rejected the activity.', 'missing-id':'Missing bundled Discord configuration.',
     'another-instance':'Another KS Client window is sharing activity.'};
+  function discordStatus(){
+    if(state.language==='hu'&&discordActivity.status==='confirmed')return 'A Discord mindkét gombot visszaigazolta.';
+    if(state.language==='hu'&&discordActivity.status==='partial')return 'A Discord nem igazolta vissza mindkét linket. Csatlakozz újra, és ellenőrizd az aktivitás megosztását.';
+    return L(discordLabels[discordActivity.status]||discordLabels.waiting);
+  }
   function discordCard(){
     return '<div class="ks-card">'+
       '<label class="ks-row"><span class="ks-label">'+esc(L('Discord Rich Presence'))+'</span><span class="ks-stack">'+
       '<span id="ks-activity-choice" aria-hidden="true">'+esc(L(discordActivity.enabled?'On':'Off'))+'</span>'+
       '<input id="ks-activity-on" type="checkbox" role="switch" '+(discordActivity.enabled?'checked':'')+'></span></label>'+
-      '<p class="ks-hint" role="status" id="ks-activity-status">'+esc(L(discordLabels[discordActivity.status]||discordLabels.waiting))+'</p></div>';
+      '<p class="ks-hint" role="status" id="ks-activity-status">'+esc(discordStatus())+'</p>'+
+      '<p class="ks-hint">'+esc(state.language==='hu'?'A gombokat mások láthatják a Discord-profilodon, ha megosztod az aktivitásodat. Itt kipróbálhatod a linkeket.':'Discord shows the buttons to other viewers when you share your activity. Test the links here.')+'</p>'+
+      '<div class="ks-stack"><button class="ks-btn" data-action="presence-discord">Discord</button><button class="ks-btn" data-action="presence-download">Download</button></div></div>';
   }
   function styleImporter(){
     return '<div class="ks-card" id="ks-style-drop"><h3 class="ks-section-heading">'+esc(L('Import a look'))+'</h3>'+
@@ -4546,6 +4560,28 @@
   function graphicsNotice(message){
     return message?'<span class="ks-gpu-cost" role="note">'+esc(L(message))+'</span>':'';
   }
+  function cleanStretch(value){
+    const m=typeof value==='string'&&value.length<=24&&/^(\d{1,5})\s*([:x×])\s*(\d{1,5})$/i.exec(value.trim());
+    if(!m)return '';
+    const x=+m[1],y=+m[3];
+    if(!x||!y||x/y<.5||x/y>4)return '';
+    if(m[2]===':')return x+':'+y;
+    return x>=320&&y>=240&&x<=8192&&y<=8192&&x*y<=4096*4096?x+'x'+y:'';
+  }
+  function selectedShape(){
+    if(state.stretchMode==='custom')return cleanStretch(state.stretchCustom)||'native';
+    return ['4:3','5:4'].includes(state.stretchMode)?state.stretchMode:'native';
+  }
+  function stretchControls(){
+    const t=(en,hu)=>esc(state.language==='hu'?hu:L(en));
+    const label=t('Stretched resolution','Nyújtott felbontás');
+    return selectRow(label,t('Fills the match window at the selected aspect ratio. The lobby stays unchanged.','A választott képarány kitölti a meccs ablakát. A lobby változatlan marad.'),'stretchMode',[
+      {value:'native',label:t('Native','Natív')},{value:'4:3',label:'4:3'},{value:'5:4',label:'5:4'},
+      {value:'custom',label:t('Custom ratio or size','Egyéni arány vagy méret')}
+    ])+(state.stretchMode==='custom'?'<div class="ks-row"><div><div class="ks-label">'+t('Ratio or size','Arány vagy méret')+'</div><div class="ks-desc">'+
+      t('4:3 uses the game resolution height. 1440x1080 fixes both dimensions before supersampling.','A 4:3 a játékfelbontás magasságát használja. Az 1440x1080 mindkét méretet rögzíti a túlmintavételezés előtt.')+
+      '</div></div><input class="ks-input" aria-label="'+label+'" maxlength="24" type="text" data-setting="stretchCustom" placeholder="4:3 / 1440x1080" value="'+esc(cleanStretch(state.stretchCustom))+'"></div>':'');
+  }
   function resolutionControls(){
     return browserCheckbox('Start in fullscreen','Applies on the next launch. Use F11 to change the current window.','fullscreenOnStartup') +
     selectRow('Menu resolution preset', 'Auto-fit the current monitor work area, or select a fixed window size.', 'menuResolution', [
@@ -4563,7 +4599,7 @@
       choice('1440','2560 × 1440 (1440p)','Finer detail than 1080p.',4),
       choice('2160','3840 × 2160 (4K)','Four times the pixels of 1080p.',5)
     ])+
-    fsrControl()+
+    stretchControls()+fsrControl()+
     selectRow('Supersampling',qualityHelp('Renders the match above the chosen base, then fits it to the screen. 1080p at 200% renders at 4K. Limited to about 16.8 MP.',
       [0,3,4,5,5][ssLevels.indexOf(state.supersampling)]),'supersampling',
       ssLevels.map((n,i)=>choice(n,n+'%',[
@@ -4786,7 +4822,7 @@
       '<section id="ks-quick-themes">'+settingsCard('Ready-made color palettes',paletteControls(true))+'</section>';
   }
 
-  const quickFields=new Set(['fsrMode','fsrSharpness','menuResolution','gameResolution','smoothGameEdges','msaaSamples','casEnabled','casStrength','supersampling','temporalAA','taaSharpness','textureFiltering','mipmapLODBias',
+  const quickFields=new Set(['fsrMode','fsrSharpness','menuResolution','gameResolution','stretchMode','stretchCustom','smoothGameEdges','msaaSamples','casEnabled','casStrength','supersampling','temporalAA','taaSharpness','textureFiltering','mipmapLODBias',
     'customVisualsEnabled','fpsLimit','limitSettingsFPS','protectUnlockedMenus','limitLobbyFPS',
     'limitUnfocusedFPS','lobbyCap','settingsCap','backgroundCap','themePreset','gameThemeEnabled']);
   // A Quick Settings copy and its original share the same target. Save
@@ -6292,7 +6328,7 @@
       if(open && nativeEffects[selectedTab])renderTab();
     }
   });
-  let previousKills=null,killRoute='',killAnimation=null;
+  let previousDeaths=null,lastElimination=-Infinity,previousKills=null,killRoute='',killAnimation=null;
   const gameRuntime=window.__KS_GAME_RUNTIME__;
   // Kirka rotates each damage marker on every simulation frame. Each SVG
   // transform dirties layout, even between two visible monitor refreshes.
@@ -6375,6 +6411,8 @@
     killAnimation=null;
     const snapshot=gameRuntime?.getSnapshot?.();
     killRoute=location.pathname;
+    lastElimination=-Infinity;
+    previousDeaths=(!document.hidden&&snapshot?.scene==='match'&&snapshot.route===killRoute)?snapshot.stats?.deaths??null:null;
     previousKills=(!document.hidden && snapshot?.scene==='match' && snapshot.route===killRoute)
       ? snapshot.stats?.kills ?? null : null;
   }
@@ -6386,8 +6424,16 @@
   gameRuntime?.on('stats',({detail})=>{
     const current=detail.kills, path=location.pathname;
     const earned=path===killRoute && previousKills!==null && Number.isInteger(current) && current>previousKills;
+    if(path===killRoute&&Number.isInteger(previousDeaths)&&Number.isInteger(detail.deaths)&&detail.deaths>previousDeaths){
+      lastElimination=-Infinity;combatSound('deathSound');
+    }
+    previousDeaths=detail.deaths;
     previousKills=current;killRoute=path;
-    if(earned)combatSound('killSound');
+    if(earned){
+      const now=performance.now(),chain=now-lastElimination<=4000;
+      lastElimination=now;
+      combatSound(chain&&state.streakSoundEnabled&&clipURL('streakSound')?'streakSound':'killSound');
+    }
     if(!earned || !gameVisualsEnabled() || !matchVisible() || (!['Burst','Ripple','Diamond'].includes(state.killStyle)&&!isVfx('kill',state.killStyle)))return;
     killAnimation?.remove();
     const el=document.createElement('span');
@@ -6703,19 +6749,52 @@
     if(key==='menuSound')menuAudio=null;
     clips.delete(key);
   }
+  const cueURLs=new Map();
+  function clipURL(key){
+    const cue=state[key+'Cue'];
+    if(!cue||!Object.hasOwn(soundBank,cue))return assetURLs[key];
+    if(!cueURLs.has(cue))cueURLs.set(cue,'data:audio/wav;base64,'+soundBank[cue]);
+    return cueURLs.get(cue);
+  }
   function combatSound(key){
-    if(open||document.hidden||gameRuntime?.scene!=='match'||!state[key+'Enabled']||!assetURLs[key])return;
+    if(open||gameRuntime?.scene!=='match')return;
+    playClip(key);
+  }
+  function playClip(key){
+    if(document.hidden||!state[key+'Enabled'])return;
+    const url=clipURL(key);if(!url)return;
     if(key==='hitSound'){
       const now=performance.now();if(now-lastHit<45)return;lastHit=now;
     }
     let sound=clips.get(key);
-    if(!sound){sound=new Audio(assetURLs[key]);clips.set(key,sound);}
+    if(!sound||sound.src!==url){if(sound)stopClip(key);sound=new Audio(url);clips.set(key,sound);}
     sound.volume=bound(state[key+'Volume'],0,100,40)/100;
     sound.currentTime=0;
     sound.play().catch(()=>{});
   }
+  let weaponRoot=null,weaponWatch=null,lastWeapon=null;
+  function syncWeaponSound(){
+    const next=state.weaponSoundEnabled&&clipURL('weaponSound')&&gameRuntime?.scene==='match'&&!document.hidden
+      ? document.querySelector('.weapon-cont .bottom.is-selected')?.closest('.weapon-cont')?.parentElement:null;
+    if(weaponRoot===next)return;
+    weaponWatch?.disconnect();weaponRoot=next;lastWeapon=null;
+    if(!next)return;
+    const read=()=>weaponRoot?.querySelector('.weapon-cont .bottom.is-selected')?.closest('.weapon-cont');
+    lastWeapon=read();
+    weaponWatch??=new MutationObserver(()=>{
+      const now=read();if(!now)return;
+      if(lastWeapon?.isConnected&&now!==lastWeapon)combatSound('weaponSound');
+      lastWeapon=now;
+    });
+    weaponWatch.observe(next,{subtree:true,attributes:true,attributeFilter:['class']});
+  }
+  gameRuntime?.on('scene',({detail}={})=>{
+    if(detail?.to==='match'&&detail.from!=='match')playClip('startSound');
+    if(detail?.to==='results'&&detail.from!=='results')playClip('endSound');
+  });
   function syncHitSound(){
-    const next=state.hitSoundEnabled&&assetURLs.hitSound&&gameRuntime?.scene==='match'&&!document.hidden
+    syncWeaponSound();
+    const next=state.hitSoundEnabled&&clipURL('hitSound')&&gameRuntime?.scene==='match'&&!document.hidden
       ? document.querySelector('.hitmark-cont') : null;
     if(hitRoot===next)return;
     hitWatch?.disconnect();hitRoot=next;
@@ -6760,7 +6839,7 @@
     apply();
   }
   const creative=window.__KS_CREATE_STUDIO__?.({
-    get:()=>state,esc,L,assetURLs,assetMeta,commit:commitStudio,
+    get:()=>state,esc,L,assetURLs,assetMeta,commit:commitStudio,clipURL,cues:Object.keys(soundBank),
     graphics:()=>{try{return JSON.parse(localStorage.getItem(graphicsKey)||'{}')||{};}catch{return {};}},
     async skinLibrary(source,change){
       const key='studio-skins:'+(window.__KS_WEBGL_COSMETICS__?.exactKey?.(source)||source);
@@ -6797,7 +6876,7 @@
     saveSound:async(key,file)=>{
       if(file)await saveAsset(key,file);else await deleteAsset(key);
       setAssetURL(key,file);assetMeta[key]=file?.name||'';
-      commitStudio({[key+'Enabled']:!!file});
+      commitStudio({[key+'Enabled']:!!file,[key+'Cue']:''});
     }
   });
   delete window.__KS_CREATE_STUDIO__;
@@ -6808,14 +6887,14 @@
     navigateSettingsTab('Creative Studio');
   });
   async function playMenuSound() {
-    if (!assetURLs.menuSound) {
+    if (!clipURL('menuSound')) {
       resourceStatus = 'No menu sound uploaded. Choose an audio file first.';
       updateResourcesInUI();
       return false;
     }
     try {
       if (menuAudio) { menuAudio.pause(); menuAudio.currentTime=0; }
-      const sound = new Audio(assetURLs.menuSound);
+      const sound = new Audio(clipURL('menuSound'));
       sound.volume = bound(state.menuSoundVolume,0,100,28)/100;
       menuAudio = sound;
       await sound.play();
@@ -6884,6 +6963,7 @@
     open=next;
     const dimmer=$('ks-dimmer');
     if(closing){
+      playClip('closeSound');
       creative?.reset();
       stopPreviewWorker();clearTimeout(materialPreviewTimer);
       wkDraft.clear();weaponDrafts.clear();studioDetails.clear();clearSkinPreview();
@@ -6911,7 +6991,7 @@
           }
           notify('client-error',{message:'Settings render: '+String(error?.message||error).slice(0,160)});
         }
-        if(!ultraLow() && state.menuSoundEnabled && assetURLs.menuSound)void playMenuSound();
+        if(!ultraLow() && state.menuSoundEnabled && clipURL('menuSound'))void playMenuSound();
         if(selectedTab==='Diagnostics'){notify('diagnostics-poll');notify('crash-status');}
       }
     } finally {
@@ -7209,6 +7289,11 @@
     }
   }
   function setSetting(k, value) {
+    if(k==='stretchMode'&&!['native','4:3','5:4','custom'].includes(value))return;
+    if(k==='stretchCustom'){
+      value=cleanStretch(value);
+      if(!value)return;
+    }
     if (!(k in defaults)) return;
     if (typeof defaults[k] === 'number') value = Number(value);
     if (k === 'customCSS') value = String(value).slice(0,CSS_LIMIT);
@@ -7316,14 +7401,14 @@
     const preview = $('ks-preview-svg');
     if (preview) drawCrosshair(preview);
     if (k === 'previewBackground') updatePreviewBackground();
-    if (k === 'gameResolution'||k==='supersampling'||k==='fsrMode') applySelectedResolution();
+    if (k === 'gameResolution'||k==='stretchMode'||k==='stretchCustom'||k==='supersampling'||k==='fsrMode') applySelectedResolution();
     if (k === 'menuResolution') notify('menu-resolution', { preset: state.menuResolution });
     if (k === 'showGraph') paintGraphs();
     if (k==='collectMatchTiming'&&!value)lastMatchIntervals=[];
     if (k === 'breakReminderMinutes')visiblePlayMinutes=0;
     if (['fpsSource','themePreset','fontFamily','language','centerDot','centerDotOutline','outlineEnabled','shadowEnabled','shape','fpsLimit'].includes(k)) renderTab();
     if(k==='themePreset'||Object.hasOwn(colorSettings,k))updateThemeEffectsOffer();
-    if(['customVisualsEnabled','textureFiltering','smoothGameEdges','temporalAA','casEnabled','msaaSamples','supersampling','fsrMode','gameResolution','mipmapLODBias'].includes(k))renderTab();
+    if(['stretchMode','customVisualsEnabled','textureFiltering','smoothGameEdges','temporalAA','casEnabled','msaaSamples','supersampling','fsrMode','gameResolution','mipmapLODBias'].includes(k))renderTab();
   }
 
 
@@ -7335,8 +7420,7 @@
   let workshopCurrent=workshopLoaded;
   const assetTypes={
     menuBackground:['image/png','image/jpeg','image/webp'],uiImage:['image/png','image/jpeg','image/webp'],
-    hitSound:['audio/mpeg','audio/wav','audio/ogg','audio/mp4'],killSound:['audio/mpeg','audio/wav','audio/ogg','audio/mp4'],
-    menuSound:['audio/mpeg','audio/wav','audio/ogg','audio/mp4'],localFont:['font/woff','font/woff2']
+    ...Object.fromEntries(soundKeys.map(k=>[k,['audio/mpeg','audio/wav','audio/ogg','audio/mp4']])),localFont:['font/woff','font/woff2']
   };
   const assetLimit=k=>k.endsWith('Sound')?3000000:k==='localFont'?1500000:5000000;
   async function exportProfile(){
@@ -7364,14 +7448,14 @@
     document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
   async function importProfile(file){
-    if(!file || file.size>38000000)throw Error('Profile exceeds the 38 MB limit.');
+    if(!file || file.size>70000000)throw Error('Profile exceeds the 70 MB limit.');
     const doc=JSON.parse(await file.text());
     const object=x=>x && typeof x==='object' && !Array.isArray(x);
     if(doc?.format!=='ksclient-profile'||doc.schemaVersion!==1||
        ![doc.settings,doc.workshop,doc.media,doc.graphics,doc.advanced].every(object))throw Error('Invalid profile.');
     const wk=window.__KS_WORKSHOP__;
     if(!wk)throw Error('Open the Workshop on Kirka before importing.');
-    const restored={...state};
+    const restored={...state,...soundDefaults};
     for(const key of Object.keys(defaults)){
       const value=checkImportValue(key,doc.settings[key]);
       if(value!==undefined)restored[key]=value;
@@ -7383,7 +7467,7 @@
     });
     const media={};
     for(const key of assetKeys){
-      if(doc.media[key]===null||(['hitSound','killSound'].includes(key)&&doc.media[key]===undefined)){media[key]=null;continue;}
+      if(doc.media[key]===null||(soundKeys.includes(key)&&doc.media[key]===undefined)){media[key]=null;continue;}
       const item=doc.media[key];
       if(!object(item)||!assetTypes[key].includes(item.type)||typeof item.data!=='string'||
          !item.data.length || item.data.length>4*Math.ceil(assetLimit(key)/3))throw Error('Invalid media: '+key);
@@ -7461,7 +7545,8 @@
     }
     if(key==='shortcuts')return value===undefined?undefined:cleanKeys(value);
     if(key==='effectKits')return value===undefined?undefined:cleanKits(value);
-    if(['menuSoundVolume','hitSoundVolume','killSoundVolume'].includes(key))return Number.isFinite(value)?bound(value,0,100,def):undefined;
+    if(key.endsWith('SoundCue'))return value===''||Object.hasOwn(soundBank,value)?value:undefined;
+    if(key.endsWith('SoundVolume'))return Number.isFinite(value)?bound(value,0,100,def):undefined;
     if(key==='communityThemes')return Array.isArray(value)?value.slice(0,24).map(parseTheme).filter(Boolean):undefined;
     if(key==='customCrosshairPresets') {
       if(!Array.isArray(value)||value.length>12)return undefined;
@@ -7478,6 +7563,8 @@
     if(key==='language' && !Object.hasOwn(languageNames,value))return undefined;
     if(key==='uiScale')return Math.round(bound(value,60,160,100));
     if(key==='fpsLimit' && (!Number.isInteger(value)||value<0||value>2000))return undefined;
+    if(key==='stretchMode'&&!['native','4:3','5:4','custom'].includes(value))return undefined;
+    if(key==='stretchCustom')return cleanStretch(value)||undefined;
     if(key==='gameResolution' && !['native','adaptive','720','1080','1440','2160'].includes(value))return undefined;
     if(key==='mipmapLODBias'&&!mapBiasValues.includes(value))return undefined;
     if(key==='msaaSamples'&&!sampleLevels.includes(value))return undefined;
@@ -7524,6 +7611,7 @@
   function navigateSettingsTab(name) {
     if (!tabs.includes(name))return;
     if(selectedTab===name && !$('ks-menu-search')?.value){$('ks-body').scrollTop=0;return;}
+    if(open&&name!==selectedTab)playClip('tabSound');
     selectedTab=name;renderTab();$('ks-body').scrollTop=0;
     if(selectedTab==='Diagnostics'){notify('diagnostics-poll');notify('crash-status');}
   }
@@ -7656,6 +7744,8 @@
   $('ks-close').addEventListener('click', () => cancelSettings(true));
   $('ks-cancel').addEventListener('click', () => cancelSettings(false));
   $('ks-apply').addEventListener('click', async () => {
+    const aspectInput=shadow.querySelector('[data-setting="stretchCustom"]');
+    if(aspectInput&&!aspectInput.reportValidity())return;
     if(wkDraft.size||weaponDrafts.size){
       $('ks-apply').disabled=true;
       try{await commitWorkshop();}catch(error){workshopError(error);return;}
@@ -7775,6 +7865,7 @@
     try {
       await saveAsset(kind, file);
       setAssetURL(kind, file);
+      if(kind==='menuSound')state.menuSoundCue='';
       assetMeta[kind] = file.name;
       resourceStatus = `${file.name} saved locally.`;
       apply();renderTab();
@@ -7818,6 +7909,13 @@
   $('ks-body').addEventListener('input', e => {
     const k = e.target.dataset.setting;
     if (!k) return;
+    if(k==='stretchCustom'){
+      const valid=!!cleanStretch(e.target.value);
+      e.target.setCustomValidity(valid?'':state.language==='hu'?'Adj meg érvényes képarányt vagy méretet, például 4:3 vagy 1440x1080.':'Enter a valid ratio or size, such as 4:3 or 1440x1080.');
+      e.target.setAttribute('aria-invalid',String(!valid));
+      e.target.style.outline=valid?'':'2px solid #ff745a';
+      return;
+    }
     const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     if (e.target.type === 'range' || e.target.type === 'color') {
       // Avoid relayout of the entire WebView while dragging menu zoom.
@@ -7887,6 +7985,8 @@
     const el = e.target.closest('[data-action]');
     if (!el) return;
     const a = el.dataset.action;
+    if(a==='presence-discord'){openCommunity();return;}
+    if(a==='presence-download'){notify('presence-download');return;}
     if(/^theme-(import|export|use-\d+|remove-\d+)$/.test(a)){await sharedThemeAction(a);return;}
     if(a==='reset-shortcuts'){state.shortcuts={};save();renderTab();return;}
     if(a.startsWith('wk-')) {
@@ -7935,7 +8035,7 @@
     if(a==='graphics-probe'){notify('graphics-probe');return;}
     if (a === 'test-menu-sound') {void playMenuSound();}
     if (a === 'verify-assets') {verifyAssets();}
-    if (a === 'pixel-perfect') {state.menuResolution='native';state.gameResolution='native';state.supersampling=100;state.fsrMode=0;markCustomGraphics();save();notify('menu-resolution',{preset:'native'});notify('game-resolution',{preset:'native'});renderTab();apply();}
+    if (a === 'pixel-perfect') {state.menuResolution='native';state.gameResolution='native';state.stretchMode='native';state.supersampling=100;state.fsrMode=0;markCustomGraphics();save();notify('menu-resolution',{preset:'native'});notify('game-resolution',{preset:'native'});renderTab();apply();}
     if (a === 'pick-style') $('ks-style-file')?.click();
     if (a === 'css-apply') { const editor=$('ks-body').querySelector('textarea[data-setting="customCSS"]'); if(editor) {state.customCSS=editor.value.slice(0,CSS_LIMIT); state.customCSSEnabled=true;save();apply();renderTab();} }
     if (a === 'css-clear') {state.customCSS='';state.customCSSEnabled=false;save();apply();renderTab();}
@@ -8282,12 +8382,13 @@
   function applySelectedResolution(){
     adaptiveHeight='native';resetAdaptiveSamples();trial=null;rejectedRate=0;
     nextAdaptiveSample=performance.now()+3000;
-    const outsideMatch=isSupersampled() && gameRuntime && gameRuntime.scene!=='match';
+    const shape=selectedShape();
+    const outsideMatch=(shape!=='native'||isSupersampled()) && gameRuntime && gameRuntime.scene!=='match';
     notify('game-resolution',{preset:state.gameResolution==='adaptive'||outsideMatch?'native':state.gameResolution,
-      supersampling:outsideMatch?100:state.supersampling});
+      aspect:outsideMatch?'native':shape,supersampling:outsideMatch?100:state.supersampling});
   }
   function sampleAdaptiveResolution(){
-    if(state.gameResolution!=='adaptive')return;
+    if(state.gameResolution!=='adaptive'||selectedShape().includes('x'))return;
     if(window.__KS_GAME_RUNTIME__?.scene!=='match'){
       if(adaptiveHeight!=='native'||trial||rejectedRate||slowSamples)applySelectedResolution();
       return;
@@ -8322,7 +8423,7 @@
         // Do not repeatedly resize unless the load has changed materially.
         rejectedRate=trial.before;
         nextAdaptiveSample=now+30000;
-        notify('game-resolution',{preset:adaptiveHeight,supersampling:state.supersampling});
+        notify('game-resolution',{preset:adaptiveHeight,aspect:selectedShape(),supersampling:state.supersampling});
       }else if(adaptiveHeight==='720' && trial.critical===trial.samples &&
                Math.abs((window.__KS_RENDER_OBSERVER__?.getGameBufferHeight?.()||0)-720*state.supersampling/100)<=1){
         // A successful trial already contains a complete slow window. Reuse
@@ -8330,7 +8431,7 @@
         // The second trial has its own baseline and can roll back to 720p.
         trial={previous:adaptiveHeight,before:trial.total/trial.samples,samples:0,total:0,critical:0,window:3};
         adaptiveHeight='540';
-        notify('game-resolution',{preset:adaptiveHeight,supersampling:state.supersampling});
+        notify('game-resolution',{preset:adaptiveHeight,aspect:selectedShape(),supersampling:state.supersampling});
         nextAdaptiveSample=now+2500;
         return;
       }
@@ -8361,7 +8462,7 @@
     rejectedRate=0;
     trial={previous:adaptiveHeight,before,samples:0,total:0,critical:0,window:critical?3:5};
     adaptiveHeight=String(next);
-    notify('game-resolution',{preset:adaptiveHeight,supersampling:state.supersampling});
+    notify('game-resolution',{preset:adaptiveHeight,aspect:selectedShape(),supersampling:state.supersampling});
     nextAdaptiveSample=now+(critical?2500:4000);
   }
   let reportedMatch=null;
@@ -8443,7 +8544,7 @@
   document.addEventListener('pointerlockchange',syncActivityLimit);
   window.__KS_GAME_RUNTIME__?.on('scene',()=>{
     syncMatchFPS();syncMeasurement();
-    if(isSupersampled())applySelectedResolution();
+    if(isSupersampled()||selectedShape()!=='native')applySelectedResolution();
   });
   window.__KS_GAME_RUNTIME__?.on('route',syncActivityLimit);
   window.__KS_GAME_RUNTIME__?.on('refresh',()=>{syncCrosshair();sampleAdaptiveResolution();});
@@ -8519,7 +8620,7 @@
       discordActivity=info;
       const toggle=$('ks-activity-on');if(toggle)toggle.checked=info.enabled;
       const choice=$('ks-activity-choice');if(choice)choice.textContent=L(info.enabled?'On':'Off');
-      const status=$('ks-activity-status');if(status)status.textContent=L(discordLabels[info.status]);
+      const status=$('ks-activity-status');if(status)status.textContent=discordStatus();
     },
     galleryAction(kind,name,author){
       if(kind==='theme-manager'||kind==='plugin-manager'||kind==='weapon-studio'){show(true);navigateSettingsTab({'theme-manager':'Appearance','plugin-manager':'Plugins','weapon-studio':'Weapon Studio'}[kind]);return true;}

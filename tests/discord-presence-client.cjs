@@ -112,7 +112,7 @@ async function run() {
   await waitForOverlay();
   await waitFor('Default-on presence did not publish', () => activities.length === 1);
   assert.deepEqual(activities[0], {
-    type: 0, name: 'KS Client', timestamps: { start: Math.floor(performance.timeOrigin) },
+    type: 0, name: 'KS Client', details: 'Playing Kirka.io', timestamps: { start: Math.floor(performance.timeOrigin) },
     assets: { large_image: config.largeImage },
     buttons: config.buttons
   });

@@ -1,5 +1,17 @@
 'use strict';
 
+// Only numeric aspect ratios and explicit, bounded base sizes reach Chromium.
+function parseShape(value) {
+  const m=typeof value==='string' && value.length<=24 &&
+    /^(\d{1,5})\s*([:x×])\s*(\d{1,5})$/i.exec(value.trim());
+  if(!m)return null;
+  const w=Number(m[1]),h=Number(m[3]),ratio=w/h;
+  if(!w||!h||ratio<0.5||ratio>4)return null;
+  if(m[2]===':')return {ratio};
+  if(w<320||h<240||w>8192||h>8192||w*h>4096*4096)return null;
+  return {ratio,height:h};
+}
+
 // Let the game rebuild its own render targets on viewport resize, including
 // intermediate effects buffers. Keep the entire viewport fitted to the window.
 function createGameResolution(win, getDisplayScale, isGame) {
@@ -18,7 +30,8 @@ function createGameResolution(win, getDisplayScale, isGame) {
     return w<=1800?15:16;
   }
   let percent=100;
-  const nativeOutput=()=>preset==='native' && percent===100;
+  let shape=null;
+  const nativeOutput=()=>!shape && preset==='native' && percent===100;
   let target = 0;
   let preset = 'native';
   let calibrating = false;
@@ -33,6 +46,7 @@ function createGameResolution(win, getDisplayScale, isGame) {
     if (active && !contents.isDestroyed()) {
       contents.disableDeviceEmulation();
       contents.executeJavaScript(`document.documentElement?.style.removeProperty('--ks-game-view-scale');
+        document.getElementById('ks-stretch-style')?.remove();
         document.documentElement?.removeAttribute('data-ks-supersampling');
         document.documentElement?.removeAttribute('data-ks-scaled-view');
         document.documentElement?.style.removeProperty('--ks-hud-fit');
@@ -53,11 +67,13 @@ function createGameResolution(win, getDisplayScale, isGame) {
     // Apply the factor to the selected base, including adaptive steps.
     // 1080p at 200% must mean 2160p even on a 1440p monitor.
     const native=Math.round(height*displayScale);
-    const base=preset==='native'?native:Number(preset);
-    const limit=Math.floor(Math.min(8192,8192*height/width,Math.sqrt(4096*4096*height/width)-2));
+    const aspect=shape?.ratio??width/height;
+    const base=shape?.height??(preset==='native'?native:Number(preset));
+    const limit=Math.floor(Math.min(8192,8192/aspect,Math.sqrt(4096*4096/aspect)-2));
     target=percent>100?Math.min(limit,Math.round(base*percent/100)):base;
-    if(percent>100&&preset==='native'&&target<=native)return reset();
-    const next=[width,height,displayScale,preset,percent].join('/');
+    if(shape&&percent===100&&!shape.height)target=Math.min(limit,base);
+    if(!shape&&percent>100&&preset==='native'&&target<=native)return reset();
+    const next=[width,height,displayScale,preset,percent,shape?.ratio,shape?.height].join('/');
     if (key === next) return;
     key = next;
     clearTimeout(timer);
@@ -67,9 +83,13 @@ function createGameResolution(win, getDisplayScale, isGame) {
       if(tried.has(viewHeight) || tried.size>=4)return;
       tried.add(viewHeight);
       if (current !== generation || win.isDestroyed() || !isGame()) return;
-      const viewWidth = Math.round(viewHeight * width / height);
+      const viewWidth = Math.round(viewHeight * aspect);
       if (viewWidth < 1 || viewWidth > 8192 || viewHeight > 8192) return;
-      const scale = height / viewHeight;
+      // Device emulation has only one scale. Cover the client area and
+      // compress just the overflowing axis, including pointer hit testing.
+      const scale = shape?Math.max(width/viewWidth,height/viewHeight):height/viewHeight;
+      const sx=width/viewWidth/scale,sy=height/viewHeight/scale;
+      const stretch=shape?'html:root{--ks-stretch-w:'+width+'px;--ks-stretch-h:'+height+'px;width:100%!important;height:100%!important;scale:'+sx+' '+sy+'!important;transform-origin:0 0!important;overflow:hidden!important}':'';
       // Kirka also fits the chat and weapon groups to a 1450 × 1000 layout.
       // Use the physical window's available space for that second scale.
       const hudFit=Math.min(1,width/1450,height/1000);
@@ -80,7 +100,17 @@ function createGameResolution(win, getDisplayScale, isGame) {
       calibrating = true;
       // The HUD follows the actual fitted viewport. Even at 100%, a fixed
       // resolution or the game's own buffer density can change that fit.
-      contents.executeJavaScript(`document.documentElement?.style.setProperty('--ks-game-view-scale', '${scale}');
+      contents.executeJavaScript(`(()=>{
+        const old=document.getElementById('ks-stretch-style');
+        if(!${!!shape})old?.remove();
+        else{
+          const sheet=old||document.createElement('style');
+          sheet.id='ks-stretch-style';
+          sheet.textContent=${JSON.stringify(stretch)};
+          if(!old)document.head.append(sheet);
+        }
+      })();
+        document.documentElement?.style.setProperty('--ks-game-view-scale', '${scale}');
         document.documentElement?.toggleAttribute('data-ks-supersampling',${percent>100});
         document.documentElement?.toggleAttribute('data-ks-scaled-view',${viewHeight!==height});
         document.documentElement?.style.setProperty('--ks-hud-fit','${hudFit}');
@@ -94,11 +124,13 @@ function createGameResolution(win, getDisplayScale, isGame) {
         if (current !== generation || win.isDestroyed() || !isGame()) return;
         try {
           const sample = await contents.executeJavaScript(
-            '({view:innerHeight,buffer:window.__KS_RENDER_OBSERVER__?.getGameBufferHeight?.()||0})');
+            '({view:innerHeight,buffer:window.__KS_RENDER_OBSERVER__?.getGameBufferHeight?.()||0,width:window.__KS_RENDER_OBSERVER__?.getGameBufferWidth?.()||0})');
           if (current !== generation) return;
           // A resize handler often writes canvas.width/height, clearing the
           // buffer even when the requested size was already reached.
-          if (sample.view === viewHeight && Math.abs(sample.buffer-target)<=1){
+          // A ratio-only change has the same height as the old frame.
+          const widthOK=!shape||!sample.width||Math.abs(sample.width-sample.buffer*aspect)<=Math.ceil(aspect)+1;
+          if (sample.view === viewHeight && widthOK && Math.abs(sample.buffer-target)<=1){
             calibrating=false;
             return;
           }
@@ -156,11 +188,13 @@ function createGameResolution(win, getDisplayScale, isGame) {
     }
     key='';apply();
   }
-  function select(value,scale=100) {
+  function select(value,scale=100,aspect='native') {
     // Older preview windows can still send the combined preset.
     if(/^ss(?:125|150|175|200)$/.test(value)){scale=Number(value.slice(2));value='native';}
     if(value!=='native'&&!heights.has(value)||!scales.includes(scale))return;
-    if(scale===100&&value==='native'&&nativeOutput()&&!active&&!lost&&isGame()&&contents.getZoomFactor()===1)return;
+    const requested=parseShape(aspect);
+    if(!requested&&scale===100&&value==='native'&&nativeOutput()&&!active&&!lost&&isGame()&&contents.getZoomFactor()===1)return;
+    shape=requested;
     preset=value;percent=scale;
     const restoring=nativeOutput()&&active;
     if (isGame() && contents.getZoomFactor() !== 1) contents.setZoomFactor(1);
@@ -174,7 +208,9 @@ function createGameResolution(win, getDisplayScale, isGame) {
           if(current!==generation || lost || win.isDestroyed() || !isGame())return;
           contents.executeJavaScript(`(()=>{
             const height=window.__KS_RENDER_OBSERVER__?.getGameBufferHeight?.()||0;
-            if(height>=64 && Math.abs(height-Math.round(innerHeight*devicePixelRatio))>1)
+            const width=window.__KS_RENDER_OBSERVER__?.getGameBufferWidth?.()||0;
+            if(height>=64 && (Math.abs(height-Math.round(innerHeight*devicePixelRatio))>1 ||
+              (width>=64 && Math.abs(width-Math.round(innerWidth*devicePixelRatio))>1)))
               window.dispatchEvent(new Event('resize'));
           })()`).catch(()=>{});
         },180);
@@ -192,7 +228,7 @@ function createGameResolution(win, getDisplayScale, isGame) {
       clearTimeout(resizeTimer);
       generation++;
     },
-    leave(){lost=false;preset='native';percent=100;reset();}
+    leave(){lost=false;preset='native';percent=100;shape=null;reset();}
   };
 }
-module.exports = {createGameResolution};
+module.exports = {createGameResolution,parseShape};

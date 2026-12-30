@@ -1,5 +1,5 @@
 'use strict';
-// KS Client 1.1.15: real Electron host. No WebView2 dependency.
+// KS Client 1.1.16: real Electron host. No WebView2 dependency.
 const { app, BrowserWindow, ipcMain, screen, dialog, session, shell } = require('electron');
 const {execFile,spawn}=require('node:child_process');
 const fs = require('node:fs');
@@ -12,7 +12,7 @@ if (probeArg) {
   graphicsHost.runProbe(app,BrowserWindow,probeArg.slice('--ks-probe-angle='.length));
   return;
 }
-const APP_VERSION = '1.1.15';
+const APP_VERSION = '1.1.16';
 const GAME = 'https://kirka.io/';
 const STATS = 'https://kirka-stats.lovable.app/';
 const CLANS = 'https://kirka-clan-tracker-notpro9.lovable.app/';
@@ -24,7 +24,7 @@ const ROOT = !windowsHost ? path.join(app.getPath('appData'),'KSClient') : path.
 const PROFILE = path.join(ROOT,'ElectronProfile');
 const PREFS_FILE = path.join(ROOT, 'browser-settings.json');
 const UPDATE_PREFS_FILE = path.join(ROOT, 'updater-preferences.json');
-const LOG_FILE = path.join(ROOT, 'electron-1.1.15.log');
+const LOG_FILE = path.join(ROOT, 'electron-1.1.16.log');
 fs.mkdirSync(ROOT,{recursive:true});
 fs.mkdirSync(PROFILE,{recursive:true});
 app.setPath('userData', PROFILE);
@@ -43,10 +43,12 @@ const noTextureJS = 'window.__KS_NO_TEXTURE_ASSET__=' + JSON.stringify({textureU
   fs.readFileSync(path.join(__dirname,'overlay','no_texture.js'),'utf8') +
   '\ndelete window.__KS_NO_TEXTURE_ASSET__;\n';
 const effectSwatches=JSON.parse(fs.readFileSync(path.join(__dirname,'assets','effect-swatches.json'),'utf8'));
+const soundBank=JSON.parse(fs.readFileSync(path.join(__dirname,'assets','ks-cues.json'),'utf8'));
 const overlayJS = 'window.__KS_SWATCHES__='+JSON.stringify(effectSwatches)+';\n'+ (legacyWindows?'window.__KS_LEGACY_WINDOWS__=true;\n':'')+'window.__KS_LOCALES__=' + JSON.stringify(bundledLocales) + ';\n' + noTextureJS +
   fs.readFileSync(path.join(__dirname,'overlay','model_import.js'),'utf8')+'\n;\n'+
   'window.__KS_SKIN_LOGO__="data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'assets','ks-weapon-logo.png')).toString('base64')+'";\n'+
   fs.readFileSync(path.join(__dirname,'overlay','skin_wrap.js'),'utf8')+'\n;\n'+
+  'window.__KS_SOUND_BANK__='+JSON.stringify(soundBank)+';\n'+
   fs.readFileSync(path.join(__dirname,'overlay','creative_studio.js'),'utf8')+'\n;\n'+
   fs.readFileSync(path.join(__dirname,'overlay','overlay.js'),'utf8');
 const nativeLoginGateJS = fs.readFileSync(path.join(__dirname,'overlay','native_login_gate.js'),'utf8');
@@ -230,7 +232,7 @@ function updateSplashStatus(status){
 function emitUpdateStatus(payload){
   if(!payload || typeof payload!=='object'||Array.isArray(payload))return;
   const safe={state:String(payload.state||'error').slice(0,40),
-      current:String(payload.current||'1.1.15').slice(0,40),
+      current:String(payload.current||'1.1.16').slice(0,40),
       version:String(payload.version||'').slice(0,40),
       channel:String(payload.channel||nativeUpdatePreferences.channel).slice(0,12),
       message:String(payload.message||'').slice(0,380),
@@ -691,7 +693,7 @@ function createWindow(){
     if(switchProbe)return;
     if(!validURL(win.webContents.getURL()))return;
     // Frame pacer is also installed at document start by preload where possible.
-    // The overlay runs after the page DOM exists, retaining its 1.1.15 settings UI.
+    // The overlay runs after the page DOM exists, retaining its 1.1.16 settings UI.
     try{
       // Let Kirka's original email/password and OAuth buttons handle their
       // own events without any injected KS listeners or render hooks.
@@ -924,6 +926,7 @@ function receiveMessage(event, raw){
     case 'update-open-release':void shell.openExternal('https://github.com/epicjatekosok/KS-Client-Updates/releases'+
       (windowsHost?'':'/tag/v'+APP_VERSION)).catch(e=>log('Public release page: '+e.message));break;
     case 'discord-community':openKSDiscord();break;
+    case 'presence-download':void shell.openExternal('https://github.com/epicjatekosok/KS-Client-Updates/releases/latest').catch(e=>log('Download page: '+e.message));break;
     case 'discord-activity-info':sendActivityStatus();break;
     case 'discord-activity-save':void saveActivity(raw);break;
     case 'auth-help':jsCall('openAccountHelp');break;
@@ -940,7 +943,7 @@ function receiveMessage(event, raw){
       }).catch(e=>browserConfig('Backend check failed: '+e.message)).finally(()=>{probeRunning=false;});
       break;
     }
-    case 'game-resolution':gameDisplay.select(String(raw.preset||'native'),raw.supersampling??100);break;
+    case 'game-resolution':gameDisplay.select(String(raw.preset||'native'),raw.supersampling??100,raw.aspect);break;
     case 'menu-resolution':setWindowSize(String(raw.preset||'native'));break;
     case 'engine-switch':switchEngine(raw.engine);break;
     case 'engine-info':jsCall('setEngineInfo','Electron');break;

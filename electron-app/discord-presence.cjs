@@ -30,6 +30,7 @@ function createPresence({ config, ownerPath, pipePath = pipeName, report = () =>
   const activity = {
     type: 0,
     name,
+    details: 'Playing Kirka.io',
     timestamps: { start: startedAt },
     assets: { large_image: largeImage },
     buttons
@@ -158,7 +159,12 @@ function createPresence({ config, ownerPath, pipePath = pipeName, report = () =>
           pipe.write(encode(1, { cmd: 'SET_ACTIVITY', nonce: setNonce, args: { pid, activity } }));
         } else if (registered && msg?.cmd === 'SET_ACTIVITY' && msg.nonce === setNonce) {
           pipe.setTimeout(0);
-          update('active');
+          // Discord desktop echoes the labels and URLs in separate arrays.
+          // Older clients may only acknowledge the activity itself.
+          const labels=msg.data?.buttons,urls=msg.data?.metadata?.button_urls;
+          if(Array.isArray(labels)&&Array.isArray(urls)){
+            update(buttons.every((b,i)=>labels[i]===b.label&&urls[i]===b.url)?'confirmed':'partial');
+          }else update('active');
         }
       }
     });

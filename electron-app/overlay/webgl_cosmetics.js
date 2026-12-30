@@ -1,4 +1,4 @@
-/* KS 1.1.15 – opt-in, render-only WebGL cosmetics.
+/* KS 1.1.16 – opt-in, render-only WebGL cosmetics.
    Exact image URL match or explicitly calibrated matrix signature is required.
    No packet access, hidden-geometry rendering, depth changes or aim assistance. */
 (() => {

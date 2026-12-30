@@ -17,7 +17,7 @@ app.whenReady().then(async()=>{
     {headers:{'Content-Type':'text/html'}}));
   await win.loadURL('https://kirka.io/');
   await wc.executeJavaScript(`window.gl=game.getContext('webgl',{antialias:false});window.density=1;
-    window.__KS_RENDER_OBSERVER__={getGameBufferHeight:()=>gl.drawingBufferHeight};
+    window.__KS_RENDER_OBSERVER__={getGameBufferHeight:()=>gl.drawingBufferHeight,getGameBufferWidth:()=>gl.drawingBufferWidth};
     function resize(){game.width=Math.round(innerWidth*density);game.height=Math.round(innerHeight*density);}
     window.extraResizes=0;
     addEventListener('resize',e=>{if(!e.isTrusted)extraResizes++;resize()});resize();`);
@@ -78,6 +78,30 @@ app.whenReady().then(async()=>{
     assert.equal(await wc.executeJavaScript('document.documentElement.hasAttribute("data-ks-supersampling")'),percent>100);
     sizes.push(base+' @ '+percent+'% → '+h);
   }
+  // Keep the old 16:9 width for one ratio-only switch, as in a hidden window.
+  await wc.executeJavaScript('removeEventListener("resize",resize);window.fixWidth=e=>{if(!e.isTrusted)resize()};addEventListener("resize",fixWidth)');
+  display.select('native',100,'4:3');
+  await sleep(1100);
+  assert.equal(await wc.executeJavaScript('gl.drawingBufferWidth'),720);
+  await wc.executeJavaScript('removeEventListener("resize",fixWidth);addEventListener("resize",resize)');
+  win.on('resize',display.boundsChanged);
+  for(const [shape,w,h,expected] of [
+    ['4:3',960,540,[720,540]],['4:3',1100,640,[853,640]],
+    ['5:4',1100,640,[800,640]],['1440x1080',1100,640,[1440,1080]],
+    ['1440x1080',1024,700,[1440,1080]],['21:9',1024,700,[1633,700]],
+    ['native',960,540,[960,540]]
+  ]){
+    if(win.getContentSize()[0]===w)display.select('native',100,shape);
+    else {
+      if(shape==='native')display.select('native');
+      win.setContentSize(w,h);
+    }
+    await sleep(600);
+    const output=await wc.executeJavaScript('[gl.drawingBufferWidth,gl.drawingBufferHeight,!!document.getElementById("ks-stretch-style")]');
+    assert.deepEqual(output,[...expected,shape!=='native'],shape+' after resize');
+    sizes.push(shape+' in '+w+'x'+h+' → '+expected.join('x'));
+  }
+  win.removeListener('resize',display.boundsChanged);
   // Measure the panels in actual window coordinates through device emulation.
   await wc.executeJavaScript(`window.__KS_NATIVE__={post(){}};
     window.__KS_PUBLIC_STATS__={get:async()=>({data:[]})};

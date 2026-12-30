@@ -390,7 +390,7 @@ const css=`
 #ks-creative .pick{display:block;position:relative;padding:9px;text-align:center;border:1px dashed var(--ks-muted);border-radius:9px;overflow:hidden}
 #ks-creative .pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 #ks-creative .pick:hover,#ks-creative .pick:focus-within{border-color:var(--ks-accent)}
-#ks-creative .sound{display:grid;grid-template-columns:minmax(130px,1fr) minmax(145px,1.2fr) minmax(100px,1fr) auto;gap:14px;align-items:center}
+#ks-creative .sound select{margin-top:5px;min-width:0}#ks-creative .sound>div{min-width:0}#ks-creative .sound{display:grid;grid-template-columns:minmax(140px,1.3fr) minmax(125px,1fr) minmax(100px,1fr) auto;gap:14px;align-items:center}
 #ks-creative .tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 #ks-creative .tools button{padding-inline:3px;overflow-wrap:anywhere}
 #ks-creative .paints button{min-height:25px;border:1px solid #ffffff36;flex:1 1 16px;padding:0}
@@ -1564,22 +1564,39 @@ window.__KS_CREATE_STUDIO__=api=>{
   }
 
   function sound(node,alive,guard){
-    const labels={menuSound:tr('Open KS settings','KS-beállítások megnyitása'),hitSound:tr('Hitmarker','Találat'),killSound:tr('Elimination','Ölés')};
+    const labels={
+      menuSound:tr('Open KS settings','Beállítások megnyitása'),closeSound:tr('Close KS settings','Beállítások bezárása'),
+      tabSound:tr('Switch settings tab','Lapváltás'),startSound:tr('Enter match','Belépés a meccsbe'),
+      endSound:tr('Match results','Meccseredmény'),weaponSound:tr('Switch weapon','Fegyverváltás'),
+      hitSound:tr('Hitmarker','Találat'),killSound:tr('Elimination','Ölés'),
+      streakSound:tr('Next kill within 4 seconds','Újabb ölés 4 másodpercen belül'),deathSound:tr('Death','Halál')
+    };
+    const pack={menuSound:'Bubble',closeSound:'Blip',tabSound:'Tap',startSound:'Ignite',endSound:'Signal',
+      weaponSound:'Latch',hitSound:'Prism',killSound:'Impact',streakSound:'Echo',deathSound:'Core'};
     let audio;
     const stopAudio=()=>{if(audio){audio.pause();audio.removeAttribute('src');audio.load();audio=null;}};
     node.innerHTML='<div class="stack"><h3>'+names()[2]+'</h3><p>'+
       tr('MP3, WAV, Ogg or M4A up to 3 MB and 10 seconds. Hit sounds follow Kirka’s visible hitmarker. These cues play alongside the game audio.','MP3, WAV, Ogg vagy M4A, legfeljebb 3 MB és 10 másodperc. A találati hanghoz kapcsold be a Kirka találatjelzőjét. A jelzések a játék hangjaival együtt szólnak.')+
-      '</p>'+Object.entries(labels).map(([k,label])=>{
-        const ready=!!api.assetURLs[k];
+      '</p>'+(api.cues.length?'<div class="row">'+button('pack',tr('Use KS sound pack','KS hangcsomag bekapcsolása'),true)+button('mute',tr('Mute all custom cues','Egyedi hangok némítása'))+'</div>':'')+Object.entries(labels).map(([k,label])=>{
+        const ready=!!api.clipURL(k),cue=get()[k+'Cue'];
+        const sources='<select aria-label="'+esc(label)+'" data-id="'+k+'Cue">'+option('',api.assetMeta[k]||tr('Choose a sound','Válassz hangot'),cue)+api.cues.map(n=>option(n,'KS · '+n,cue)).join('')+'</select>';
         return '<div class="box sound" data-clip="'+k+'"><div><label><strong>'+esc(label)+'</strong><input type="checkbox" data-id="'+k+'Enabled" '+(get()[k+'Enabled']?'checked':'')+(ready?'':' disabled')+'></label><p>'+
-          esc(api.assetMeta[k]||tr('No file','Nincs fájl'))+'</p></div>'+
+          sources+'</p></div>'+
           pick(k,tr('Choose clip','Hang kiválasztása'),'audio/mpeg,audio/wav,audio/ogg,audio/mp4')+range(k+'Volume',tr('Volume','Hangerő'),clamp(get()[k+'Volume'],0,100,40),0,100)+
-          '<div class="row">'+button('play',tr('Test','Próba'))+button('remove',tr('Remove','Törlés'))+'</div></div>';
+          '<div class="row">'+button('play',tr('Test','Próba'))+(api.assetURLs[k]?button('remove',tr('Delete upload','Saját hang törlése')):'')+'</div></div>';
       }).join('')+'<p>'+tr('Changes save automatically on this device.','A módosítások automatikusan mentődnek ezen a gépen.')+'</p></div>';
-    for(const row of node.querySelectorAll('[data-clip]'))if(!api.assetURLs[row.dataset.clip])for(const b of row.querySelectorAll('button'))b.disabled=true;
+    for(const row of node.querySelectorAll('[data-clip]'))if(!api.clipURL(row.dataset.clip))for(const b of row.querySelectorAll('button'))b.disabled=true;
     node.oninput=e=>{if(audio&&e.target.type==='range'&&audio.dataset.key===e.target.closest('[data-clip]').dataset.clip)audio.volume=+e.target.value/100;};
     node.onchange=guard(async e=>{
       const field=e.target,key=field.dataset.id;
+      if(key?.endsWith('SoundCue')){
+        const id=key.slice(0,-3);
+        if(!Object.hasOwn(labels,id)||field.value&&!api.cues.includes(field.value))return;
+        stopAudio();
+        commit({[key]:field.value,[id+'Enabled']:!!(field.value||api.assetURLs[id])});
+        if(alive())mount(root);
+        return;
+      }
       if(field.type==='file'){
         const file=field.files[0];field.value='';if(!file)return;
         const bad=tr('Choose a playable clip up to 10 seconds and 3 MB.','Válassz lejátszható, legfeljebb 10 másodperces, 3 MB-os hangot.');
@@ -1604,10 +1621,18 @@ window.__KS_CREATE_STUDIO__=api=>{
     });
     node.onclick=guard(async e=>{
       const btn=e.target.closest('button');if(!btn)return;
-      const key=btn.closest('[data-clip]').dataset.clip;
       stopAudio();
+      if(['pack','mute'].includes(btn.dataset.do)){
+        const patch={};
+        for(const [id,cue] of Object.entries(pack)){
+          if(btn.dataset.do==='pack')patch[id+'Cue']=cue;
+          patch[id+'Enabled']=btn.dataset.do==='pack';
+        }
+        commit(patch);if(alive())mount(root);return;
+      }
+      const key=btn.closest('[data-clip]').dataset.clip;
       if(btn.dataset.do==='remove'){await api.saveSound(key,null);if(alive())mount(root);return;}
-      audio=new Audio(api.assetURLs[key]);audio.dataset.key=key;
+      audio=new Audio(api.clipURL(key));audio.dataset.key=key;
       audio.volume=+q(key+'Volume').value/100;await audio.play();
     });
     return stopAudio;
@@ -1615,6 +1640,6 @@ window.__KS_CREATE_STUDIO__=api=>{
   function reset(){
     unmount();drafts.clear();source='';draft=null;
   }
-  return {mount,mountPreview,unmount,reset,select(i){if([0,1].includes(i))index=i;}};
+  return {mount,mountPreview,unmount,reset,select(i){if([0,1,2].includes(i))index=i;}};
 };
 })();

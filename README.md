@@ -1,19 +1,19 @@
-# KS Client 1.1.15
+# KS Client 1.1.16
 
 KS Client is an unofficial Windows desktop client for Kirka.io. It is an independent community project and is unaffiliated with the game's developers.
 
-[Download the Windows x64 installer](https://github.com/epicjatekosok/KS-Client/releases/download/v1.1.15/KS-Client-1.1.15-Setup.exe) · [Release notes](RELEASE_1115_EN.md) · [Checksums](https://github.com/epicjatekosok/KS-Client/releases/download/v1.1.15/SHA256SUMS.txt)
+[Download the Windows x64 installer](https://github.com/epicjatekosok/KS-Client/releases/download/v1.1.16/KS-Client-1.1.16-Setup.exe) · [Release notes](RELEASE_1116_EN.md) · [Checksums](https://github.com/epicjatekosok/KS-Client/releases/download/v1.1.16/SHA256SUMS.txt)
 
-This release fixes missing players and gifts when weapon animations are enabled. It also improves player colors, makes Light Sweep follow the weapon across texture seams and reduces per-frame work for custom skins.
+This release adds stretched resolution, Discord activity link checks and ten built-in effects in Custom Sound Studio.
 
-## Source for 1.1.15
+## Source for 1.1.16
 
-[Browse the source snapshot](https://github.com/epicjatekosok/KS-Client/tree/source-v1.1.15) · [Download the source ZIP](https://github.com/epicjatekosok/KS-Client/archive/refs/tags/source-v1.1.15.zip)
+[Browse the source snapshot](https://github.com/epicjatekosok/KS-Client/tree/source-v1.1.16) · [Download the source ZIP](https://github.com/epicjatekosok/KS-Client/archive/refs/tags/source-v1.1.16.zip)
 
-Both `v1.1.15` and `source-v1.1.15` include the full source for this release.
+Both `v1.1.16` and `source-v1.1.16` include the full source for this release.
 
 - [Desktop app and Workshop](electron-app/) · [Windows launcher and updater](launcher/) · [Inno Setup installer](inno/) · [Tests](tests/)
-- The [release manifest](https://github.com/epicjatekosok/KS-Client/releases/download/v1.1.15/RELEASE-MANIFEST.json) identifies the source commit and includes file sizes and checksums.
+- The [release manifest](https://github.com/epicjatekosok/KS-Client/releases/download/v1.1.16/RELEASE-MANIFEST.json) identifies the source commit and includes file sizes and checksums.
 - The Windows release uses [inno/prepare.py](inno/prepare.py) and [inno/Build.ps1](inno/Build.ps1). The build requires the original 1.0.80 Portable ZIP, which provides the Electron runtime. The legacy beta workflow and Go installer are retained for reference.
 
 ## Development and licensing

@@ -163,7 +163,7 @@
      [...targets.values()].map(option).join('')+'<option value="other" '+(studioSource==='other'?'selected':'')+'>Other item…</option></select></div>'+
      '<div class="ks-studio-manual" '+(studioSource==='other'?'':'hidden')+'>'+input('gl-name','Item name')+input('gl-source','Original Kirka texture URL (exact HTTPS asset)')+'</div>'+
      '<p class="ks-hint">Weapon settings apply across skins. Open Inventory for new skins, or Inspect one to customize it separately.</p>'+
-     '<div class="ks-studio-actions"><button class="ks-btn" data-creative-open="0">3D Weapon Viewer</button><button class="ks-btn" data-creative-open="1">Skin Editor</button></div>'+
+     '<div class="ks-studio-actions"><button class="ks-btn" data-creative-open="0">3D Weapon Viewer</button><button class="ks-btn" data-creative-open="1">Skin Editor</button><button class="ks-btn" data-creative-open="2">Custom Sound Studio</button></div>'+
      '<div class="ks-studio-nav">'+['3D skin','Position & size','Inventory image','HUD'].map((s,i)=>'<button type="button" data-studio-tab="'+i+'">'+s+'</button>').join('')+'</div>'+
      '<div class="ks-studio-live"><section id="ks-studio-3d" translate="no" hidden></section>'+
      card('3D skin',

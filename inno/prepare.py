@@ -68,6 +68,7 @@ with tempfile.TemporaryDirectory(dir=here) as work:
     shutil.copyfile(atlas,rt/'assets/kirkacolor.png')
     shutil.copyfile(repo/'electron-app/assets/ks-weapon-logo.png',rt/'assets/ks-weapon-logo.png')
     shutil.copyfile(repo/'electron-app/assets/effect-swatches.json',rt/'assets/effect-swatches.json')
+    shutil.copyfile(repo/'electron-app/assets/ks-cues.json',rt/'assets/ks-cues.json')
     for script in ('temporal_aa.js','spatial_aa.js','smaa_1x.js','model_import.js','skin_wrap.js','creative_studio.js'):
         shutil.copyfile(repo/'electron-app/overlay'/script,rt/'overlay'/script)
     history=(rt/'overlay/overlay.js').read_text('utf8').split('const releaseHistory = [',1)[1]
