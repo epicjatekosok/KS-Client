@@ -1,4 +1,4 @@
-/* KS 1.1.16 – opt-in, render-only WebGL cosmetics.
+/* KS 1.1.17 – opt-in, render-only WebGL cosmetics.
    Exact image URL match or explicitly calibrated matrix signature is required.
    No packet access, hidden-geometry rendering, depth changes or aim assistance. */
 (() => {
@@ -348,12 +348,36 @@ function paintMotion(ctx,source,mode,t){
 // that helper used to reference ksWeaponFx before its declaration.
 const mainBlock=/\bvoid\s+main\s*\(\s*(?:void\s*)?\)\s*\{/;
 const tap=/\bvec4\s+texelColor\s*=\s*(?:texture(?:2D)?\(\s*map\s*,\s*\w+\s*\)|textureGrad\(\s*map\s*,\s*ksModelUV\s*,\s*ksModelX\s*,\s*ksModelY\s*\))\s*;/;
+// Keep the diffuse and the RGB mask on one texture unit. Only RGB skins
+// allocate a second tile, once per upload. Other materials retain their UVs.
+function packRGB(image,mask,canvas=document.createElement('canvas')){
+ if(!mask)return image;
+ const w=image.width,h=image.height;
+ if(canvas.width!==2*w)canvas.width=2*w;
+ if(canvas.height!==h)canvas.height=h;
+ const ctx=canvas.getContext('2d');
+ ctx.clearRect(0,0,2*w,h);
+ ctx.drawImage(image,0,0,w,h);ctx.drawImage(mask,w,0,w,h);
+ return canvas;
+}
+function rgbShader(stmt){
+ const uv=stmt.match(/map\s*,\s*(\w+)/)[1];
+ const tapAt=shift=>stmt.slice(stmt.indexOf('=')+1).trim().replace(/map\s*,\s*\w+/,
+    'map,vec2(clamp('+uv+'.x,.00025,.99975)*.5+'+shift+','+uv+'.y)')
+    .replace(/ksModel[XY]\b/g,'($&*vec2(.5,1.))');
+ return 'vec4 texelColor; if(ksWeaponFx.w>0.5){texelColor='+tapAt('0.')+
+   'vec4 ksMask='+tapAt('.5')+
+   'mediump float ksA=mix(texelColor.a,1.,ksMask.a);'+
+   'mediump vec3 ksRainbow=clamp(abs(fract(ksWeaponFx.w+vec3(0.,.666667,.333333))*6.-3.)-1.,0.,1.);'+
+   'texelColor=vec4(mix(texelColor.rgb,ksRainbow,ksMask.a/max(.0001,ksA)),ksA);'+
+   '}else{texelColor'+stmt.slice(stmt.indexOf('='))+'}';
+}
 function animatedMaterial(text,spatial=false){
  const start=text.search(mainBlock),sample=text.search(tap);
  if(start<0||sample<start||text.includes('ksWeaponFx'))return text;
  const input=spatial?(/^\s*#version 300 es/.test(text)?'in':'varying')+' highp float ksWeaponAlong;\n':'';
  const prefix=input+'uniform mediump vec4 ksWeaponFx;\n';
- return text.replace(mainBlock,prefix+'$&').replace(tap,stmt=>stmt+`
+ return text.replace(mainBlock,prefix+'$&').replace(tap,stmt=>rgbShader(stmt)+`
    if(ksWeaponFx.x > 0.5){
      mediump vec3 rgb=texelColor.rgb;
      if(ksWeaponFx.x < 1.5){
@@ -454,7 +478,7 @@ function sweepPlane(gl,program){
  }catch{return null;}
  finally{gl.bindBuffer(gl.ARRAY_BUFFER,prior);}
 }
-function startSweep(gl,program,cache,fx,t){
+function startSweep(gl,program,cache,fx,t,rgb=0){
  if(cache.program!==program){
    cache.planes??=new WeakMap();
    if(!cache.planes.has(program))cache.planes.set(program,sweepPlane(gl,program));
@@ -462,8 +486,8 @@ function startSweep(gl,program,cache,fx,t){
  }
  if(cache.axis){
    gl.uniform4fv(cache.axis.loc,cache.axis.plane);
-   gl.uniform4f(fx,3,t,0,0);
- }else gl.uniform4f(fx,4,t,0,0);
+   gl.uniform4f(fx,3,t,0,rgb);
+ }else gl.uniform4f(fx,4,t,0,rgb);
 }
 function motionFrames(gl){
  // Raw context methods avoid registering the preview textures as game
@@ -490,7 +514,16 @@ function motionFrames(gl){
    }
    const tick=Math.floor(now*.06);
    if(frame&&tick===stamp)return frame;
-   paintMotion(dest.getContext('2d'),info.image,info.mode,t);
+   const ctx=dest.getContext('2d');
+   paintMotion(ctx,info.image,info.mode,t);
+   if(info.mask){
+     const layer=info.tint??=document.createElement('canvas');
+     if(layer.width!==dest.width||layer.height!==dest.height){layer.width=dest.width;layer.height=dest.height;}
+     const c=layer.getContext('2d');
+     c.globalCompositeOperation='copy';c.drawImage(info.mask,0,0,layer.width,layer.height);
+     c.globalCompositeOperation='source-in';c.fillStyle='hsl('+360*t+' 100% 50%)';c.fillRect(0,0,layer.width,layer.height);
+     ctx.drawImage(layer,0,0);
+   }
    const tex=frame||gl.createTexture();
    if(!tex)return null;
    try{
@@ -530,6 +563,9 @@ function motionFrames(gl){
      const info={...m,image:high||image,flags:flags.slice(),format,hd:null};
      // The game's immutable allocation must keep its original extent. Upload
      // the HD layer once on this same unit with the same unpack flags.
+     if(info.mask){
+       high=packRGB(info.image,info.mask);
+     }
      if(high){
        try{
          const hd=info.hd=gl.createTexture();
@@ -564,12 +600,13 @@ function motionFrames(gl){
      }
      if(!info.mode)return swapped;
      const now=performance.now(),t=(now*info.speed/120000)%1;
-     if(meta.fx){
-       const angle=t*2*Math.PI;
+     if(meta.fx&&(!info.mask||info.hd)){
+       const angle=t*2*Math.PI,rgb=info.mask?1+t:0;
        uniform=meta.fx;
-       if(info.mode==='cycle')gl.uniform4f(uniform,1,Math.cos(angle),Math.sin(angle),0);
-       else if(info.mode==='pulse')gl.uniform4f(uniform,2,1+.5*Math.sin(angle),0,0);
-       else startSweep(gl,program,info,uniform,t);
+       if(info.mode==='cycle')gl.uniform4f(uniform,1,Math.cos(angle),Math.sin(angle),rgb);
+       else if(info.mode==='pulse')gl.uniform4f(uniform,2,1+.5*Math.sin(angle),0,rgb);
+       else if(info.mode==='sweep')startSweep(gl,program,info,uniform,t,rgb);
+       else gl.uniform4f(uniform,0,0,0,rgb);
        motionDraws++;shaderDraws++;
        return true;
      }
@@ -671,7 +708,7 @@ function read(){
    const key=exactKey(binding.source);autoByImage.set(key,autoByImage.has(key)?null:binding);
  }
  slots=Array.isArray(o.slots)?o.slots.slice(0,32).filter(p=>p&&asset(p.assetURL)&&(skin(p.skinURL)||p.original===true)):[];
- cfg={motion:o.motion,speed:o.speed,enabled:o.enabled===true,original:o.original===true,assetURL:asset(o.assetURL),skinURL:skin(o.skinURL),inkURL:skin(o.inkURL),
+ cfg={motion:o.motion,speed:o.speed,enabled:o.enabled===true,original:o.original===true,assetURL:asset(o.assetURL),skinURL:skin(o.skinURL),inkURL:skin(o.inkURL),rgbURL:skin(o.rgbURL),
  hue:clamp(o.hue,0,360,0),saturation:clamp(o.saturation,20,300,100),
  brightness:clamp(o.brightness,20,250,100),scale:clamp(o.scale,50,150,100),
  offsetX:clamp(o.offsetX,-2,2,0),offsetY:clamp(o.offsetY,-2,2,0),offsetZ:clamp(o.offsetZ,-2,2,0),
@@ -700,6 +737,21 @@ function matchVisiblePreview(){
  probeTimeout=setTimeout(()=>{if(!previewProbe?.matched)previewProbe=null;updateTextureHooks();},15000);
  return 'Watching game texture uploads for this exact preview image for 15 seconds.';
 }
+// Avoid a full 16 MiB alpha readback for an opaque 2K export. Inspect just
+// the WebP chunk header. Unknown and alpha-bearing files take the pixel path.
+function opaqueSkin(url){
+ if(!url?.startsWith('data:image/webp;base64,')||url.length<63)return false;
+ try{
+   const bytes=atob(url.slice(23,63));
+   if(bytes.slice(0,4)!=='RIFF'||bytes.slice(8,12)!=='WEBP')return false;
+   switch(bytes.slice(12,16)){
+     case 'VP8 ':return true;
+     case 'VP8X':return !(bytes.charCodeAt(20)&0x12);
+     case 'VP8L':return bytes.charCodeAt(20)===0x2f&&!(bytes.charCodeAt(24)&16);
+   }
+ }catch{}
+ return false;
+}
 function loadImage(){
  images=new Map();originalFilters.clear();motions.clear();localSkins=false;
  const generation=++imageGeneration;
@@ -715,21 +767,32 @@ function loadImage(){
    const decode=src=>new Promise((resolve,reject)=>{
      const img=new Image();img.crossOrigin='anonymous';img.onload=()=>resolve(img);img.onerror=reject;img.src=src;
    });
-   const overlay=skin(p.inkURL);
+   const overlay=skin(p.inkURL),rgb=skin(p.rgbURL);
+   const masked=rgb.startsWith('data:image/webp;base64,');
+   if(masked&&!motions.has(url))motions.set(url,{mode:'rgb',speed:clamp(p.speed,25,200,100)});
    if(p.skinURL?.startsWith('data:')||overlay.startsWith('data:'))localSkins=true;
-   Promise.all([decode(p.skinURL),overlay.startsWith('data:image/webp;base64,')?decode(overlay):null]).then(([img,layer])=>{
+   Promise.all([decode(p.skinURL),overlay.startsWith('data:image/webp;base64,')?decode(overlay):null,masked?decode(rgb):null]).then(([img,layer,mask])=>{
      if(generation!==imageGeneration)return;
      if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth>2048||img.naturalHeight>2048){diagnostic='Image outside 1–2048px bounds';return;}
+     if(mask&&mask.width<=2048&&mask.height<=2048)motions.get(url).mask=mask;
+     const opaque=opaqueSkin(p.skinURL);
+     const hue=clamp(p.hue,0,360,0),sat=clamp(p.saturation,20,300,100),light=clamp(p.brightness,20,250,100);
+     const tint=hue!==0||sat!==100||light!==100;
+     if(opaque&&!layer&&!tint){
+       images.set(url,img);diagnostic='Cosmetic image ready';return;
+     }
      const c=document.createElement('canvas');
-   c.width=Math.min(2048,Math.max(img.naturalWidth,layer?.naturalWidth||0));
-   c.height=Math.min(2048,Math.max(img.naturalHeight,layer?.naturalHeight||0));
+     c.width=Math.min(2048,Math.max(img.naturalWidth,layer?.naturalWidth||0));
+     c.height=Math.min(2048,Math.max(img.naturalHeight,layer?.naturalHeight||0));
      const ctx=c.getContext('2d');if(!ctx)return;
-     ctx.filter='hue-rotate('+clamp(p.hue,0,360,0)+'deg) saturate('+clamp(p.saturation,20,300,100)+'%) brightness('+clamp(p.brightness,20,250,100)+'%)';
-     ctx.drawImage(img,0,0);
+     if(tint)ctx.filter='hue-rotate('+hue+'deg) saturate('+sat+'%) brightness('+light+'%)';
+     // Older bases can be smaller than the new, separately saved ink.
+     ctx.drawImage(img,0,0,c.width,c.height);
      if(layer)ctx.drawImage(layer,0,0,c.width,c.height);
-     // Only inspect the user's paint once, outside the draw loop.
-     const pixels=ctx.getImageData(0,0,c.width,c.height).data;
-     for(let i=3;i<pixels.length;i+=4)if(pixels[i]!==255){translucent.add(c);break;}
+     if(!opaque){
+       const pixels=ctx.getImageData(0,0,c.width,c.height).data;
+       for(let i=3;i<pixels.length;i+=4)if(pixels[i]!==255){translucent.add(c);break;}
+     }
      images.set(url,c);diagnostic='Cosmetic image ready';
    }).catch(()=>{if(generation===imageGeneration)diagnostic='Could not load custom skin layers';});
  }
@@ -997,7 +1060,7 @@ function install(gl,canvas){
            const copy=Array.from(args);copy[index]=image;
            const output=Reflect.apply(original,gl,copy);
            let high=null;
-           if(localSkins&&replacement.width>width&&replacement.height>height&&
+           if(localSkins&&(replacement.width>width||replacement.height>height)&&
               (gl.texStorage2D||!(replacement.width&(replacement.width-1)||replacement.height&(replacement.height-1)))){
              high=replacement;
              if(translucent.has(replacement)){
@@ -1094,7 +1157,7 @@ window.addEventListener('ks-render-observer-ready',connect);
 window.addEventListener('ks-webgl-settings',reload);
 window.addEventListener('ks-performance-mode',reload);
 window.__KS_WEBGL_COSMETICS__=Object.freeze({
- paintMotion,animatedMaterial,startSweep,posedMatrix,exactKey,familySource,targets,observeInspection,stockWeapon,safePreview,remoteName,
+ packRGB,paintMotion,animatedMaterial,startSweep,posedMatrix,exactKey,familySource,targets,observeInspection,stockWeapon,safePreview,remoteName,
  selectedWeapon:()=>selectedWeapon()?.name||'',
  verifiedPreview,
  bindingSource:()=>{const observed=verifiedPreview();if(observed)return observed;

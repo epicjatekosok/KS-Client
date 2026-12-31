@@ -60,6 +60,7 @@ const bank=require(path.join(src,'assets','ks-cues.json'));
   assert.equal((await saved()).stretchCustom,'1280x960');
   await page.evaluate(()=>__KS_CLIENT__.open());
   await $('[data-group=Workshop]').click();
+  await $('#ks-guide-exit').click();
   await $('[data-creative-open="2"]').click();
   const pack=$('#ks-creative [data-do=pack]');
   await pack.click();

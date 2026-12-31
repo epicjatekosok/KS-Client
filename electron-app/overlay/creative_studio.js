@@ -9,7 +9,7 @@ delete window.__KS_READ_MODEL__;
 // Only the confirmed Inventory Inspect canvas. Its renderer caches WebGL
 // bindings between frames, so replacing an upload or waiting for the next
 // bind would miss already-loaded skins. Borrow the diffuse sampler only for
-// each draw, never read or write the game's texture or the match canvas.
+// each draw, do not change the game's texture or the match canvas.
 function studioMaterial(canvas,needLayout){
   const gl=canvas.getContext('webgl2')||canvas.getContext('webgl');
   if(!gl||gl.isContextLost())return null;
@@ -17,7 +17,7 @@ function studioMaterial(canvas,needLayout){
   if(!tex)return null;
   const target=gl.TEXTURE_2D,units=new WeakMap(),bindings=new Map(),undo=[];
   const sweep={},effects=new WeakMap();
-  let sweepRate=0;
+  let sweepRate=0,rgbRate=0;
   let active=gl.getParameter(gl.ACTIVE_TEXTURE),program=gl.getParameter(gl.CURRENT_PROGRAM);
   let width=0,height=0,disposed=false,layout=null,attempted=!needLayout;
   const activate=gl.activeTexture.bind(gl),bind=gl.bindTexture.bind(gl);
@@ -26,6 +26,27 @@ function studioMaterial(canvas,needLayout){
     const fn=wrap(base.bind(gl));
     gl[name]=fn;
     undo.push(()=>{if(gl[name]===fn){if(own)gl[name]=base;else delete gl[name];}});
+  }
+  // Inspect's fixed 1000px buffer otherwise gets enlarged by the CSS zoom.
+  // Leave the pointer coordinates and the game's own camera aspect alone.
+  const cw=canvas.width,ch=canvas.height;
+  const limit=Math.min(resolution,gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+  const factor=limit/Math.max(cw,ch);
+  if(cw&&ch&&factor>1&&!gl.getParameter(gl.FRAMEBUFFER_BINDING)){
+    const saved=['width','height'].map(k=>[k,canvas.style.getPropertyValue(k),canvas.style.getPropertyPriority(k)]);
+    const w=canvas.offsetWidth,h=canvas.offsetHeight;
+    const vp=gl.getParameter(gl.VIEWPORT);
+    if(w&&h){
+      canvas.style.setProperty('width',w+'px','important');
+      canvas.style.setProperty('height',h+'px','important');
+    }
+    canvas.width=Math.round(cw*factor);canvas.height=Math.round(ch*factor);
+    gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
+    undo.push(()=>{
+      canvas.width=cw;canvas.height=ch;
+      for(const [k,v,priority] of saved)canvas.style.setProperty(k,v,priority);
+      if(!gl.isContextLost())gl.viewport(...vp);
+    });
   }
   hook('useProgram',base=>p=>{base(p);program=p;});
   hook('activeTexture',base=>unit=>{base(unit);active=unit;});
@@ -38,16 +59,16 @@ function studioMaterial(canvas,needLayout){
   let coords=null,ids=null,wantPick=false,blend=null;
   function pickMap(base,args){
     if(!ids){
-      // Ten bits per axis. The low two bits of each coordinate ride in blue.
-      const xy=new Uint8Array(1024*1024*4);
-      for(let y=0,i=0;y<1024;y++)for(let x=0;x<1024;x++){
-        xy[i++]=x>>2;xy[i++]=y>>2;xy[i++]=240+(x&3)+((y&3)<<2);xy[i++]=255;
+      // 11 bits per axis. Blue holds the six low bits and two coverage bits.
+      const xy=new Uint8Array(resolution*resolution*4);
+      for(let y=0,i=0;y<resolution;y++)for(let x=0;x<resolution;x++){
+        xy[i++]=x>>3;xy[i++]=y>>3;xy[i++]=192+(x&7)+((y&7)<<3);xy[i++]=255;
       }
       ids=gl.createTexture();bind(target,ids);
-      gl.texImage2D(target,0,gl.RGBA,1024,1024,0,gl.RGBA,gl.UNSIGNED_BYTE,xy);
+      gl.texImage2D(target,0,gl.RGBA,resolution,resolution,0,gl.RGBA,gl.UNSIGNED_BYTE,xy);
       for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(target,k,gl.NEAREST);
     }
-    const w=Math.min(1024,gl.drawingBufferWidth),h=Math.min(1024,gl.drawingBufferHeight);
+    const w=Math.min(resolution,gl.drawingBufferWidth),h=Math.min(resolution,gl.drawingBufferHeight);
     if(!w||!h)return;
     const fb=gl.createFramebuffer(),color=gl.createTexture(),depth=gl.createRenderbuffer();
     const old=gl.getParameter(gl.FRAMEBUFFER_BINDING),rb=gl.getParameter(gl.RENDERBUFFER_BINDING);
@@ -113,15 +134,15 @@ function studioMaterial(canvas,needLayout){
       if(unit===null)return Reflect.apply(base,null,arguments);
       if(!attempted&&arguments[0]===gl.TRIANGLES){
         attempted=true;
-        try{layout=wrap.project(gl,program,()=>Reflect.apply(base,null,arguments));}catch{layout=null;}
+        try{layout=wrap.project(gl,program,()=>Reflect.apply(base,null,arguments),false,false,arguments);}catch{layout=null;}
       }
       const prior=pose?transform():null;
       let fx=null;
       try{
-        if(sweepRate&&arguments[0]===gl.TRIANGLES){
+        if((sweepRate||rgbRate)&&arguments[0]===gl.TRIANGLES){
           if(!effects.has(program))effects.set(program,gl.getUniformLocation(program,'ksWeaponFx'));
           fx=effects.get(program);
-          if(fx)window.__KS_WEBGL_COSMETICS__.startSweep(gl,program,sweep,fx,(performance.now()*sweepRate/120000)%1);
+          if(fx&&sweepRate)window.__KS_WEBGL_COSMETICS__.startSweep(gl,program,sweep,fx,(performance.now()*sweepRate/120000)%1);
         }
         if(!width&&!wantPick)return Reflect.apply(base,null,arguments);
         if(unit!==active)activate(unit);
@@ -136,7 +157,15 @@ function studioMaterial(canvas,needLayout){
         };
         if(unit!==active)activate(unit);
         try{
-          if(wantPick&&!coords)pickMap(base,arguments);
+          if(wantPick&&!coords){
+            if(fx)gl.uniform4f(fx,0,0,0,0);
+            pickMap(base,arguments);
+          }
+          if(fx&&width){
+            const phase=performance.now()/120000,rgb=rgbRate?1+(phase*rgbRate)%1:0;
+            if(sweepRate)window.__KS_WEBGL_COSMETICS__.startSweep(gl,program,sweep,fx,(phase*sweepRate)%1,rgb);
+            else gl.uniform4f(fx,0,0,0,rgb);
+          }
           if(width){
             bind(target,tex);
             if(!blend.on)gl.enable(gl.BLEND);
@@ -176,9 +205,10 @@ function studioMaterial(canvas,needLayout){
       if(!coords||u<0||u>=1||v<0||v>=1)return null;
       const {w,h,data}=coords,i=((h-1-Math.floor(h*v))*w+Math.floor(w*u))*4;
       const bits=data[i+2];
-      return bits>=240?[(data[i]*4+(bits&3)+.5)/1024,(data[i+1]*4+((bits>>2)&3)+.5)/1024]:null;
+      return bits>=192&&data[i+3]?[(data[i]*8+(bits&7)+.5)/resolution,(data[i+1]*8+((bits>>3)&7)+.5)/resolution]:null;
     },
-    upload(image){
+    upload(image,rate=0){
+      rgbRate=rate;
       if(!image){width=0;return;}
       if(disposed||gl.isContextLost())return;
       if(!bindings.has(active))bindings.set(active,gl.getParameter(gl.TEXTURE_BINDING_2D));
@@ -205,7 +235,8 @@ function studioMaterial(canvas,needLayout){
   };
 }
 function viewer(canvas){
-  const gl=canvas.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:true});
+  const options={alpha:true,antialias:true,preserveDrawingBuffer:true};
+  const gl=canvas.getContext('webgl2',options)||canvas.getContext('webgl',options);
   if(!gl)return null;
   const program=gl.createProgram();
   function shader(type,text){
@@ -273,7 +304,7 @@ function viewer(canvas){
       gl.deleteTexture(map);gl.deleteRenderbuffer(depth);gl.deleteFramebuffer(fb);
     }
   }
-  return {draw(image,yaw,pitch,zoom,model,motion,t){
+  return {draw(image,yaw,pitch,zoom,model,motion,t,masked){
     const id=model,current=[yaw,pitch,zoom].join();
     if(last!==id||pose!==current){pixels=null;pose=current;}
     if(last!==id){
@@ -284,19 +315,24 @@ function viewer(canvas){
         const size=model.extent[long]+.32*model.extent[side],axis=new Float32Array(4);
         axis[long]=1/size;axis[side]=-.32/size;axis[3]=.5;gl.uniform4fv(plane,axis);
       }
-      layout=wrap.project(gl,program,()=>gl.drawArrays(gl.TRIANGLES,0,count),true,model.extent[2]>model.extent[0]);
+      layout=wrap.project(gl,program,()=>gl.drawArrays(gl.TRIANGLES,0,count),true,model.extent[2]>model.extent[0],[gl.TRIANGLES,0,count]);
     }
-    if(image)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+    if(image){
+      const mip=!!gl.texStorage2D||(!(image.width&(image.width-1))&&!(image.height&(image.height-1)));
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);
+      if(mip)gl.generateMipmap(gl.TEXTURE_2D);
+    }
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const aspect=canvas.width/canvas.height;
     const scale=Math.min(1.7,1.52/(aspect*Math.max(.1,model.extent[1])));
     gl.uniform4f(view,yaw,pitch,scale*zoom,aspect);
     if(fx){
-      const angle=t*2*Math.PI;
-      if(motion==='cycle')gl.uniform4f(fx,1,Math.cos(angle),Math.sin(angle),0);
-      else if(motion==='pulse')gl.uniform4f(fx,2,1+.5*Math.sin(angle),0,0);
-      else if(motion==='sweep')gl.uniform4f(fx,3,t,0,1);
-      else gl.uniform4f(fx,0,0,0,0);
+      const angle=t*2*Math.PI,rgb=masked?1+t:0;
+      if(motion==='cycle')gl.uniform4f(fx,1,Math.cos(angle),Math.sin(angle),rgb);
+      else if(motion==='pulse')gl.uniform4f(fx,2,1+.5*Math.sin(angle),0,rgb);
+      else if(motion==='sweep')gl.uniform4f(fx,3,t,0,rgb);
+      else gl.uniform4f(fx,0,0,0,rgb);
     }
     gl.drawArrays(gl.TRIANGLES,0,count);
   },get layout(){return layout;},pick(x,y){
@@ -320,8 +356,6 @@ const css=`
 #ks-creative button:hover{border-color:var(--ks-accent)}
 #ks-creative :disabled{opacity:.42;cursor:default}
 #ks-creative button[aria-pressed=true],#ks-creative .go{color:var(--ks-accent-contrast,#101014);background:var(--ks-accent);border-color:transparent}
-#ks-creative .rail{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:16px}
-#ks-creative .rail button{display:flex;align-items:center;text-align:left;gap:9px;min-height:45px;padding:9px 13px}
 #ks-creative svg{flex:none}
 #ks-creative .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #ks-creative .row>*{flex:1 1 auto}
@@ -376,7 +410,12 @@ const css=`
 #ks-creative .favorites button:after{content:attr(data-key);padding:1px 5px;background:#000a;border-radius:5px;font:600 11px monospace;color:#fff}
 #ks-creative [data-color][aria-pressed=true]{outline:2px solid var(--ks-text);outline-offset:1px}
 #ks-creative [data-id=palette-status]{font-size:12px}
-#ks-creative .tools [data-do=swap]{grid-column:1/-1}
+#ks-creative .paint-card{background:var(--ks-soft);border:1px solid var(--ks-visual-border);border-radius:11px;padding:12px}
+#ks-creative [data-do=rgb]::before{content:'';display:inline-block;width:16px;height:16px;vertical-align:-3px;margin-right:7px;border-radius:50%;background:conic-gradient(#ff5070,#ffdc44,#59f461,#3be4fa,#5263ff,#fe42ce,#ff5070)}
+#ks-creative .stamp-preview{width:100%;height:72px;object-fit:contain;background:#151620;border-radius:8px}
+#ks-creative .stamp-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#ks-creative .paint-card .row>label{white-space:normal}
+#ks-creative .tools [aria-pressed=true]{box-shadow:0 0 0 2px var(--ks-soft),0 0 0 3px var(--ks-accent)}
 #ks-creative .stack.replace{gap:5px}
 #ks-creative .shelf{border:1px solid var(--ks-visual-border);border-radius:11px;background:var(--ks-panel);padding:12px;gap:8px}
 #ks-creative .shelf strong{font-size:15px}
@@ -405,23 +444,97 @@ const css=`
 #ks-creative .stage [data-id=feedback]{position:absolute;inset:22px;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px}
 #ks-creative .stage [data-id=feedback] p{max-width:38ch;color:#c5cfdf}
 #ks-creative .stage b{z-index:1}
-@container(min-width:641px){
-  #ks-creative .pair>.box:has(>.stage):not(:has(details[open])){position:sticky;top:8px}
-}
-#ks-creative .preset{display:flex;align-items:center;text-align:left;gap:12px;padding:8px;width:100%}
-#ks-creative .preset canvas{width:80px;height:50px;border-radius:5px}
-#ks-creative .preset small{display:block;color:var(--ks-muted);font-weight:500;margin-top:3px}
+
 #ks-creative .import summary{color:var(--ks-muted);cursor:pointer;font-weight:600}
 #ks-creative .import[open] summary{margin-bottom:12px}
 #ks-creative [data-id=local-controls]{display:grid;gap:10px}
 #ks-creative .stage canvas{height:100%}
+/* Keep primary actions visible when switching between design tools. */
+#ks-creative .panes button:not([aria-pressed=true]){background:transparent;border-color:transparent;color:var(--ks-muted)}
+#ks-creative .message:empty,#ks-creative [data-id=info]:empty,#ks-creative [data-id=palette-status]:empty{display:none}
+#ks-creative .message:not(:empty){margin:0 0 8px;color:var(--ks-accent)}
+#ks-creative .design-bar,#ks-creative .save-bar,#ks-creative .section-title,#ks-creative .navigation,#ks-creative .zoom-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#ks-creative .design-bar>.row{flex:1 1 270px;gap:10px}
+#ks-creative .design-bar h3{flex:none;font-size:14px}
+#ks-creative .design-bar select{min-width:120px;flex:1 1 110px!important}
+#ks-creative .save-bar{flex:2 1 615px}
+#ks-creative .save-bar input{flex:1 1 125px;min-width:110px}
+#ks-creative [data-do=import-skin]{color:var(--ks-accent);border-color:color-mix(in srgb,var(--ks-accent) 46%,transparent)}
+#ks-creative .save-bar button{flex:1 1 auto;padding-inline:12px;min-height:38px;font-size:13px}
+#ks-creative .section-title{justify-content:space-between}
+#ks-creative .section-title span,#ks-creative [data-id=info]{color:var(--ks-accent);font-size:12px}
+#ks-creative .section-title strong{font-size:14px}
+#ks-creative .editor .pair{grid-template-columns:minmax(0,1.3fr) minmax(338px,1fr);gap:14px}
+#ks-creative .editor .stack{gap:10px}
+#ks-creative .editor .box{padding:14px}
+#ks-creative .inspector{font-size:13px}
+#ks-creative .navigation>.mode-bar{flex:1.2 1 176px}
+#ks-creative .navigation>.undo-bar{flex:1 1 146px}
+#ks-creative .navigation button,#ks-creative .zoom-row button,#ks-creative .section-title button{font-size:12px;padding:6px 9px;min-height:31px}
+#ks-creative .navigation .undo-bar{display:grid;grid-template-columns:1fr 1fr}
+#ks-creative .zoom-row>div{flex:1 1 132px;display:flex;align-items:center;gap:10px}
+#ks-creative .zoom-row label{font-size:12px;flex:none;gap:6px}
+#ks-creative .zoom-row>div>input{flex:1 1 50px;width:auto;min-width:40px}
+#ks-creative .editor [type=range]{min-height:23px}
+#ks-creative .editor [data-id=hint]{font-size:12px}
+#ks-creative .panes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:4px;background:var(--ks-panel);border:1px solid var(--ks-visual-border);border-radius:11px}
+#ks-creative .panes button,#ks-creative .tools button{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 4px;overflow-wrap:anywhere;line-height:1.18}
+#ks-creative .panes button{flex-direction:column;font-size:12px}
+#ks-creative .tools button{font-size:12px;min-height:36px}
+#ks-creative .tools{gap:6px}
+#ks-creative .tools.filling{grid-template-columns:repeat(2,minmax(0,1fr))}
+#ks-creative .panes button:hover{border-color:var(--ks-accent)}
+#ks-creative .tools [aria-pressed=true],#ks-creative .samples [aria-pressed=true],#ks-creative .finish-grid [aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--ks-accent);color:var(--ks-text);border-color:var(--ks-accent);background:color-mix(in srgb,var(--ks-accent) 10%,var(--ks-panel))}
+#ks-creative .tools [aria-pressed=true] svg{color:var(--ks-accent)}
+#ks-creative .editor .palette{padding:10px;gap:8px;background:var(--ks-panel)}
+#ks-creative .palette [data-id=hex]{flex:1 1 74px}
+#ks-creative .palette .row{gap:7px}
+#ks-creative .palette .row button{font-size:12px;padding-inline:7px}
+#ks-creative .palette .favorites:empty,#ks-creative .palette:not(:has(.favorites button)) :is(.palette-title,[data-id=palette-status]){display:none}
+#ks-creative .stamp-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+#ks-creative .finish-grid,#ks-creative .samples{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#ks-creative .finish-grid button,#ks-creative .samples button{display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:5px;padding:4px 4px 6px;background:var(--ks-panel);font-size:12px;overflow-wrap:anywhere}
+#ks-creative .finish-grid canvas,#ks-creative .samples canvas{display:block;width:100%;height:34px;border-radius:5px;pointer-events:none}
+#ks-creative .samples canvas{height:30px}
+#ks-creative .collection{padding:0 2px}
+#ks-creative .collection .section-title button{background:transparent;color:var(--ks-muted)}
+#ks-creative .editor [data-id=materials]{gap:8px}
+#ks-creative .editor .variations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(88px,2.4fr);gap:6px}
+#ks-creative .variations [type=color]{width:100%;border-radius:7px}
+#ks-creative .variations .manual{border-color:var(--ks-accent)}
+#ks-creative .variations button{font-size:12px;line-height:1.15;padding:6px}
+#ks-creative .inspector .brush-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));column-gap:13px}
+#ks-creative .inspector .brush-settings label{font-size:12px;white-space:normal;flex-wrap:wrap;gap:2px}
+#ks-creative .inspector .mirror{justify-content:flex-start;gap:10px;cursor:pointer}
+#ks-creative .work-actions button{font-size:12px}
+#ks-creative .editor [data-id=animation]{grid-template-columns:minmax(0,1fr) minmax(110px,1fr);align-items:center;padding:11px;gap:7px 12px}
+#ks-creative [data-id=animation]>:is(p,strong){grid-column:1/-1}
+#ks-creative [data-id=animation] p,#ks-creative [data-id=tool-tip]{font-size:12px}
+#ks-creative .placing .editor .design-bar,#ks-creative .placing .left-side>:not(.viewport),#ks-creative .placing .viewport .navigation{display:none}
+@container(max-width:980px){
+  #ks-creative .editor .box{padding:10px}
+  #ks-creative .undo-bar kbd{display:none}
+  #ks-creative .panes button,#ks-creative .samples button{font-size:11px}
+  #ks-creative .editor .brush-settings{column-gap:9px}
+}
+@container(min-width:741px){
+  #ks-creative .left-side{position:sticky;top:5px}
+}
+@container(max-width:740px){
+  #ks-creative .editor .pair{grid-template-columns:minmax(0,1fr)}
+  #ks-creative .editor .left-side{display:contents}
+  #ks-creative .editor .viewport{grid-row:1}
+  #ks-creative .editor .inspector{grid-row:2}
+  #ks-creative .editor .panes button{font-size:12px}
+}
+
 @container(max-width:800px){#ks-creative .sound{grid-template-columns:1fr 1fr}}
-@container(max-width:640px){#ks-creative .pair{grid-template-columns:1fr}#ks-creative .rail{grid-template-columns:repeat(2,1fr)}}
+@container(max-width:640px){#ks-creative .pair{grid-template-columns:1fr}}
 `;
 window.__KS_CREATE_STUDIO__=api=>{
   const {get,esc,L,commit}=api;
   const tr=(en,hu)=>get().language==='hu'?hu:L(en);
-  const names=()=>[tr('3D Weapon Viewer','3D fegyvernézet'),tr('Skin Editor','Skin szerkesztése'),tr('Custom Sound Studio','Hangstúdió')];
+  const names=()=>[null,tr('Skin Editor','Skin szerkesztése'),tr('Sound Studio','Hangstúdió'),tr('Weapon Studio','Fegyverstúdió')];
   const icons=['M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5M12 12v10','M3 21l5-1L21 7l-4-4L4 16z M14 6l4 4','M3 10v4M7 6v12M12 2v20M17 7v10M21 10v4'];
   const button=(id,label,primary=false)=>'<button type="button" data-do="'+id+'" class="'+(primary?'go':'')+'">'+esc(label)+'</button>';
   const pick=(key,label,accept,multiple=false)=>'<label class="pick">'+esc(label)+'<input data-id="'+key+'" type="file" accept="'+accept+'"'+(multiple?' multiple':'')+'></label>';
@@ -434,26 +547,24 @@ window.__KS_CREATE_STUDIO__=api=>{
   function download(blob,name){
     if(!blob)return;
     const link=document.createElement('a');link.download=name;link.href=URL.createObjectURL(blob);
-    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    link.hidden=true;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
   }
-  let index=0,root,stop,version=0,source='',draft;
+  let index=1,root,stop,version=0,source='',draft,tourPane;
   const q=key=>root.querySelector('[data-id="'+key+'"]');
   const message=text=>{if(root)root.querySelector('[role=status]').textContent=text;};
   function unmount(){
-    version++;stop?.();stop=null;
+    tourPane=null;version++;stop?.();stop=null;
     if(root){root.replaceChildren();root=null;}
+  }
+  function rail(active){
+    return '<div class="ks-creator-rail" role="group" aria-label="'+esc(tr('Creative Studio','Alkotóműhely'))+'">'+
+      [1,3,2].map(i=>'<button type="button" data-tool="'+i+'" '+(i===3?'data-tab="Weapon Studio"':'data-creative-open="'+i+'"')+' aria-pressed="'+(active===i)+'"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+icons[i===3?0:i]+'"/></svg>'+esc(names()[i])+'</button>').join('')+'</div>';
   }
   function mount(el){
     unmount();root=el;
     const v=version;
-    const rail=names().map((name,i)=>'<button data-tool="'+i+'" aria-pressed="'+(index===i)+'"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+icons[i]+'"/></svg>'+esc(name)+'</button>').join('');
-    root.innerHTML='<style>'+css+'</style><div class="rail">'+rail+'</div><p role="status" class="message"></p><div class="work"></div>';
+    root.innerHTML='<style>'+css+'</style>'+rail(index)+'<p role="status" class="message"></p><div class="work"></div>';
     const node=root.querySelector('.work');
-    root.querySelector('.rail').onclick=e=>{
-      const b=e.target.closest('button');
-      if(!b||+b.dataset.tool===index)return;
-      index=+b.dataset.tool;mount(el);el.closest('#ks-body').scrollTop=0;
-    };
     const alive=()=>v===version&&root?.isConnected;
     const guard=fn=>async e=>{
       try{await fn(e);}catch(error){if(alive())message(error.message||String(error));}
@@ -468,7 +579,8 @@ window.__KS_CREATE_STUDIO__=api=>{
   }
 
   const drafts=new Map(),libraryWrites=new Map();
-  let brush='#ffad25',radius=12,tool='pen',opacity=100,mirror=false;
+  let material='solid',chosenTones=[];
+  let brush='#ffad25',radius=12,tool='pen',opacity=100,strength=100,mirror=false;
   // Project the existing Inspect widget into the viewer's slot. Kirka owns
   // rendering and input. Only the custom paint layer belongs to the editor.
   const closing=new WeakSet();
@@ -528,7 +640,7 @@ window.__KS_CREATE_STUDIO__=api=>{
       return title===skin||title.replace(/^[^:：]+[:：]\s*/,'')===skin;
     };
     let stopped=false,owned=null,widget=null,original=null,timer=0,zoom=1,requested=false;
-    let material=null,image=null,view=null,picking=false,pose=null,sweepRate=0;
+    let material=null,image=null,rgbRate=0,view=null,picking=false,pose=null,sweepRate=0;
     // Animate the visible canvas in the compositor. The menu can keep its
     // own low rendering budget without quantizing hue or brightness.
     let effect=null,effectKey='';
@@ -557,7 +669,7 @@ window.__KS_CREATE_STUDIO__=api=>{
         if(!view||view!==widget.querySelector('canvas#canvas'))return;
         material??=studioMaterial(view,needLayout);
         if(!material)throw Error();
-        material.pose(pose);material.picking(picking);material.sweep(sweepRate);material.upload(image);
+        material.pose(pose);material.picking(picking);material.sweep(sweepRate);material.upload(image,rgbRate);
       }catch{
         resetMaterial();
         message(tr('Cannot display this skin in Kirka 3D. Reopen the preview.','A skin nem jeleníthető meg. Nyisd meg újra a Kirka 3D nézetet.'));
@@ -566,6 +678,7 @@ window.__KS_CREATE_STUDIO__=api=>{
     const resize=new ResizeObserver(fit);
     // Debounce selection changes before starting a new game renderer.
     const start=performance.now(),until=start+6500;
+    let attempts=0,nextOpen=start;
     const missing=tr('No unique Inspect view for this item. Open the matching skin in Inventory, then try again.',
       'Nincs egyértelmű előnézet. Nyisd meg a megfelelő skint a leltárban, majd próbáld újra.');
     function fit(){
@@ -637,6 +750,17 @@ window.__KS_CREATE_STUDIO__=api=>{
           return fail(tr('Close the other Inspect view in Kirka first.','Először zárd be a másik előnézetet a Kirkában.'));
         }
       }else if(!card&&!requested&&!document.querySelector('#inspect-modal')){
+        // Early in startup Kirka can paint the lobby before its inventory
+        // action is ready. Retry only from an unobstructed lobby.
+        const now=performance.now();
+        if(location.pathname==='/'&&attempts<3&&now>=nextOpen&&now<until&&
+           !document.querySelector('.inventory,.wrapper-modal')){
+          const inv=document.querySelector('#app #left-icons .icon-btn.INVENTORY');
+          if(inv?.getClientRects().length&&!inv.matches(':disabled,[aria-disabled=true]')){
+            attempts++;nextOpen=now+1250;
+            openedInventory=true;inv.click();
+          }
+        }
         const available=[...document.querySelectorAll('#app .inventory .subject.weapon-skin')].filter(el=>
           el.getClientRects().length&&!el.closest('[hidden],[inert]')&&el.querySelector('.item-name')?.textContent?.trim()===skin&&
           weapon&&!/\s/.test(weapon)&&el.classList.contains(weapon));
@@ -655,10 +779,6 @@ window.__KS_CREATE_STUDIO__=api=>{
     if(!/^(www\.)?kirka\.io$/.test(location.hostname)||inMatch()){
       fail(tr('Open the preview from the lobby.','A főmenüben nyisd meg az előnézetet.'));
     }else{
-      const inv=document.querySelector('#app #left-icons .icon-btn.INVENTORY');
-      if(!openedInventory&&location.pathname==='/'&&inv?.getClientRects().length&&!document.querySelector('#inspect-modal,.inventory,.wrapper-modal')){
-        openedInventory=true;inv.click();
-      }
       run();
     }
     return {
@@ -672,7 +792,7 @@ window.__KS_CREATE_STUDIO__=api=>{
         if(!r||!material)return null;
         return material.pick((x-r.left)/r.width,(y-r.top)/r.height);
       },
-      update(layer){image=layer;project();},
+      update(layer,rate=0){image=layer;rgbRate=rate;project();},
       zoom(value){zoom=value;fit();},
       stop(){stopped=true;clearTimeout(timer);if(typeof off==='function')off();restore();returnInventory();}
     };
@@ -718,7 +838,7 @@ window.__KS_CREATE_STUDIO__=api=>{
     function refresh(){
       if(!native)return;
       native.pose(pose);
-      if(native.ready){native.appearance(style,mode,speed);native.update(layer);}
+      if(native.ready){native.appearance(style,mode,speed);native.update(layer,last?.rgb?speed:0);}
     }
     function start(){
       native?.stop();native=null;
@@ -739,10 +859,10 @@ window.__KS_CREATE_STUDIO__=api=>{
         pose=value;style=filters;native.pose(value);
         native.appearance(style,mode,speed);
       },
-      async skin(url,ink,animation,rate){
+      async skin(url,ink,animation,rate,rgb){
         const id=++job;
         mode=animation||'off';speed=clamp(rate,25,200,100);
-        if(last&&url===last.url&&ink===last.ink){refresh();return;}
+        if(last&&url===last.url&&ink===last.ink&&rgb===last.rgb){refresh();return;}
         last=null;layer=null;refresh();message('');
         if(!url)return;
         try{
@@ -750,14 +870,16 @@ window.__KS_CREATE_STUDIO__=api=>{
             const img=new Image();img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';
             img.src=src;await img.decode();return img;
           };
-          const [image,paint]=await Promise.all([load(url),ink?load(ink):null]);
+          const [image,paint,mask]=await Promise.all([load(url),ink?load(ink):null,rgb?load(rgb):null]);
           if(!alive()||id!==job)return;
-          const scale=Math.min(1,resolution/Math.max(image.width,image.height));
-          layer=surface(Math.max(1,Math.round(image.width*scale)),Math.max(1,Math.round(image.height*scale)));
+          const w=Math.max(image.width,paint?.width||0),h=Math.max(image.height,paint?.height||0);
+          const scale=Math.min(1,resolution/Math.max(w,h));
+          layer=surface(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)));
           const ctx=layer.getContext('2d');
           ctx.drawImage(image,0,0,layer.width,layer.height);
           if(paint)ctx.drawImage(paint,0,0,layer.width,layer.height);
-          last={url,ink};refresh();
+          if(mask)layer=window.__KS_WEBGL_COSMETICS__.packRGB(layer,mask);
+          last={url,ink,rgb};refresh();
         }catch{
           if(alive()&&id===job)message(tr('Unable to preview this image.','Ez a kép nem jeleníthető meg.'));
         }
@@ -783,20 +905,19 @@ window.__KS_CREATE_STUDIO__=api=>{
     const d=draft,texture=d.texture;
     const top='<div class="row"><h3>'+esc(tr('Weapon or item','Fegyver vagy tárgy'))+'</h3><select style="flex:3 1 190px;width:auto" aria-label="'+esc(tr('Weapon','Fegyver'))+'" data-id="weapon">'+
         targets.map(t=>option(t.source,t.name,source)).join('')+'</select></div>';
-    const modeBadge=index!==1?'':'<span class="mode-badge" role="status">'+
+    const modeBadge='<span class="mode-badge" role="status">'+
       '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+
       '<path class="orbit-glyph" d="M21 5v6h-6M3 19v-6h6M4 8a9 9 0 0 1 17 3M3 13a9 9 0 0 0 17 3"/>'+
       '<path class="brush-glyph" d="M9 14 19 3a2 2 0 0 1 3 3L11 16m-2-2c-4-1-3 5-7 6 6 2 11 0 9-4Z"/></svg>'+
       '<span data-id="mode-name"></span></span>';
-    const modeBar=index!==1?'':'<div class="mode-bar">'+button('rotate-3d',tr('Rotate','Forgatás'))+button('paint-3d',tr('Paint','Festés'))+'</div>'+
-      '<div class="row undo-bar">'+button('undo',tr('Undo','Visszavonás'))+button('redo',tr('Redo','Mégis'))+'</div>';
+    const modeBar='<div class="navigation"><div class="mode-bar">'+button('rotate-3d',tr('Rotate','Forgatás'))+button('paint-3d',tr('Paint','Festés'))+'</div>'+
+      '<div class="row undo-bar">'+button('undo',tr('Undo','Visszavonás'))+button('redo',tr('Redo','Mégis'))+'</div></div>';
     const view='<div class="stage"><div data-id="native" hidden><slot name="ks-weapon-view"></slot></div>'+
-      '<canvas data-id="local" hidden width="840" height="452" tabindex="0" aria-label="'+esc(target.name)+'"></canvas>'+
+      '<canvas data-id="local" hidden width="2048" height="1102" tabindex="0" aria-label="'+esc(target.name)+'"></canvas>'+
       '<div data-id="feedback"><p role="status" data-id="preview-status"></p>'+button('retry',tr('Retry','Újra'))+'</div>'+
       '<b>'+esc(target.name)+'</b>'+modeBadge+'</div>'+modeBar+
-      '<div class="row">'+button('reset',tr('Reset zoom','Nagyítás visszaállítása'))+
-      button('compare',tr('Show original','Eredeti megtekintése'))+button('switch-model',tr('Kirka 3D','Kirka 3D'))+'</div>'+
-      range('zoom',tr('Zoom','Nagyítás'),100,55,220)+
+      '<div class="zoom-row">'+range('zoom',tr('Zoom','Nagyítás'),100,55,220)+
+      button('reset',tr('Reset','Alaphelyzet'))+button('compare',tr('Compare','Összevetés'))+button('switch-model',tr('Kirka 3D','Kirka 3D'))+'</div>'+
       '<div data-id="local-controls" hidden>'+button('flip',tr('Other side','Másik oldal'))+'</div>'+
       '<p data-id="hint"></p>';
     const importer='<details class="import"><summary>'+tr('Import a custom model','Saját modell betöltése')+'</summary><div class="stack"><div class="row">'+
@@ -806,23 +927,60 @@ window.__KS_CREATE_STUDIO__=api=>{
       '<p data-id="model-info" aria-live="polite" hidden></p>'+
       '<p>'+tr('Select a static OBJ, GLB or glTF with UVs and any matching BIN and image files together (24 MiB total). The model is saved locally for this preview only.',
       'Jelöld ki együtt a statikus, UV-térképes OBJ, GLB vagy glTF modellt, a hozzá tartozó BIN-fájlt és képet (összesen 24 MiB). A modell helyben marad, csak az előnézetben látszik.')+'</p></div></details>';
-    const tools={pen:tr('Brush','Ecset'),erase:tr('Eraser','Radír'),pipette:tr('Pick','Pipetta'),line:tr('Line','Vonal'),rect:tr('Rectangle','Téglalap'),circle:tr('Ellipse','Ellipszis'),swap:tr('Replace color','Színcsere')};
+    const patterns={
+      solid:tr('Solid','Egyszínű'),camo:tr('Camo','Terep'),digital:tr('Digital camo','Digitális terep'),
+      carbon:tr('Carbon','Karbon'),tiger:tr('Tiger','Tigris'),hex:tr('Honeycomb','Méhsejt'),
+      scale:tr('Scales','Pikkely'),circuit:tr('Circuit','Áramkör'),contour:tr('Contours','Szintvonal'),
+      wood:tr('Wood','Faerezet'),shards:tr('Shards','Szilánk'),star:tr('Stars','Csillagok')
+    };
+    const tools={
+      pen:tr('Brush','Ecset'),erase:tr('Eraser','Radír'),pipette:tr('Pick color','Pipetta'),line:tr('Line','Vonal'),rect:tr('Rectangle','Téglalap'),circle:tr('Ellipse','Ellipszis'),
+      bucket:tr('Color fill','Színkitöltés'),part:tr('Whole part fill','Alkatrész kitöltése'),face:tr('Face fill','Felület kitöltése'),
+      swap:tr('Replace color','Színcsere'),sticker:tr('Stickers & text','Matricák és szöveg')
+    };
+    const pointerTypes=['bucket','part','face','swap'];
+    const icon=(path)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true"><path d="'+path+'"/></svg>';
+    const toolIcon={
+      pen:icons[1],erase:'M3 14 14 3a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3L10 21H8l-5-5a2 2 0 0 1 0-2Zm4-4 7 7M10 21h11',
+      pipette:'M14 6 6 14l-2 6 6-2 8-8M12 4l8 8m-4-4 5-5',line:'M4 20 20 4M3 18h3v3H3zM18 3h3v3h-3z',
+      rect:'M3 5h18v14H3z',circle:'M22 12a10 8 0 1 0-20 0 10 8 0 1 0 20 0',
+      bucket:'M3 13 12 4l8 8-9 9zM5 11h13M6 2l7 7M21 16q-4 5 0 5 4 0 0-5',part:icons[0],
+      face:'M2 12 12 6l10 6-10 6zM2 17l10 6 10-6',swap:'M3 7h17m-4-4 4 4-4 4M21 17H4l4 4m-4-4 4-4',
+      sticker:'M20 14V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h8l6-6h-4a2 2 0 0 0-2 2v4M8 9h1m5 0h1m-7 4q2 2 4 1',
+      wrap:'M3 4h18v16H3zM3 17l6-6 4 4 3-3 5 5M14 8h1'
+    };
+    const panels=[['draw','pen',tr('Draw','Rajz')],['fill','bucket',tr('Fill','Kitöltés')],['sticker','sticker',tr('Stickers','Matricák')],['wrap','wrap',tr('Wrap','Képminta')]];
+    const toolbar='<div class="panes">'+panels.map(([key,glyph,label])=>'<button type="button" data-pane="'+key+'">'+icon(toolIcon[glyph])+esc(label)+'</button>').join('')+'</div>';
+    const group=(name,ids)=>'<div class="tools '+name+'" data-id="'+name+'">'+ids.map(id=>'<button type="button" data-do="'+id+'">'+icon(toolIcon[id])+esc(tools[id])+'</button>').join('')+'</div>';
+    const patternPanel='<div class="stack" data-id="materials" hidden><div class="section-title"><strong>'+tr('Fill texture','Kitöltési minta')+'</strong><span data-id="pattern-name"></span></div>'+
+      '<div class="samples">'+Object.entries(patterns).map(([id,title])=>'<button type="button" data-pattern="'+id+'"><canvas width="192" height="76"></canvas>'+esc(title)+'</button>').join('')+'</div>'+
+      '<div class="stack" data-id="shades" hidden><div class="row variations">'+
+      ['primary','light','middle','deep'].map((key,i)=>'<label>'+color('tone-'+key,[tr('Base','Alap'),tr('Highlight','Fény'),tr('Midtone','Középtónus'),tr('Shadow','Árnyék')][i],brush)+'</label>').join('')+
+      button('auto-tones',tr('Auto shades','Automatikus árnyalatok'))+'</div>'+
+      '<div class="row brush-settings">'+range('material-scale',tr('Pattern scale','Mintaméret'),100,50,250)+range('material-turn',tr('Angle','Szög'),0,-180,180,'°')+'</div></div></div>';
     const swatch=(hex,key='')=>'<button type="button" aria-label="'+hex+'" title="'+hex+(key?' · '+key:'')+'" data-color="'+hex+'" style="background:'+hex+'"></button>';
     const palette='<section class="stack palette">'+
       '<div class="row">'+color('ink',tr('Paint','Festék'),brush)+
       '<input data-id="hex" type="text" spellcheck="false" maxlength="7" aria-label="'+tr('Hex color code','Hexadecimális színkód')+'" value="'+brush.toUpperCase()+'">'+
-      button('save-color',tr('Save color','Szín mentése'))+'</div>'+
+      button('save-color',tr('Save color','Szín mentése'))+button('rgb',tr('RGB paint','RGB festék'))+'</div>'+
       '<div class="row paints">'+['#ffac00','#ff7100','#191b22','#fcf6df','#788697','#31ccc8','#d64964'].map(hex=>swatch(hex)).join('')+'</div>'+
       '<div class="row palette-title"><strong>'+tr('My colors','Saját színek')+'</strong><span data-id="palette-count"></span>'+
       button('remove-color',tr('Remove color','Szín kivétele'))+'</div>'+
       '<div class="favorites" data-id="colors"></div><p data-id="palette-status" aria-live="polite"></p></section>';
-    const animation='<details class="import" '+(d.mode==='off'?'':'open')+'><summary>'+tr('Skin animation','Skin animációja')+'</summary><div class="stack"><select data-id="motion" aria-label="'+tr('Motion','Animáció')+'">'+
-      [['off',tr('Static','Állókép')],['cycle',tr('Hue cycle','Színváltás')],['sweep',tr('Light sweep','Fénycsík')],['pulse',tr('Pulse','Pulzálás')]].map(([key,title])=>option(key,title,d.mode)).join('')+'</select>'+
-      range('speed',tr('Speed','Sebesség'),d.speed,25,200)+'</div></details>';
+    const animation='<section class="stack paint-card" data-id="animation"><strong>'+tr('Skin animation','Skin animációja')+'</strong><select data-id="motion" aria-label="'+tr('Motion','Animáció')+'">'+
+      [['off',tr('No overall effect','Nincs teljes effekt')],['cycle',tr('Hue cycle','Színváltás')],['sweep',tr('Light sweep','Fénycsík')],['pulse',tr('Pulse','Pulzálás')]].map(([key,title])=>option(key,title,d.mode)).join('')+'</select>'+
+      range('speed',tr('Speed','Sebesség'),d.speed,25,200)+
+      '<p>'+tr('RGB paint cycles only where you draw. Speed controls both effects.','Az RGB festék csak ott vált színt, ahol rajzolsz vele. A sebesség mindkét effektre hat.')+'</p></section>';
+    const stamps='<section class="stack paint-card" data-id="stamps" hidden>'+
+      '<div class="stamp-options">'+[['bolt','ϟ'],['star','★'],['heart','♥'],['crown','♛'],['text',tr('Text','Szöveg')],['photo',tr('Image','Kép')]].map(([id,title])=>button('stamp-'+id,title)).join('')+'</div>'+
+      '<div data-id="lettering" class="stack" hidden><input type="text" data-id="words" maxlength="64" value="KS" aria-label="'+tr('Sticker text','Matrica szövege')+'">'+
+      '<select data-id="font" aria-label="'+tr('Typeface','Betűtípus')+'"><option>Arial</option><option>Impact</option><option>Georgia</option><option>Consolas</option></select></div>'+
+      '<div data-id="picture" hidden>'+pick('decal',tr('Choose sticker image','Matricakép kiválasztása'),'image/webp,image/png,image/jpeg')+'</div>'+
+      '<canvas class="stamp-preview" data-id="sample" width="640" height="144"></canvas>'+
+      '<div class="row brush-settings">'+range('stamp-size',tr('Sticker width','Matrica szélessége'),15,1,100)+range('turn',tr('Angle','Szög'),0,-180,180,'°')+'</div>'+
+      '<p>'+tr('Drag on the model to position. Release to place.','Húzd a matricát a modellen a kívánt helyre. Elengedéskor rögzül.')+'</p></section>';
     const library='<section class="stack shelf" data-id="library">'+
       '<div class="row"><strong>'+tr('My skins','Saját skinek')+'</strong><span data-id="count"></span></div>'+
-      '<div class="row"><input data-id="skin-name" type="text" maxlength="48" placeholder="'+tr('Skin name (optional)','Skin neve (opcionális)')+'" aria-label="'+tr('Skin name','Skin neve')+'">'+
-      button('save-copy',tr('Save skin','Skin mentése'),true)+'</div>'+
       '<div class="stack" data-id="copies" hidden><select data-id="saved" aria-label="'+tr('Saved skins','Mentett skinek')+'"></select>'+
       '<div class="row">'+button('use-copy',tr('Equip skin','Skin használata'))+button('delete-copy',tr('Delete skin','Skin törlése'))+'</div></div>'+
       '<p data-id="library-info" aria-live="polite"></p></section>';
@@ -836,29 +994,39 @@ window.__KS_CREATE_STUDIO__=api=>{
       '<div data-id="transform" class="stack">'+range('art-scale',tr('Pattern scale','Mintaméret'),100,50,300)+
       '<div class="row">'+range('art-x',tr('Horizontal','Vízszintes'),0,-50,50)+range('art-y',tr('Vertical','Függőleges'),0,-50,50)+'</div></div>'+
       '<div class="row">'+button('rotate-art',tr('Rotate 90°','Forgatás 90°'))+button('cancel-art',tr('Cancel','Mégse'))+button('fix-art',tr('Place on weapon','Ráhelyezés'),true)+'</div></div></div>';
-    const edit=editorImage+
-      palette+
-      '<div class="tools">'+Object.entries(tools).map(([id,title])=>button(id,title)).join('')+'</div>'+
-      '<div class="stack replace" hidden data-id="replace-options">'+range('tolerance',tr('Color tolerance','Színtűrés'),12,0,60)+
-      '<p>'+tr('Click a color on your custom skin to replace its matching shades with the selected color.','Kattints egy színre a saját skinen. A hasonló árnyalatokat is lecseréli a kiválasztott színre.')+'</p></div>'+
-      '<div class="row brush-settings">'+range('size',tr('Brush size','Ecsetméret'),radius,1,80,' px')+range('opacity',tr('Opacity','Fedés'),opacity,5,100)+'</div>'+
-      '<div class="row"><label><input type="checkbox" data-id="mirror" '+(mirror?'checked':'')+'>'+tr('Both sides','Mindkét oldal')+'</label>'+button('fill',tr('Fill paint layer','Réteg kitöltése'))+'</div>'+
-      '<div data-id="paint" hidden></div>'+
-      button('clear',tr('Clear paint','Festés törlése'))+
-      animation+button('export',tr('Export PNG','PNG mentése'));
-    const next='<h3>'+esc(target.name)+'</h3><p>'+tr('Rotate the weapon here or choose another item above.','Itt forgathatod a fegyvert. A fenti listában válthatsz másikra.')+'</p>'+button('paint',names()[1]);
     const gun=target.weapon||target.name.split(' · ')[0];
-    node.innerHTML='<div class="stack">'+top+'<div class="pair"><div class="box stack"><strong data-id="model-label"></strong>'+view+importer+'</div><div class="box stack">'+
-      library+'<button type="button" class="preset" data-do="ks-finish"><canvas aria-hidden="true" width="120" height="75"></canvas><span>KS Apex · '+esc(gun)+'<small>'+
-      esc(tr('Try this finish','Skin kipróbálása'))+'</small></span></button>'+
-      button('factory',tr('Restore factory skin','Gyári skin visszaállítása'))+
-      '<p data-id="caption"'+(index===0?' hidden':'')+'></p>'+(index===1?edit:next)+
-      button('apply',tr('Apply to weapon','Alkalmazás a fegyverre'),true)+
-      '<p data-id="info"></p><p>'+tr('Preview changes here instantly. For matches, enable Custom visuals and restart KS Client after saving.','A változásokat itt azonnal látod. Meccshez kapcsold be az Egyéni látványelemeket, és mentés után indítsd újra a klienst.')+'</p></div></div></div>';
-    const thumbnail=node.querySelector('.preset canvas');
-    const previewLogo=()=>{if(alive())thumbnail.getContext('2d').drawImage(wrap.apex(gun,null,true),0,0,120,75);};
-    if(!wrap.branded(gun)||wrap.logo.complete)previewLogo();else wrap.logo.addEventListener('load',previewLogo,{once:true});
-    const canvas=q('local'),tint=surface();
+    const collection='<section class="stack collection"><div class="section-title"><strong>'+tr('KS collection','KS kollekció')+'</strong>'+
+      button('factory',tr('Restore factory skin','Gyári skin visszaállítása'))+'</div>'+
+      '<div class="finish-grid">'+wrap.finishes.map((name,i)=>'<button type="button" data-do="'+(i?'finish-'+i:'ks-finish')+'" data-finish="'+name+'" aria-pressed="false">'+
+      '<canvas aria-hidden="true" width="208" height="78"></canvas><span>'+esc(name)+'</span></button>').join('')+'</div></section>';
+    const edit=toolbar+group('drawing',['pen','erase','pipette','line','rect','circle'])+group('filling',pointerTypes)+
+      '<p data-id="tool-tip" hidden></p>'+editorImage+palette+stamps+patternPanel+
+      '<div data-id="brush-controls" class="stack">'+
+      '<div class="stack replace" hidden data-id="replace-options">'+range('tolerance',tr('Color tolerance','Színtűrés'),12,0,60)+'</div>'+
+      '<div class="row brush-settings"><div data-id="brush-diameter">'+range('size',tr('Size','Méret'),radius,1,80,' px')+'</div>'+range('opacity',tr('Opacity','Fedés'),opacity,5,100)+range('strength',tr('Strength','Erősség'),strength,1,100)+'</div>'+
+      '<label class="mirror"><input type="checkbox" data-id="mirror" '+(mirror?'checked':'')+'>'+tr('Mirror to other side','Tükrözés a másik oldalra')+'</label>'+
+      '<div class="row work-actions">'+button('fill',tr('Fill entire weapon','Teljes fegyver kitöltése'))+button('clear',tr('Clear paint','Festés törlése'))+'</div></div>'+
+      '<div data-id="paint" hidden></div>'+animation;
+    node.innerHTML='<div class="stack editor">'+
+      '<div class="design-bar">'+top+'<div class="save-bar">'+
+      '<button type="button" data-do="import-skin" title="'+esc(tr('Open a flat texture for this weapon · PNG, WebP or JPEG','Kész fegyvertextúra betöltése · PNG, WebP vagy JPEG'))+'">'+esc(tr('Import skin','Skin betöltése'))+'</button><input data-id="texture-file" type="file" accept="image/png,image/webp,image/jpeg" hidden>'+
+      '<input data-id="skin-name" type="text" maxlength="48" placeholder="'+tr('Skin name (optional)','Skin neve (opcionális)')+'" aria-label="'+tr('Skin name','Skin neve')+'">'+
+      button('save-copy',tr('Save skin','Skin mentése'))+button('export',tr('Export PNG','PNG mentése'))+
+      button('apply',tr('Apply to weapon','Alkalmazás a fegyverre'),true)+'</div></div>'+
+      '<div class="pair"><div class="stack left-side"><div class="box stack viewport"><div class="section-title"><strong data-id="model-label"></strong><p data-id="caption"></p></div>'+
+      view+'<p data-id="info" role="status"></p></div>'+collection+library+importer+'</div>'+
+      '<div class="box stack inspector">'+edit+'</div></div></div>';
+    const previewLogo=()=>{
+      if(!alive())return;
+      for(const b of node.querySelectorAll('[data-finish]')){
+        const t=b.querySelector('canvas'),g=t.getContext('2d');
+        g.imageSmoothingQuality='high';
+        g.drawImage(wrap.finish(b.dataset.finish,gun,null,true),0,0,t.width,t.height);
+      }
+    };
+    previewLogo();
+    if(wrap.branded(gun)&&!wrap.logo.complete)wrap.logo.addEventListener('load',previewLogo,{once:true});
+    const canvas=q('local'),tint=surface(),packed=surface();
     let render=null,native=null,local=false,model=null,painting=false,modelJob=0,controller=null;
     let compare=false,loadingBase=false;
     const painted=()=>!!d.base||d.marked;
@@ -866,12 +1034,15 @@ window.__KS_CREATE_STUDIO__=api=>{
       const toggle=node.querySelector('[data-do=compare]');
       toggle.hidden=local||(!painted()&&d.mode==='off'&&!d.filters.hue&&d.filters.saturation===100&&d.filters.brightness===100);
       toggle.setAttribute('aria-pressed',String(compare));
-      toggle.textContent=compare?tr('Show my skin','Saját skin megtekintése'):tr('Show original','Eredeti megtekintése');
+      toggle.textContent=compare?tr('My skin','Saját skin'):tr('Original','Eredeti');
       const apply=node.querySelector('[data-do=apply]');apply.disabled=!d.dirty||apply.hasAttribute('aria-busy');
       q('caption').textContent=(!painted()?tr('Original','Eredeti'):d.changed?tr('Edited texture','Szerkesztett textúra'):d.fromModel?tr('Model texture','Modelltextúra'):tr('Saved texture','Mentett textúra'))+' · '+texture.width+' × '+texture.height;
-      q('info').textContent=d.dirty?tr('Unsaved changes','Mentetlen módosítások'):'';
-      if(index===1)node.querySelector('[data-do=clear]').disabled=!d.marked;
-      if(index===1)for(const id of ['undo','redo'])node.querySelector('[data-do='+id+']').disabled=!d[id].length;
+      q('info').textContent=d.dirty?tr('Unsaved changes. Apply and restart for matches.','Mentetlen módosítások. Meccshez alkalmazd, majd indítsd újra.'):'';
+      action('export').disabled=!painted();
+      for(const b of node.querySelectorAll('[data-finish]'))b.setAttribute('aria-pressed',String(d.finish===b.dataset.finish));
+      action('export').title=d.base?tr('Save a still texture as PNG','Állókép mentése PNG-ben'):tr('Export your paint on a transparent background','Saját festés mentése átlátszó háttérrel');
+      action('clear').disabled=!d.marked;
+      for(const id of ['undo','redo'])node.querySelector('[data-do='+id+']').disabled=!d[id].length;
     };
     const action=id=>node.querySelector('[data-do="'+id+'"]');
     function modelControls(){
@@ -881,7 +1052,7 @@ window.__KS_CREATE_STUDIO__=api=>{
       action('switch-model').hidden=!model;
       action('switch-model').textContent=local?'Kirka 3D':tr('My model','Saját modell');
       q('local-controls').hidden=!local;
-      action('reset').textContent=local?tr('Reset view','Alaphelyzet'):tr('Reset zoom','Nagyítás visszaállítása');
+      action('reset').textContent=local?tr('Reset view','Alaphelyzet'):tr('Reset','Alaphelyzet');
       if(index===1){
         q('native').parentElement.dataset.mode=painting?'paint':'rotate';
         q('mode-name').textContent=painting?tr('Paint','Festés')+' · '+tools[tool]:tr('Rotate','Forgatás');
@@ -917,17 +1088,22 @@ window.__KS_CREATE_STUDIO__=api=>{
         native.appearance(compare?{}:d.filters,compare?'off':d.mode,d.speed);
         if(compare||original){native.update(null);dirty=false;return;}
       }
-      if(paintDirty){
-        const active=previewArt||texture;
+      const active=previewArt||texture;
+      const filter=local?filterCSS(d.filters):'none';
+      // The native viewer applies its filters in the compositor. Do not copy
+      // the entire atlas to a second 2D canvas for each brush update.
+      if(paintDirty&&filter!=='none'){
         if(tint.width!==active.width)tint.width=active.width;
         if(tint.height!==active.height)tint.height=active.height;
         const c=tint.getContext('2d');
         c.clearRect(0,0,tint.width,tint.height);
-        c.filter=local?filterCSS(d.filters):'none';
-        c.drawImage(active,0,0);paintDirty=false;
+        c.filter=filter;
+        c.drawImage(active,0,0);
       }
-      if(local)render.draw(dirty?tint:null,yaw,pitch,zoom,model,d.mode,phase(now,d.speed));
-      else if(dirty)native.update(tint);
+      paintDirty=false;
+      const display=dirty?window.__KS_WEBGL_COSMETICS__.packRGB(filter==='none'?active:tint,d.rgb,packed):null;
+      if(local)render.draw(display,yaw,pitch,zoom,model,d.mode,phase(now,d.speed),!!d.rgb);
+      else if(dirty)native.update(display,d.rgb?d.speed:0);
       dirty=false;
     };
     const request=(image=false)=>{
@@ -937,7 +1113,7 @@ window.__KS_CREATE_STUDIO__=api=>{
     const animate=clock(alive,now=>{if(!frame)draw(now);});
     const timing=()=>{
       request(true);
-      animate.start(!compare&&local&&render&&d.mode!=='off');
+      animate.start(!!(!compare&&local&&render&&(d.mode!=='off'||d.rgb)));
     };
     function update(refreshControls=true){
       paintDirty=true;
@@ -960,10 +1136,10 @@ window.__KS_CREATE_STUDIO__=api=>{
     function snapshot(){
       const ink=surface(d.ink.width,d.ink.height);
       if(d.marked)ink.getContext('2d').drawImage(d.ink,0,0);
-      return {mode:d.mode,speed:d.speed,filters:d.filters,base:d.base,baseURL:d.baseURL,ink,marked:d.marked,changed:d.changed,loaded:d.loaded,fromModel:d.fromModel};
+      return {mode:d.mode,speed:d.speed,finish:d.finish,rgb:d.rgb,filters:d.filters,base:d.base,baseURL:d.baseURL,ink,marked:d.marked,changed:d.changed,loaded:d.loaded,fromModel:d.fromModel};
     }
     function push(){
-      loadingBase=false;io++;d.undo.push(snapshot());if(d.undo.length>(d.ink.width*d.ink.height>512*512?8:14))d.undo.shift();d.redo=[];
+      loadingBase=false;io++;d.undo.push(snapshot());if(d.undo.length>(d.rgb?5:d.ink.width*d.ink.height>512*512?8:14))d.undo.shift();d.redo=[];
       d.changed=d.dirty=true;
     }
     function compose(first=true){
@@ -975,17 +1151,22 @@ window.__KS_CREATE_STUDIO__=api=>{
       if(d.marked)ctx.drawImage(d.ink,0,0);
       update(first);
     }
-    function write(img,w,h,layer,url=''){
+    function write(img,w,h,layer,url='',mask=null){
+      d.finish=null;
+      const wasRGB=!!d.rgb;
+      d.rgb=mask?surface(w,h):null;
+      if(mask)d.rgb.getContext('2d').drawImage(mask,0,0,w,h);
       d.baseURL=img?url:'';
       d.base=img?surface(w,h):null;
       if(img){
         const ctx=d.base.getContext('2d');
-        ctx.imageSmoothingEnabled=img.width>=w;
+        ctx.imageSmoothingEnabled=true;
+        ctx.imageSmoothingQuality='high';
         ctx.drawImage(img,0,0,w,h);
       }
       d.ink=surface(w,h);d.marked=!!layer;
       if(layer)d.ink.getContext('2d').drawImage(layer,0,0,w,h);
-      compose();
+      compose();if(wasRGB!==!!d.rgb)timing();
     }
     function history(key){
       if(loadingBase)return;
@@ -1078,7 +1259,7 @@ window.__KS_CREATE_STUDIO__=api=>{
         Array.from(group.children).forEach((b,i)=>b.dataset.key=key(i));
       }
       q('palette-count').textContent=colors.length+' / 10';
-      for(const b of node.querySelectorAll('[data-color]'))b.setAttribute('aria-pressed',String(b.dataset.color===brush));
+      for(const b of node.querySelectorAll('[data-color]'))b.setAttribute('aria-pressed',String(!rainbow&&b.dataset.color===brush));
       action('save-color').disabled=colors.includes(brush)||colors.length>=10;
       action('remove-color').disabled=!colors.includes(brush);
       q('palette-status').textContent=note||(colors.length?
@@ -1092,9 +1273,16 @@ window.__KS_CREATE_STUDIO__=api=>{
       catch{return showColors(tr('Could not save your palette.','A színeket nem sikerült menteni.'));}
       colors=next;showColors();
     }
+    let rainbow=false,stampType='bolt',decal=null,stampJob=0;
+    function brushMode(value){
+      rainbow=value;action('rgb').setAttribute('aria-pressed',String(value));
+      q('ink').style.opacity=value?'.45':'';
+      for(const b of node.querySelectorAll('[data-color]'))b.setAttribute('aria-pressed',String(!rainbow&&b.dataset.color===brush));
+      showStamp();
+    }
     function setBrush(hex,typing=false){
       if(!validColor(hex))return;
-      brush=q('ink').value=hex.toLowerCase();
+      brush=q('ink').value=hex.toLowerCase();brushMode(false);queueSamples();
       if(!typing)q('hex').value=brush.toUpperCase();
       q('hex').removeAttribute('aria-invalid');
       showColors();
@@ -1138,11 +1326,93 @@ window.__KS_CREATE_STUDIO__=api=>{
       }
       window.addEventListener('keydown',shortcuts,true);
     }
+    let pane='draw',drawTool='pen',fillTool='bucket',tilesFrame=0;
+    const shadeKeys=['primary','light','middle','deep'];
+    function paintSamples(){
+      tilesFrame=0;
+      if(!alive()||pane!=='fill')return;
+      const palette=wrap.tones(brush).map((tone,i)=>chosenTones[i]||tone);
+      const size=+q('material-scale').value,angle=+q('material-turn').value;
+      shadeKeys.forEach((key,i)=>{
+        const field=q('tone-'+key);
+        if(field.value!==palette[i])field.value=palette[i];
+        field.classList.toggle('manual',!!chosenTones[i]);
+      });
+      for(const b of node.querySelectorAll('[data-pattern]')){
+        const id=b.dataset.pattern,g=b.querySelector('canvas').getContext('2d');
+        b.setAttribute('aria-pressed',String(id===material));
+        wrap.pattern(g,id,palette,size*1.95,angle);
+      }
+      q('shades').hidden=material==='solid';
+      q('pattern-name').textContent=patterns[material];
+    }
+    function queueSamples(){
+      if(pane==='fill'&&!tilesFrame)tilesFrame=requestAnimationFrame(paintSamples);
+    }
+    function texturedFill(mask){
+      if(material==='solid')return mask;
+      const colors=wrap.tones(brush).map((c,i)=>chosenTones[i]||c);
+      const size=+q('material-scale').value,angle=+q('material-turn').value;
+      const layout=placement(),w=mask.width,h=mask.height;
+      const art=layout?wrap.material(layout,material,colors,size,angle):surface(w,h);
+      if(!layout)wrap.pattern(art.getContext('2d'),material,colors,size,angle);
+      const ctx=mask.getContext('2d');
+      ctx.save();ctx.globalCompositeOperation='source-in';ctx.imageSmoothingQuality='high';
+      ctx.drawImage(art,0,0,w,h);ctx.restore();
+      if(rainbow){
+        // The animated channel carries coverage. Keep the texture visible
+        // through the hue cycle by modulating its strength with luminance.
+        const pixels=ctx.getImageData(0,0,w,h),a=pixels.data;
+        for(let i=0;i<a.length;i+=4)if(a[i+3])a[i+3]*=.12+.88*(a[i]*.21+a[i+1]*.72+a[i+2]*.07)/255;
+        ctx.putImageData(pixels,0,0);
+      }
+      return mask;
+    }
+    function openPane(name){
+      pane=name;
+      for(const b of node.querySelectorAll('[data-pane]'))b.setAttribute('aria-pressed',String(b.dataset.pane===pane));
+      q('drawing').hidden=pane!=='draw';
+      q('filling').hidden=q('materials').hidden=action('fill').hidden=pane!=='fill';
+      q('dropzone').hidden=pane!=='wrap';
+      q('brush-controls').hidden=node.querySelector('.palette').hidden=pane==='wrap';
+      q('stamps').hidden=pane!=='sticker';
+      if(pane==='wrap'){
+        q('tool-tip').hidden=true;mode(false);
+      }else if(pane==='fill')queueSamples();
+    }
+    // Show each inspector during a tour without committing a drawing
+    // action or switching out of an in-progress image placement.
+    let beforeTour;
+    tourPane=name=>{
+      if(artwork)return;
+      if(name){
+        beforeTour??={pane,tool,painting,compare};
+        if(name==='wrap')openPane('wrap');
+        else choose(name==='fill'?fillTool:name==='sticker'?'sticker':drawTool);
+      }else if(beforeTour){
+        const prev=beforeTour;beforeTour=null;
+        choose(prev.tool);if(prev.pane==='wrap')openPane('wrap');
+        mode(prev.painting);compare=prev.compare;
+      }
+    };
     function choose(key){
       tool=key;
-      q('replace-options').hidden=key!=='swap';
-      q('size').disabled=key==='swap'||key==='pipette';
-      q('mirror').disabled=key==='swap'||key==='pipette';
+      if(pointerTypes.includes(key)){fillTool=key;openPane('fill');}
+      else if(key==='sticker')openPane('sticker');
+      else{drawTool=key;openPane('draw');}
+      q('replace-options').hidden=!['swap','bucket'].includes(key);
+      q('size').disabled=!['pen','erase','line','circle','rect'].includes(key);
+      q('brush-diameter').hidden=q('size').disabled;
+      q('mirror').disabled=key==='pipette';
+      q('stamps').hidden=key!=='sticker';
+      if(key==='sticker')showStamp();
+      const tip={
+        part:tr('Click a connected 3D part, such as a magazine or grip.','Kattints egy összefüggő alkatrészre, például a tárra vagy a markolatra.'),
+        face:tr('Fill one flat surface. Use this for small details.','Egy sík felület kitöltése. Apró részletekhez is használhatod.'),
+        bucket:tr('Fill a connected color on the original skin or your paint.','Egybefüggő színfolt kitöltése a gyári vagy a festett felületen.'),
+        swap:tr('Replace matching colors across the weapon.','A hasonló színek cseréje az egész fegyveren.')
+      }[key];
+      q('tool-tip').hidden=!tip;q('tool-tip').textContent=tip||'';
       for(const btn of node.querySelectorAll('.tools button'))btn.setAttribute('aria-pressed',String(btn.dataset.do===key));
     }
     // The source bitmap is private to this editor session. Only a fitted
@@ -1170,22 +1440,56 @@ window.__KS_CREATE_STUDIO__=api=>{
       if(artFrame)cancelAnimationFrame(artFrame);
       artFrame=0;artwork.close();artwork=previewArt=null;q('wrap-panel').hidden=true;
       node.classList.remove('placing');
+      if(wasPainting)choose(tool);
       mode(wasPainting);
       if(fitted){
         push();d.fromModel=false;
-        write(fitted,resolution,resolution,d.marked?d.ink:null);
+        write(fitted,resolution,resolution,d.marked?d.ink:null,'',d.rgb);
       }else update();
+    }
+    async function readArtwork(file){
+      if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>12*1024*1024)throw Error(tr('Use PNG, JPEG or WebP up to 12 MiB.','Legfeljebb 12 MiB méretű PNG, JPEG vagy WebP szükséges.'));
+      let img;
+      try{img=await createImageBitmap(file);}catch{throw Error(tr('Cannot open this image.','A kép nem nyitható meg.'));}
+      if(img.width*img.height>33554432||img.width>8192||img.height>8192){img.close();throw Error(tr('Image too large.','A kép túl nagy.'));}
+      return img;
+    }
+    // Import UV textures directly, independently of camera position or
+    // currently loaded model. Paint-only exports retain their alpha channel.
+    async function importSkin(file){
+      if(!file)return;
+      finishStroke?.();finishArt();
+      if(loadingBase)throw Error(tr('Loading skin…','Skin betöltése…'));
+      const job=++fileJob,revision=io;
+      const image=await readArtwork(file);
+      try{
+        if(!alive()||job!==fileJob||revision!==io)return;
+        const scale=resolution/Math.max(image.width,image.height);
+        const w=Math.max(1,Math.round(image.width*scale)),h=Math.max(1,Math.round(image.height*scale));
+        const test=surface(w,h).getContext('2d',{willReadFrequently:true});
+        test.imageSmoothingQuality='high';test.drawImage(image,0,0,w,h);
+        const pixels=test.getImageData(0,0,w,h).data;
+        let visible=false,transparent=false;
+        for(let i=3;i<pixels.length;i+=4){
+          if(pixels[i])visible=true;else transparent=true;
+          if(visible&&transparent)break;
+        }
+        if(!visible)throw Error(tr('The texture is empty.','A textúra teljesen átlátszó.'));
+        push();d.fromModel=false;compare=false;
+        d.filters=filters({});d.mode='off';d.speed=100;
+        write(transparent?null:test.canvas,w,h,transparent?test.canvas:null);
+        syncMotion();
+        q('skin-name').value=file.name.replace(/\.[^.]+$/,'').slice(0,48);
+        message(tr('Imported. Save skin keeps a copy for this weapon.','Betöltve. A Skin mentése gombbal eltárolhatod ehhez a fegyverhez.'));
+      }finally{image.close();}
     }
     async function importArt(file){
       if(!file)return;
-      if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>12*1024*1024)throw Error(tr('Use PNG, JPEG or WebP up to 12 MiB.','Legfeljebb 12 MiB méretű PNG, JPEG vagy WebP szükséges.'));
       if(!placement())throw Error(waitForModel());
       const job=++fileJob,revision=io;
-      let img;
-      try{img=await createImageBitmap(file);}catch{throw Error(tr('Cannot open this image.','A kép nem nyitható meg.'));}
+      const img=await readArtwork(file);
       if(!alive()||job!==fileJob||revision!==io||!placement()){img.close();return;}
-      if(img.width*img.height>33554432||img.width>8192||img.height>8192){img.close();throw Error(tr('Image too large.','A kép túl nagy.'));}
-      finishArt();wasPainting=painting;mode(false);compare=false;node.classList.add('placing');
+      finishArt();wasPainting=painting;openPane('wrap');mode(false);compare=false;node.classList.add('placing');
       artwork=img;angle=0;q('layout').value='cover';
       q('wrap-panel').hidden=false;
       for(const name of ['art-scale','art-x','art-y']){
@@ -1217,27 +1521,99 @@ window.__KS_CREATE_STUDIO__=api=>{
       node.ondragleave=e=>{if(!node.contains(e.relatedTarget))node.classList.remove('receiving');};
       node.ondrop=guard(e=>{
         e.preventDefault();e.stopPropagation();node.classList.remove('receiving');
+        if(tool==='sticker'&&stampType==='photo')return openDecal(e.dataTransfer.files[0]);
         return importArt(e.dataTransfer.files[0]);
       });
     }
+    async function openDecal(f){
+        if(!f)return;
+        if(!/^image\/(png|jpeg|webp)$/.test(f.type)||f.size>12*1024*1024)throw Error(tr('Use PNG, JPEG or WebP up to 12 MiB.','Legfeljebb 12 MiB méretű PNG, JPEG vagy WebP szükséges.'));
+        const id=++stampJob;
+        let img;
+        try{img=await createImageBitmap(f);}catch{throw Error(tr('Cannot open this image.','A kép nem nyitható meg.'));}
+        if(img.width*img.height>33554432||img.width>8192||img.height>8192){img.close();throw Error(tr('Image too large.','A kép túl nagy.'));}
+        if(!alive()||stampJob!==id||tool!=='sticker'||stampType!=='photo'){img.close();return;}
+        decal?.close();decal=img;stampType='photo';showStamp();mode(true);return;
+      }
+    function stampContent(c,x,y,width,angle){
+      c.save();c.translate(x,y);c.rotate(angle*Math.PI/180);
+      if(stampType==='photo'){
+        if(decal){
+          const h=width*decal.height/decal.width;
+          c.imageSmoothingQuality='high';
+          c.drawImage(decal,-width/2,-h/2,width,h);
+        }
+      }else{
+        const text=stampType==='text'?q('words').value.trim():action('stamp-'+stampType).textContent;
+        const font=stampType==='text'?q('font').value:'Segoe UI Symbol';
+        c.font='900 160px "'+font+'",sans-serif';
+        const m=c.measureText(text);
+        const scale=width/Math.max(1,m.width);
+        c.scale(scale,scale);c.textAlign='center';
+        c.fillStyle=rainbow?'#fff':brush;
+        c.fillText(text,0,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)*.5);
+      }
+      c.restore();
+    }
+    function showStamp(){
+      if(index!==1||tool!=='sticker')return;
+      q('lettering').hidden=stampType!=='text';q('picture').hidden=stampType!=='photo';
+      for(const b of node.querySelectorAll('.stamp-options button'))b.setAttribute('aria-pressed',String(b===action('stamp-'+stampType)));
+      const c=q('sample').getContext('2d');c.clearRect(0,0,640,144);
+      const w=stampType==='photo'&&decal?Math.min(460,116*decal.width/decal.height):stampType==='text'?Math.min(550,85*q('words').value.length):112;
+      stampContent(c,320,72,w,0);
+    }
+    // A stroke is an opaque coverage map. Composite it once onto the
+    // immutable pre-stroke layers, even while displaying a live preview.
+    function imprint(layer,erase=false,soft=false,final=true){
+      const before=d.undo.at(-1),w=d.ink.width,h=d.ink.height;
+      const paintRGB=rainbow&&!erase;
+      const apply=(dest,prior,remove)=>{
+        const ctx=dest.getContext('2d');
+        ctx.clearRect(0,0,w,h);
+        if(prior)ctx.drawImage(prior,0,0);
+        ctx.save();
+        ctx.globalAlpha=opacity*.01;
+        if(strength<100){
+          if(soft)ctx.filter='blur('+Math.min(12,(100-strength)*radius/240)+'px)';
+          ctx.globalAlpha*=strength/100;
+        }
+        if(remove)ctx.globalCompositeOperation='destination-out';
+        ctx.drawImage(layer,0,0,w,h);ctx.restore();
+      };
+      if(!paintRGB)apply(d.ink,before.ink,erase);
+      if(paintRGB||before.rgb){
+        if(!d.rgb||d.rgb===before.rgb)d.rgb=surface(w,h);
+        apply(d.rgb,before.rgb,!paintRGB);
+      }
+      d.marked=true;compose(final);
+      if(final&&local&&(d.rgb||before.rgb))timing();
+    }
     function mode(paint){
+      if(paint&&pane==='wrap')choose(tool);
       painting=index===1&&paint;
       if(painting&&compare){compare=false;refresh();timing();}
       native?.painting(painting);modelControls();
     }
     if(index===1){
+      brushMode(false);
       // A detached canvas stores the layers. Only the model is interactive.
       texture.className='paint';texture.hidden=true;q('paint').append(texture);choose(tool);
-      let prev,stroke,start,side,origin,last,sideJob=0;
+      let prev,stroke,start,side,origin,last,sideJob=0,coverage,clickedBack;
       function projectStroke(final){
         sideJob=0;
-        if(!alive()||!side)return;
-        const ink=d.ink.getContext('2d');
-        ink.clearRect(0,0,texture.width,texture.height);
-        ink.drawImage(d.undo.at(-1).ink,0,0);
-        ink.save();if(tool==='erase')ink.globalCompositeOperation='destination-out';
-        ink.drawImage(wrap.bake(placement(),side,false,null,final?resolution:resolution/2),0,0,texture.width,texture.height);
-        ink.restore();compose(final);
+        if(!alive()||!coverage)return;
+        let layer=coverage;
+        if(side){
+          const layout=placement(),extent=final?resolution:wrap.previewSize;
+          if(tool==='sticker'){
+            const blank=surface(1,1);
+            // Empty back layer keeps the opposite side untouched.
+            layer=!mirror&&clickedBack?wrap.bake(layout,blank,false,side,extent):
+              wrap.bake(layout,side,false,mirror?null:blank,extent);
+          }else layer=wrap.bake(layout,side,false,null,extent);
+        }
+        imprint(layer,tool==='erase',tool!=='sticker',final);
       }
       const stage=q('native').parentElement;
       stage.tabIndex=0;
@@ -1246,66 +1622,55 @@ window.__KS_CREATE_STUDIO__=api=>{
         if(!uv)return null;
         return {x:Math.min(texture.width-.5,uv[0]*texture.width),y:Math.min(texture.height-.5,uv[1]*texture.height)};
       };
-      function replaceColor(point){
-        const {width:w,height:h}=texture;
-        const map=texture.getContext('2d').getImageData(0,0,w,h).data;
-        const i=(Math.floor(point.y)*w+Math.floor(point.x))*4;
-        if(!map[i+3])return message(tr('Pick a color from your custom layer.','Válassz színt a saját rétegedről.'));
-        const dst=d.ink.getContext('2d'),layer=dst.getImageData(0,0,w,h),pixels=layer.data;
-        const color=parseInt(brush.slice(1),16),r=color>>16,g=color>>8&255,b=color&255;
-        const tolerance=+q('tolerance').value*2.55,limit=tolerance*tolerance*3;
-        let touched=false;
-        for(let j=0;j<map.length;j+=4){
-          if(!map[j+3])continue;
-          const dr=map[j]-map[i],dg=map[j+1]-map[i+1],db=map[j+2]-map[i+2];
-          const distance=dr*dr+dg*dg+db*db;
-          if(distance>limit)continue;
-          // Feather the outer 25% of the range to keep soft edges on the stripe.
-          const f=opacity*.01*(limit?Math.min(1,4*(1-distance/limit)):1);
-          if(f<=0)continue;
-          pixels[j]=map[j]+(r-map[j])*f;
-          pixels[j+1]=map[j+1]+(g-map[j+1])*f;
-          pixels[j+2]=map[j+2]+(b-map[j+2])*f;
-          pixels[j+3]=map[j+3];touched=true;
-        }
-        if(!touched)return;
-        push();d.marked=true;dst.putImageData(layer,0,0);compose();
-      }
       function paint(e,first){
         if(loadingBase||compare||first&&e.button!==0)return;
         if(first)finishArt();
         const rect=local?e.currentTarget.getBoundingClientRect():native?.bounds();
         const here=point(e,rect);
         if(!here){prev=null;last={x:e.clientX,y:e.clientY};return;}
-        if(tool==='swap')return replaceColor(here);
-        if(tool==='pipette'){
-          const rgb=texture.getContext('2d').getImageData(here.x,here.y,1,1).data;
-          if(!rgb[3])return message(tr('Pick a color from your custom layer.','Válassz színt a saját rétegedről.'));
-          setBrush('#'+Array.from(rgb.slice(0,3),v=>v.toString(16).padStart(2,'0')).join(''));return;
+        const layout=placement();
+        if(['bucket','part','face','swap'].includes(tool)){
+          const layer=wrap.selection(texture,layout,here,tool,brush,+q('tolerance').value,mirror,d.rgb);
+          if(!layer)return message(tr('Choose a visible surface on the loaded weapon.','Kattints egy látható felületre a betöltött fegyveren.'));
+          const filled=texturedFill(layer);push();imprint(filled);return;
         }
-        const layout=mirror&&placement();
+        if(tool==='pipette'){
+          if(d.rgb?.getContext('2d').getImageData(here.x,here.y,1,1).data[3]){
+            brushMode(true);choose('pen');mode(true);return;
+          }
+          const pixel=texture.getContext('2d').getImageData(here.x,here.y,1,1).data,rgb=[];
+          const k=Math.floor(here.y/texture.height*resolution)*resolution+Math.floor(here.x/texture.width*resolution);
+          if(!wrap.sampleColor(pixel,0,layout,k,rgb))return;
+          setBrush('#'+rgb.map(v=>Math.round(v).toString(16).padStart(2,'0')).join(''));return;
+        }
+        const stamp=tool==='sticker';
         if(first){
           if(!d.marked&&tool==='erase')return;
-          if(mirror&&!layout)return message(waitForModel());
+          if((mirror||stamp)&&!layout)return message(waitForModel());
+          if(stamp&&stampType==='photo'&&!decal){q('decal').click();return;}
+          if(stamp&&stampType==='text'&&!q('words').value.trim()){q('words').focus();return;}
           origin=last={x:e.clientX,y:e.clientY};prev=null;push();stroke=e.pointerId;e.currentTarget.setPointerCapture(stroke);
-          side=layout?surface(Math.round(1024*Math.min(1,layout.ratio)),Math.round(1024*Math.min(1,1/layout.ratio))):null;
+          side=mirror||stamp?surface(Math.max(1,Math.round(resolution*Math.min(1,layout.ratio))),Math.max(1,Math.round(resolution*Math.min(1,1/layout.ratio)))):null;
+          coverage=side||surface(texture.width,texture.height);
         }
         const shape=['line','rect','circle'].includes(tool);
-        const ink=d.ink.getContext('2d'),c=side?side.getContext('2d'):ink;
-        const {width:w,height:h}=c.canvas;
+        const c=coverage.getContext('2d');
+        const {width:w,height:h}=coverage;
         let {x,y}=here;
         if(side){
           const k=Math.floor(y/texture.height*resolution)*resolution+Math.floor(x/texture.width*resolution);
           x=layout.u[k]*w/65536;y=layout.v[k]*h/65536;
+          if(first)clickedBack=!!layout.back[k];
         }
         if(first)start={x,y};
-        if(shape&&!side){
-          ink.clearRect(0,0,texture.width,texture.height);
-          ink.drawImage(d.undo.at(-1).ink,0,0);
-        }else if(side&&shape)c.clearRect(0,0,w,h);
+        if(shape||stamp)c.clearRect(0,0,w,h);
+        if(stamp){
+          stampContent(c,x,y,w*Number(q('stamp-size').value)/100,Number(q('turn').value));
+          if(!sideJob)sideJob=requestAnimationFrame(()=>projectStroke(false));
+          return;
+        }
         const a=shape?start:prev||{x:x-.01,y};
-        c.save();c.lineWidth=radius;c.lineCap=c.lineJoin='round';c.strokeStyle=brush;c.globalAlpha=opacity/100;
-        if(tool==='erase'&&!side)c.globalCompositeOperation='destination-out';
+        c.save();c.lineWidth=radius;c.lineCap=c.lineJoin='round';c.strokeStyle=brush;
         c.beginPath();
         if(side){
           if(tool==='rect')c.rect(a.x,a.y,x-a.x,y-a.y);
@@ -1317,7 +1682,8 @@ window.__KS_CREATE_STUDIO__=api=>{
           const X=e.clientX,Y=e.clientY;
           if(shape)prev=null;
           const segment=(x0,y0,x1,y1)=>{
-            const steps=Math.min(1536,Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0))));
+            const density=Math.min(8,Math.max(2,1.5*resolution/Math.max(rect.width,rect.height)));
+            const steps=Math.min(4096,Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)*density)));
             for(let i=0;i<=steps;i++){
               const pt=point({clientX:x0+(x1-x0)*i/steps,clientY:y0+(y1-y0)*i/steps},rect);
               if(pt){
@@ -1343,8 +1709,7 @@ window.__KS_CREATE_STUDIO__=api=>{
         }
         c.stroke();c.restore();
         d.marked=true;prev={x,y};
-        if(!side)compose(first);
-        else if(!sideJob)sideJob=requestAnimationFrame(()=>projectStroke(false));
+        if(!sideJob)sideJob=requestAnimationFrame(()=>projectStroke(false));
       }
       const rotate=canvas.onpointerdown,drag=canvas.onpointermove;
       canvas.onpointerdown=e=>painting?paint(e,true):rotate(e);
@@ -1352,11 +1717,11 @@ window.__KS_CREATE_STUDIO__=api=>{
       stage.onpointerdown=e=>{if(painting&&!local){e.preventDefault();stage.focus({preventScroll:true});paint(e,true);}};
       stage.onpointermove=e=>{if(painting&&!local&&e.pointerId===stroke)paint(e,false);};
       const release=()=>{
-        if(side){cancelAnimationFrame(sideJob);projectStroke(true);}
+        if(coverage){cancelAnimationFrame(sideJob);projectStroke(true);coverage=null;}
         prev=spin=stroke=start=side=origin=last=null;
       };
       finishStroke=()=>{if(stroke!=null)release();};
-      stage.onpointerup=stage.onlostpointercapture=canvas.onpointerup=canvas.onlostpointercapture=release;
+      stage.onpointercancel=canvas.onpointercancel=stage.onpointerup=stage.onlostpointercapture=canvas.onpointerup=canvas.onlostpointercapture=release;
     }
     // The local library is independent of the active loadout. Keep editable
     // paint and base layers separate. Never serialize the Inspect material.
@@ -1369,14 +1734,14 @@ window.__KS_CREATE_STUDIO__=api=>{
       const hasBase=!!d.base,paintOnly=!hasBase&&d.marked;
       const row={...d.filters,motion:d.mode,speed:d.speed,paintOnly};
       const reuse=d.baseURL&&(!localCopy||!d.baseURL.startsWith('https://'));
-      const [base,ink]=await Promise.all([!hasBase?'':reuse?d.baseURL:wk().encodeSkin(d.base),d.marked?wk().encodeSkin(d.ink):'']);
-      return {...row,skinURL:base||ink,inkURL:base?ink:''};
+      const [base,ink,rgbURL]=await Promise.all([!hasBase?'':reuse?d.baseURL:wk().encodeSkin(d.base),d.marked?wk().encodeSkin(d.ink):'',d.rgb?wk().encodeSkin(d.rgb):'']);
+      return {...row,skinURL:base||ink,rgbURL,inkURL:base?ink:''};
     }
     function syncMotion(){
       if(index===1){
         q('motion').value=d.mode;q('speed').value=d.speed;
         node.querySelector('[data-val="speed"]').textContent=d.speed+'%';
-        if(d.mode!=='off')q('motion').closest('details').open=true;
+
       }
       timing();
     }
@@ -1389,11 +1754,11 @@ window.__KS_CREATE_STUDIO__=api=>{
       d.loaded=painted();d.dirty=d.changed=false;compare=false;
       syncMotion();refresh();message(tr('Saved. Restart KS Client for matches.','Mentve. Meccshez indítsd újra a klienst.'));
     }
-    function replace(row,img=null,layer=null,reset=false){
+    function replace(row,img=null,layer=null,reset=false,mask=null){
       equip(row,reset);push();d.fromModel=false;
       d.filters=filters(row);d.mode=row.motion;d.speed=row.speed;
       const scale=img?resolution/Math.max(img.width,img.height):1;
-      write(row.paintOnly?null:img,img?Math.max(1,Math.round(img.width*scale)):resolution,img?Math.max(1,Math.round(img.height*scale)):resolution,row.paintOnly?img:layer,row.skinURL);
+      write(row.paintOnly?null:img,img?Math.max(1,Math.round(img.width*scale)):resolution,img?Math.max(1,Math.round(img.height*scale)):resolution,row.paintOnly?img:layer,row.skinURL,mask);
       saved();
     }
     const note=text=>{q('library-info').textContent=text;};
@@ -1412,6 +1777,7 @@ window.__KS_CREATE_STUDIO__=api=>{
       let name=q('skin-name').value.trim();const key=q('saved').value;
       const selected=copies.find(s=>s.name===key),rev=io;
       pending=true;
+      action('save-copy').disabled=true;
       for(const b of q('library').querySelectorAll('button'))b.disabled=true;
       try{
         if(id==='init'){
@@ -1447,16 +1813,16 @@ window.__KS_CREATE_STUDIO__=api=>{
           copies=await api.skinLibrary(target.source,{remove:key});
           if(alive())libraryState();
         }else if(selected&&id==='use-copy'){
-          const [image,layer]=await Promise.all([selected.skinURL?load(selected.skinURL):null,selected.inkURL?load(selected.inkURL):null]);
+          const [image,layer,mask]=await Promise.all([selected.skinURL?load(selected.skinURL):null,selected.inkURL?load(selected.inkURL):null,selected.rgbURL?load(selected.rgbURL):null]);
           if(!alive()||rev!==io||artwork)return;
-          replace(selected,image,layer);libraryState(key);
+          replace(selected,image,layer,false,mask);libraryState(key);
           note(tr('Equipped. Restart for matches.','Alkalmazva. Meccshez indítsd újra a klienst.'));
         }
       }catch(err){
         if(alive())note(err.name==='QuotaExceededError'?tr('Insufficient local storage.','Kevés a helyi tárhely.'):err.message);
       }finally{
         pending=false;
-        if(alive())for(const b of q('library').querySelectorAll('button'))b.disabled=false;
+        if(alive()){action('save-copy').disabled=false;for(const b of q('library').querySelectorAll('button'))b.disabled=false;}
       }
     }
     if(api.skinLibrary)manage('init');else q('library').hidden=true;
@@ -1465,7 +1831,11 @@ window.__KS_CREATE_STUDIO__=api=>{
       const id=e.target.dataset.id,value=e.target.value;
       if(id==='zoom'){zoom=Number(value)/100;native?.zoom(zoom);request();}
       if(artwork&&(id==='layout'||id?.startsWith('art-'))&&!artFrame)artFrame=requestAnimationFrame(positionArt);
-      if(id==='ink')setBrush(value);
+      if(id==='ink'||id==='tone-primary')setBrush(value);
+      if(id?.startsWith('tone-')&&id!=='tone-primary'){
+        chosenTones[shadeKeys.indexOf(id.slice(5))]=value;queueSamples();
+      }
+      if(id==='material-scale'||id==='material-turn')queueSamples();
       if(id==='hex'){
         const hex=value.startsWith('#')?value:'#'+value;
         if(validColor(hex))setBrush(hex,true);
@@ -1473,6 +1843,8 @@ window.__KS_CREATE_STUDIO__=api=>{
       }
       if(id==='size')radius=+value;
       if(id==='opacity')opacity=+value;
+      if(id==='strength')strength=+value;
+      if(['turn','font','words','stamp-size'].includes(id))showStamp();
       if(id==='mirror')mirror=e.target.checked;
       if(id==='motion'||id==='speed'){d.dirty=true;d[id==='motion'?'mode':id]=id==='speed'?+value:value;refresh();timing();}
     };
@@ -1489,12 +1861,31 @@ window.__KS_CREATE_STUDIO__=api=>{
         if(files.length)return changeModel(files);
         return;
       }
+      if(e.target===q('texture-file')){
+        const f=e.target.files[0];e.target.value='';return importSkin(f);
+      }
+      if(e.target===q('decal')){
+        const f=e.target.files[0];e.target.value='';return openDecal(f);
+      }
       if(e.target!==q('upload'))return;
       const file=e.target.files[0];e.target.value='';if(!file)return;
       await importArt(file);
     });
     node.onclick=guard(async e=>{
       const id=e.target.closest('button')?.dataset.do;
+      const btn=e.target.closest('button');
+      if(btn?.dataset.pane){
+        finishStroke?.();
+        const key=btn.dataset.pane;
+        if(key==='wrap')openPane('wrap');
+        else{choose(key==='fill'?fillTool:key==='sticker'?'sticker':drawTool);mode(true);}
+        return;
+      }
+      if(btn?.dataset.pattern){
+        material=btn.dataset.pattern;queueSamples();mode(true);return;
+      }
+      if(id==='import-skin'){q('texture-file').click();return;}
+      if(id==='auto-tones'){chosenTones=[];queueSamples();return;}
       if(id==='rotate-art'&&artwork){angle=(angle+90)%360;positionArt();return;}
       if(id==='fix-art'||id==='cancel-art'){finishArt(id==='fix-art');return;}
       if(['retry','switch-model','ks-finish','remove-model','use-map','undo','redo','factory','fill','apply','export','clear'].includes(id))finishArt();
@@ -1502,24 +1893,28 @@ window.__KS_CREATE_STUDIO__=api=>{
       if(id==='switch-model')return preview(!local);
       if(id==='compare'){compare=!compare;refresh();timing();}
       if(id==='reset')resetView();
-      if(id==='ks-finish'){
+      const finish=e.target.closest('[data-finish]')?.dataset.finish;
+      if(finish){
+        finishArt();
         const layout=placement();
         if(!layout)return message(waitForModel());
-        if(wrap.branded(gun)&&!wrap.logo.naturalWidth)return message(tr('Loading logo…','Logó betöltése…'));
-        writeMap(wrap.apex(gun,layout),true);if(index===1){choose('pen');modelControls();}
+        if(finish==='Apex'&&wrap.branded(gun)&&!wrap.logo.naturalWidth)return message(tr('Loading logo…','Logó betöltése…'));
+        writeMap(wrap.finish(finish,gun,layout),true);
+        d.finish=finish;refresh();modelControls();return;
       }
       if(id==='paint-3d'||id==='rotate-3d')mode(id==='paint-3d');
       if(id==='remove-model')return changeModel(null);
       if(id==='use-map'&&model?.image)return openMap(model.image);
       if(id==='flip'){yaw+=Math.PI;request();}
-      if(id==='paint'){index=1;mount(root);return;}
       if(Object.hasOwn(tools,id)){choose(id);mode(true);}
+      if(id==='rgb'){brushMode(!rainbow);if(tool==='erase'||tool==='pipette')choose('pen');mode(true);return;}
+      if(id?.startsWith('stamp-')){stampType=id.slice(6);showStamp();mode(true);return;}
       if(id==='save-color'||id==='remove-color')return changePalette(id==='save-color');
       if(e.target.dataset.color)return setBrush(e.target.dataset.color);
       if(id==='undo'||id==='redo')history(id);
-      if(id==='clear'){push();d.marked=false;d.ink.getContext('2d').clearRect(0,0,texture.width,texture.height);compose();}
+      if(id==='clear'){push();d.marked=false;d.rgb=null;d.ink.getContext('2d').clearRect(0,0,texture.width,texture.height);compose();timing();}
       if(id==='factory'){
-        replace({skinURL:'',inkURL:'',paintOnly:false,motion:'off',speed:100,...filters({})},null,null,true);
+        replace({skinURL:'',inkURL:'',rgbURL:'',paintOnly:false,motion:'off',speed:100,...filters({})},null,null,true);
         if(local)preview(false);
         q('info').textContent=tr('Factory skin restored.','Gyári skin visszaállítva.');
         return;
@@ -1527,10 +1922,30 @@ window.__KS_CREATE_STUDIO__=api=>{
       if(id?.endsWith('-copy'))return manage(id);
       if(id==='fill'&&loadingBase)return message(tr('Loading skin…','Skin betöltése…'));
       if(id==='fill'){
-        push();d.marked=true;const c=d.ink.getContext('2d');
-        c.save();c.fillStyle=brush;c.globalAlpha=opacity/100;c.fillRect(0,0,texture.width,texture.height);c.restore();compose();
+        const layer=surface(texture.width,texture.height),c=layer.getContext('2d');
+        c.fillStyle=brush;c.fillRect(0,0,texture.width,texture.height);
+        const filled=texturedFill(layer);push();imprint(filled);
       }
-      if(id==='export')texture.toBlob(blob=>download(blob,'KS-skin.png'));
+      if(id==='export'){
+        // A PNG represents one instant. Library saves retain the animated mask.
+        let output=texture;
+        if(d.rgb){
+          const {width:w,height:h}=texture,c=surface(w,h),g=c.getContext('2d');
+          g.drawImage(d.rgb,0,0);g.globalCompositeOperation='source-in';
+          g.fillStyle='hsl('+360*phase(performance.now(),d.speed)+' 100% 50%)';g.fillRect(0,0,w,h);
+          g.globalCompositeOperation='destination-over';g.drawImage(texture,0,0);output=c;
+        }
+        const title=(q('skin-name').value.trim()||d.finish||q('saved').value||'custom')
+          .replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').slice(0,48);
+        const file='KS-'+gun.replace(/[^\p{L}\d_-]/gu,'-')+'-'+title+'.png';
+        action('export').disabled=true;
+        try{
+          const png=await new Promise(resolve=>output.toBlob(resolve,'image/png'));
+          if(!png)throw Error(tr('PNG export failed.','Nem sikerült a PNG mentése.'));
+          download(png,file);
+          if(alive())message((d.base?tr('Texture PNG','Textúra PNG'):tr('Transparent paint PNG','Átlátszó festékréteg PNG'))+' · '+file);
+        }finally{if(alive())refresh();}
+      }
       if(id==='apply'){
         const revision=io;
         action('apply').disabled=true;action('apply').setAttribute('aria-busy','true');
@@ -1545,10 +1960,10 @@ window.__KS_CREATE_STUDIO__=api=>{
     });
     if(!d.changed&&!d.loaded&&slot.skinURL&&/^(https:\/\/|data:image\/webp;base64,)/.test(slot.skinURL)){
       const id=++io;loadingBase=true;
-      Promise.all([load(slot.skinURL),slot.inkURL?.startsWith('data:image/webp;base64,')?load(slot.inkURL):null]).then(([img,layer])=>{
+      Promise.all([load(slot.skinURL),slot.inkURL?.startsWith('data:image/webp;base64,')?load(slot.inkURL):null,slot.rgbURL?.startsWith('data:image/webp;base64,')?load(slot.rgbURL):null]).then(([img,layer,mask])=>{
         if(!alive()||io!==id)return;
         const scale=resolution/Math.max(img.width,img.height);
-        loadingBase=false;d.loaded=true;write(slot.paintOnly?null:img,Math.max(1,Math.round(img.width*scale)),Math.max(1,Math.round(img.height*scale)),slot.paintOnly?img:layer,slot.skinURL);
+        loadingBase=false;d.loaded=true;write(slot.paintOnly?null:img,Math.max(1,Math.round(img.width*scale)),Math.max(1,Math.round(img.height*scale)),slot.paintOnly?img:layer,slot.skinURL,mask);
       }).catch(()=>{if(alive()&&io===id){loadingBase=false;message(tr('The saved texture could not be opened.','A mentett textúra nem nyitható meg.'));}});
     }
     modelControls();refresh();timing();document.addEventListener('visibilitychange',timing);
@@ -1557,8 +1972,8 @@ window.__KS_CREATE_STUDIO__=api=>{
     return ()=>{
       window.removeEventListener('keydown',shortcuts,true);
       animate.stop();cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',timing);
-      cancelAnimationFrame(artFrame);artwork?.close();
-      native?.stop();controller?.abort();model=null;render?.dispose();
+      wrap.releaseProjector();cancelAnimationFrame(tilesFrame);cancelAnimationFrame(artFrame);artwork?.close();
+      stampJob++;decal?.close();native?.stop();controller?.abort();model=null;render?.dispose();
       if(!d.dirty)drafts.delete(target.source);
     };
   }
@@ -1640,6 +2055,6 @@ window.__KS_CREATE_STUDIO__=api=>{
   function reset(){
     unmount();drafts.clear();source='';draft=null;
   }
-  return {mount,mountPreview,unmount,reset,select(i){if([0,1,2].includes(i))index=i;}};
+  return {mount,mountPreview,unmount,rail,reset,tourPane:name=>tourPane?.(name),select(i){index=i===2?2:1;}};
 };
 })();

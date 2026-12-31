@@ -30,13 +30,19 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
     const g=c.getContext('2d');g.fillStyle='#ffae0a';g.fillRect(0,0,1,2);
     const layout={u:new Uint16Array(n),v:new Uint16Array(n),shade:new Uint8Array(n).fill(255),
       back:new Uint8Array(n),source:new Uint32Array(n),footprint:new Uint8Array(n),maxLevel:1};
-    layout.u[0]=32768;layout.source[1]=1;layout.footprint[1]=1;
+    layout.u[0]=32768;layout.source[1]=1;layout.footprint[1]=16;
     return Array.from(bake(layout,c).getContext('2d').getImageData(0,0,2,1).data);
   });
   for(let i=0;i<8;i++)assert(Math.abs(stripe[i]-[255,174,10,128][i%4])<=2,'Projected stripe coverage '+stripe);
   for(const name of ['creative_studio','overlay','workshop'])await inject(name);
   await page.evaluate(()=>__KS_CLIENT__.open());
+  const pane=k=>page.locator('#ks-creative [data-pane="'+k+'"]').click();
+  const pattern=k=>page.locator('#ks-creative [data-pattern="'+k+'"]').click();
+  const reopen=async()=>{await tool(2);await tool(1);};
   const $=sel=>page.locator(sel),field=id=>$('#ks-creative [data-id="'+id+'"]'),click=async id=>{
+    if(id==='sticker')return pane('sticker');
+    if(['fill','bucket','face','part'].includes(id))await pane('fill');
+    if(id==='pen')await pane('draw');
     const button=$('#ks-creative [data-do="'+id+'"]');
     await button.click();
     if(id==='apply'||id==='save-copy')await page.waitForFunction(id=>!document.querySelector('#ks-client-root').shadowRoot.querySelector('#ks-creative [data-do="'+id+'"]'+(id==='apply'?'[aria-busy]':':disabled')),id);
@@ -45,9 +51,17 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
   const get=key=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
   const state=()=>get('ksclient.settings.alpha'),graphics=()=>get('ksclient.webgl.v114');
   await $('[data-group=Workshop]').click();
-  await $('[data-creative-open="0"]').click();
+  await $('#ks-guide[open]').waitFor();
+  assert.equal(await $('#ks-step-count').innerText(),'1 / 13');
+  assert.equal(await $('#ks-guide-exit span').innerText(),'Kihagyás');
+  await $('#ks-guide-exit').click();
+  await $('[data-group=Display]').click();await $('[data-group=Workshop]').click();
+  assert.equal(await $('#ks-guide').isVisible(),false);
+  await $('[data-creative-open="1"]').click();
   await page.waitForTimeout(300);
   await shot('viewer');
+  assert.equal(await $('[data-creative-open="0"],#ks-creative [data-tool="0"]').count(),0);
+  assert.equal(await $('#ks-creative [data-finish]').count(),8);
   assert.equal(await field('local').isVisible(),false);
   assert.equal(await $('#ks-creative [data-do=starter]').count(),0);
   // Geometry, UV and color map are purpose-built fixtures. No game data required.
@@ -69,13 +83,13 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
   };
   await load([obj,map],'local.obj');
   assert.match(await field('model-label').innerText(),/2 háromszög/);
-  assert.match(await field('caption').innerText(),/1024 × 512/);
+  assert.match(await field('caption').innerText(),/2048 × 1024/);
   await tool(1);
   await field('model-label').filter({hasText:'local.obj'}).waitFor();
   await click('switch-model');assert.equal(await field('local').isVisible(),false);
   await click('switch-model');assert.equal(await field('local').isVisible(),true);
   await field('ink').fill('#cc2277');await click('paint-3d');
-  const readPixel=(x,y)=>$('.paint').evaluate((c,[x,y])=>Array.from(c.getContext('2d').getImageData(x,y,1,1).data),[x,y]);
+  const readPixel=(x,y)=>$('.paint').evaluate((c,[x,y])=>Array.from(c.getContext('2d').getImageData(x*2,y*2,1,1).data),[x,y]);
   const stage=$('#ks-creative .stage canvas');
   await stage.click();
   assert.deepEqual(await readPixel(256,384),[204,34,119,255]);
@@ -109,17 +123,73 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
   assert.deepEqual(await readPixel(256,384),[34,204,170,255]);
   console.log('PASS HEX, palette, tools, replace, rotate indicator, editor history and text input isolation');
 
+  // Many overlapping segments, one application of opacity per stroke.
+  await field('ink').fill('#cc2277');await field('opacity').fill('40');await field('size').fill('36');
+  await stage.scrollIntoViewIfNeeded();
+  const box17=await stage.boundingBox(),cx17=box17.x+box17.width/2,cy17=box17.y+box17.height/2;
+  await page.mouse.move(cx17-20,cy17);await page.mouse.down();
+  for(const delta of [20,-20,20])await page.mouse.move(cx17+delta,cy17,{steps:10});
+  await page.mouse.up();
+  const blended=await readPixel(256,384);
+  assert(Math.abs(blended[0]-102)<3&&Math.abs(blended[1]-136)<3,JSON.stringify(blended));
+  await click('undo');await field('opacity').fill('100');await field('strength').fill('50');
+  await stage.click();const soft=(await readPixel(256,384))[0];
+  assert(soft>100&&soft<=121,'50% soft brush '+soft);
+  await click('undo');await click('fill');assert(Math.abs((await readPixel(256,384))[0]-119)<3);
+  await click('undo');await field('strength').fill('100');
+  for(const method of ['part','face','bucket']){
+    await click(method);await stage.click();
+    assert.deepEqual(await readPixel(256,384),[204,34,119,255],method);
+    assert.deepEqual(await readPixel(676,96),[34,204,170,255],method);
+    await click('undo');
+  }
+  await click('sticker');await click('stamp-text');await field('words').fill('KS-17');
+  await field('turn').fill('15');await stage.click();await click('undo');
+  await click('stamp-photo');await field('decal').setInputFiles(fixture('paint.png',Buffer.from(await page.evaluate(()=>{
+    const c=document.createElement('canvas');c.width=128;c.height=64;
+    const g=c.getContext('2d');g.fillStyle='#ff3399';g.fillRect(0,0,128,64);
+    return c.toDataURL().split(',')[1];
+  }),'base64'),'image/png'));
+  await page.waitForTimeout(120);await stage.click();
+  assert.deepEqual(await readPixel(256,384),[255,51,153,255]);
+  await click('undo');await click('pen');await field('size').fill('12');
+  console.log('PASS part, face, connected fill, text, photo, strength and fixed opacity through retracing');
   assert.equal(await $('.paint').isVisible(),false);
+  await pane('fill');
+  assert.equal(await $('#ks-creative [data-pattern]').count(),12);
+  for(const id of ['part','face','bucket'])assert.match(await $('#ks-creative [data-do="'+id+'"]').innerText(),/kitöltés/i);
+  await pattern('camo');await field('ink').fill('#226633');
+  await page.waitForFunction(()=>document.querySelector('#ks-client-root').shadowRoot.querySelector('[data-id=tone-primary]').value==='#226633');
+  const green=await field('tone-light').inputValue();
+  await field('tone-deep').fill('#332211');await field('ink').fill('#ff3355');await page.waitForTimeout(100);
+  assert.notEqual(await field('tone-light').inputValue(),green);
+  assert.equal(await field('tone-deep').inputValue(),'#332211');
+  await click('auto-tones');await page.waitForTimeout(100);assert.notEqual(await field('tone-deep').inputValue(),'#332211');
+  await click('part');await stage.click();
+  const unique=await $('.paint').evaluate(c=>{
+    const pixels=c.getContext('2d').getImageData(0,512,1024,512).data,colors=new Set();
+    for(let i=0;i<pixels.length;i+=48)colors.add(pixels[i]);return colors.size;
+  });
+  assert(unique>=4,'textured region');assert.deepEqual(await readPixel(676,96),[34,204,170,255]);
+  await field('skin-name').fill('Studio test');
+  const transfer=page.waitForEvent('download');await click('export');
+  const pngFile=await transfer;
+  assert.match(pngFile.suggestedFilename(),/^KS-.*-Studio test\.png$/);
+  const bytes=require('node:fs').readFileSync(await pngFile.path());
+  assert.equal(bytes.toString('hex',0,8),'89504e470d0a1a0a');
+  assert.equal(bytes.readUInt32BE(16),2048);assert.equal(bytes.readUInt32BE(20),1024);
+  await click('undo');await field('skin-name').fill('');await pattern('solid');await pane('draw');
+  console.log('PASS pattern selection, derived shades, manual override and reset, part isolation and PNG file');
   await click('rotate-3d');await click('paint-3d');
-  await field('upload').setInputFiles(map);
+  await pane('wrap');await field('upload').setInputFiles(map);
   await field('wrap-panel').waitFor();
   for(const mode of ['fit','stretch','tile','cover']){
     await field('layout').selectOption(mode);await page.waitForTimeout(100);
-    assert.equal(await $('.paint').evaluate(c=>c.height),512);
+    assert.equal(await $('.paint').evaluate(c=>c.height),1024);
     assert.deepEqual(await field('art-preview').evaluate(c=>Array.from(c.getContext('2d').getImageData(200,20,1,1).data)),[34,204,170,255]);
   }
   await click('cancel-art');assert.deepEqual(await readPixel(256,384),[34,204,170,255]);
-  await field('upload').setInputFiles(map);await field('wrap-panel').waitFor();
+  await pane('wrap');await field('upload').setInputFiles(map);await field('wrap-panel').waitFor();
   const panelBox=await field('art-preview').boundingBox();
   await page.mouse.move(panelBox.x+10,panelBox.y+10);await page.mouse.down();await page.mouse.move(panelBox.x+45,panelBox.y+24);await page.mouse.up();
   assert(+await field('art-x').inputValue()>0&&+await field('art-y').inputValue()>0);
@@ -147,7 +217,7 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
   const header=pad(Buffer.from(JSON.stringify(doc)),32);
   await load(fixture('embedded.glb',Buffer.concat([Buffer.from('glTF'),word(2),word(header.length+body.length+28),
     word(header.length),Buffer.from('JSON'),header,word(body.length),Buffer.from('BIN\0'),body])),'embedded.glb');
-  assert.match(await field('caption').innerText(),/1024 × 512/);
+  assert.match(await field('caption').innerText(),/2048 × 1024/);
   const blocked=[];page.on('request',req=>{if(req.url().includes('external.invalid'))blocked.push(req.url());});
   doc.buffers[0].uri='https://external.invalid/data.bin';
   await field('model').setInputFiles(fixture('missing.gltf',JSON.stringify(doc)));
@@ -157,15 +227,17 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
   await field('model-info').filter({hasText:'UV-'}).waitFor();
   await click('remove-model');
   await $('#ks-creative [data-do=remove-model]').waitFor({state:'hidden'});
-  assert.match(await field('caption').innerText(),/1024 × 1024/);
-  await tool(0);
+  assert.match(await field('caption').innerText(),/2048 × 2048/);
+  await reopen();
   console.log('PASS OBJ/glTF/GLB, UV brush, picker, undo, local restore, invalid mesh and URL rejection');
   // The actual Inspect widget receives pointer input in the viewer slot, with the KS dialog still modal.
   await page.evaluate(()=>{
     const app=document.getElementById('app');
     window.testInspects=[];
     app.insertAdjacentHTML('beforeend','<div id="left-icons"><button class="icon-btn INVENTORY">Inventory</button></div>');
+    let cold=true;
     document.querySelector('.icon-btn.INVENTORY').onclick=()=>{
+      if(cold){cold=false;return;} // the lobby button rendered before the inventory was ready
       const inventory=document.createElement('div');inventory.className='inventory';
       for(const name of ['LAR','Shark','VITA','VITA']){
         const card=document.createElement('div');card.className='subject weapon-skin '+name;
@@ -201,7 +273,7 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
     assert.equal(await field('local').isVisible(),false);
   };
   await field('weapon').selectOption({label:'LAR'});await checkInspect('LAR');
-  await $('#ks-client-root #cont canvas').click();assert.equal(await page.evaluate(()=>window.previewPressed),true);
+  await click('rotate-3d');await $('#ks-client-root #cont canvas').click();assert.equal(await page.evaluate(()=>window.previewPressed),true);
   const originalWidth=(await $('#ks-client-root #cont').boundingBox()).width;
   await field('zoom').fill('151');assert((await $('#ks-client-root #cont').boundingBox()).width>1.45*originalWidth);
   await click('reset');assert.equal(await field('zoom').inputValue(),'100');
@@ -225,6 +297,7 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
   // then change the active unit just as a renderer with a binding cache can.
   await page.evaluate(()=>{
     const gl=window.inspectCanvas.getContext('webgl2');
+    if(gl.drawingBufferWidth!==2048)throw Error('Inspect rendering at old resolution');
     const prog=gl.createProgram();
     function attach(type,source){
       const shader=gl.createShader(type);
@@ -253,7 +326,7 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
       gl.activeTexture(gl.TEXTURE2);
       if(gl.getParameter(gl.TEXTURE_BINDING_2D)!==base)throw Error('material leaked');
       gl.activeTexture(gl.TEXTURE1);
-      const rgba=new Uint8Array(4);gl.readPixels(360,200,1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+      const rgba=new Uint8Array(4);gl.readPixels(gl.drawingBufferWidth>>1,gl.drawingBufferHeight>>1,1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
       if(gl.getError()!==gl.NO_ERROR)throw Error('material draw failed');
       return {rgb:[...rgba.slice(0,3)]};
     };
@@ -271,17 +344,22 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
   await click('redo');assert.deepEqual(await layer(),demo);
   await field('ink').fill('#cc2277');await click('fill');
   assert.deepEqual((await layer()).rgb,[204,34,119]);
-  await field('ink').fill('#1177cc');await field('size').fill('40');await $('#ks-creative .stage').click();
+  await pane('draw');await click('pen');await field('ink').fill('#1177cc');await field('size').fill('40');await $('#ks-creative .stage').click();
   assert.deepEqual((await layer()).rgb,[17,119,204]);
   await click('compare');assert.deepEqual(await layer(),orig);
   await click('compare');assert.deepEqual((await layer()).rgb,[17,119,204]);
-  await click('apply');await tool(0);await checkInspect('LAR');
+  await click('apply');await reopen();await checkInspect('LAR');
   await $('#ks-creative [data-do=compare]').waitFor({state:'visible'});
   assert((await layer()).rgb.every((v,i)=>Math.abs(v-[17,119,204][i])<5));
   await tool(1);await checkInspect('LAR');
   await $('#ks-creative [data-do=compare]').waitFor({state:'visible'});
   const baseURL=(await graphics()).slots[0].skinURL;
-  assert.match((await graphics()).slots[0].inkURL,/^data:image\/webp/);
+  const firstSlot=(await graphics()).slots[0];
+  assert.match(firstSlot.inkURL,/^data:image\/webp/);
+  const sizes=await page.evaluate(async urls=>Promise.all(urls.map(async url=>{
+    const img=new Image();img.src=url;await img.decode();return [img.width,img.height];
+  })),[firstSlot.skinURL,firstSlot.inkURL]);
+  assert.deepEqual(sizes,[[2048,2048],[2048,2048]]);
   await click('clear');
   const cleared=await layer();
   assert(cleared.rgb.every((v,i)=>Math.abs(v-demo.rgb[i])<6));
@@ -296,13 +374,22 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
     await page.waitForFunction(n=>document.querySelector('#ks-client-root').shadowRoot.querySelector('[data-id=saved]').value===n,name);
   };
   await library();await copy('LAR · Apex');
+  await click('rgb');await click('fill');await copy('LAR · RGB');
+  await click('clear');await click('use-copy');
+  await page.waitForFunction(()=>JSON.parse(localStorage['ksclient.webgl.v114']).slots[0]?.rgbURL);
+  assert.match((await graphics()).slots[0].rgbURL,/^data:image\/webp/);
+  await click('delete-copy');await click('delete-copy');
+  await field('saved').locator('option').nth(1).waitFor({state:'detached'});
+  await field('saved').selectOption({label:'LAR · Apex'});await click('use-copy');
+  await page.waitForFunction(()=>!JSON.parse(localStorage['ksclient.webgl.v114']).slots[0]?.rgbURL);
+  console.log('PASS RGB mask library round trip and removal when switching designs');
   await field('ink').fill('#cc2277');await click('fill');
-  await $('#ks-creative details:has([data-id=motion]) summary').click();await field('motion').selectOption('pulse');
+  assert.equal(await field('motion').isVisible(),true);await field('motion').selectOption('pulse');
   await copy('LAR · paint');await field('skin-name').fill('LAR · paint');await click('save-copy');
   assert.equal(await field('saved').locator('option').count(),2);
   await click('factory');assert.deepEqual(await layer(),orig);
   assert.equal((await graphics()).slots.length,0);
-  await tool(0);await checkInspect('LAR');await library();
+  await reopen();await checkInspect('LAR');await library();
   await field('saved').selectOption({label:'LAR · paint'});await click('use-copy');
   await $('#ks-creative [data-do=compare]').waitFor({state:'visible'});
   assert.match((await graphics()).slots[0].inkURL,/^data:image\/webp/);
@@ -338,13 +425,13 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
   console.log('PASS native Weapon Studio preview, live size, tint and transform restoration');
   console.log('PASS local saved copies, separate layers and animation, equip, delete and factory reset');
   await click('factory');assert.deepEqual(await layer(),orig);
-  await field('ink').fill('#cc2277');await $('#ks-creative .stage').click({position:{x:68,y:78}});
+  await pane('draw');await click('pen');await field('ink').fill('#cc2277');await $('#ks-creative .stage').click({position:{x:68,y:78}});
   assert.deepEqual((await layer()).rgb,orig.rgb);
   await click('clear');assert.deepEqual(await layer(),orig);
   await click('apply');assert.equal((await graphics()).slots.length,0);
   await click('ks-finish');assert.deepEqual(await layer(),demo);
   console.log('PASS live Inspect material, brush, compare, undo, save, reopen and clear');
-  await tool(0);await checkInspect('LAR');
+  await reopen();await checkInspect('LAR');
   assert.deepEqual(await layer(),demo);
   await page.evaluate(()=>{
     window.inspectEscape=0;
@@ -360,9 +447,9 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
   await page.evaluate(()=>__KS_CLIENT__.open());
   if(!await $('#ks-creative').count()){
     await $('[data-group=Workshop]').click();
-    await $('[data-creative-open="0"]').click();
+    await $('[data-creative-open="1"]').click();
   }
-  await tool(0);
+  await reopen();
   console.log('PASS inline native widget, original canvas, pointer input, zoom, switching, ambiguity and restoration');
   await tool(1);
   const finishes=new Set();
@@ -379,29 +466,30 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
     await page.evaluate(()=>window.logoCalls=0);
     await click('ks-finish');
     assert.equal(await page.evaluate(()=>window.logoCalls>0),['Shark','VITA','Bayonet'].includes(name),name);
-    assert.equal(await $('#ks-creative .paint').evaluate(c=>c.width),1024);
-    const data=await $('#ks-creative .paint').evaluate(c=>c.toDataURL('image/webp',.94));
+    assert.equal(await $('#ks-creative .paint').evaluate(c=>c.width),2048);
+    const data=await $('#ks-creative .paint').evaluate(c=>__KS_WORKSHOP__.encodeSkin(c));
     assert(data.length<480000&&data.length>500,name);
     assert(!finishes.has(data),name+' has a duplicate finish');finishes.add(data);
     await click('undo');
     await click('remove-model');
     await $('#ks-creative [data-do=remove-model]').waitFor({state:'hidden'});
   }
-  await tool(0);
+  await reopen();
   console.log('PASS eleven distinct KS Apex finishes within the profile texture budget');
   await field('weapon').selectOption({label:'Shark'});
   await tool(1);await field('ink').fill('#ff2288');await click('fill');
   const red=()=>$('#ks-creative .paint').evaluate(c=>c.getContext('2d').getImageData(77,77,1,1).data[0]);
   assert.equal(await red(),255);await click('undo');assert.notEqual(await red(),255);await click('redo');assert.equal(await red(),255);
-  await field('ink').fill('#123456');assert.equal(await $('.paint').isVisible(),false);
+  await pane('draw');await field('ink').fill('#123456');assert.equal(await $('.paint').isVisible(),false);
   await shot('editor');
-  await $('#ks-creative details:has([data-id=motion]) summary').click();await field('motion').selectOption('pulse');await field('speed').fill('130');
+  assert.equal(await field('motion').isVisible(),true);await field('motion').selectOption('pulse');await field('speed').fill('130');
   await click('apply');const slot=(await graphics()).slots[0];
   assert.equal(slot.name,'Shark');assert.equal(slot.motion,'pulse');assert.equal(slot.speed,130);assert.match(slot.skinURL,/^data:image\/webp/);
-  await field('weapon').selectOption({label:'LAR'});await $('#ks-creative details:has([data-id=motion]) summary').click();await field('motion').selectOption('cycle');await click('apply');
+  await field('weapon').selectOption({label:'LAR'});assert.equal(await field('motion').isVisible(),true);await field('motion').selectOption('cycle');await click('apply');
   assert.equal((await graphics()).slots.length,2);
   console.log('PASS 3D, zoom, editor, undo/redo, two independent animated textures');
-  assert.equal(await $('#ks-creative [data-tool]').count(),3);
+  assert.deepEqual(await $('#ks-creative [data-tool]').evaluateAll(items=>items.map(x=>+x.dataset.tool)),[1,3,2]);
+  assert.equal(await $('.ks-subtabs [data-tab="Weapon Studio"]').count(),0);
   assert.equal(await $('#ks-creative [data-do=solar-tide]').count(),0);
   await $('[data-group=UI]').click();await $('[data-tab=Appearance]').click();
   assert((await $('#ks-panel [data-palette]').count())>=54);
@@ -415,7 +503,7 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
   assert.equal(await $('.ks-shared-theme .ks-theme-scene').count(),1);
   console.log('PASS client previews and custom palettes in Appearance');
   await $('[data-group=Workshop]').click();
-  if(!await $('#ks-creative').count())await $('[data-creative-open="0"]').click();
+  if(!await $('#ks-creative').count())await $('[data-creative-open="1"]').click();
   await tool(2);
   const sample=Buffer.alloc(1644);sample.write('RIFF');sample.writeUInt32LE(1636,4);sample.write('WAVEfmt ',8);
   sample.writeUInt32LE(16,16);sample.writeUInt16LE(1,20);sample.writeUInt16LE(1,22);
@@ -429,7 +517,7 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
   await shot('audio');
   for(const [width,height] of [[960,540],[1280,720]]){
     await page.setViewportSize({width,height});
-    for(const i of [0,1,2]){
+    for(const i of [1,2]){
       await tool(i);const overflow=await $('#ks-creative').evaluate(el=>el.scrollWidth-el.clientWidth);
       assert(overflow<=2,JSON.stringify({width,i,overflow}));
     }
@@ -486,17 +574,106 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
   assert.equal((await graphics()).slots[0].motion,'pulse');
   console.log('PASS saved copy after reload and isolation between weapons');
   await tool(1);await library();
-  await $('#ks-creative [data-do=fill]').click();
+  await click('fill');
   await page.waitForFunction(()=>!document.querySelector('#ks-client-root').shadowRoot.querySelector('[data-do=save-copy]').disabled);
   await page.evaluate(()=>{
     const root=document.querySelector('#ks-client-root').shadowRoot;
     root.querySelector('[data-do=save-copy]').click();
-    root.querySelector('[data-tool="0"]').click();
+    root.querySelector('[data-tool="2"]').click();
+    root.querySelector('[data-tool="1"]').click();
   });
   await field('saved').locator('option').nth(1).waitFor({state:'attached'});
   assert.equal(await field('saved').locator('option').nth(1).textContent(),'LAR 1');
   assert.deepEqual((await graphics()).slots.map(s=>s.name),['Shark']);
   console.log('PASS auto name and local save while switching panels');
+  await field('texture-file').setInputFiles(map);
+  await page.waitForFunction(()=>document.querySelector('#ks-client-root').shadowRoot.querySelector('[data-id=skin-name]').value==='paint');
+  assert.match(await field('caption').innerText(),/2048 × 1024/);
+  const rgba=()=>$('.paint').evaluate(c=>[...c.getContext('2d').getImageData(127,23,1,1).data]);
+  assert.deepEqual(await rgba(),[34,204,170,255]);
+  await click('undo');await click('redo');assert.deepEqual(await rgba(),[34,204,170,255]);
+  await click('save-copy');
+  await field('saved').locator('option').filter({hasText:/^paint$/}).waitFor({state:'attached'});
+  await reopen();await field('saved').selectOption({label:'paint'});await click('use-copy');
+  await page.waitForFunction(()=>JSON.parse(localStorage['ksclient.webgl.v114']).slots.find(s=>s.name==='LAR')?.skinURL);
+  await field('texture-file').setInputFiles(fixture('broken.png','corrupt','image/png'));
+  await $('#ks-creative .message').filter({hasText:/nem nyitható|cannot open/i}).waitFor();
+  assert((await rgba()).every((v,i)=>Math.abs(v-[34,204,170,255][i])<5));
+  console.log('PASS texture import, undo, local library, re-equip and invalid image');
+  const tour=async n=>{
+    await $('#ks-guide-open').click();
+    assert.equal(await $('#ks-guide .ks-path button').count(),n);
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await $('#ks-step-count').innerText(),'2 / '+n);
+    await $('#ks-guide-prev').click();
+    assert.equal(await $('#ks-step-count').innerText(),'1 / '+n);
+    for(let i=0;i<n;i++){
+      await $('#ks-guide-next').click();
+    }
+    assert(!(await $('#ks-guide').isVisible()));
+  };
+  await pane('fill');const styleBefore=await graphics();
+  await tour(13);assert.equal(await $('#ks-creative [data-pane="fill"]').getAttribute('aria-pressed'),'true');
+  await tool(3);await tour(5);
+  await $('[data-creative-open="2"]').click();await tour(5);
+  await $('#ks-guide-open').click();await page.keyboard.press('Escape');
+  assert(!(await $('#ks-guide').isVisible())&&await modal());
+  await $('[data-group=Effects]').click();
+  const tabs=await $('.ks-subtabs [data-tab]').evaluateAll(list=>list.map(b=>b.dataset.tab));
+  assert.equal(tabs.length,8);
+  for(const name of tabs){
+    await $('.ks-subtabs [data-tab="'+name+'"]').click();
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    assert(!await $('#ks-guide-open').isVisible(),name+' shows a tutorial button');
+    assert(!await $('#ks-guide').isVisible(),name+' opened a tutorial');
+  }
+  assert.equal(await get('ksclient.tour.effects'),null);
+  assert.deepEqual(await graphics(),styleBefore);
+  await $('[data-group=Display]').click();
+  const firstFold=$('.ks-fold').first();await firstFold.click();
+  assert.equal(await firstFold.getAttribute('aria-expanded'),'false');
+  await $('#ks-menu-search').fill('gameResolution');await $('#ks-menu-search').press('Enter');
+  assert.equal(await $('#ks-body .ks-fav-focus').count(),1);
+  console.log('PASS Workshop tutorials, no tutorial on any Effects tab, keyboard, settings folds and jump to match');
+  // A 149% settings panel used to place Next beyond the 2560px right edge.
+  // Reload the overlay to check the saved Workshop first-visit flag.
+  await page.reload();
+  await page.evaluate(()=>{
+    const key='ksclient.settings.alpha';
+    localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)),uiScale:149,language:'en'}));
+    window.__KS_NATIVE__={post:()=>{}};
+  });
+  for(const name of ['combat_graphics','damage_art','webgl_cosmetics','model_import','skin_wrap','creative_studio','overlay','workshop'])await inject(name);
+  await page.evaluate(()=>__KS_CLIENT__.open());
+  for(const group of ['Effects','Workshop']){
+    await page.setViewportSize({width:2560,height:1440});
+    await $('[data-group="'+group+'"]').click();
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    assert(!await $('#ks-guide').isVisible(),group+' auto-started twice');
+    if(group==='Effects'){
+      assert(!await $('#ks-guide-open').isVisible());
+      continue;
+    }
+    await $('#ks-guide-open').click();
+    for(const [width,height,step] of [[2560,1440,0],[1024,640,0],[2560,1440,0],[1024,640,7]]){
+      if(step)await $('#ks-guide .ks-path button').nth(step).click();
+      await page.setViewportSize({width,height});
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      const fit=await $('#ks-guide').evaluate(m=>{
+        const target=m.querySelector('.ks-spot').getBoundingClientRect();
+        const card=m.querySelector('.ks-coach').getBoundingClientRect();
+        const nodes=m.querySelectorAll('.ks-coach,.ks-spot,#ks-guide-exit,#ks-guide-prev,#ks-guide-next');
+        return [...nodes].every(n=>{
+          const r=n.getBoundingClientRect();
+          return r.left>=0&&r.top>=0&&r.width>0&&r.height>0&&r.right<=innerWidth&&r.bottom<=innerHeight;
+        })&&(card.top>=target.bottom||card.right<=target.left||card.left>=target.right||card.bottom<=target.top);
+      });
+      assert(fit,group+' clipped or covered at '+width);
+    }
+    await $('#ks-guide-next').click();
+    await $('#ks-guide-exit').click();
+  }
+  console.log('PASS Workshop tutorial stays dismissed after reload, oversized UI and resizing during a tour');
   assert.deepEqual(errors,[]);
   console.log('PASS all three sound events, responsive layout and cleanup');
  }finally{await browser.close();}

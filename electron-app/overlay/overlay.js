@@ -1,10 +1,10 @@
-/* KS Client 1.1.16 – Electron unified game overlay. */
+/* KS Client 1.1.17 – Electron unified game overlay. */
 (() => {
   'use strict';
   if (window.__KS_CLIENT__) return;
   // Single build label for all current-version UI and settings exports.
   // Historical changelog items deliberately retain their original version.
-  const CLIENT_VERSION='1.1.16';
+  const CLIENT_VERSION='1.1.17';
   const CLIENT_LABEL=CLIENT_VERSION;
   const previewOS=['darwin','linux'].includes(window.__KS_RUNTIME__?.platform);
 
@@ -2004,6 +2004,103 @@
     #ks-panel #ks-easy-status{margin:0}
     @container(max-width:650px){#ks-panel .ks-easy-layout{grid-template-columns:1fr;gap:12px}#ks-panel .ks-easy-sample{width:min(310px,100%);margin:auto}}
     @container(max-width:330px){#ks-panel .ks-easy-row{grid-template-columns:1fr}}
+    /* Shared settings layout. Let custom themes supply all surfaces and accents. */
+    #ks-panel #ks-top{height:auto;min-height:74px;padding:12px clamp(16px,2.1vw,32px);border-bottom:1px solid var(--ks-visual-border)}
+    #ks-panel #ks-brand{gap:14px}
+    #ks-panel #ks-brand-rule{display:none}
+    #ks-panel #ks-brand-icon{width:44px!important;height:44px!important}
+    #ks-panel #ks-brand-main{font-size:23px;letter-spacing:-.7px;font-weight:780}
+    #ks-panel #ks-brand-sub{font-size:12px;color:var(--ks-muted);line-height:1.2}
+    #ks-panel #ks-nav{box-shadow:none;padding:15px 10px 12px;border-radius:0}
+    #ks-panel #ks-menu-search-wrap{padding:0 2px 12px}
+    #ks-panel #ks-sidebar-groups{gap:3px;padding-right:2px}
+    #ks-screen #ks-panel #ks-nav .ks-tab{border-radius:9px;min-height:36px;border:0;gap:10px;font-size:14px;font-weight:620;clip-path:none;white-space:normal;text-align:start}
+    #ks-screen #ks-panel #ks-nav .ks-tab.active{background:color-mix(in srgb,var(--ks-accent) 15%,var(--ks-bg))!important;box-shadow:inset 3px 0 var(--ks-accent);color:var(--ks-text)!important}
+    #ks-panel #ks-nav .ks-tab.active:before,#ks-panel #ks-nav .ks-tab.active:after{display:none}
+    #ks-screen #ks-panel #ks-nav .ks-tab.active .ks-tab-icon{color:var(--ks-accent)!important}
+    #ks-panel #ks-nav .ks-sidebar-caption{display:none}
+    #ks-panel #ks-sidebar-bottom{padding:10px 7px 0}
+    #ks-panel #ks-body{padding:15px clamp(15px,1.8vw,30px) 25px;scroll-padding-block:10px}
+    #ks-screen #ks-panel #ks-body .ks-subtabs{gap:4px;padding-block:0 10px;margin-bottom:12px;min-height:0;border-bottom:1px solid var(--ks-visual-border)}
+    #ks-screen #ks-panel #ks-body .ks-subtab{background:transparent!important;border:1px solid transparent!important;box-shadow:none!important;font-size:13px;font-weight:630;min-height:34px;padding:6px 11px}
+    #ks-screen #ks-panel #ks-body .ks-subtab:is(:hover,.active){background:var(--ks-visual-selected)!important;border-color:color-mix(in srgb,var(--ks-accent) 50%,transparent)!important}
+    #ks-panel #ks-body :is(.ks-hint,.ks-desc,.ks-note,.ks-label){overflow-wrap:anywhere;white-space:normal}
+    #ks-panel #ks-body .ks-title{font-size:20px;letter-spacing:-.35px;line-height:1.25}
+    #ks-panel #ks-body .ks-title:before{display:none}
+    #ks-panel #ks-body .ks-sub{padding:0;margin:3px 0 15px;line-height:1.5}
+    #ks-panel #ks-body .ks-section-heading{font-size:15px;font-weight:720;letter-spacing:0;line-height:1.35}
+    #ks-panel #ks-body .ks-section-heading:before{display:inline-block;content:"";vertical-align:-2px;border-radius:5px;width:3px;height:15px;background:var(--ks-accent);margin-right:9px}
+    #ks-panel #ks-body .ks-row{column-gap:13px;row-gap:7px;min-height:49px;align-items:center}
+    #ks-panel #ks-body .ks-label{font-size:13px;line-height:1.4;font-weight:640}
+    #ks-panel #ks-body .ks-desc{font-size:12px;line-height:1.45;max-width:62ch;margin-top:3px}
+    #ks-panel #ks-body .ks-row:last-child{border-bottom-color:transparent}
+    #ks-panel #ks-body .ks-settings-columns{gap:14px;margin-top:12px}
+    #ks-panel #ks-body .ks-settings-column{gap:14px}
+    #ks-panel .ks-foldable>.ks-section-heading{display:flex;align-items:center;gap:0;cursor:pointer;margin-block:8px;min-height:30px}
+    #ks-panel .ks-foldable>.ks-section-heading:before{flex:none}
+    #ks-panel button.ks-fold{display:grid;place-items:center;flex:none;margin-inline-start:auto;width:28px;height:27px;border:0;background:transparent;color:var(--ks-muted);cursor:pointer;border-radius:7px}
+    #ks-panel button.ks-fold:hover{color:var(--ks-accent);background:var(--ks-soft)}
+    #ks-panel button.ks-fold[aria-expanded=false] svg{transform:rotate(-90deg)}
+    #ks-screen #ks-panel #ks-body .ks-folded>:not(.ks-section-heading){display:none!important}
+    #ks-screen #ks-panel #ks-body .ks-folded{padding-block:3px!important;min-height:0}
+    #ks-panel #ks-body .ks-creator-rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:11px;background:var(--ks-soft);margin-bottom:12px}
+    #ks-panel #ks-body .ks-creator-rail button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:7px 5px;color:var(--ks-muted);border:1px solid transparent;border-radius:8px;background:transparent;cursor:pointer;font:650 13px/1.3 var(--ks-font-family,'Segoe UI');min-width:0;overflow-wrap:anywhere}
+    #ks-panel #ks-body .ks-creator-rail button:hover{border-color:var(--ks-accent)}
+    #ks-panel #ks-body .ks-creator-rail button[aria-pressed=true]{color:var(--ks-bg);background:var(--ks-accent)}
+    #ks-panel #ks-body .ks-creator-rail svg{flex:none}
+    #ks-panel #ks-foot{padding-block:12px;min-height:0;height:auto}
+    #ks-panel #ks-foot .ks-btn{min-height:42px}
+    @container(max-width:1100px){
+      #ks-panel #ks-nav .ks-tab{padding:6px 7px}
+      #ks-panel #ks-top{min-height:62px;padding:9px 16px}
+      #ks-panel #ks-brand-main{font-size:20px}
+      #ks-panel #ks-brand-icon{width:36px!important;height:36px!important}
+      #ks-panel #ks-nav{padding:10px 6px}
+      #ks-panel #ks-body{padding:12px 14px 20px}
+    }
+    @container(max-width:720px){
+      #ks-panel #ks-body .ks-creator-rail button{font-size:12px;flex-direction:column;gap:3px}
+      #ks-panel #ks-body .ks-creator-rail svg,#ks-panel #ks-brand-sub{display:none}
+    }
+    #ks-panel #ks-guide-open{display:flex;align-items:center;gap:8px;min-height:38px;border:1px solid var(--ks-accent);border-radius:11px;background:color-mix(in srgb,var(--ks-accent) 14%,var(--ks-bg));color:var(--ks-text);font-size:13px;font-weight:700;white-space:nowrap;padding:7px 13px;cursor:pointer}
+    #ks-panel #ks-guide-open svg{color:var(--ks-accent-contrast,#111);background:var(--ks-accent);border-radius:50%;width:20px;height:20px}
+    #ks-panel #ks-guide-open:is(:hover,:focus-visible){background:var(--ks-accent);color:var(--ks-accent-contrast,#111)}
+    #ks-panel #ks-guide-open:is(:hover,:focus-visible) svg{background:var(--ks-accent-contrast,#111);color:var(--ks-accent)}
+    #ks-panel #ks-guide-open[hidden],#ks-panel #ks-guide:not([open]){display:none!important}
+    /* A top-layer dialog inherits panel zoom. Viewport units would scale
+       the overlay a second time and put navigation outside the window. */
+    #ks-panel #ks-guide{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;background:none;padding:0;border:none;margin:0;color:var(--ks-text);overflow:clip;font-family:inherit}
+    #ks-guide::backdrop{background:transparent}
+    #ks-guide .ks-spot{position:absolute;box-sizing:border-box;border:2px solid var(--ks-accent);border-radius:12px;box-shadow:0 0 0 200vmax #02030acc,0 0 0 5px color-mix(in srgb,var(--ks-accent) 18%,transparent);pointer-events:none}
+    #ks-guide .ks-coach{display:grid;grid-template-columns:minmax(0,1fr);position:absolute;gap:11px;box-sizing:border-box;width:342px;max-width:96%;max-height:92%;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;padding:18px;border:1px solid color-mix(in srgb,var(--ks-accent) 42%,var(--ks-bg));background:color-mix(in srgb,var(--ks-bg) 92%,var(--ks-text));color:var(--ks-text);border-radius:17px;box-shadow:0 16px 54px #0006;isolation:isolate}
+    #ks-guide .ks-coach-head,#ks-guide .ks-coach-foot,#ks-guide .ks-path{display:flex;align-items:center;gap:9px}
+    #ks-guide .ks-step-symbol{display:grid;place-items:center;flex:none;color:var(--ks-accent)}
+    #ks-guide .ks-step-symbol svg{width:22px;height:22px}
+    #ks-guide .ks-coach-head strong{font-size:12px;letter-spacing:.3px;line-height:1.35;color:var(--ks-text)}
+    #ks-guide .ks-coach-head small{margin-left:auto;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+    #ks-guide .ks-coach h3{font-size:21px;letter-spacing:-.4px;margin:0;line-height:1.2}
+    #ks-guide .ks-coach p{margin:0;font-size:14px;line-height:1.5;color:color-mix(in srgb,var(--ks-text) 86%,var(--ks-bg))}
+    #ks-guide button{cursor:pointer;font:inherit;color:inherit;background:transparent;border:0;border-radius:7px}
+    #ks-guide #ks-guide-exit{min-width:28px;min-height:28px;padding:4px 7px;font-size:12px;white-space:nowrap;border:1px solid color-mix(in srgb,var(--ks-text) 20%,transparent)}
+    #ks-guide #ks-guide-exit span:not(:empty){margin-right:6px}
+    #ks-guide .ks-path{gap:4px}
+    #ks-guide .ks-path button{flex:1;padding:6px 0}
+    #ks-guide .ks-path button:after{display:block;content:"";height:4px;border-radius:3px;background:color-mix(in srgb,var(--ks-text) 22%,transparent)}
+    #ks-guide .ks-path button.past:after{background:color-mix(in srgb,var(--ks-accent) 53%,transparent)}
+    #ks-guide .ks-path button:is(:hover,[aria-current=step]):after{background:var(--ks-accent)}
+    #ks-guide .ks-coach-foot{justify-content:space-between;margin-top:6px}
+    #ks-guide .ks-coach-foot button{font-size:13px;font-weight:700;padding:10px 15px}
+    #ks-guide button:disabled{opacity:.42;cursor:default}
+    #ks-guide #ks-guide-next{background:var(--ks-accent);color:var(--ks-accent-contrast,#111)}
+    #ks-guide #ks-guide-prev:hover,#ks-guide #ks-guide-exit:hover{background:#8882}
+    #ks-guide .ks-coach.ks-narrow{padding:12px;gap:8px}
+    #ks-guide .ks-narrow .ks-coach-head{gap:5px}
+    #ks-guide .ks-narrow .ks-step-symbol{display:none}
+    #ks-guide .ks-narrow .ks-coach-foot button{padding:9px 7px}
+    #ks-guide .ks-narrow h3{font-size:18px}
+    #ks-screen #ks-panel #ks-body .ks-foldable>.ks-section-heading:has(svg:not(.ks-fold svg)):before{display:none}
+    #ks-panel .ks-foldable>.ks-section-heading>svg{margin-inline-end:9px}
+    @container(max-width:720px){#ks-panel #ks-guide-open span{display:none}#ks-panel #ks-guide-open{padding:7px}#ks-panel #ks-top{gap:7px}#ks-panel #ks-top .ks-stack{gap:4px}}
   </style>
   <div id="ks-screen">
     <div id="ks-fps" aria-label="Estimated frame rate"></div><canvas id="ks-frame-hud" aria-label="Frame interval history" hidden style="position:fixed;left:18px;bottom:18px;width:250px;height:100px;background:#14171dee;pointer-events:none;border-radius:6px"></canvas>
@@ -2027,7 +2124,7 @@
     <dialog id="ks-dimmer" aria-label="KS Client Settings"><div id="ks-panel">
       <div id="ks-top">
         <div id="ks-brand"><img id="ks-brand-icon" alt="KS Client Logo"><span id="ks-brand-rule"></span><div id="ks-brand-copy"><div id="ks-brand-main">Settings</div><div id="ks-brand-sub">Customize your game experience</div></div></div>
-        <div class="ks-stack"><button id="ks-discord-menu" class="ks-top-discord" type="button" aria-label="Open KS Client Discord in default browser">KS Discord</button><button id="ks-close" aria-label="Close Settings">✕</button></div>
+        <div class="ks-stack"><button id="ks-guide-open" type="button" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 6.5 18 12 9 17.5Z"/></svg><span></span></button><button id="ks-discord-menu" class="ks-top-discord" type="button" aria-label="Open KS Client Discord in default browser">KS Discord</button><button id="ks-close" aria-label="Close Settings">✕</button></div>
       </div>
       <dialog id="ks-theme-restart" role="alertdialog" aria-labelledby="ks-theme-restart-text">
         <p id="ks-theme-restart-text"></p>
@@ -2039,6 +2136,15 @@
         <p id="ks-reset-dialog-text"></p><p id="ks-reset-dialog-description" class="ks-hint"></p>
         <div class="ks-stack"><button type="button" class="ks-btn" id="ks-reset-cancel" autofocus></button>
         <button type="button" class="ks-btn danger" id="ks-reset-confirm"></button></div>
+      </dialog>
+      <dialog id="ks-guide" aria-labelledby="ks-step-title" aria-describedby="ks-step-detail" translate="no">
+        <div class="ks-spot" aria-hidden="true"></div>
+        <section class="ks-coach">
+          <div class="ks-coach-head"><span class="ks-step-symbol"></span><strong id="ks-step-type"></strong><small id="ks-step-count"></small><button type="button" id="ks-guide-exit"><span></span>✕</button></div>
+          <div class="ks-path"></div>
+          <h3 id="ks-step-title"></h3><p id="ks-step-detail"></p>
+          <div class="ks-coach-foot"><button type="button" id="ks-guide-prev"></button><button type="button" id="ks-guide-next" autofocus></button></div>
+        </section>
       </dialog>
       <div id="ks-main"><div id="ks-nav"><div id="ks-sidebar-content"></div><div id="ks-sidebar-bottom"></div></div>
       <div id="ks-body"></div></div>
@@ -2071,7 +2177,7 @@
     {key:'UI', items:['Crosshair','Appearance','Interface','Resources','CSS Editor']},
     {key:'Controls', items:['Controls']},
     {key:'Effects', items:Object.keys(effectFields)},
-    {key:'Workshop', items:['Weapon Studio','Creative Studio','Resource Swapper','Plugins','Inventory & Market','KS Analytics']},
+    {key:'Workshop', items:[...(window.__KS_CREATE_STUDIO__?['Creative Studio','Weapon Studio']:['Weapon Studio']),'Resource Swapper','Plugins','Inventory & Market','KS Analytics']},
     {key:'KS Client Settings', items:['General','Sharing']},
     {key:'Updates', items:['Updates','Version History']},
     {key:'Diagnostics / Info', items:['Frame Stability','Browser GPU Info','Diagnostics']},
@@ -2699,7 +2805,7 @@
     'Import a look':'Megjelenés importálása','Choose CSS or theme':'CSS vagy téma kiválasztása',
     'Drop one CSS file or KS theme here to preview it. Apply keeps the change.':'Húzz ide egy CSS-fájlt vagy KS-témát. Az Alkalmaz gombbal megtarthatod.',
     'Animations':'Animációk','Accent glow':'Kiemelés ragyogása',
-    'Creative Studio':'Alkotóműhely','3D Weapon Viewer':'3D fegyvernézet',
+    'Creative Studio':'Alkotóműhely',
     'Skin Editor':'Skin szerkesztése','Animated Weapon Skins':'Animált skinek','Custom Sound Studio':'Hangstúdió',
     'Resource Swapper':'Erőforráscsere',
     'Plugins':'Bővítmények',
@@ -3324,6 +3430,7 @@
 
 
   const releaseHistory = [
+    {v:'1.1.17',stable:true,en:["The Skin Editor now renders 3D previews at up to 2048 pixels and supports finer brush strokes on 2048 × 2048 textures.","All eleven KS Apex finishes now use higher-resolution artwork with smoother stripes, outlines and logos.","Weapon Studio keeps imported textures up to 2048 pixels. Older skins now align correctly with new high-resolution paint layers in previews and matches.","Fill connected colors on factory or custom skins, paint whole parts or individual faces, and mirror edits to the other side.","Paint animated RGB details and add stickers, your own images or text. Animation controls are always visible in the Skin Editor.","Brushes and shapes now support adjustable strength. Retracing a stroke keeps the selected opacity until you release the brush.","Choose from eleven fill patterns, including Camo, Digital Camo, Carbon and Tiger. Adjust the colors, scale and angle or generate matching shades automatically.","Try seven new finishes in the Skin Editor — Aurora, Wildfire, Sakura, Glacier, Viper, Circuit and Rally.","The Skin Editor now groups drawing, fills, stickers and image wrapping next to the integrated 3D preview. Export your design as a PNG or save an editable copy in My Skins.","Import PNG, JPEG or WebP weapon textures in the Skin Editor and save them in My Skins. Transparent paint layers keep the original weapon visible underneath.","Pattern fills and KS finish previews respond faster. Fixed a missing 3D preview when opening the editor as the lobby loads.","Weapon Studio is now between the Skin Editor and Sound Studio in Creative Studio. A skippable tutorial opens on your first visit. Select Tutorial in any of the three studios to replay its guide.","Settings now have a more compact layout, collapsible sections and direct search results for controls on the current page."],hu:["A skinszerkesztő 3D előnézete akár 2048 képpont széles. A 2048 × 2048 képpontos textúrákra finomabb ecsetvonásokkal rajzolhatsz.","Mind a tizenegy KS Apex minta részletesebb lett, simább csíkokkal, körvonalakkal és emblémákkal.","A Fegyverstúdió 2048 képpontig megőrzi az importált textúrák felbontását. A régebbi skinekre festett új réteg az előnézetben és meccs közben is a helyére kerül.","A gyári és a saját skineken is kitölthetsz összefüggő színeket, teljes alkatrészeket és külön felületeket. A festést a másik oldalra is tükrözheted.","Az új RGB festék mellett matricákat, saját képeket és feliratokat is használhatsz. Az animáció beállításai mindig láthatók a szerkesztőben.","Állítható a festés erőssége. Egy ecsetvonáson belül akkor is megmarad a választott fedés, ha többször áthúzod ugyanazt a részt.","Tizenegy kitöltési minta közül választhatsz, köztük terepminta, digitális terepminta, karbon és tigriscsíkok. A színek, a méret és a szög állíthatók, az árnyalatokat a szerkesztő is kiválaszthatja.","Hét új skin érhető el a szerkesztőben — Aurora, Wildfire, Sakura, Glacier, Viper, Circuit és Rally.","A rajzolás, kitöltés, matricázás és képfelhelyezés külön fület kapott a beépített 3D előnézet mellett. A mintát PNG-ként exportálhatod, a szerkeszthető változatot a saját skinek közé mentheted.","PNG, JPEG és WebP fegyvertextúrákat tölthetsz be a skinszerkesztőbe és menthetsz a saját skinek közé. Az átlátszó festékrétegek alatt látható marad az eredeti felület.","Gyorsabb a mintás kitöltés és a KS skinek előnézete. Javítottuk a főmenü betöltése közben megnyitott szerkesztő hiányzó 3D nézetét.","Az Alkotóműhelyben a Fegyverstúdió a skinszerkesztő és a Hangstúdió közé került. Az Alkotóműhely első megnyitásakor kihagyható bemutató indul. Mindhárom stúdió saját bemutatóját újraindíthatod az Útmutató gombbal.","A beállítások tömörebb elrendezést és összecsukható szakaszokat kaptak. A keresőből az aktuális oldal beállításaihoz is közvetlenül ugorhatsz."]},
     {v:'1.1.16',stable:true,en:["Added Native, 4:3, 5:4 and custom stretched resolutions. Your chosen ratio or size stays in place when you resize the match window.","The Discord activity panel now shows whether Discord confirmed the Discord and Download buttons and lets you open both links.","Custom Sound Studio now supports closing Settings, switching tabs, match start, results, weapon changes, quick successive kills and deaths.","Added ten original KS sound effects. Enable the full pack or choose a sound and volume for each event."],hu:["Natív, 4:3, 5:4 és egyéni nyújtott felbontás választható. A megadott képarány vagy méret az ablak átméretezésekor is megmarad a meccsben.","A Discord-aktivitás paneljén látható, hogy a Discord visszaigazolta-e a Discord és a Download gombot. Mindkét hivatkozás megnyitható innen is.","A Hangstúdióban már a beállítások bezárásához, a fülváltáshoz, a meccskezdéshez, az eredményjelzőhöz, a fegyverváltáshoz, a gyors egymást követő ölésekhez és a halálhoz is választhatsz hangot.","Tíz új KS-hangeffekt került a kliensbe. Az egész csomag egyszerre bekapcsolható, a hang és a hangerő eseményenként is beállítható."]},
     {v:'1.1.15',stable:true,en:["Fixed an issue that could hide players and gift boxes when weapon animations were enabled.","Player colors now work on higher-resolution skins and more skins with transparent details. Separate head and body colors are preserved.","Light Sweep now follows the 3D weapon continuously across texture seams in matches, the Skin Editor and Weapon Studio.","Reduced per-frame processing for custom weapon skins and animations."],hu:["Javítottuk a hibát, amely bekapcsolt fegyveranimációknál eltüntethette a játékosokat és az ajándékcsomagokat.","A játékosszín már nagyobb felbontású és többféle átlátszó részletet tartalmazó skinen is működik. A fej és a test továbbra is külön színezhető.","A fénycsík a fegyver 3D-s formáját követi, így a textúra határainál is egyben marad. A skinszerkesztőben és a Fegyverstúdióban is ezt látod.","Az egyedi fegyverskinek és animációk megjelenítése kevesebb képkockánkénti számítást igényel."]},
     {v:'1.1.14',stable:true,en:["Added a rotatable 3D weapon viewer and live previews in Weapon Studio. You can also import your own OBJ, GLB and glTF models.", "Paint directly on weapons in the Skin Editor. Position, rotate and mirror an image across both sides, or erase your edits to reveal the original finish.", "Added KS Apex finishes for 11 weapons with smoother stripes and edges. HD skins keep their 1024 × 1024 resolution in matches.", "Save and switch between static and animated designs in My skins. Restore the factory skin without deleting saved designs.", "Save up to 10 colors, enter HEX codes and replace matching shades. The editor now shows the active tool and supports keyboard shortcuts for undo and redo.", "Added Custom Sound Studio for menu, hit and kill sounds, plus theme previews and an Easy Theme Creator in Appearance & Themes.", "Reduced rendering work for hidden lobby previews and improved FSR 1 sharpness and frame pacing.", "Smart Auto Optimize (Experimental) now tests native rendering up to 1440p with MSAA and no longer recommends FSR."],hu:["A Fegyverstúdióban forgatható 3D fegyvernézet és élő előnézet érhető el. Saját OBJ, GLB és glTF modelleket is megnyithatsz.", "A skinszerkesztőben közvetlenül a fegyverre festhetsz. A képeket elhelyezheted, elforgathatod és tükrözheted a két oldalra. A festést leradírozva újra látható az eredeti felület.", "Tizenegy fegyverre érkezett KS Apex minta simább csíkokkal és élekkel. A HD skinek meccs közben is megtartják az 1024 × 1024 képpontos felbontást.", "A Saját skinek között elmentheted és cserélheted az álló és animált mintákat. A gyári skin visszaállítása megőrzi a mentett változatokat.", "Akár 10 színt is elmenthetsz, HEX-kódot adhatsz meg és lecserélheted a hasonló árnyalatokat. Jobban látszik, hogy forgatsz vagy festesz. A visszavonás és az ismétlés billentyűvel is működik.", "A Hangstúdióban saját menü-, találati és ölési hangokat állíthatsz be. A Megjelenés és témák menüben minden témát előnézetben láthatsz, és saját témát is készíthetsz.", "Csökkent a takart lobbyelőnézetek terhelése. Javult az FSR 1 képélessége és a képkockák ütemezése.", "A Smart Auto Optimize (Experimental) már 1440p-ig vizsgálja a natív felbontásokat MSAA élsimítással is. Az FSR-t már nem ajánlja."]},
@@ -3468,7 +3575,8 @@
 
     $('ks-close').setAttribute('aria-label',L('Close Settings'));
     $('ks-brand-main').textContent=L('Settings');
-    $('ks-brand-sub').textContent=L('Customize your game experience');
+    const section=L(currentGroup().key),page=translateTab(selectedTab);
+    $('ks-brand-sub').textContent=section===page?section:selectedTab==='Weapon Studio'&&creative?section+'  /  '+L('Creative Studio')+'  /  '+page:section+'  /  '+page;
     $('ks-reset-main').textContent=L('Reset all settings');
     $('ks-reset-dialog-text').textContent=L('Reset all KS Client settings?');
     $('ks-reset-dialog-description').textContent=L('This restores defaults across all sections. Saved presets, notes and files are kept. Some changes apply on restart.');
@@ -4888,6 +4996,7 @@
         note.textContent=L(item.label)+' · '+L('This option is hidden. Enable its parent setting first.');
         $('ks-body').querySelector('.ks-subtabs')?.after(note);return;
       }
+      revealCard(row);
       row.scrollIntoView({block:'center'});
       row.classList.add('ks-fav-focus');
       row.querySelector('input:not([type="hidden"]),.ks-select-trigger,button:not(.ks-pin)')?.focus({preventScroll:true});
@@ -5025,7 +5134,7 @@
           `<p class="ks-hint">KS Game Runtime 2.0 (shared scene + events): ${esc(JSON.stringify(window.__KS_GAME_RUNTIME__?.getStatus?.()||{}).slice(0,680))}</p>`+
           `<p class="ks-hint"><span>Kirka UI compatibility fingerprint (not an official game version)</span> · ${esc(window.__KS_GAME_RUNTIME__?.getStatus?.()?.compatibility?.signature||'Not available')}</p>`+
           `<p class="ks-hint"><span>Read-only WebGL draw telemetry</span> · ${esc(JSON.stringify(window.__KS_RENDER_TELEMETRY__?.getStatus?.()||{}).slice(0,480))}</p>`+
-          `<p class="ks-hint">3D WebGL: ${esc(JSON.stringify(window.__KS_WEBGL_COSMETICS__?.getStatus?.()||{}).slice(0,480))} · <span>Configure in Workshop > Weapon Studio.</span></p>`+
+          `<p class="ks-hint">3D WebGL: ${esc(JSON.stringify(window.__KS_WEBGL_COSMETICS__?.getStatus?.()||{}).slice(0,480))} · <span>${state.language==='hu'?'Műhely → Alkotóműhely → Fegyverstúdió':'Workshop → Creative Studio → Weapon Studio'}</span></p>`+
           `<p class="ks-hint" id="ks-extra-status">Optional features are not game cheats or guaranteed cross-version Kirka.io selectors.</p>`);
       case 'Performance':
         return smartCard()+settingsCard('Graphics quality',
@@ -5639,7 +5748,7 @@
     'Browser Graphics':'gpu hardware acceleration angle directx opengl devtools context menu',
     'Browser GPU Info':'gpu webgl diagnostics renderer',
     'Weapon Studio':'weapon skin link cosmetics color presets',
-    'Creative Studio':'3d weapon viewer animation animated skins paint skin editor sound audio fegyver festés hang animált skin',
+    'Creative Studio':'3d weapon viewer animation animated skins paint skin editor sound audio fegyver festés hang animált skin fill texture pattern kitöltés minta matrica sticker png export',
     'Resource Swapper':'resource swapping assets image audio css',
     Plugins:'javascript sandbox extensions bovitmeny',
     Lobby:'convenience tools quick join room link screenshot search room szoba csatlakozas kepernyokep',
@@ -5663,6 +5772,37 @@
       const category=groups.find(g=>g.items.includes(name));
       return `<button type="button" class="ks-search-result" data-tab="${esc(name)}"><span>${esc(translateTab(name))}</span><span class="ks-search-path">${esc(L(category?.key||''))}</span></button>`;
     }).join('') : `<div class="ks-search-empty">${L('No matching settings. Try another term.')}</div>`;
+    // Search currently rendered labels without rebuilding hidden tabs or
+    // starting their previews. Match the user's chosen display language.
+    const local=[];
+    const seen=new Set();
+    if(query.length>=2)for(const label of $('ks-body').querySelectorAll('.ks-section-heading,.ks-label')){
+      const row=label.closest('.ks-row')||label;
+      const title=label.textContent.replace(/\s+/g,' ').trim();
+      const key=row.querySelector('[data-setting]')?.dataset.setting||'';
+      if(!title||title.length>90||seen.has(title)||row.closest('[hidden]')||
+         !normalizeSettingsQuery(title+' '+key).includes(query))continue;
+      seen.add(title);
+      const item=document.createElement('button');
+      item.className='ks-search-result';item.type='button';
+      item.innerHTML='<span>'+esc(title)+'</span><span class="ks-search-path">'+esc(translateTab(selectedTab))+'</span>';
+      item.dataset.localJump='';
+      item.onclick=()=>{
+        $('ks-menu-search').value='';updateSettingsSearch('');
+        if(!row.isConnected)return;
+        revealCard(row);
+        row.scrollIntoView({block:'center',behavior:'instant'});
+        row.classList.add('ks-fav-focus');
+        row.querySelector('input:not([type=hidden]),button:not(.ks-pin),.ks-select-trigger')?.focus({preventScroll:true});
+        setTimeout(()=>row.classList.remove('ks-fav-focus'),1700);
+      };
+      local.push(item);
+      if(local.length>=8)break;
+    }
+    if(local.length){
+      if(!matching.length)results.replaceChildren();
+      results.prepend(...local);
+    }
     categories.hidden=true;results.hidden=false;
   }
 
@@ -5759,7 +5899,7 @@
       if(!file&&link)url=wk.previewURL(link)||'';
       if(!inventory&&!file&&!link&&slot.skinURL?.startsWith('data:image/webp;'))url=slot.skinURL;
       const ink=!inventory&&url===slot.skinURL?slot.inkURL:'';
-      view.skin(url,ink,inventory?'off':slot.motion,slot.speed);
+      view.skin(url,ink,inventory?'off':slot.motion,slot.speed,!inventory&&url===slot.skinURL?slot.rgbURL:'');
     };
     studio.updatePreview=()=>{
       host.hidden=!open||!creative||studioPane===3||field.value==='other';
@@ -5895,7 +6035,217 @@
     syncActivation(true);
   }
   let sidebarLanguage;
+  // Context tours point at live controls. They never equip a skin, play a
+  // sound, save changes or reset preferences on behalf of the user.
+  const guideText=(en,hu)=>state.language==='hu'?hu:L(en);
+  function guideSteps(){
+    const t=guideText,body=$('ks-body'),steps=[];
+    const add=(selector,en,hu,what,how,pane)=>steps.push({selector,title:t(en,hu),detail:t(what,how),pane});
+    if(body.querySelector('.placing')){
+      add('[data-id="art-preview"]','Place the picture','A kép elhelyezése',
+        'Drag the picture in the small preview and adjust zoom or rotation.','Húzd a képet a kis előnézetben, majd állítsd be a nagyítást és a forgatást.');
+      add('[data-id="wrap-panel"]','Check the fit','Ellenőrizd az illesztést',
+        'Preview on both sides. Confirm or cancel placement to return to the full editor tour.','Nézd meg mindkét oldalt. A rögzítés vagy megszakítás után ismét elérhető a teljes útmutató.');
+    }else{
+      add('.ks-creator-rail','Three studios','Három eszköz egy helyen',
+        'Paint a skin, adjust weapon size and position, or set event sounds. Open the guide in each tab for its own walkthrough.',
+        'Itt festhetsz skint, beállíthatod a fegyver méretét és helyzetét, vagy hangokat választhatsz. Mindhárom fülön saját útmutatót találsz.');
+      if(selectedTab==='Weapon Studio'){
+        add('.ks-studio-head','Choose the target','Válaszd ki a fegyvert',
+          'Select a weapon or item first. Changes apply to the selected target.','Először válassz fegyvert vagy tárgyat. A módosítások erre a kiválasztott elemre vonatkoznak.');
+        add('.ks-studio-nav','Skin and position','Kinézet és elhelyezés',
+          'Use 3D skin for color adjustments. Position & size moves or scales the weapon in your hands.','A 3D skin fülön színeket állíthatsz. A pozíció és méret fül a kezedben látható fegyvert mozgatja és méretezi.');
+        add('[data-studio-tab="2"]','Inventory image','Leltárkép',
+          'Customize how the item appears in your inventory. Use the Skin Editor for the surface you see in a match.',
+          'Ezzel a tárgy leltárban látható képét módosíthatod. A meccsben látható felületet a skinszerkesztőben festheted meg.');
+        add('[data-studio-tab="3"]','Weapon HUD','Fegyverkijelző',
+          'Open HUD for the weapon display on the game screen. Use the apply button inside the selected tool to keep your changes.',
+          'A HUD fül a játék közbeni fegyverkijelzőt kezeli. A módosításokat az adott eszköz saját alkalmazás gombjával mentheted.');
+      }else if(body.querySelector('[data-tool="2"][aria-pressed=true]')){
+        add('[data-clip]','Choose an event','Válassz eseményt',
+          'Each event has its own sound. Try a menu sound first, then choose cues for hits or eliminations.',
+          'Minden eseményhez külön hang tartozik. Próbálj ki egy menühangot, majd válassz hangot a találatokhoz vagy az ölésekhez.');
+        add('[data-clip] .pick','Use your own recording','Saját hang betöltése',
+          'Pick a built-in cue or import MP3, WAV, Ogg or M4A. Keep each clip under 10 seconds and 3 MB.',
+          'Válassz beépített hangot vagy tölts be MP3, WAV, Ogg vagy M4A fájlt. A határ 10 másodperc és 3 MB.');
+        add('[data-clip] [data-do="play"]','Listen and balance','Próba és hangerő',
+          'Use Test to listen. Adjust the volume next to it, then use the event switch to enable or mute that sound.',
+          'A Próba gombbal hallgasd meg a hangot. A csúszkával állítsd be a hangerőt, a kapcsolóval engedélyezd vagy némítsd a hangot.');
+        add('[data-do="pack"]','KS sound pack','KS hangcsomag',
+          'Assign the KS sounds together or mute all custom cues. Individual levels are still adjustable.',
+          'Egy gombbal beállíthatod a KS hangokat vagy némíthatod az összes egyedi hangot. A hangerőt eseményenként állíthatod.');
+      }else{
+        add('[data-id="weapon"]','Start with the weapon','Kezdd a fegyverrel',
+          'Pick a weapon in the lobby. If its model is missing, open that skin in Kirka’s inventory and retry.',
+          'A főmenüben válassz fegyvert. Ha a modell hiányzik, nyisd meg a megfelelő skint a Kirka leltárában, majd próbáld újra.');
+        add('.navigation','Rotate or paint','Forgatás vagy festés',
+          'Rotate by dragging and zoom with the wheel. Switch to Paint to draw. Undo reverses your last stroke.',
+          'Forgatás módban húzd a modellt, a görgővel nagyíts. Festés módban rajzolhatsz rá. A Vissza gomb visszavonja az utolsó műveletet.');
+        add('.collection','Use a ready-made finish','Kész skin kipróbálása',
+          'Start with a KS design or restore the original. Save a copy first to keep your current version.',
+          'Kezdhetsz egy KS mintával vagy visszaállíthatod a gyárit. Előtte mentsd el külön az eddigi munkádat.');
+        add('[data-do="import-skin"]','Import a texture','Kész textúra betöltése',
+          'For an existing weapon texture, load PNG, JPEG or WebP up to 12 MiB. Choose the weapon it was made for.',
+          'Egy kész fegyvertextúrát PNG, JPEG vagy WebP fájlból tölthetsz be, legfeljebb 12 MiB méretben. Válaszd a hozzá tartozó fegyvert.');
+        add('.palette','Paint and save colors','Színek és ecsetek',
+          'Pick a color or enter a HEX code. Save it for later, or turn on RGB to animate the areas you paint.',
+          'Válassz színt vagy írj be HEX kódot. Elmentheted későbbre, az RGB festékkel pedig csak a festett részek váltanak színt.','draw');
+        add('[data-id="filling"]','Fill a specific area','Mit szeretnél kitölteni?',
+          'Color fill follows a connected shade. Part fills a component like the magazine. Face fills one flat side.',
+          'A színkitöltés egy összefüggő színfoltot követ. Az alkatrész lehet például a tár. A felület egyetlen sík oldalt jelent.','fill');
+        add('[data-id="materials"]','Pattern and shades','Minta és árnyalatok',
+          'Pick a pattern and a base color. Change the suggested shades, angle or scale, then click the part in 3D.',
+          'Válassz mintát és alapszínt. Az ajánlott árnyalatokat, a szöget és a méretet is állíthatod. Végül kattints a modellre.','fill');
+        add('[data-id="stamps"]','Add a sticker','Matrica vagy felirat',
+          'Choose a motif, text or an image. Set the size and angle and stamp it onto the model.',
+          'Válassz mintát, szöveget vagy saját képet. Állítsd be a méretet és a szöget, majd kattints a fegyverre.','sticker');
+        add('[data-id="dropzone"]','Wrap a picture','Kép illesztése',
+          'For a regular photo, use Wrap. Position the image on the preview before applying it to the weapon.',
+          'Fotóhoz vagy más képhez ezt használd. Igazítsd el az előnézeten, majd rögzítsd a fegyveren.','wrap');
+        add('[data-id="animation"]','Make it move','Animáció',
+          'Select an effect and set its speed. The speed slider also controls the RGB brush.',
+          'Válassz animációt, majd állítsd be a sebességét. A csúszka az RGB festékre is hat.','draw');
+        add('.save-bar','Keep your work','Mentés és alkalmazás',
+          'Name and save a copy for later editing. PNG exports a still image. Apply to weapon equips your design for the next client start.',
+          'Adj nevet a skinnek, majd mentsd el későbbi szerkesztéshez. A PNG állókép. Az Alkalmazás a fegyverre gomb után indítsd újra a klienst.');
+        add('[data-id="library"]','My skins','Saját skinek',
+          'Your saved copies belong to this weapon. Choose one to load again or switch to another design.',
+          'Itt találod a kiválasztott fegyverhez mentett skineket. Tölts be egy korábbi változatot, vagy válts másikra.');
+      }
+    }
+    return steps;
+  }
+  let guideSession=null;
+  const studioGuideKey='ksclient.tour.creative';
+  let studioGuideSeen=false;
+  function hasStudioGuide(){
+    return !!creative&&['Creative Studio','Weapon Studio'].includes(selectedTab);
+  }
+  function showGuideAction(){
+    const button=$('ks-guide-open');
+    button.hidden=!hasStudioGuide();
+    if(button.hidden)return;
+    const label=guideText('Tutorial','Útmutató');
+    button.querySelector('span').textContent=label;
+    button.title=label;button.setAttribute('aria-label',label);
+    // Applying workshop drafts can briefly render other tabs. Only offer
+    // a walkthrough for a page the user actually opened and can still see.
+    if(!open||$('ks-apply').disabled||studioGuideSeen)return;
+    try{studioGuideSeen=localStorage.getItem(studioGuideKey)==='1';}catch{}
+    if(studioGuideSeen)return;
+    const nav=$('ks-body').querySelector('.ks-subtabs');
+    requestAnimationFrame(()=>{
+      if(open&&nav?.isConnected&&!guideSession&&hasStudioGuide()&&!studioGuideSeen
+          &&!$('ks-panel').querySelector('dialog[open]'))beginGuide(true);
+    });
+  }
+  function positionGuide(){
+    if(!guideSession)return;
+    const {target}=guideSession,modal=$('ks-guide');
+    if(!target?.isConnected){endGuide();return;}
+    const spot=modal.querySelector('.ks-spot'),card=modal.querySelector('.ks-coach');
+    const b=modal.getBoundingClientRect();
+    if(!modal.clientWidth||!modal.clientHeight)return;
+    const sx=b.width/modal.clientWidth,sy=b.height/modal.clientHeight;
+    // Stretched game resolutions may only display part of the emulated viewport.
+    const frame=$('ks-dimmer').getBoundingClientRect();
+    const width=Math.min(b.right,frame.right,innerWidth)-b.left;
+    const height=Math.min(b.bottom,frame.bottom,innerHeight)-b.top;
+    if(width<=0||height<=0)return;
+    const margin=12,gap=14,space=margin+gap;
+    // Resizing mid-tour can stack the editor columns and move the current
+    // control well below the fold. Re-anchor before measuring its spotlight.
+    target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+    const r=target.getBoundingClientRect();
+    const bounds=target.closest('#ks-body')?.getBoundingClientRect()||b;
+    const left=Math.max(0,Math.max(bounds.left,r.left)-b.left-4),top=Math.max(0,Math.max(bounds.top,r.top)-b.top-4);
+    const right=Math.min(width,Math.min(bounds.right,r.right)-b.left+4),bottom=Math.min(height,Math.min(bounds.bottom,r.bottom)-b.top+4);
+    Object.assign(spot.style,{left:left/sx+'px',top:top/sy+'px',width:(right-left)/sx+'px',height:(bottom-top)/sy+'px'});
+    // At high menu zoom on smaller screens, wrap the text in the free
+    // side column instead of covering the highlighted controls.
+    const below=height-bottom,sideRoom=Math.max(left,width-right)-space-1;
+    const useSide=sideRoom>=220*sx&&Math.max(top,below)<280*sy+space;
+    const maxWidth=(useSide?sideRoom:width-margin*2)/sx;
+    card.classList.toggle('ks-narrow',maxWidth<290);
+    card.style.maxWidth=Math.max(0,maxWidth)+'px';
+    card.style.maxHeight=Math.max(0,(height-margin*2)/sy)+'px';
+    const {width:w,height:h}=card.getBoundingClientRect();
+    let x=(right+left-w)/2,y=(bottom+top-h)/2;
+    // Keep wide tab strips and their instructions in the same line of sight.
+    if(right-left>width/2&&below>=h+space)y=bottom+gap;
+    else if(right+w+space<=width)x=right+gap;
+    else if(left>=w+space)x=left-w-gap;
+    else if(below>=h+space||below>top)y=bottom+gap;
+    else y=top-h-gap;
+    card.style.left=Math.max(margin,Math.min(x,width-w-margin))/sx+'px';
+    card.style.top=Math.max(margin,Math.min(y,height-h-margin))/sy+'px';
+  }
+  function goGuide(i){
+    const session=guideSession;
+    if(!session)return;
+    if(i>=session.steps.length){endGuide();return;}
+    const step=session.steps[i];
+    if(!step)return;
+    const modal=$('ks-guide');
+    session.index=i;
+    creative?.tourPane?.(step.pane||null);
+    const target=[...$('ks-panel').querySelectorAll(step.selector)].find(el=>el.getClientRects().length)||$('ks-body').querySelector('.ks-subtabs');
+    session.target=target;
+    $('ks-step-title').setAttribute('aria-live','polite');
+    $('ks-step-title').textContent=step.title;$('ks-step-detail').textContent=step.detail;
+    $('ks-step-count').textContent=(i+1)+' / '+session.steps.length;
+    $('ks-guide-next').textContent=i===session.steps.length-1?guideText('Finish ✓','Kész ✓'):guideText('Next →','Tovább →');
+    $('ks-guide-prev').disabled=i===0;
+    for(const [j,mark] of [...modal.querySelectorAll('.ks-path button')].entries()){
+      mark.classList.toggle('past',j<i);mark.setAttribute('aria-current',j===i?'step':'false');
+    }
+    modal.querySelector('.ks-coach').scrollTop=0;
+    positionGuide();
+    session.resize.disconnect();session.resize.observe(target);session.resize.observe(modal.querySelector('.ks-coach'));
+    session.resize.observe($('ks-dimmer'));
+    $('ks-guide-next').focus({preventScroll:true});
+  }
+  function endGuide(){
+    const session=guideSession;
+    if(!session)return;
+    guideSession=null;session.resize.disconnect();
+    window.removeEventListener('resize',positionGuide);
+    creative?.tourPane?.(null);
+    $('ks-guide').close();
+    $('ks-body').scrollTop=session.y;
+    $('ks-guide-open').focus({preventScroll:true});
+  }
+  function beginGuide(automatic=false){
+    if(!open||guideSession||!hasStudioGuide())return;
+    closeCustomSelect();
+    const modal=$('ks-guide'),body=$('ks-body'),steps=guideSteps();
+    const path=modal.querySelector('.ks-path');path.replaceChildren();
+    for(const [i,step] of steps.entries()){
+      const mark=document.createElement('button');mark.type='button';
+      mark.title=(i+1)+' · '+step.title;mark.setAttribute('aria-label',mark.title);
+      mark.onclick=()=>goGuide(i);path.append(mark);
+    }
+    $('ks-step-type').textContent=body.querySelector('.ks-creator-rail [aria-pressed=true]')?.textContent||L('Creative Studio');
+    modal.querySelector('.ks-step-symbol').innerHTML=groupIcon('Workshop');
+    const skip=automatic?guideText('Skip','Kihagyás'):'';
+    $('ks-guide-exit').querySelector('span').textContent=skip;
+    $('ks-guide-exit').setAttribute('aria-label',skip||guideText('Close tour','Útmutató bezárása'));
+    $('ks-guide-prev').textContent=guideText('← Back','← Vissza');
+    guideSession={steps,index:0,y:body.scrollTop,resize:new ResizeObserver(positionGuide)};
+    modal.showModal();goGuide(0);
+    window.addEventListener('resize',positionGuide);
+    // Dismissal counts too. Applying/cancelling settings does not change this.
+    studioGuideSeen=true;
+    try{localStorage.setItem(studioGuideKey,'1');}catch{}
+  }
+  $('ks-guide-open').onclick=()=>beginGuide();
+  $('ks-guide-exit').onclick=endGuide;
+  $('ks-guide-prev').onclick=()=>goGuide(guideSession.index-1);
+  $('ks-guide-next').onclick=()=>goGuide(guideSession.index+1);
+  $('ks-guide').oncancel=e=>{e.preventDefault();endGuide();};
+  $('ks-guide').onclick=e=>{if(e.target===$('ks-guide')||e.target.classList.contains('ks-spot'))endGuide();};
   function renderTab() {
+    endGuide();
     creative?.unmount();
     flushEffectInput();
     clearSkinPreview();
@@ -5903,6 +6253,7 @@
     syncMeasurement();
     closeCustomSelect();
     const group=currentGroup();
+    const navTab=creative&&selectedTab==='Weapon Studio'?'Creative Studio':selectedTab;
     const rebuildSidebar=sidebarLanguage!==state.language || !$('ks-sidebar-groups');
     if(rebuildSidebar){
       sidebarLanguage=state.language;
@@ -5926,7 +6277,7 @@
     updateSidebarLanguage();
     const quickScroll=selectedTab==='Quick Settings' ? $('ks-body').scrollTop : 0;
     $('ks-body').innerHTML = `<nav class="ks-subtabs" aria-label="Settings section">`+
-      group.items.map(t=>`<button class="ks-subtab ${selectedTab===t?'active':''}" data-tab="${esc(t)}" aria-current="${selectedTab===t?'page':'false'}">${translateTab(t)}</button>`).join('')+
+      group.items.filter(t=>!creative||t!=='Weapon Studio').map(t=>`<button class="ks-subtab ${navTab===t?'active':''}" data-tab="${esc(t)}" aria-current="${navTab===t?'page':'false'}">${translateTab(t)}</button>`).join('')+
       (group.key==='Quick Settings' ?
         '<button type="button" class="ks-subtab" data-quick-jump="crosshair">'+esc(L('Custom Crosshair'))+'</button>'+
         '<button type="button" class="ks-subtab" data-quick-jump="themes">'+esc(L('Ready-made color palettes'))+'</button>' : '')+
@@ -5948,6 +6299,9 @@
     }
     decorateFavorites();
     localizePanel($('ks-body'));
+    if(selectedTab==='Weapon Studio'&&creative){
+      $('ks-wk-status').insertAdjacentHTML('beforebegin',creative.rail(3));
+    }
     if(workshopTabs.has(selectedTab))prepareWorkshop();
     if(open&&selectedTab==='Creative Studio')creative?.mount($('ks-creative'));
     if(selectedTab==='Appearance')bindEasyTheme();
@@ -5955,6 +6309,8 @@
     if(open&&['Inventory & Market','Friends & Profiles'].includes(selectedTab))window.__KS_WORKSHOP__?.refresh?.();
     layoutSettingsCards();
     markQuickSettings();
+    organizeCards(body);
+    showGuideAction();
     enhanceCustomSelects();
     updateShellLanguage();
     syncActivation(true);
@@ -6019,6 +6375,38 @@
     if(selectedTab==='Damage Indicator')configureIndicator();
   }
 
+  // Keep the original controls in place, including the favorite and reset
+  // handlers. A fold affects only this view and never the setting itself.
+  const foldedCards=new Set();
+  function foldCard(card,hide){
+    card.classList.toggle('ks-folded',hide);
+    const b=card.querySelector('.ks-fold');
+    b.setAttribute('aria-expanded',String(!hide));
+    if(hide)foldedCards.add(card.dataset.foldKey);
+    else foldedCards.delete(card.dataset.foldKey);
+  }
+  function organizeCards(body){
+    if(['Effects','Workshop'].includes(currentGroup().key))return;
+    for(const [i,card] of [...body.querySelectorAll('.ks-card')].entries()){
+      const heads=card.querySelectorAll(':scope > .ks-section-heading');
+      if(heads.length!==1||!card.querySelector('.ks-row')||card.closest('.ks-crosshair-editor')||card.querySelector('.ks-fold'))continue;
+      const heading=heads[0],button=document.createElement('button');
+      card.dataset.foldKey=selectedTab+'-'+i;
+      card.classList.add('ks-foldable');
+      button.type='button';button.className='ks-fold';
+      button.setAttribute('aria-label',heading.textContent.trim());
+      button.innerHTML='<svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>';
+      heading.append(button);
+      foldCard(card,foldedCards.has(card.dataset.foldKey));
+      heading.onclick=e=>{
+        if(e.target.closest('button:not(.ks-fold),a,input,label'))return;
+        foldCard(card,!card.classList.contains('ks-folded'));
+      };
+    }
+  }
+  function revealCard(node){
+    for(let card=node?.closest('.ks-folded');card;card=card.parentElement?.closest('.ks-folded'))foldCard(card,false);
+  }
   function layoutSettingsCards() {
     if(['Quick Settings','Display','Performance','Browser Graphics'].includes(selectedTab)){
       const body=$('ks-body');
@@ -6883,8 +7271,11 @@
   $('ks-body').addEventListener('click',event=>{
     const button=event.target.closest('[data-creative-open]');
     if(!button||!creative)return;
+    if(button.getAttribute('aria-pressed')==='true')return;
     creative.select(Number(button.dataset.creativeOpen));
-    navigateSettingsTab('Creative Studio');
+    if(selectedTab==='Creative Studio'){
+      creative.mount($('ks-creative'));$('ks-body').scrollTop=0;
+    }else navigateSettingsTab('Creative Studio');
   });
   async function playMenuSound() {
     if (!clipURL('menuSound')) {
@@ -6959,7 +7350,7 @@
       window.__KS_KIRKA_STATS__?.close?.();
       priorFocus=document.activeElement;styleMessage='';
     }
-    if(!next){runNumber++;flushEffectInput();}
+    if(!next){endGuide();runNumber++;flushEffectInput();}
     open=next;
     const dimmer=$('ks-dimmer');
     if(closing){
@@ -7482,12 +7873,12 @@
       if(Number.isFinite(g[key]))graphics[key]=g[key];
     }
     const skinValue=v=>typeof v==='string' && ((v.length<=480000&&/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(v))||(/^https:\/\//.test(v)&&v.length<500))?v:'';
-    graphics.skinURL=skinValue(g.skinURL);graphics.inkURL=skinValue(g.inkURL);graphics.paintOnly=g.paintOnly===true;
+    graphics.skinURL=skinValue(g.skinURL);graphics.inkURL=skinValue(g.inkURL);graphics.rgbURL=skinValue(g.rgbURL);graphics.paintOnly=g.paintOnly===true;
     graphics.original=g.original===true;
     graphics.lastTarget=String(g.lastTarget||'').slice(0,450);
     graphics.slots=Array.isArray(g.slots)?g.slots.slice(0,32).filter(x=>x&&typeof x.assetURL==='string'&&(skinValue(x.skinURL)||x.original===true)).map(x=>({
       ...animation(x),original:x.original===true,icon:String(x.icon||'').slice(0,450),
-      name:String(x.name||'').slice(0,48),assetURL:x.assetURL.slice(0,450),skinURL:skinValue(x.skinURL),inkURL:skinValue(x.inkURL),paintOnly:x.paintOnly===true,
+      name:String(x.name||'').slice(0,48),assetURL:x.assetURL.slice(0,450),skinURL:skinValue(x.skinURL),inkURL:skinValue(x.inkURL),rgbURL:skinValue(x.rgbURL),paintOnly:x.paintOnly===true,
       hue:Number(x.hue)||0,saturation:Number(x.saturation)||100,brightness:Number(x.brightness)||100})):[];
     graphics.discover=false;
     graphics.weaponPoses=(Array.isArray(g.weaponPoses)?g.weaponPoses:[]).slice(0,32)
@@ -7627,8 +8018,8 @@
   $('ks-nav').addEventListener('keydown',e=>{
     if(e.target.id!=='ks-menu-search')return;
     if(e.key==='Enter'){
-      const first=$('ks-search-results')?.querySelector('[data-tab]');
-      if(first){e.preventDefault();navigateSettingsTab(first.dataset.tab);}
+      const first=$('ks-search-results')?.querySelector('button');
+      if(first){e.preventDefault();first.click();}
     } else if(e.key==='Escape' && e.target.value){
       e.preventDefault();e.stopPropagation();e.target.value='';updateSettingsSearch('');
     }
@@ -8196,6 +8587,18 @@
   $('ks-body').addEventListener('click',e=>{const b=e.target.closest('[data-bind]');if(b){recording=b; b.textContent='Press keys…';}});
   window.addEventListener('keydown',e=>{
     if(!e.isTrusted||e.isComposing||e.metaKey)return;
+    if(open&&!guideSession&&e.key==='Escape'&&e.composedPath()[0]===$('ks-menu-search')&&$('ks-menu-search').value){
+      e.preventDefault();e.stopImmediatePropagation();viewerEscape=true;
+      $('ks-menu-search').value='';updateSettingsSearch('');return;
+    }
+    if(guideSession){
+      if(['Escape','ArrowLeft','ArrowRight'].includes(e.key)){
+        e.preventDefault();e.stopImmediatePropagation();
+        if(e.key==='Escape'){viewerEscape=true;endGuide();}
+        else goGuide(guideSession.index+(e.key==='ArrowRight'?1:-1));
+      }
+      return;
+    }
     if($('ks-first-graphics').open){
       if(e.key==='Escape'){e.preventDefault();finishGraphicsOffer();}
       e.stopImmediatePropagation();

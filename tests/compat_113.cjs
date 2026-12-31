@@ -126,7 +126,10 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
     const assetURL='https://kirka.io/assets/img/texture.d97db214.webp';
     const img=new Image();img.crossOrigin='anonymous';img.src=assetURL;await img.decode();
     const out=[];
-    for(const slot of [{skinURL:brush,paintOnly:true},{skinURL:base,inkURL:brush}]){
+    const large=document.createElement('canvas');large.width=large.height=2048;
+    const paint=large.getContext('2d');paint.fillStyle='red';paint.fillRect(0,0,640,2048);
+    for(const slot of [{skinURL:brush,paintOnly:true},{skinURL:base,inkURL:brush},
+      {skinURL:base,inkURL:large.toDataURL('image/webp',1)}]){
       localStorage.setItem('ksclient.webgl.v114',JSON.stringify({enabled:true,slots:[{assetURL,...slot}]}));
       __KS_WEBGL_COSMETICS__.refresh();
       for(let i=0;i<50&&!__KS_WEBGL_COSMETICS__.getStatus().ready;i++)await new Promise(r=>setTimeout(r,10));
@@ -226,8 +229,8 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
       // Only a few HD pixels at the center are green. An accidental resize
       // to the fixture's original extent loses them.
       if(shaderPath){
-        const art=document.createElement('canvas');art.width=art.height=1024;
-        const ink=art.getContext('2d');ink.fillRect(0,0,1024,1024);ink.fillStyle='lime';ink.fillRect(506,506,12,12);
+        const art=document.createElement('canvas');art.width=art.height=2048;
+        const ink=art.getContext('2d');ink.fillRect(0,0,2048,2048);ink.fillStyle='lime';ink.fillRect(1018,1018,12,12);
         const slot={assetURL:poses[0].source,skinURL:art.toDataURL('image/webp',.98)};
         const img=images[2];
         gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,original);

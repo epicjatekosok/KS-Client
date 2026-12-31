@@ -163,7 +163,6 @@
      [...targets.values()].map(option).join('')+'<option value="other" '+(studioSource==='other'?'selected':'')+'>Other item…</option></select></div>'+
      '<div class="ks-studio-manual" '+(studioSource==='other'?'':'hidden')+'>'+input('gl-name','Item name')+input('gl-source','Original Kirka texture URL (exact HTTPS asset)')+'</div>'+
      '<p class="ks-hint">Weapon settings apply across skins. Open Inventory for new skins, or Inspect one to customize it separately.</p>'+
-     '<div class="ks-studio-actions"><button class="ks-btn" data-creative-open="0">3D Weapon Viewer</button><button class="ks-btn" data-creative-open="1">Skin Editor</button><button class="ks-btn" data-creative-open="2">Custom Sound Studio</button></div>'+
      '<div class="ks-studio-nav">'+['3D skin','Position & size','Inventory image','HUD'].map((s,i)=>'<button type="button" data-studio-tab="'+i+'">'+s+'</button>').join('')+'</div>'+
      '<div class="ks-studio-live"><section id="ks-studio-3d" translate="no" hidden></section>'+
      card('3D skin',
@@ -417,7 +416,7 @@
  }
  // Encode off the input event. The active loadout is still portable WebP.
  async function encodeSkin(canvas){
-   for(const quality of [.94,.82,.65,.45,.28,.14]){
+   for(const quality of [1,.96,.90,.82,.65,.45,.28,.14]){
      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));
      if(!blob||blob.type!=='image/webp')break;
      if(blob.size<=359980)return new Promise((resolve,reject)=>{
@@ -432,8 +431,8 @@
    const image=await createImageBitmap(file);
    try{
      if(Math.max(image.width,image.height)>2048)throw Error('Maximum skin dimension is 2048 pixels');
-     const ratio=Math.min(1,1024/Math.max(image.width,image.height)),canvas=document.createElement('canvas');
-     canvas.width=Math.max(1,Math.round(image.width*ratio));canvas.height=Math.max(1,Math.round(image.height*ratio));
+     const canvas=document.createElement('canvas');
+     canvas.width=image.width;canvas.height=image.height;
      canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
      return await encodeSkin(canvas);
    }finally{image.close();}
@@ -567,10 +566,10 @@
      const config=glCfg(),idx=Number(a.split('-').pop()),slot=config.slots?.[idx];
      if(slot){
        if(a.startsWith('gl-select-')){
-         Object.assign(config,{inkURL:'',paintOnly:false},slot,{enabled:true,lastTarget:slot.assetURL,matrixSignature:''});
+         Object.assign(config,{inkURL:'',rgbURL:'',paintOnly:false},slot,{enabled:true,lastTarget:slot.assetURL,matrixSignature:''});
        }else{
          config.slots.splice(idx,1);
-         if(config.assetURL===slot.assetURL){config.assetURL='';config.skinURL='';config.inkURL='';config.paintOnly=false;config.original=false;config.motion='off';config.speed=100;config.hue=0;config.brightness=config.saturation=100;}
+         if(config.assetURL===slot.assetURL){config.assetURL='';config.skinURL='';config.inkURL='';config.rgbURL='';config.paintOnly=false;config.original=false;config.motion='off';config.speed=100;config.hue=0;config.brightness=config.saturation=100;}
        }
        saveGraphics(config);
      }
@@ -590,7 +589,7 @@
        const updated=slots.filter(p=>skinKey(p.assetURL)!==skinKey(target.source));
        if(updated.length>=32)throw Error('Maximum 32 skin bindings');
        const slot={name:target.name,icon:target.icon,assetURL:target.source,skinURL,original:!skinURL,
-         inkURL:skinURL===previous?.skinURL?previous.inkURL||'':'',paintOnly:skinURL===previous?.skinURL&&previous.paintOnly===true,motion:previous?.motion||'off',speed:previous?.speed||100,...filters};
+         rgbURL:skinURL===previous?.skinURL?previous.rgbURL||'':'',inkURL:skinURL===previous?.skinURL?previous.inkURL||'':'',paintOnly:skinURL===previous?.skinURL&&previous.paintOnly===true,motion:previous?.motion||'off',speed:previous?.speed||100,...filters};
        updated.push(slot);
        saveGraphics({...config,...slot,enabled:true,discover:false,lastTarget:target.source,slots:updated,matrixSignature:''});
        status='3D cosmetics saved; reload gameplay if the texture was already loaded.';
@@ -960,6 +959,7 @@
    const previous=skinSlot(config,source);
    const image=skinURL??previous.skinURL??'';
    const slot={name:target.name,assetURL:source,icon:target.icon||'',skinURL:image,original:!image,
+     rgbURL:(skinURL==null?previous:layers).rgbURL||'',
      inkURL:(skinURL==null?previous:layers).inkURL||'',paintOnly:(skinURL==null?previous:layers).paintOnly===true,
      hue:layers.hue??previous.hue??0,saturation:layers.saturation??previous.saturation??100,brightness:layers.brightness??previous.brightness??100,
      motion:['cycle','pulse','sweep'].includes(motion)?motion:'off',speed:clamp(speed,25,200,100)};
