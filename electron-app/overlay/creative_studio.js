@@ -493,8 +493,10 @@ const css=`
 #ks-creative .palette .favorites:empty,#ks-creative .palette:not(:has(.favorites button)) :is(.palette-title,[data-id=palette-status]){display:none}
 #ks-creative .stamp-options{grid-template-columns:repeat(3,minmax(0,1fr))}
 #ks-creative .finish-grid,#ks-creative .samples{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#ks-creative .finish-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(99px,19%)),1fr))}
 #ks-creative .finish-grid button,#ks-creative .samples button{display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:5px;padding:4px 4px 6px;background:var(--ks-panel);font-size:12px;overflow-wrap:anywhere}
 #ks-creative .finish-grid canvas,#ks-creative .samples canvas{display:block;width:100%;height:34px;border-radius:5px;pointer-events:none}
+#ks-creative .finish-grid canvas{height:auto;aspect-ratio:2.65;object-fit:cover}
 #ks-creative .samples canvas{height:30px}
 #ks-creative .collection{padding:0 2px}
 #ks-creative .collection .section-title button{background:transparent;color:var(--ks-muted)}
@@ -997,8 +999,8 @@ window.__KS_CREATE_STUDIO__=api=>{
     const gun=target.weapon||target.name.split(' · ')[0];
     const collection='<section class="stack collection"><div class="section-title"><strong>'+tr('KS collection','KS kollekció')+'</strong>'+
       button('factory',tr('Restore factory skin','Gyári skin visszaállítása'))+'</div>'+
-      '<div class="finish-grid">'+wrap.finishes.map((name,i)=>'<button type="button" data-do="'+(i?'finish-'+i:'ks-finish')+'" data-finish="'+name+'" aria-pressed="false">'+
-      '<canvas aria-hidden="true" width="208" height="78"></canvas><span>'+esc(name)+'</span></button>').join('')+'</div></section>';
+      '<div class="finish-grid">'+wrap.finishes.map((name,i)=>'<button type="button" data-do="'+(name==='Apex'?'ks-finish':'finish-'+i)+'" data-finish="'+name+'" aria-pressed="false">'+
+      '<canvas aria-hidden="true" width="318" height="120"></canvas><span>'+esc(name)+'</span></button>').join('')+'</div></section>';
     const edit=toolbar+group('drawing',['pen','erase','pipette','line','rect','circle'])+group('filling',pointerTypes)+
       '<p data-id="tool-tip" hidden></p>'+editorImage+palette+stamps+patternPanel+
       '<div data-id="brush-controls" class="stack">'+
@@ -1016,15 +1018,24 @@ window.__KS_CREATE_STUDIO__=api=>{
       '<div class="pair"><div class="stack left-side"><div class="box stack viewport"><div class="section-title"><strong data-id="model-label"></strong><p data-id="caption"></p></div>'+
       view+'<p data-id="info" role="status"></p></div>'+collection+library+importer+'</div>'+
       '<div class="box stack inspector">'+edit+'</div></div></div>';
-    const previewLogo=()=>{
-      if(!alive())return;
-      for(const b of node.querySelectorAll('[data-finish]')){
-        const t=b.querySelector('canvas'),g=t.getContext('2d');
-        g.imageSmoothingQuality='high';
-        g.drawImage(wrap.finish(b.dataset.finish,gun,null,true),0,0,t.width,t.height);
-      }
+    // Keep opening the editor and changing weapon responsive even on software
+    // renderers. Only the Apex swatch depends on the asynchronous logo.
+    const swatches=[...node.querySelectorAll('[data-finish]')];
+    let swatchFrame=0,nextSwatch=0;
+    const drawSwatch=b=>{
+      const t=b.querySelector('canvas'),g=t.getContext('2d');
+      g.imageSmoothingQuality='high';
+      g.drawImage(wrap.finish(b.dataset.finish,gun,null,true),0,0,t.width,t.height);
     };
-    previewLogo();
+    const drawBatch=()=>{
+      if(!alive())return;
+      const end=performance.now()+3;
+      do{drawSwatch(swatches[nextSwatch++]);}
+      while(nextSwatch<swatches.length&&performance.now()<end);
+      if(nextSwatch<swatches.length)swatchFrame=requestAnimationFrame(drawBatch);
+    };
+    swatchFrame=requestAnimationFrame(drawBatch);
+    const previewLogo=()=>{if(alive())drawSwatch(action('ks-finish'));};
     if(wrap.branded(gun)&&!wrap.logo.complete)wrap.logo.addEventListener('load',previewLogo,{once:true});
     const canvas=q('local'),tint=surface(),packed=surface();
     let render=null,native=null,local=false,model=null,painting=false,modelJob=0,controller=null;
@@ -1971,6 +1982,7 @@ window.__KS_CREATE_STUDIO__=api=>{
     else preview(false);
     return ()=>{
       window.removeEventListener('keydown',shortcuts,true);
+      cancelAnimationFrame(swatchFrame);wrap.logo.removeEventListener('load',previewLogo);
       animate.stop();cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',timing);
       wrap.releaseProjector();cancelAnimationFrame(tilesFrame);cancelAnimationFrame(artFrame);artwork?.close();
       stampJob++;decal?.close();native?.stop();controller?.abort();model=null;render?.dispose();

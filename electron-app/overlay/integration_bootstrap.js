@@ -943,7 +943,8 @@
           (previous.id!=='game' && canvas.width*canvas.height >= previous.width*previous.height)) {
         // Diagnostics must not retain an unmounted canvas and its GPU resources.
         selected = { gl:new WeakRef(gl), kind, asked: requested?.antialias ?? null,
-          reported: typeof attrs?.antialias === 'boolean' ? attrs.antialias : null };
+          reported: typeof attrs?.antialias === 'boolean' ? attrs.antialias : null,
+          preserved: attrs?.preserveDrawingBuffer === true };
       }
     } catch (_) { }
     publish(canvas, kind, gl);
@@ -962,6 +963,18 @@
       } catch (_) { }
     }
   }
+  // Kirka draws the world and then clears depth for the first-person pass.
+  // After presentation a discardable buffer can turn black on a depth-only
+  // update. Retain the colour buffer across gaps on the capped direct path.
+  // Resolve the current match limit when the game creates its canvas, since
+  // it can change in the lobby. A menu-only limit must not enable retention.
+  function retainMatchColour(attrs) {
+    if (useSpatial || useTAA || attrs?.antialias !== false || attrs.alpha !== false ||
+        attrs.preserveDrawingBuffer || attrs.depth === false) return false;
+    const target = window.__KS_FRAME_PACER__?.getStats?.()?.target;
+    if (Number.isFinite(target)) return target > 0;
+    return saved.fpsMode === 'monitor' || saved.fpsLimit > 0;
+  }
   function wrappedGetContext(kind, ...args) {
     const webGL=['webgl','webgl2','experimental-webgl'].includes(kind);
     const gameGL=this.id==='game' && webGL;
@@ -975,7 +988,11 @@
     if((useTAA||useSpatial) && gameGL && kind==='webgl2' && args[0]?.depth!==false)
       options=[{...options[0],antialias:!useSpatial&&enableAA&&!forceNoAA,stencil:true},...options.slice(1)];
     if(gameGL && powerPreference)options=[{...(options[0]||{}),powerPreference},...options.slice(1)];
-    let gl=Reflect.apply(original,this,[kind,...options]);
+    let gl;
+    if (gameGL && retainMatchColour(options[0])) {
+      gl=Reflect.apply(original,this,[kind,{...options[0],preserveDrawingBuffer:true},...options.slice(1)]);
+    }
+    if (!gl) gl=Reflect.apply(original,this,[kind,...options]);
     if(!gl && options!==args){options=args;gl=Reflect.apply(original,this,[kind,...args]);}
     if (kind === 'webgl' || kind === 'experimental-webgl' || kind === 'webgl2') {
       try {
@@ -1046,6 +1063,7 @@
       return gl ? {
         antialiasRequested: spatial.has(gl)?!!requestedSamples:selected.asked,
         antialiasReported: spatial.has(gl)?!!spatial.get(gl).status().samples:selected.reported,
+        preserveDrawingBuffer: selected.preserved,
         spatialAA: spatial.get(gl)?.status(),
         temporalAA: temporal.get(gl)?.status() ?? {active:false},
         mapFilter: terrain.get(gl)?.status() ?? {level:0},

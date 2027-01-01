@@ -1,6 +1,6 @@
 ﻿; KS Client • Inno Setup 7.1.1 x64. UTF-8 BOM.
 ; Az egyetlen változó kiadási verzió. A prepare.py is innen olvassa.
-#define AppVersion "1.1.17"
+#define AppVersion "1.1.18"
 #define AppExe "KS-Client.exe"
 #define Source "payload"
 ; A prepare.py a tényleges kibontott méretből számol, +32 MiB tartalékkal.

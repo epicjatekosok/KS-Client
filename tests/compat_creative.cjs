@@ -61,7 +61,13 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
   await page.waitForTimeout(300);
   await shot('viewer');
   assert.equal(await $('[data-creative-open="0"],#ks-creative [data-tool="0"]').count(),0);
-  assert.equal(await $('#ks-creative [data-finish]').count(),8);
+  const illustrations=['Glitch','Comic Boom','Origami','X-Ray','Aquarium','Circuit','Candy Rush','Graffiti','Doodle','Retro Arcade','Porcelain','Holographic',
+    'Whiteout','Obsidian','Carbon X','Royal Gold','Ice Chrome','Monochrome','Phantom','Blueprint',
+    'Sakura','Oni','Ronin','Kitsune','Shinigami','Tokyo Nights','Great Wave',
+    'Black Hole','Solar Flare','Frostbite','Dragon Soul','Void Walker',
+    'Blood Moon','Dark Matter','Supernova','Venom','God Slayer'];
+  assert.deepEqual(await $('#ks-creative [data-finish]').evaluateAll(list=>list.map(b=>b.dataset.finish)),
+    [...illustrations,'Apex','Aurora','Wildfire','Sakura Classic','Glacier','Viper','Circuit Classic','Rally']);
   assert.equal(await field('local').isVisible(),false);
   assert.equal(await $('#ks-creative [data-do=starter]').count(),0);
   // Geometry, UV and color map are purpose-built fixtures. No game data required.
@@ -337,6 +343,27 @@ const src=process.env.KS_APP_DIR||path.resolve(__dirname,'../electron-app');
   });
   const orig={rgb:[9,17,43]};
   assert.deepEqual(await layer(),orig);
+  const painted=new Set();
+  for(const name of illustrations){
+    const swatch=$('#ks-creative [data-finish="'+name+'"]');
+    await swatch.click();
+    assert.equal(await swatch.getAttribute('aria-pressed'),'true');
+    const result=await $('#ks-creative .paint').evaluate(async c=>{
+      const sample=Object.assign(document.createElement('canvas'),{width:24,height:24});
+      const ctx=sample.getContext('2d');ctx.drawImage(c,0,0,24,24);
+      const pixels=ctx.getImageData(0,0,24,24).data;
+      return {size:[c.width,c.height],opaque:pixels.every((v,i)=>i%4!==3||v===255),
+        signature:sample.toDataURL(),bytes:(await __KS_WORKSHOP__.encodeSkin(c)).length};
+    });
+    assert.deepEqual(result.size,[2048,2048],name);
+    assert(result.opaque && result.bytes>500 && result.bytes<480000,name);
+    assert(!painted.has(result.signature),name+' duplicate texture');
+    painted.add(result.signature);
+    await click('undo');
+    assert.equal(await swatch.getAttribute('aria-pressed'),'false');
+    assert.deepEqual(await layer(),orig,name+' did not restore the factory skin');
+  }
+  console.log('PASS',illustrations.length,'illustrated skins, opaque HD maps, profile size and undo');
   await click('ks-finish');const demo=await layer();
   assert.notDeepEqual(demo.rgb,orig.rgb);
   await tool(1);await checkInspect('LAR');assert.deepEqual(await layer(),demo);
